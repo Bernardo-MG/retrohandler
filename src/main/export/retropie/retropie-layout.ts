@@ -1,5 +1,7 @@
 import path from 'node:path';
-import { RETROPIE_SYSTEM_MAP, type LibraryEntry } from '../../../shared';
+import type { LibraryEntry } from '../../../shared';
+import { createDefaultSystemCatalogue, type SystemCatalogue } from '../../systems';
+import { lookupSystem } from '../../systems/platform-lookup';
 import { hasInvalidXmlChars } from '../../components/xml/xml-text';
 
 type RomDestination = {
@@ -10,7 +12,10 @@ type RomDestination = {
 
 /** Owns all RetroPie-specific directory and reference layout rules for one export. */
 export class RetroPieLayout {
-  constructor(private readonly overrides: Readonly<Record<string, string>>) {}
+  constructor(
+    private readonly overrides: Readonly<Record<string, string>>,
+    private readonly catalogue: SystemCatalogue = createDefaultSystemCatalogue()
+  ) {}
 
   /** Determine the RetroPie ROM reference, or explain why it cannot be exported. */
   public resolveRomDestination(
@@ -102,9 +107,7 @@ export class RetroPieLayout {
     if (Object.hasOwn(this.overrides, system)) {
       return this.overrides[system];
     }
-    if (Object.hasOwn(RETROPIE_SYSTEM_MAP, system)) {
-      return RETROPIE_SYSTEM_MAP[system];
-    }
-    return undefined;
+    const folder = lookupSystem(system, this.catalogue)?.plugins.retropie?.folder;
+    return typeof folder === 'string' ? folder : undefined;
   }
 }
