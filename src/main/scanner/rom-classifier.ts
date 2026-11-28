@@ -3,13 +3,22 @@ import path from 'node:path';
 import type { Rom } from '../../shared';
 import { sha256 } from '../utils/hashing';
 import { inferPlatform } from './platforms';
-import { isScannableRom } from '../rom/rom-formats';
+import { RomFormats } from '../rom/rom-formats';
+import { createDefaultSystemCatalogue, SystemResolver, type SystemCatalogue } from '../systems';
 import { assertUnredirectedPath } from '../components/filesystem/paths';
 import { titleFromName } from './naming';
 
 export class RomClassifier {
+  private readonly formats: RomFormats;
+  private readonly resolver: SystemResolver;
+
+  constructor(catalogue: SystemCatalogue = createDefaultSystemCatalogue()) {
+    this.formats = new RomFormats(catalogue);
+    this.resolver = new SystemResolver(catalogue);
+  }
+
   public accepts(filename: string, tracks: ReadonlySet<string>): boolean {
-    return isScannableRom(path.extname(filename)) && !this.isReferencedTrack(filename, tracks);
+    return this.formats.isScannableRom(path.extname(filename)) && !this.isReferencedTrack(filename, tracks);
   }
 
   public async classify(root: string, filename: string): Promise<Rom> {
@@ -22,7 +31,7 @@ export class RomClassifier {
     return {
       id: sha256(Buffer.from(relativePath)).slice(0, 16),
       name: titleFromName(path.basename(filename)),
-      system: inferPlatform(relativePath),
+      system: inferPlatform(relativePath, this.resolver),
       relativePath,
       extension: path.extname(filename).toLowerCase(),
       bytes: info.size
