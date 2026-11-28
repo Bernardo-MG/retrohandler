@@ -40,6 +40,8 @@ import { ExportService } from '../export';
 import { RetroPieExporter } from '../export/retropie/retropie-exporter';
 import { SettingsStore } from '../settings/settings-store';
 import { registerSettingsIpc } from '../settings/settings-ipc';
+import { SystemConfigurationStore } from '../systems/system-configuration-store';
+import { registerSystemsIpc } from '../ipc/systems-ipc';
 
 export const ARTWORK_PROTOCOL_OPTIONS: Readonly<ImageProtocolOptions> = {
   scheme: 'retro-art',
@@ -73,6 +75,8 @@ export function createCore(root: string) {
       systemOverrides: metadata
     });
     const settings = new SettingsStore(path.join(root, 'settings.json'));
+    const systems = new SystemConfigurationStore(path.join(root, 'systems.json'));
+    registerSystemsIpc(systems);
     const artwork = new ImageCache(path.join(root, 'artwork'), {
       maxImageBytes: 5 * 1024 * 1024,
       retentionMs: 7 * 24 * 60 * 60 * 1000,
@@ -81,7 +85,7 @@ export function createCore(root: string) {
     registerLibraryIpc(library);
     registerIdentificationIpc(createIdentificationService(createIdentificationRepository(database)), library);
     registerSettingsIpc(settings, databasePath, artwork, metadata);
-    return { database, library, metadata, settings, artwork };
+    return { database, library, metadata, settings, artwork, systems };
   } catch (error) {
     database.close();
     throw error;
