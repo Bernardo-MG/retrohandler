@@ -13,6 +13,7 @@ CREATE TABLE rom_files (
   id TEXT NOT NULL,
   name TEXT NOT NULL,
   system TEXT NOT NULL,
+  system_id TEXT,
   extension TEXT NOT NULL,
   bytes INTEGER NOT NULL,
   PRIMARY KEY (source_root, relative_path)
@@ -70,6 +71,7 @@ CREATE TABLE rom_metadata (
   provider_slug TEXT,
   artwork_id TEXT,
   system_override TEXT,
+  system_override_id TEXT,
   PRIMARY KEY (source_root, relative_path),
   FOREIGN KEY (source_root, relative_path)
     REFERENCES rom_files(source_root, relative_path) ON DELETE CASCADE

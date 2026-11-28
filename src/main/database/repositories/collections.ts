@@ -3,6 +3,7 @@ import type { CollectionInfo, ScanResult, ScanWarning } from '../../../shared';
 import type { CollectionRepository } from '../../contracts/persistence';
 import { DatabaseConnection } from '../database-connection';
 import { QueryExecutor } from '../sql/query-executor';
+import { systemId } from '../system-identity';
 
 type CollectionListRow = Omit<CollectionInfo, 'warningCount'> & {
   warningsJson: string;
@@ -12,6 +13,7 @@ type RomRow = {
   id: string;
   name: string;
   system: string;
+  system_id: string | null;
   relative_path: string;
   extension: string;
   bytes: number;
@@ -35,6 +37,7 @@ export class SqliteCollectionRepository implements CollectionRepository {
           .map((row) => [row.relative_path, row])
       );
       for (const game of result.games) {
+        const id = systemId(game.system);
         const previous = old.get(game.relativePath);
         old.delete(game.relativePath);
         if (
@@ -42,6 +45,7 @@ export class SqliteCollectionRepository implements CollectionRepository {
           previous.id === game.id &&
           previous.name === game.name &&
           previous.system === game.system &&
+          previous.system_id === id &&
           previous.extension === game.extension &&
           previous.bytes === game.bytes
         ) {
@@ -54,6 +58,7 @@ export class SqliteCollectionRepository implements CollectionRepository {
           game.id,
           game.name,
           game.system,
+          id,
           game.extension,
           game.bytes
         );
