@@ -16,6 +16,9 @@ class FakeTransport extends EventEmitter implements IpcTransport {
 }
 
 const requests: [keyof DesktopApi, string, unknown[]][] = [
+  ['getSystemConfiguration', 'systems:get', []],
+  ['saveSystemConfiguration', 'systems:save', ['catalogue']],
+  ['resetSystemConfiguration', 'systems:reset', []],
   ['getSettings', 'settings:get', []],
   ['saveSettings', 'settings:save', ['patch']],
   ['resetSettings', 'settings:reset', []],

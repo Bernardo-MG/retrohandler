@@ -20,8 +20,8 @@ async function collection() {
   return realpath(root);
 }
 
-test('platform inference honors folders before extension hints', () => {
-  assert.equal(inferPlatform(path.join('snes', 'anything.gb')), 'Super Nintendo');
+test('platform inference uses configured extension hints, not folder names', () => {
+  assert.equal(inferPlatform(path.join('snes', 'anything.gb')), 'Game Boy');
   assert.equal(inferPlatform('example.gba'), 'Game Boy Advance');
   assert.equal(inferPlatform('example.zip'), 'Needs identification');
   assert.equal(isScannableRom('.ZIP'), true);
@@ -105,6 +105,19 @@ test('progress callback can cancel a running scan', async () => {
     }),
     { name: 'AbortError' }
   );
+});
+
+test('scanner ignores ROM formats not assigned to a system', async () => {
+  const root = await collection();
+  for (const filename of ['Game.txt', 'Game.png', 'Game.pdf', 'Game.xyz', 'Game.nes']) {
+    await writeFile(path.join(root, filename), 'rom');
+  }
+  const result = await scanner.scan(root);
+  assert.deepEqual(
+    result.games.map((game) => game.extension),
+    ['.nes']
+  );
+  assert.equal(result.ignored, 4);
 });
 
 test('cue sheets consolidate referenced BIN tracks but retain unrelated BIN files', async () => {

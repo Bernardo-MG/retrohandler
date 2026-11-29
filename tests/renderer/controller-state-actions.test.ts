@@ -3,7 +3,8 @@ import { describe, it } from 'node:test';
 import { defaultSettings, type LibraryEntry, type GameMetadataInput } from '../../src/shared';
 import { MetadataController } from '../../src/renderer/features/metadata/MetadataController';
 import { SettingsController } from '../../src/renderer/features/settings/SettingsController';
-import { SUGGESTED_SYSTEMS } from '../../src/renderer/utils/suggested-systems';
+import { suggestedSystems } from '../../src/renderer/utils/suggested-systems';
+import { createDefaultSystemCatalogue } from '../../src/main/systems';
 
 const entry: LibraryEntry = {
   id: 'rom',
@@ -130,8 +131,25 @@ describe('Settings draft', () => {
 });
 
 it('offers unique, nonempty system suggestions including common supported platforms', () => {
-  assert.equal(new Set(SUGGESTED_SYSTEMS).size, SUGGESTED_SYSTEMS.length);
-  assert.ok(SUGGESTED_SYSTEMS.every((system) => system.trim().length > 0));
-  assert.ok(SUGGESTED_SYSTEMS.includes('Nintendo Entertainment System'));
-  assert.ok(SUGGESTED_SYSTEMS.includes('PlayStation'));
+  const suggestions = suggestedSystems(createDefaultSystemCatalogue().snapshot());
+  assert.equal(new Set(suggestions).size, suggestions.length);
+  assert.ok(suggestions.every((system) => system.trim().length > 0));
+  assert.ok(suggestions.includes('Nintendo Entertainment System'));
+  assert.ok(suggestions.includes('PlayStation'));
+});
+
+it('derives suggestions from the supplied catalogue and removes duplicate names', () => {
+  const first = {
+    id: 'custom',
+    name: 'Custom system',
+    manufacturer: null,
+    extensions: [],
+    plugins: {}
+  };
+  const catalogue = {
+    systems: [first, { ...first, id: 'other' }, { ...first, id: 'third', name: 'Another system' }]
+  };
+  assert.deepEqual(suggestedSystems(catalogue), ['Custom system', 'Another system']);
+  assert.deepEqual(suggestedSystems({ systems: [] }), []);
+  assert.deepEqual(suggestedSystems(null), []);
 });

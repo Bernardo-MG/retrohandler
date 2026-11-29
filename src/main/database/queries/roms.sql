@@ -1,15 +1,16 @@
 -- name: existingRows
-SELECT id, name, system, relative_path, extension, bytes
+SELECT id, name, system, system_id, relative_path, extension, bytes
 FROM rom_files
 WHERE source_root = ?;
 
 -- name: upsertRom
-INSERT INTO rom_files (source_root, relative_path, id, name, system, extension, bytes)
-VALUES (?, ?, ?, ?, ?, ?, ?)
+INSERT INTO rom_files (source_root, relative_path, id, name, system, system_id, extension, bytes)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (source_root, relative_path) DO UPDATE SET
   id = excluded.id,
   name = excluded.name,
   system = excluded.system,
+  system_id = excluded.system_id,
   extension = excluded.extension,
   bytes = excluded.bytes;
 

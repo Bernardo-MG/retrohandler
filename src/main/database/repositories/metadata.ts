@@ -8,6 +8,7 @@ import { isImageId } from '../../components/images';
 import { DatabaseConnection } from '../database-connection';
 import { QueryExecutor } from '../sql/query-executor';
 import { buildFilter, type LibraryFilter } from './library-filter';
+import { systemId } from '../system-identity';
 
 type ArtworkRow = {
   artworkId: string | null;
@@ -55,15 +56,18 @@ export class SqliteMetadataRepository
     if (!exists) {
       throw new Error('Game not found in the library.');
     }
-    const previous = this.executor.findOne<{ systemOverride: string | null }>(
-      'metadata.getSystemOverride',
-      source,
-      relativePath
-    );
+    const previous = this.executor.findOne<{
+      systemOverride: string | null;
+      systemOverrideId: string | null;
+    }>('metadata.getSystemOverride', source, relativePath);
     const systemOverride =
       metadata.systemOverride === undefined
         ? (previous?.systemOverride ?? null)
         : (metadata.systemOverride?.trim() ?? null);
+    const overrideId =
+      previous && systemOverride === previous.systemOverride
+        ? previous.systemOverrideId
+        : systemId(systemOverride);
     const input = { ...metadata, title: metadata.title.trim(), systemOverride };
     this.executor.execute(
       'metadata.saveMetadata',
@@ -79,7 +83,8 @@ export class SqliteMetadataRepository
       input.providerId,
       input.providerSlug,
       input.artworkId,
-      systemOverride
+      systemOverride,
+      overrideId
     );
     return { source, relativePath, ...input };
   }
@@ -98,6 +103,7 @@ export class SqliteMetadataRepository
       throw new Error('Invalid system assignment.');
     }
     const systemOverride = value?.trim() ?? null;
+    const overrideId = systemId(systemOverride);
     return this.executor.transaction(() => {
       let targets: BulkTargetRow[];
       if (selection.scope === 'selected') {
@@ -159,14 +165,21 @@ export class SqliteMetadataRepository
       for (const target of targets) {
         // Clearing does not create unnecessary metadata records.
         if (systemOverride === null) {
-          this.executor.execute('metadata.updateSystemOverride', null, target.source, target.relativePath);
+          this.executor.execute(
+            'metadata.updateSystemOverride',
+            null,
+            null,
+            target.source,
+            target.relativePath
+          );
         } else {
           this.executor.execute(
             'metadata.insertSystemOverride',
             target.source,
             target.relativePath,
             target.name || 'Untitled',
-            systemOverride
+            systemOverride,
+            overrideId
           );
         }
       }

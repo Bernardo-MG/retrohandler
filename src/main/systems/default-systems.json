@@ -1,0 +1,422 @@
+{
+  "systems": [
+    {
+      "id": "nes",
+      "name": "Nintendo Entertainment System",
+      "manufacturer": "Nintendo",
+      "extensions": [".nes", ".fds"],
+      "plugins": {
+        "retropie": {
+          "folder": "nes"
+        },
+        "libretro": {
+          "platform": "Nintendo - Nintendo Entertainment System"
+        },
+        "launchbox": {
+          "platforms": ["Nintendo Entertainment System"]
+        }
+      }
+    },
+    {
+      "id": "snes",
+      "name": "Super Nintendo",
+      "manufacturer": "Nintendo",
+      "extensions": [".sfc", ".smc"],
+      "plugins": {
+        "retropie": {
+          "folder": "snes"
+        },
+        "libretro": {
+          "platform": "Nintendo - Super Nintendo Entertainment System"
+        },
+        "launchbox": {
+          "platforms": ["Super Nintendo Entertainment System"]
+        }
+      }
+    },
+    {
+      "id": "gb",
+      "name": "Game Boy",
+      "manufacturer": "Nintendo",
+      "extensions": [".gb"],
+      "plugins": {
+        "retropie": {
+          "folder": "gb"
+        },
+        "libretro": {
+          "platform": "Nintendo - Game Boy"
+        },
+        "launchbox": {
+          "platforms": ["Nintendo Game Boy"]
+        }
+      }
+    },
+    {
+      "id": "gbc",
+      "name": "Game Boy Color",
+      "manufacturer": "Nintendo",
+      "extensions": [".gbc"],
+      "plugins": {
+        "retropie": {
+          "folder": "gbc"
+        },
+        "libretro": {
+          "platform": "Nintendo - Game Boy Color"
+        },
+        "launchbox": {
+          "platforms": ["Nintendo Game Boy Color"]
+        }
+      }
+    },
+    {
+      "id": "gba",
+      "name": "Game Boy Advance",
+      "manufacturer": "Nintendo",
+      "extensions": [".gba"],
+      "plugins": {
+        "retropie": {
+          "folder": "gba"
+        },
+        "libretro": {
+          "platform": "Nintendo - Game Boy Advance"
+        },
+        "launchbox": {
+          "platforms": ["Nintendo Game Boy Advance"]
+        }
+      }
+    },
+    {
+      "id": "n64",
+      "name": "Nintendo 64",
+      "manufacturer": "Nintendo",
+      "extensions": [".n64", ".z64", ".v64"],
+      "plugins": {
+        "retropie": {
+          "folder": "n64"
+        },
+        "libretro": {
+          "platform": "Nintendo - Nintendo 64"
+        },
+        "launchbox": {
+          "platforms": ["Nintendo 64"]
+        }
+      }
+    },
+    {
+      "id": "nds",
+      "name": "Nintendo DS",
+      "manufacturer": "Nintendo",
+      "extensions": [".nds"],
+      "plugins": {
+        "retropie": {
+          "folder": "nds"
+        },
+        "libretro": {
+          "platform": "Nintendo - Nintendo DS"
+        }
+      }
+    },
+    {
+      "id": "megadrive",
+      "name": "Mega Drive / Genesis",
+      "manufacturer": "Sega",
+      "extensions": [".md", ".gen", ".smd", ".bin"],
+      "plugins": {
+        "retropie": {
+          "folder": "megadrive"
+        },
+        "libretro": {
+          "platform": "Sega - Mega Drive - Genesis"
+        },
+        "launchbox": {
+          "platforms": ["Sega Genesis"]
+        }
+      }
+    },
+    {
+      "id": "segacd",
+      "name": "Sega CD / Mega-CD",
+      "manufacturer": "Sega",
+      "extensions": [".cue", ".chd", ".iso", ".bin"],
+      "plugins": {
+        "retropie": {
+          "folder": "segacd"
+        },
+        "libretro": {
+          "platform": "Sega - Mega-CD - Sega CD"
+        }
+      }
+    },
+    {
+      "id": "mastersystem",
+      "name": "Master System",
+      "manufacturer": "Sega",
+      "extensions": [".sms"],
+      "plugins": {
+        "retropie": {
+          "folder": "mastersystem"
+        },
+        "libretro": {
+          "platform": "Sega - Master System - Mark III"
+        }
+      }
+    },
+    {
+      "id": "gamegear",
+      "name": "Game Gear",
+      "manufacturer": "Sega",
+      "extensions": [".gg"],
+      "plugins": {
+        "retropie": {
+          "folder": "gamegear"
+        },
+        "libretro": {
+          "platform": "Sega - Game Gear"
+        }
+      }
+    },
+    {
+      "id": "psx",
+      "name": "PlayStation",
+      "manufacturer": "Sony",
+      "extensions": [".pbp", ".cue", ".chd", ".iso", ".bin"],
+      "plugins": {
+        "retropie": {
+          "folder": "psx"
+        },
+        "libretro": {
+          "platform": "Sony - PlayStation"
+        },
+        "launchbox": {
+          "platforms": ["Sony PlayStation"]
+        }
+      }
+    },
+    {
+      "id": "ps2",
+      "name": "PlayStation 2",
+      "manufacturer": "Sony",
+      "extensions": [".iso", ".chd", ".bin", ".cue"],
+      "plugins": {
+        "retropie": {
+          "folder": "ps2"
+        },
+        "libretro": {
+          "platform": "Sony - PlayStation 2"
+        }
+      }
+    },
+    {
+      "id": "psp",
+      "name": "PlayStation Portable",
+      "manufacturer": "Sony",
+      "extensions": [".cso", ".iso", ".chd"],
+      "plugins": {
+        "retropie": {
+          "folder": "psp"
+        },
+        "libretro": {
+          "platform": "Sony - PlayStation Portable"
+        }
+      }
+    },
+    {
+      "id": "dreamcast",
+      "name": "Dreamcast",
+      "manufacturer": "Sega",
+      "extensions": [".gdi", ".cdi", ".chd", ".cue", ".bin"],
+      "plugins": {
+        "retropie": {
+          "folder": "dreamcast"
+        },
+        "libretro": {
+          "platform": "Sega - Dreamcast"
+        }
+      }
+    },
+    {
+      "id": "saturn",
+      "name": "Sega Saturn",
+      "manufacturer": "Sega",
+      "extensions": [".cue", ".chd", ".iso", ".bin"],
+      "plugins": {
+        "retropie": {
+          "folder": "saturn"
+        },
+        "libretro": {
+          "platform": "Sega - Saturn"
+        }
+      }
+    },
+    {
+      "id": "arcade",
+      "name": "Arcade",
+      "manufacturer": null,
+      "extensions": [".chd"],
+      "plugins": {
+        "retropie": {
+          "folder": "arcade"
+        }
+      }
+    },
+    {
+      "id": "neogeo",
+      "name": "Neo Geo",
+      "manufacturer": "SNK",
+      "extensions": [],
+      "plugins": {
+        "retropie": {
+          "folder": "neogeo"
+        },
+        "libretro": {
+          "platform": "SNK - Neo Geo"
+        }
+      }
+    },
+    {
+      "id": "ngp",
+      "name": "Neo Geo Pocket",
+      "manufacturer": "SNK",
+      "extensions": [".ngp"],
+      "plugins": {
+        "retropie": {
+          "folder": "ngp"
+        },
+        "libretro": {
+          "platform": "SNK - Neo Geo Pocket"
+        }
+      }
+    },
+    {
+      "id": "ngpc",
+      "name": "Neo Geo Pocket Color",
+      "manufacturer": "SNK",
+      "extensions": [".ngc"],
+      "plugins": {
+        "retropie": {
+          "folder": "ngpc"
+        },
+        "libretro": {
+          "platform": "SNK - Neo Geo Pocket Color"
+        }
+      }
+    },
+    {
+      "id": "wonderswan",
+      "name": "WonderSwan",
+      "manufacturer": "Bandai",
+      "extensions": [".ws"],
+      "plugins": {
+        "retropie": {
+          "folder": "wonderswan"
+        },
+        "libretro": {
+          "platform": "Bandai - WonderSwan"
+        }
+      }
+    },
+    {
+      "id": "wonderswancolor",
+      "name": "WonderSwan Color",
+      "manufacturer": "Bandai",
+      "extensions": [".wsc"],
+      "plugins": {
+        "retropie": {
+          "folder": "wonderswancolor"
+        },
+        "libretro": {
+          "platform": "Bandai - WonderSwan Color"
+        }
+      }
+    },
+    {
+      "id": "pcengine",
+      "name": "PC Engine / TurboGrafx-16",
+      "manufacturer": "NEC",
+      "extensions": [".pce", ".cue", ".chd", ".iso", ".bin"],
+      "plugins": {
+        "retropie": {
+          "folder": "pcengine"
+        },
+        "libretro": {
+          "platform": "NEC - PC Engine - TurboGrafx 16"
+        }
+      }
+    },
+    {
+      "id": "atari2600",
+      "name": "Atari 2600",
+      "manufacturer": "Atari",
+      "extensions": [".a26", ".bin"],
+      "plugins": {
+        "retropie": {
+          "folder": "atari2600"
+        },
+        "libretro": {
+          "platform": "Atari - 2600"
+        }
+      }
+    },
+    {
+      "id": "atari7800",
+      "name": "Atari 7800",
+      "manufacturer": "Atari",
+      "extensions": [".a78", ".bin"],
+      "plugins": {
+        "retropie": {
+          "folder": "atari7800"
+        },
+        "libretro": {
+          "platform": "Atari - 7800"
+        }
+      }
+    },
+    {
+      "id": "msx",
+      "name": "MSX",
+      "manufacturer": null,
+      "extensions": [".rom"],
+      "plugins": {
+        "retropie": {
+          "folder": "msx"
+        }
+      }
+    },
+    {
+      "id": "coleco",
+      "name": "ColecoVision",
+      "manufacturer": "Coleco",
+      "extensions": [".rom"],
+      "plugins": {
+        "retropie": {
+          "folder": "coleco"
+        },
+        "libretro": {
+          "platform": "Coleco - ColecoVision"
+        }
+      }
+    },
+    {
+      "id": "dos",
+      "name": "DOS",
+      "manufacturer": null,
+      "extensions": [],
+      "plugins": {
+        "retropie": {
+          "folder": "pc"
+        }
+      }
+    },
+    {
+      "id": "scummvm",
+      "name": "ScummVM",
+      "manufacturer": null,
+      "extensions": [],
+      "plugins": {
+        "retropie": {
+          "folder": "scummvm"
+        }
+      }
+    }
+  ]
+}

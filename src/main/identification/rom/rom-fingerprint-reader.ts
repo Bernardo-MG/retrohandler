@@ -39,11 +39,12 @@ export class RomFingerprintReader {
 export class DirectRomFingerprint implements RomFingerprintStrategy {
   constructor(
     private readonly cache: Pick<IdentificationRepository, 'cachedFingerprint'>,
-    private readonly reader: FingerprintReader
+    private readonly reader: FingerprintReader,
+    private readonly supportsDirect = isDirectRom
   ) {}
 
   public supports(extension: string): boolean {
-    return isDirectRom(extension);
+    return this.supportsDirect(extension);
   }
 
   public async fingerprint(file: RomSource, signal?: AbortSignal): Promise<FileFingerprint> {
@@ -63,7 +64,8 @@ export class ArchivedRomFingerprint implements RomFingerprintStrategy {
 
   constructor(
     private readonly archive: ArchiveReader,
-    reader: FingerprintReader
+    reader: FingerprintReader,
+    private readonly supportsDirect = isDirectRom
   ) {
     this.fingerprints = new ArchiveFingerprintReader(reader);
   }
@@ -76,7 +78,7 @@ export class ArchivedRomFingerprint implements RomFingerprintStrategy {
     const source = new ArchiveSource(this.archive, file.identity);
     const entries = await source.list(signal);
     throwIfCancelled(signal);
-    const entry = selectRomEntry(entries);
+    const entry = selectRomEntry(entries, this.supportsDirect);
     if (!entry) {
       return null;
     }

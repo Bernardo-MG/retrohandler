@@ -1,0 +1,43 @@
+import type { SystemCatalogueDefinition, SystemDefinition } from './system-definition';
+import { validateSystemCatalogue } from './system-validator';
+
+/** A validated catalogue snapshot indexed by stable system ID. */
+export class SystemCatalogue {
+  private readonly definition: SystemCatalogueDefinition;
+  private readonly byId: ReadonlyMap<string, SystemDefinition>;
+
+  constructor(definition: unknown) {
+    this.definition = validateSystemCatalogue(definition);
+    this.byId = new Map(this.definition.systems.map((system) => [system.id, system]));
+  }
+
+  public get(id: string): SystemDefinition | undefined {
+    return this.byId.get(id);
+  }
+
+  /** Resolve stable IDs first, then unique catalogue names. */
+  public lookup(value: string): SystemDefinition | undefined {
+    const exact = this.get(value.trim().toLowerCase());
+    if (exact) {
+      return exact;
+    }
+    const normalized = this.normalizeName(value);
+    const matches = this.list().filter((system) => this.normalizeName(system.name) === normalized);
+    return matches.length === 1 ? matches[0] : undefined;
+  }
+
+  public list(): readonly SystemDefinition[] {
+    return this.definition.systems;
+  }
+
+  public snapshot(): SystemCatalogueDefinition {
+    return this.definition;
+  }
+
+  private normalizeName(value: string): string {
+    return value
+      .trim()
+      .toLowerCase()
+      .replace(/[\s_-]+/g, ' ');
+  }
+}

@@ -1,6 +1,6 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { SUGGESTED_SYSTEMS } from '../../utils/suggested-systems';
+import { useSuggestedSystems } from '../../utils/suggested-systems';
 import { useMetadata, type MetadataViewModel, type MetadataPanelProps } from './useMetadata';
 
 export function MetadataPanel(props: MetadataPanelProps) {
@@ -9,6 +9,7 @@ export function MetadataPanel(props: MetadataPanelProps) {
 }
 
 export function MetadataPanelView({ model }: { model: MetadataViewModel }) {
+  const suggestedSystems = useSuggestedSystems();
   const {
     entry,
     onClose,
@@ -90,7 +91,7 @@ export function MetadataPanelView({ model }: { model: MetadataViewModel }) {
             />
           </label>
           <datalist id="retrohandler-systems">
-            {SUGGESTED_SYSTEMS.map((name) => (
+            {suggestedSystems.map((name) => (
               <option key={name} value={name} />
             ))}
           </datalist>

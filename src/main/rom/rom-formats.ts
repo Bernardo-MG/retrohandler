@@ -1,55 +1,47 @@
 import { isArchiveExtension } from '../components/archives';
+import { currentSystemCatalogue, type SystemCatalogue } from '../systems';
 
-// A compressed container or disc image is not the underlying ROM.
-const DIRECT_ROMS = new Set([
-  '.nes',
-  '.fds',
-  '.sfc',
-  '.smc',
-  '.gb',
-  '.gbc',
-  '.gba',
-  '.n64',
-  '.z64',
-  '.v64',
-  '.nds',
-  '.md',
-  '.gen',
-  '.smd',
-  '.sms',
-  '.gg',
-  '.a26',
-  '.a78',
-  '.pce',
-  '.ngp',
-  '.ngc',
-  '.ws',
-  '.wsc',
-  '.rom'
-]);
-// These files belong in the inventory but cannot be directly fingerprinted as a ROM.
-const OTHER_SCANNABLE_ROMS = new Set([
-  '.cue',
-  '.gdi',
-  '.chd',
-  '.iso',
-  '.cso',
-  '.pbp',
-  '.cdi',
-  '.bin',
-  '.wad'
-]);
+// Container/disc formats need dedicated fingerprint readers, not raw ROM hashing.
+const INVENTORY_ONLY = new Set(['.cue', '.gdi', '.chd', '.iso', '.cso', '.pbp', '.cdi', '.bin', '.wad']);
+
+/** ROM eligibility is separate from system inference and archive format recognition. */
+export class RomFormats {
+  private readonly scanning: ReadonlySet<string>;
+
+  constructor(catalogue: SystemCatalogue) {
+    this.scanning = new Set(catalogue.list().flatMap((system) => system.extensions));
+  }
+
+  public isDirectRom(extension: string): boolean {
+    const normalized = extension.toLowerCase();
+    return !isRomArchive(normalized) && !INVENTORY_ONLY.has(normalized) && this.scanning.has(normalized);
+  }
+
+  public isScannableRom(extension: string): boolean {
+    return isRomArchive(extension) || this.scanning.has(extension.toLowerCase());
+  }
+}
+
+let cachedCatalogue: SystemCatalogue | undefined;
+let cachedFormats: RomFormats;
+
+function currentFormats(): RomFormats {
+  const catalogue = currentSystemCatalogue();
+  if (catalogue !== cachedCatalogue) {
+    cachedFormats = new RomFormats(catalogue);
+    cachedCatalogue = catalogue;
+  }
+  return cachedFormats;
+}
 
 export function isRomArchive(extension: string): boolean {
   return isArchiveExtension(extension);
 }
 
 export function isDirectRom(extension: string): boolean {
-  return DIRECT_ROMS.has(extension.toLowerCase());
+  return currentFormats().isDirectRom(extension);
 }
 
 export function isScannableRom(extension: string): boolean {
-  return (
-    isDirectRom(extension) || isRomArchive(extension) || OTHER_SCANNABLE_ROMS.has(extension.toLowerCase())
-  );
+  return currentFormats().isScannableRom(extension);
 }

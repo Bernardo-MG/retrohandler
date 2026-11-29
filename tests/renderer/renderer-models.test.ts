@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { createDefaultSystemCatalogue } from '../../src/main/systems';
 import {
   defaultSettings,
   type CollectionInfo,
@@ -195,10 +196,14 @@ test('export preferences drop empty overrides and reject unsafe or incomplete ed
 
 test('system mapping respects empty draft edits, overrides and default mappings', () => {
   assert.deepEqual(
-    mappingRows(['Nintendo Entertainment System', 'Super Nintendo', 'constructor', 'Unknown'], {
-      'Super Nintendo': 'custom',
-      Unknown: ''
-    }),
+    mappingRows(
+      ['Nintendo Entertainment System', 'Super Nintendo', 'constructor', 'Unknown'],
+      {
+        'Super Nintendo': 'custom',
+        Unknown: ''
+      },
+      createDefaultSystemCatalogue().snapshot()
+    ),
     [
       { system: 'Nintendo Entertainment System', folder: 'nes' },
       { system: 'Super Nintendo', folder: 'custom' },

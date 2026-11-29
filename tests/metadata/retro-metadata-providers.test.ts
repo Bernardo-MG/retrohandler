@@ -184,14 +184,14 @@ test('Libretro cover is platform-restricted, cached, and returns null on 404', a
   }
 });
 
-test('Libretro accepts common system names and preserves exact regional game matches', async () => {
+test('Libretro accepts catalogue IDs, names and platform mappings and preserves exact regional game matches', async () => {
   assert.equal(libretroPlatform('SNES'), 'Nintendo - Super Nintendo Entertainment System');
   assert.equal(libretroPlatform('nes'), 'Nintendo - Nintendo Entertainment System');
   assert.equal(
-    libretroPlatform('Super Nintendo Entertainment System'),
+    libretroPlatform('Nintendo - Super Nintendo Entertainment System'),
     'Nintendo - Super Nintendo Entertainment System'
   );
-  assert.equal(libretroPlatform('Sega Genesis'), 'Sega - Mega Drive - Genesis');
+  assert.equal(libretroPlatform('Mega Drive / Genesis'), 'Sega - Mega Drive - Genesis');
   assert.equal(libretroPlatform('Needs identification'), null);
   const candidates = new LibretroTitleMatcher().candidates(['Alien 3 (Europe).zip', 'Alien 3']);
   assert.equal(candidates[0], 'Alien 3 (Europe)');

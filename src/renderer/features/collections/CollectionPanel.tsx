@@ -1,6 +1,6 @@
 import React from 'react';
 import { Folder, Pencil, Settings2, Trash2, X } from 'lucide-react';
-import { SUGGESTED_SYSTEMS } from '../../utils/suggested-systems';
+import { useSuggestedSystems } from '../../utils/suggested-systems';
 import { useCollection, type CollectionViewModel, type CollectionPanelProps } from './useCollection';
 
 export function CollectionPanel(props: CollectionPanelProps) {
@@ -9,6 +9,7 @@ export function CollectionPanel(props: CollectionPanelProps) {
 }
 
 export function CollectionPanelView({ model }: { model: CollectionViewModel }) {
+  const suggestedSystems = useSuggestedSystems();
   const {
     collections,
     selected,
@@ -117,7 +118,7 @@ export function CollectionPanelView({ model }: { model: CollectionViewModel }) {
                 onChange={(e) => setSystem(e.target.value)}
               />
               <datalist id="collection-system-options">
-                {SUGGESTED_SYSTEMS.map((name) => (
+                {suggestedSystems.map((name) => (
                   <option key={name} value={name} />
                 ))}
               </datalist>
