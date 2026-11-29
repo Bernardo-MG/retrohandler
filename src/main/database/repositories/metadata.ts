@@ -56,11 +56,10 @@ export class SqliteMetadataRepository
     if (!exists) {
       throw new Error('Game not found in the library.');
     }
-    const previous = this.executor.findOne<{ systemOverride: string | null; systemOverrideId: string | null }>(
-      'metadata.getSystemOverride',
-      source,
-      relativePath
-    );
+    const previous = this.executor.findOne<{
+      systemOverride: string | null;
+      systemOverrideId: string | null;
+    }>('metadata.getSystemOverride', source, relativePath);
     const systemOverride =
       metadata.systemOverride === undefined
         ? (previous?.systemOverride ?? null)
@@ -166,7 +165,13 @@ export class SqliteMetadataRepository
       for (const target of targets) {
         // Clearing does not create unnecessary metadata records.
         if (systemOverride === null) {
-          this.executor.execute('metadata.updateSystemOverride', null, null, target.source, target.relativePath);
+          this.executor.execute(
+            'metadata.updateSystemOverride',
+            null,
+            null,
+            target.source,
+            target.relativePath
+          );
         } else {
           this.executor.execute(
             'metadata.insertSystemOverride',

@@ -1,7 +1,10 @@
 import { currentSystemCatalogue } from '../systems';
 
 function key(label: string): string {
-  return label.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+  return label
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
 }
 
 /** Resolve legacy labels without changing custom or ambiguous assignments. */
@@ -13,8 +16,8 @@ export function systemId(label: string | null): string | null {
   if (!normalized) {
     return null;
   }
-  const matches = currentSystemCatalogue().list().filter((system) =>
-    [system.id, system.name].some((alias) => key(alias) === normalized)
-  );
+  const matches = currentSystemCatalogue()
+    .list()
+    .filter((system) => [system.id, system.name].some((alias) => key(alias) === normalized));
   return matches.length === 1 ? matches[0].id : null;
 }

@@ -22,16 +22,24 @@ export function validPreferences(preferences: ExportPreferences): ExportPreferen
   return { ...preferences, overrides };
 }
 
-function configuredFolder(system: string, catalogue: SystemConfigurationSnapshot['catalogue'] | null): string {
-  const key = (value: string) => value.trim().toLowerCase().replace(/[\s_-]+/g, ' ');
+function configuredFolder(
+  system: string,
+  catalogue: SystemConfigurationSnapshot['catalogue'] | null
+): string {
+  const key = (value: string) =>
+    value
+      .trim()
+      .toLowerCase()
+      .replace(/[\s_-]+/g, ' ');
   const exact = catalogue?.systems.find((entry) => entry.id === system.trim().toLowerCase());
-  const matches = catalogue?.systems.filter((entry) =>
-    key(entry.name) === key(system)
-  );
+  const matches = catalogue?.systems.filter((entry) => key(entry.name) === key(system));
   const resolved = exact ?? (matches?.length === 1 ? matches[0] : undefined);
   const folder = resolved?.plugins.retropie?.folder;
-  return typeof folder === 'string' && /^[a-z0-9][a-z0-9_-]{0,49}$/.test(folder) &&
-    !['con', 'prn', 'nul', 'aux'].includes(folder) ? folder : '';
+  return typeof folder === 'string' &&
+    /^[a-z0-9][a-z0-9_-]{0,49}$/.test(folder) &&
+    !['con', 'prn', 'nul', 'aux'].includes(folder)
+    ? folder
+    : '';
 }
 
 export function mappingRows(

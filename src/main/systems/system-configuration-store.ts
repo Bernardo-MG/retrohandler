@@ -1,9 +1,19 @@
 import { randomUUID } from 'node:crypto';
-import { closeSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  closeSync,
+  fsyncSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs';
 import path from 'node:path';
+import type { SystemConfigurationSnapshot } from '../../shared';
 import { createDefaultSystemCatalogue } from './default-system-catalogue';
 import { SystemCatalogue } from './system-catalogue';
-import type { SystemConfigurationSnapshot } from '../../shared';
 
 const MAX_BYTES = 1024 * 1024;
 const missing = (error: unknown) => (error as NodeJS.ErrnoException)?.code === 'ENOENT';

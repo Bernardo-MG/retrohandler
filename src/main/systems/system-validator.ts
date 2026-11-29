@@ -78,13 +78,7 @@ function plugins(value: unknown): SystemDefinition['plugins'] {
 }
 
 function system(value: unknown): SystemDefinition {
-  const raw = record(value, 'system', [
-    'id',
-    'name',
-    'manufacturer',
-    'extensions',
-    'plugins'
-  ]);
+  const raw = record(value, 'system', ['id', 'name', 'manufacturer', 'extensions', 'plugins']);
   return Object.freeze({
     id: identifier(raw.id, 'id'),
     name: text(raw.name, 'name'),

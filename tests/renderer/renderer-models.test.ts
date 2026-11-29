@@ -196,10 +196,14 @@ test('export preferences drop empty overrides and reject unsafe or incomplete ed
 
 test('system mapping respects empty draft edits, overrides and default mappings', () => {
   assert.deepEqual(
-    mappingRows(['Nintendo Entertainment System', 'Super Nintendo', 'constructor', 'Unknown'], {
-      'Super Nintendo': 'custom',
-      Unknown: ''
-    }, createDefaultSystemCatalogue().snapshot()),
+    mappingRows(
+      ['Nintendo Entertainment System', 'Super Nintendo', 'constructor', 'Unknown'],
+      {
+        'Super Nintendo': 'custom',
+        Unknown: ''
+      },
+      createDefaultSystemCatalogue().snapshot()
+    ),
     [
       { system: 'Nintendo Entertainment System', folder: 'nes' },
       { system: 'Super Nintendo', folder: 'custom' },

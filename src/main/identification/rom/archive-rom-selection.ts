@@ -16,7 +16,10 @@ export function selectRomEntry(
   supports = isDirectRom
 ): ArchiveEntry | null {
   assertArchiveEntryCount(entries.length, DEFAULT_MAX_ARCHIVE_ENTRIES);
-  const selected = selectUniqueEntry(entries, (entry) => !entry.directory && supports(path.extname(entry.name)));
+  const selected = selectUniqueEntry(
+    entries,
+    (entry) => !entry.directory && supports(path.extname(entry.name))
+  );
   if (selected.kind !== 'found') {
     return null;
   }

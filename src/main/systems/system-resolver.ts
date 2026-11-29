@@ -18,5 +18,4 @@ export class SystemResolver {
   private unique(systems: readonly SystemDefinition[]): SystemDefinition | undefined {
     return systems.length === 1 ? systems[0] : undefined;
   }
-
 }

@@ -41,9 +41,38 @@ test('bundled catalogue contains only system-defined extensions', () => {
   assert.deepEqual(
     [...extensions].sort(),
     [
-      '.nes', '.fds', '.sfc', '.smc', '.gb', '.gbc', '.gba', '.n64', '.z64', '.v64',
-      '.nds', '.md', '.gen', '.smd', '.sms', '.gg', '.a26', '.a78', '.pce', '.pbp', '.cso',
-      '.ngp', '.ngc', '.ws', '.wsc', '.rom', '.cue', '.gdi', '.chd', '.iso', '.cdi', '.bin'
+      '.nes',
+      '.fds',
+      '.sfc',
+      '.smc',
+      '.gb',
+      '.gbc',
+      '.gba',
+      '.n64',
+      '.z64',
+      '.v64',
+      '.nds',
+      '.md',
+      '.gen',
+      '.smd',
+      '.sms',
+      '.gg',
+      '.a26',
+      '.a78',
+      '.pce',
+      '.pbp',
+      '.cso',
+      '.ngp',
+      '.ngc',
+      '.ws',
+      '.wsc',
+      '.rom',
+      '.cue',
+      '.gdi',
+      '.chd',
+      '.iso',
+      '.cdi',
+      '.bin'
     ].sort()
   );
 });
@@ -54,7 +83,10 @@ test('custom systems retain stable identities and can share extensions', () => {
   const catalogue = new SystemCatalogue(configuration([first, second]));
   assert.equal(catalogue.get('custom')?.name, 'Custom system');
   assert.deepEqual(catalogue.get('custom')?.extensions, ['.test']);
-  assert.deepEqual(catalogue.list().map((system) => system.id), ['custom', 'other']);
+  assert.deepEqual(
+    catalogue.list().map((system) => system.id),
+    ['custom', 'other']
+  );
   assert.equal(catalogue.get('missing'), undefined);
   assert.equal(catalogue.get('constructor'), undefined);
   assert.equal(catalogue.get('custom')?.plugins.toString, undefined);
@@ -140,11 +172,13 @@ test('lookup resolves normalized IDs and unique names without changing strict ID
 });
 
 test('lookup prefers an exact ID and rejects ambiguous normalized names', () => {
-  const catalogue = new SystemCatalogue(configuration([
-    { ...customSystem(), name: 'Shared name' },
-    { ...customSystem('other'), name: 'Shared-name' },
-    { ...customSystem('third'), name: 'custom' }
-  ]));
+  const catalogue = new SystemCatalogue(
+    configuration([
+      { ...customSystem(), name: 'Shared name' },
+      { ...customSystem('other'), name: 'Shared-name' },
+      { ...customSystem('third'), name: 'custom' }
+    ])
+  );
   assert.equal(catalogue.lookup('custom')?.id, 'custom');
   assert.equal(catalogue.lookup('shared_name'), undefined);
   assert.equal(catalogue.lookup('other')?.id, 'other');

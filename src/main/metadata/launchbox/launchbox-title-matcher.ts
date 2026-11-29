@@ -21,12 +21,17 @@ export class LaunchBoxTitleMatcher {
   public readonly normalizedTitle: string;
   private readonly platforms: ReadonlySet<string>;
 
-  constructor(query: { title: string; platform: string }, catalogue: SystemCatalogue = currentSystemCatalogue()) {
+  constructor(
+    query: { title: string; platform: string },
+    catalogue: SystemCatalogue = currentSystemCatalogue()
+  ) {
     this.normalizedTitle = normalizeLaunchBoxName(query.title);
     const system = catalogue.lookup(query.platform);
     const configured = system?.plugins.launchbox?.platforms;
     this.platforms = new Set(
-      [query.platform, ...(Array.isArray(configured) ? configured : [])].map(normalizePlatform).filter(Boolean)
+      [query.platform, ...(Array.isArray(configured) ? configured : [])]
+        .map(normalizePlatform)
+        .filter(Boolean)
     );
   }
 

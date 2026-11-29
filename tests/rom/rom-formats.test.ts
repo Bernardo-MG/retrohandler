@@ -11,7 +11,19 @@ test('ROM formats distinguish direct ROMs, inventory-only formats and archives',
     assert.equal(formats.isDirectRom(extension), true);
     assert.equal(formats.isScannableRom(extension), true);
   }
-  for (const extension of ['.pbp', '.cso', '.cue', '.gdi', '.chd', '.iso', '.cdi', '.bin', '.ZIP', '.7z', '.rar']) {
+  for (const extension of [
+    '.pbp',
+    '.cso',
+    '.cue',
+    '.gdi',
+    '.chd',
+    '.iso',
+    '.cdi',
+    '.bin',
+    '.ZIP',
+    '.7z',
+    '.rar'
+  ]) {
     assert.equal(formats.isDirectRom(extension), false);
     assert.equal(formats.isScannableRom(extension), true);
   }
@@ -28,9 +40,7 @@ test('custom and omitted systems affect recognition without allowing direct arch
     id: 'custom',
     extensions: ['.custom', '.zip', '.rom', '.iso', '.bin']
   };
-  const formats = new RomFormats(
-    new SystemCatalogue({ ...defaults.snapshot(), systems: [custom] })
-  );
+  const formats = new RomFormats(new SystemCatalogue({ ...defaults.snapshot(), systems: [custom] }));
   assert.equal(formats.isDirectRom('.custom'), true);
   assert.equal(formats.isScannableRom('.custom'), true);
   assert.equal(formats.isScannableRom('.nes'), false);

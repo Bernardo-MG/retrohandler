@@ -6,14 +6,16 @@ export function useSystemCatalogue() {
   const [catalogue, setCatalogue] = useState<SystemConfigurationSnapshot['catalogue'] | null>(null);
   useEffect(() => {
     let active = true;
-    void desktopApi().getSystemConfiguration().then(
-      (snapshot) => {
-        if (active) {
-          setCatalogue(snapshot.catalogue);
-        }
-      },
-      () => undefined
-    );
+    void desktopApi()
+      .getSystemConfiguration()
+      .then(
+        (snapshot) => {
+          if (active) {
+            setCatalogue(snapshot.catalogue);
+          }
+        },
+        () => undefined
+      );
     return () => {
       active = false;
     };

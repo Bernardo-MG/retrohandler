@@ -4,10 +4,7 @@
       "id": "nes",
       "name": "Nintendo Entertainment System",
       "manufacturer": "Nintendo",
-      "extensions": [
-        ".nes",
-        ".fds"
-      ],
+      "extensions": [".nes", ".fds"],
       "plugins": {
         "retropie": {
           "folder": "nes"
@@ -16,9 +13,7 @@
           "platform": "Nintendo - Nintendo Entertainment System"
         },
         "launchbox": {
-          "platforms": [
-            "Nintendo Entertainment System"
-          ]
+          "platforms": ["Nintendo Entertainment System"]
         }
       }
     },
@@ -26,10 +21,7 @@
       "id": "snes",
       "name": "Super Nintendo",
       "manufacturer": "Nintendo",
-      "extensions": [
-        ".sfc",
-        ".smc"
-      ],
+      "extensions": [".sfc", ".smc"],
       "plugins": {
         "retropie": {
           "folder": "snes"
@@ -38,9 +30,7 @@
           "platform": "Nintendo - Super Nintendo Entertainment System"
         },
         "launchbox": {
-          "platforms": [
-            "Super Nintendo Entertainment System"
-          ]
+          "platforms": ["Super Nintendo Entertainment System"]
         }
       }
     },
@@ -48,9 +38,7 @@
       "id": "gb",
       "name": "Game Boy",
       "manufacturer": "Nintendo",
-      "extensions": [
-        ".gb"
-      ],
+      "extensions": [".gb"],
       "plugins": {
         "retropie": {
           "folder": "gb"
@@ -59,9 +47,7 @@
           "platform": "Nintendo - Game Boy"
         },
         "launchbox": {
-          "platforms": [
-            "Nintendo Game Boy"
-          ]
+          "platforms": ["Nintendo Game Boy"]
         }
       }
     },
@@ -69,9 +55,7 @@
       "id": "gbc",
       "name": "Game Boy Color",
       "manufacturer": "Nintendo",
-      "extensions": [
-        ".gbc"
-      ],
+      "extensions": [".gbc"],
       "plugins": {
         "retropie": {
           "folder": "gbc"
@@ -80,9 +64,7 @@
           "platform": "Nintendo - Game Boy Color"
         },
         "launchbox": {
-          "platforms": [
-            "Nintendo Game Boy Color"
-          ]
+          "platforms": ["Nintendo Game Boy Color"]
         }
       }
     },
@@ -90,9 +72,7 @@
       "id": "gba",
       "name": "Game Boy Advance",
       "manufacturer": "Nintendo",
-      "extensions": [
-        ".gba"
-      ],
+      "extensions": [".gba"],
       "plugins": {
         "retropie": {
           "folder": "gba"
@@ -101,9 +81,7 @@
           "platform": "Nintendo - Game Boy Advance"
         },
         "launchbox": {
-          "platforms": [
-            "Nintendo Game Boy Advance"
-          ]
+          "platforms": ["Nintendo Game Boy Advance"]
         }
       }
     },
@@ -111,11 +89,7 @@
       "id": "n64",
       "name": "Nintendo 64",
       "manufacturer": "Nintendo",
-      "extensions": [
-        ".n64",
-        ".z64",
-        ".v64"
-      ],
+      "extensions": [".n64", ".z64", ".v64"],
       "plugins": {
         "retropie": {
           "folder": "n64"
@@ -124,9 +98,7 @@
           "platform": "Nintendo - Nintendo 64"
         },
         "launchbox": {
-          "platforms": [
-            "Nintendo 64"
-          ]
+          "platforms": ["Nintendo 64"]
         }
       }
     },
@@ -134,9 +106,7 @@
       "id": "nds",
       "name": "Nintendo DS",
       "manufacturer": "Nintendo",
-      "extensions": [
-        ".nds"
-      ],
+      "extensions": [".nds"],
       "plugins": {
         "retropie": {
           "folder": "nds"
@@ -150,12 +120,7 @@
       "id": "megadrive",
       "name": "Mega Drive / Genesis",
       "manufacturer": "Sega",
-      "extensions": [
-        ".md",
-        ".gen",
-        ".smd",
-        ".bin"
-      ],
+      "extensions": [".md", ".gen", ".smd", ".bin"],
       "plugins": {
         "retropie": {
           "folder": "megadrive"
@@ -164,9 +129,7 @@
           "platform": "Sega - Mega Drive - Genesis"
         },
         "launchbox": {
-          "platforms": [
-            "Sega Genesis"
-          ]
+          "platforms": ["Sega Genesis"]
         }
       }
     },
@@ -174,12 +137,7 @@
       "id": "segacd",
       "name": "Sega CD / Mega-CD",
       "manufacturer": "Sega",
-      "extensions": [
-        ".cue",
-        ".chd",
-        ".iso",
-        ".bin"
-      ],
+      "extensions": [".cue", ".chd", ".iso", ".bin"],
       "plugins": {
         "retropie": {
           "folder": "segacd"
@@ -193,9 +151,7 @@
       "id": "mastersystem",
       "name": "Master System",
       "manufacturer": "Sega",
-      "extensions": [
-        ".sms"
-      ],
+      "extensions": [".sms"],
       "plugins": {
         "retropie": {
           "folder": "mastersystem"
@@ -209,9 +165,7 @@
       "id": "gamegear",
       "name": "Game Gear",
       "manufacturer": "Sega",
-      "extensions": [
-        ".gg"
-      ],
+      "extensions": [".gg"],
       "plugins": {
         "retropie": {
           "folder": "gamegear"
@@ -225,13 +179,7 @@
       "id": "psx",
       "name": "PlayStation",
       "manufacturer": "Sony",
-      "extensions": [
-        ".pbp",
-        ".cue",
-        ".chd",
-        ".iso",
-        ".bin"
-      ],
+      "extensions": [".pbp", ".cue", ".chd", ".iso", ".bin"],
       "plugins": {
         "retropie": {
           "folder": "psx"
@@ -240,9 +188,7 @@
           "platform": "Sony - PlayStation"
         },
         "launchbox": {
-          "platforms": [
-            "Sony PlayStation"
-          ]
+          "platforms": ["Sony PlayStation"]
         }
       }
     },
@@ -250,12 +196,7 @@
       "id": "ps2",
       "name": "PlayStation 2",
       "manufacturer": "Sony",
-      "extensions": [
-        ".iso",
-        ".chd",
-        ".bin",
-        ".cue"
-      ],
+      "extensions": [".iso", ".chd", ".bin", ".cue"],
       "plugins": {
         "retropie": {
           "folder": "ps2"
@@ -269,11 +210,7 @@
       "id": "psp",
       "name": "PlayStation Portable",
       "manufacturer": "Sony",
-      "extensions": [
-        ".cso",
-        ".iso",
-        ".chd"
-      ],
+      "extensions": [".cso", ".iso", ".chd"],
       "plugins": {
         "retropie": {
           "folder": "psp"
@@ -287,13 +224,7 @@
       "id": "dreamcast",
       "name": "Dreamcast",
       "manufacturer": "Sega",
-      "extensions": [
-        ".gdi",
-        ".cdi",
-        ".chd",
-        ".cue",
-        ".bin"
-      ],
+      "extensions": [".gdi", ".cdi", ".chd", ".cue", ".bin"],
       "plugins": {
         "retropie": {
           "folder": "dreamcast"
@@ -307,12 +238,7 @@
       "id": "saturn",
       "name": "Sega Saturn",
       "manufacturer": "Sega",
-      "extensions": [
-        ".cue",
-        ".chd",
-        ".iso",
-        ".bin"
-      ],
+      "extensions": [".cue", ".chd", ".iso", ".bin"],
       "plugins": {
         "retropie": {
           "folder": "saturn"
@@ -326,9 +252,7 @@
       "id": "arcade",
       "name": "Arcade",
       "manufacturer": null,
-      "extensions": [
-        ".chd"
-      ],
+      "extensions": [".chd"],
       "plugins": {
         "retropie": {
           "folder": "arcade"
@@ -353,9 +277,7 @@
       "id": "ngp",
       "name": "Neo Geo Pocket",
       "manufacturer": "SNK",
-      "extensions": [
-        ".ngp"
-      ],
+      "extensions": [".ngp"],
       "plugins": {
         "retropie": {
           "folder": "ngp"
@@ -369,9 +291,7 @@
       "id": "ngpc",
       "name": "Neo Geo Pocket Color",
       "manufacturer": "SNK",
-      "extensions": [
-        ".ngc"
-      ],
+      "extensions": [".ngc"],
       "plugins": {
         "retropie": {
           "folder": "ngpc"
@@ -385,9 +305,7 @@
       "id": "wonderswan",
       "name": "WonderSwan",
       "manufacturer": "Bandai",
-      "extensions": [
-        ".ws"
-      ],
+      "extensions": [".ws"],
       "plugins": {
         "retropie": {
           "folder": "wonderswan"
@@ -401,9 +319,7 @@
       "id": "wonderswancolor",
       "name": "WonderSwan Color",
       "manufacturer": "Bandai",
-      "extensions": [
-        ".wsc"
-      ],
+      "extensions": [".wsc"],
       "plugins": {
         "retropie": {
           "folder": "wonderswancolor"
@@ -417,13 +333,7 @@
       "id": "pcengine",
       "name": "PC Engine / TurboGrafx-16",
       "manufacturer": "NEC",
-      "extensions": [
-        ".pce",
-        ".cue",
-        ".chd",
-        ".iso",
-        ".bin"
-      ],
+      "extensions": [".pce", ".cue", ".chd", ".iso", ".bin"],
       "plugins": {
         "retropie": {
           "folder": "pcengine"
@@ -437,10 +347,7 @@
       "id": "atari2600",
       "name": "Atari 2600",
       "manufacturer": "Atari",
-      "extensions": [
-        ".a26",
-        ".bin"
-      ],
+      "extensions": [".a26", ".bin"],
       "plugins": {
         "retropie": {
           "folder": "atari2600"
@@ -454,10 +361,7 @@
       "id": "atari7800",
       "name": "Atari 7800",
       "manufacturer": "Atari",
-      "extensions": [
-        ".a78",
-        ".bin"
-      ],
+      "extensions": [".a78", ".bin"],
       "plugins": {
         "retropie": {
           "folder": "atari7800"
@@ -471,9 +375,7 @@
       "id": "msx",
       "name": "MSX",
       "manufacturer": null,
-      "extensions": [
-        ".rom"
-      ],
+      "extensions": [".rom"],
       "plugins": {
         "retropie": {
           "folder": "msx"
@@ -484,9 +386,7 @@
       "id": "coleco",
       "name": "ColecoVision",
       "manufacturer": "Coleco",
-      "extensions": [
-        ".rom"
-      ],
+      "extensions": [".rom"],
       "plugins": {
         "retropie": {
           "folder": "coleco"

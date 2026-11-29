@@ -22,9 +22,7 @@ export class SystemCatalogue {
       return exact;
     }
     const normalized = this.normalizeName(value);
-    const matches = this.list().filter(
-      (system) => this.normalizeName(system.name) === normalized
-    );
+    const matches = this.list().filter((system) => this.normalizeName(system.name) === normalized);
     return matches.length === 1 ? matches[0] : undefined;
   }
 
@@ -37,6 +35,9 @@ export class SystemCatalogue {
   }
 
   private normalizeName(value: string): string {
-    return value.trim().toLowerCase().replace(/[\s_-]+/g, ' ');
+    return value
+      .trim()
+      .toLowerCase()
+      .replace(/[\s_-]+/g, ' ');
   }
 }

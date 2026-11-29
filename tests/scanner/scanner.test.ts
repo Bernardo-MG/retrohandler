@@ -115,7 +115,10 @@ test('scanner ignores ROM formats not assigned to a system', async () => {
     await writeFile(path.join(root, filename), 'rom');
   }
   const result = await scanner.scan(root);
-  assert.deepEqual(result.games.map((game) => game.extension), ['.nes']);
+  assert.deepEqual(
+    result.games.map((game) => game.extension),
+    ['.nes']
+  );
   assert.equal(result.ignored, 4);
 });
 

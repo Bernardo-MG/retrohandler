@@ -14,8 +14,12 @@ test('only configured extensions provide system hints', () => {
     assert.equal(resolver.resolve(`game${extension}`), undefined);
   }
   for (const [extension, id] of [
-    ['.ngp', 'ngp'], ['.ngc', 'ngpc'], ['.ws', 'wonderswan'],
-    ['.wsc', 'wonderswancolor'], ['.gdi', 'dreamcast'], ['.cdi', 'dreamcast']
+    ['.ngp', 'ngp'],
+    ['.ngc', 'ngpc'],
+    ['.ws', 'wonderswan'],
+    ['.wsc', 'wonderswancolor'],
+    ['.gdi', 'dreamcast'],
+    ['.cdi', 'dreamcast']
   ]) {
     assert.equal(resolver.resolve(`game${extension}`)?.id, id);
   }
