@@ -12,12 +12,18 @@ import { RetroPieLayout } from './retropie-layout';
 
 const MAX_XML_BYTES = 32 * 1024 * 1024;
 
+type LayoutFactory = (overrides: Readonly<Record<string, string>>) => RetroPieLayout;
+
 /** Prepares RetroPie configuration files; ROMs remain references only. */
 export class RetroPieExporter implements Exporter {
-  constructor(private readonly artwork: Pick<ImageCache, 'locate' | 'maxImageBytes'>) {}
+  constructor(
+    private readonly artwork: Pick<ImageCache, 'locate' | 'maxImageBytes'>,
+    private readonly createLayout: LayoutFactory = (overrides) => new RetroPieLayout(overrides)
+  ) {}
 
   public prepareDraft(entries: readonly LibraryEntry[], options: ExportTargetOptions): Promise<ExportDraft> {
-    return new RetroPieDraftBuilder(this.artwork, options).build(entries);
+    const layout = this.createLayout(options.overrides);
+    return new RetroPieDraftBuilder(this.artwork, options, layout).build(entries);
   }
 }
 
@@ -36,9 +42,10 @@ class RetroPieDraftBuilder {
 
   constructor(
     private readonly artwork: Pick<ImageCache, 'locate' | 'maxImageBytes'>,
-    options: ExportTargetOptions
+    options: ExportTargetOptions,
+    layout: RetroPieLayout
   ) {
-    this.layout = new RetroPieLayout(options.overrides);
+    this.layout = layout;
     this.planner = new FileOperationPlanner(options.destination);
     this.includeArtwork = options.includeArtwork;
   }

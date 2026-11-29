@@ -8,8 +8,13 @@ import {
 import { DatabaseConnection } from '../database-connection';
 import { QueryExecutor } from '../sql/query-executor';
 
+type MappingSource = () => Readonly<Record<string, readonly string[]>>;
+
 export class SqliteLaunchBoxRepository implements LaunchBoxRepository {
-  constructor(private readonly executor: QueryExecutor) {}
+  constructor(
+    private readonly executor: QueryExecutor,
+    private readonly mappings?: MappingSource
+  ) {}
 
   /** Stage imports separately so a failed parse cannot discard the previous catalogue. */
   public beginLaunchBoxImport(): void {
@@ -47,7 +52,7 @@ export class SqliteLaunchBoxRepository implements LaunchBoxRepository {
   }
 
   public searchLaunchBox(term: string, platform: string): MetadataCandidate[] {
-    const matcher = new LaunchBoxTitleMatcher({ title: term, platform });
+    const matcher = new LaunchBoxTitleMatcher({ title: term, platform }, undefined, this.mappings?.());
     const normalized = matcher.normalizedTitle;
     if (!normalized || normalized.length > 160) {
       throw new Error('Invalid LaunchBox search.');
@@ -67,6 +72,9 @@ export class SqliteLaunchBoxRepository implements LaunchBoxRepository {
   }
 }
 
-export function createLaunchBoxRepository(database: DatabaseConnection): LaunchBoxRepository {
-  return new SqliteLaunchBoxRepository(DatabaseConnection.executorFor(database));
+export function createLaunchBoxRepository(
+  database: DatabaseConnection,
+  mappings?: MappingSource
+): LaunchBoxRepository {
+  return new SqliteLaunchBoxRepository(DatabaseConnection.executorFor(database), mappings);
 }

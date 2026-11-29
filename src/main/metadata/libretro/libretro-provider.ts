@@ -14,13 +14,14 @@ export class LibretroProvider implements ArtworkProvider {
 
   constructor(
     private readonly artwork: Pick<ImageCache, 'store' | 'maxImageBytes'>,
-    private readonly client = new LibretroClient()
+    private readonly client = new LibretroClient(),
+    private readonly resolvePlatform: (system: string) => string | null = libretroPlatform
   ) {
     this.catalogue = new LibretroCatalogue(client);
   }
 
   public async findCover(query: CoverLookup): Promise<string | null> {
-    const platform = libretroPlatform(query.system);
+    const platform = this.resolvePlatform(query.system);
     if (!platform) {
       throw new Error(
         `No Libretro artwork catalogue for system: ${query.system || '(unassigned)'}. Assign a supported system to the ROM first.`
@@ -38,7 +39,7 @@ export class LibretroProvider implements ArtworkProvider {
   }
 
   public async searchCovers(query: CoverSearch): Promise<CoverChoice[]> {
-    const platform = libretroPlatform(query.system);
+    const platform = this.resolvePlatform(query.system);
     if (!platform) {
       throw new Error(`No Libretro artwork catalogue for system: ${query.system || '(unassigned)'}.`);
     }
