@@ -1,4 +1,5 @@
 import type { ScanResult } from '../../shared';
+import type { SystemCatalogue } from '../systems';
 import { throwIfCancelled } from '../utils/cancellation';
 import { DirectoryWalker, type DirectoryListing } from '../components/filesystem/directory-walker';
 import { assertUnredirectedPath } from '../components/filesystem/paths';
@@ -16,6 +17,10 @@ export class RomScanner {
     private readonly descriptors = new DiscDescriptorReader(),
     private readonly classifier = new RomClassifier()
   ) {}
+
+  public static forCatalogue(catalogue: SystemCatalogue): RomScanner {
+    return new RomScanner(undefined, undefined, new RomClassifier(catalogue));
+  }
 
   public async scan(folder: string, options: ScanOptions = {}): Promise<ScanResult> {
     throwIfCancelled(options.signal, 'Scan cancelled.');

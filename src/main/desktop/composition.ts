@@ -44,7 +44,6 @@ import { SystemConfigurationStore } from '../systems/system-configuration-store'
 import { registerSystemsIpc } from '../ipc/systems-ipc';
 import { setRuntimeSystemCatalogue } from '../systems';
 import { RomScanner } from '../scanner';
-import { RomClassifier } from '../scanner/rom-classifier';
 
 export const ARTWORK_PROTOCOL_OPTIONS: Readonly<ImageProtocolOptions> = {
   scheme: 'retro-art',
@@ -77,8 +76,7 @@ export function createCore(root: string) {
     const library = new FileSystemLibraryService(
       { collections, roms: createRomRepository(database), systemOverrides: metadata },
       {
-        scan: (folder, options) =>
-          new RomScanner(undefined, undefined, new RomClassifier(systems.catalogue())).scan(folder, options)
+        scan: (folder, options) => RomScanner.forCatalogue(systems.catalogue()).scan(folder, options)
       }
     );
     const settings = new SettingsStore(path.join(root, 'settings.json'));

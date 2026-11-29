@@ -1,4 +1,4 @@
-import type { SystemCatalogueDefinition, SystemDefinition } from '../../../main/systems/system-definition';
+import type { SystemCatalogueDefinition, SystemDefinition } from '../../../shared';
 
 export function newSystem(catalogue: SystemCatalogueDefinition): SystemDefinition {
   let number = 1;
