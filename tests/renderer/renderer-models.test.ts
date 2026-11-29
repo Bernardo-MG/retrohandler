@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { createDefaultSystemCatalogue } from '../../src/main/systems';
 import {
   defaultSettings,
   type CollectionInfo,
@@ -198,7 +199,7 @@ test('system mapping respects empty draft edits, overrides and default mappings'
     mappingRows(['Nintendo Entertainment System', 'Super Nintendo', 'constructor', 'Unknown'], {
       'Super Nintendo': 'custom',
       Unknown: ''
-    }),
+    }, createDefaultSystemCatalogue().snapshot()),
     [
       { system: 'Nintendo Entertainment System', folder: 'nes' },
       { system: 'Super Nintendo', folder: 'custom' },

@@ -1,4 +1,4 @@
-import { RETROPIE_SYSTEM_MAP, type ExportPlan, type ExportPreferences } from '../../../shared';
+import type { ExportPlan, ExportPreferences, SystemConfigurationSnapshot } from '../../../shared';
 
 export function normalizedOverrides(overrides: ExportPreferences['overrides']): Record<string, string> {
   return Object.fromEntries(Object.entries(overrides).filter(([, value]) => value !== ''));
@@ -22,12 +22,28 @@ export function validPreferences(preferences: ExportPreferences): ExportPreferen
   return { ...preferences, overrides };
 }
 
-export function mappingRows(systems: string[], overrides: ExportPreferences['overrides']) {
+function configuredFolder(system: string, catalogue: SystemConfigurationSnapshot['catalogue'] | null): string {
+  const key = (value: string) => value.trim().toLowerCase().replace(/[\s_-]+/g, ' ');
+  const exact = catalogue?.systems.find((entry) => entry.id === system.trim().toLowerCase());
+  const matches = catalogue?.systems.filter((entry) =>
+    [entry.name, ...entry.aliases].some((alias) => key(alias) === key(system))
+  );
+  const resolved = exact ?? (matches?.length === 1 ? matches[0] : undefined);
+  const folder = resolved?.plugins.retropie?.folder;
+  return typeof folder === 'string' && /^[a-z0-9][a-z0-9_-]{0,49}$/.test(folder) &&
+    !['con', 'prn', 'nul', 'aux'].includes(folder) ? folder : '';
+}
+
+export function mappingRows(
+  systems: string[],
+  overrides: ExportPreferences['overrides'],
+  catalogue: SystemConfigurationSnapshot['catalogue'] | null = null
+) {
   return systems.map((system) => ({
     system,
     folder:
       (Object.hasOwn(overrides, system) ? overrides[system] : undefined) ??
-      (Object.hasOwn(RETROPIE_SYSTEM_MAP, system) ? RETROPIE_SYSTEM_MAP[system] : '')
+      configuredFolder(system, catalogue)
   }));
 }
 

@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import type { ExportPreferences } from '../../../shared';
 import { desktopApi } from '../../api/desktop-api';
 import { useControllerState } from '../../hooks/useControllerState';
+import { useSystemCatalogue } from '../../utils/suggested-systems';
 import { ExportController } from './ExportController';
 import { mappingRows, summarizePlan, validPreferences } from './export-model';
 
@@ -13,6 +14,7 @@ export interface ExportPanelProps {
 }
 
 export function useExport({ source, onClose, preferences, onPreferencesChange }: ExportPanelProps) {
+  const catalogue = useSystemCatalogue();
   const [controller, state] = useControllerState(
     () => new ExportController(desktopApi(), source, preferences)
   );
@@ -42,7 +44,7 @@ export function useExport({ source, onClose, preferences, onPreferencesChange }:
     onClose,
     destination,
     includeArtwork,
-    mappings: mappingRows(systems, overrides),
+    mappings: mappingRows(systems, overrides, catalogue),
     preview: plan ? { plan, summary: summarizePlan(plan) } : null,
     completed: completed ? { ...completed, summary: summarizePlan(completed.plan) } : null,
     busy,
