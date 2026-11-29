@@ -13,7 +13,7 @@ import {
 import path from 'node:path';
 
 const MAX_BYTES = 1024 * 1024;
-export const isMissingConfiguration = (error: unknown): boolean =>
+const isMissingConfiguration = (error: unknown): boolean =>
   (error as NodeJS.ErrnoException)?.code === 'ENOENT';
 
 function assertConfigurationDirectory(file: string): void {
@@ -22,7 +22,7 @@ function assertConfigurationDirectory(file: string): void {
   }
 }
 
-export function readConfiguration(file: string): unknown {
+function readConfiguration(file: string): unknown {
   assertConfigurationDirectory(file);
   const stat = lstatSync(file);
   if (!stat.isFile() || stat.size > MAX_BYTES) {
@@ -31,7 +31,7 @@ export function readConfiguration(file: string): unknown {
   return JSON.parse(readFileSync(file, 'utf8'));
 }
 
-export function writeConfiguration(file: string, value: unknown): void {
+function writeConfiguration(file: string, value: unknown): void {
   const data = JSON.stringify(value, null, 2) + '\n';
   if (Buffer.byteLength(data) > MAX_BYTES) {
     throw new Error('Configuration exceeds the size limit.');

@@ -3,10 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import {
-  createBuiltinConfigurations,
-  migrateLegacyMappings
-} from '../../src/main/plugins/builtin-configurations';
+import { createBuiltinConfigurations } from '../../src/main/plugins/builtin-configurations';
 import { validateRetroPieMappings } from '../../src/main/export/retropie/retropie-configuration';
 import { validateLibretroMappings } from '../../src/main/metadata/libretro/libretro-configuration';
 import { validateLaunchBoxMappings } from '../../src/main/metadata/launchbox/launchbox-configuration';
@@ -25,19 +22,6 @@ function fixture(run: (root: string) => void): void {
 }
 
 const system = { id: 'custom', name: 'Custom', manufacturer: null, extensions: ['.abc'] };
-const legacy = JSON.stringify({
-  systems: [
-    {
-      ...system,
-      plugins: {
-        retropie: { folder: 'custom' },
-        libretro: { platform: 'Custom Platform' },
-        launchbox: { platforms: ['Custom'] }
-      }
-    }
-  ]
-});
-
 test('plugin configurations persist independently and reset to defaults', () =>
   fixture((root) => {
     const stores = createBuiltinConfigurations(root);
@@ -62,67 +46,19 @@ test('plugin-specific validation rejects unsafe mapping keys and values', () => 
   assert.ok(Object.isFrozen(validateLibretroMappings({ nes: 'NES' })));
 });
 
-test('fresh and already-decoupled installations do not create migration files', () =>
+test('fresh installations load defaults without creating files or changing the system catalogue', () =>
   fixture((root) => {
-    migrateLegacyMappings(root);
+    const stores = createBuiltinConfigurations(root);
+    assert.equal(stores.retropie.snapshot().nes, 'nes');
+    assert.equal(stores.libretro.snapshot().nes, 'Nintendo - Nintendo Entertainment System');
+    assert.deepEqual(stores.launchbox.snapshot().nes, ['Nintendo Entertainment System']);
     assert.equal(existsSync(path.join(root, 'plugins')), false);
     const file = path.join(root, 'systems.json');
     const clean = JSON.stringify({ systems: [system] });
     writeFileSync(file, clean);
-    migrateLegacyMappings(root);
+    createBuiltinConfigurations(root);
+    stores.retropie.save({ custom: 'custom-folder' });
     assert.equal(readFileSync(file, 'utf8'), clean);
-    assert.equal(existsSync(`${file}.pre-plugins.bak`), false);
-    assert.equal(existsSync(path.join(root, 'plugins')), false);
-  }));
-
-test('migration preserves custom systems and mappings and keeps the original backup', () =>
-  fixture((root) => {
-    const file = path.join(root, 'systems.json');
-    writeFileSync(file, legacy);
-    migrateLegacyMappings(root);
-    assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), { systems: [system] });
-    assert.equal(readFileSync(`${file}.pre-plugins.bak`, 'utf8'), legacy);
-    const stores = createBuiltinConfigurations(root);
-    assert.equal(stores.retropie.snapshot().custom, 'custom');
-    assert.equal(stores.libretro.snapshot().custom, 'Custom Platform');
-    assert.deepEqual(stores.launchbox.snapshot().custom, ['Custom']);
-    assert.equal(stores.retropie.snapshot().nes, undefined);
-    migrateLegacyMappings(root);
-    assert.equal(readFileSync(`${file}.pre-plugins.bak`, 'utf8'), legacy);
-  }));
-
-test('an interrupted migration resumes when the backup and existing mappings match', () =>
-  fixture((root) => {
-    const file = path.join(root, 'systems.json');
-    writeFileSync(file, legacy);
-    writeFileSync(`${file}.pre-plugins.bak`, legacy);
-    const stores = createBuiltinConfigurations(root);
-    stores.launchbox.save({ custom: ['Custom'] });
-    migrateLegacyMappings(root);
-    assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), { systems: [system] });
-    assert.equal(createBuiltinConfigurations(root).retropie.snapshot().custom, 'custom');
-  }));
-
-test('conflicting migration never overwrites the existing catalogue or plugin settings', () =>
-  fixture((root) => {
-    const file = path.join(root, 'systems.json');
-    writeFileSync(file, legacy);
-    createBuiltinConfigurations(root).retropie.save({ custom: 'new' });
-    assert.throws(() => migrateLegacyMappings(root), /conflicts with migration/);
-    assert.equal(readFileSync(file, 'utf8'), legacy);
-    assert.equal(createBuiltinConfigurations(root).retropie.snapshot().custom, 'new');
-    assert.equal(existsSync(`${file}.pre-plugins.bak`), false);
-    assert.equal(existsSync(path.join(root, 'plugins', 'launchbox.json')), false);
-  }));
-
-test('unknown legacy integration settings are not silently discarded', () =>
-  fixture((root) => {
-    const file = path.join(root, 'systems.json');
-    const unknown = JSON.stringify({ systems: [{ ...system, plugins: { example: { key: 'value' } } }] });
-    writeFileSync(file, unknown);
-    assert.throws(() => migrateLegacyMappings(root), /Unsupported legacy mapping/);
-    assert.equal(readFileSync(file, 'utf8'), unknown);
-    assert.equal(existsSync(path.join(root, 'plugins')), false);
   }));
 
 test('malformed plugin files are preserved and read-only', () =>

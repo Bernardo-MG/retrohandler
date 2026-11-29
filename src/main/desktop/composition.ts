@@ -40,7 +40,7 @@ import { ExportService } from '../export';
 import { RetroPieExporter } from '../export/retropie/retropie-exporter';
 import { RetroPieLayout } from '../export/retropie/retropie-layout';
 import { libretroPlatform } from '../metadata/libretro/libretro-platforms';
-import { createBuiltinConfigurations, migrateLegacyMappings } from '../plugins/builtin-configurations';
+import { createBuiltinConfigurations } from '../plugins/builtin-configurations';
 import { SettingsStore } from '../settings/settings-store';
 import { registerSettingsIpc } from '../settings/settings-ipc';
 import { SystemConfigurationStore } from '../systems/system-configuration-store';
@@ -72,7 +72,6 @@ export function createCore(root: string) {
   const databasePath = path.join(root, 'library.sqlite');
   const database = openDatabase(databasePath);
   try {
-    migrateLegacyMappings(root);
     const plugins = createBuiltinConfigurations(root);
     for (const configuration of Object.values(plugins)) {
       if (configuration.warning) {
