@@ -8,6 +8,10 @@ export const channels = {
   getStorageInfo: 'settings:storage',
   cleanupArtworkCache: 'settings:cleanup-artwork',
 
+  getSystemConfiguration: 'systems:get',
+  saveSystemConfiguration: 'systems:save',
+  resetSystemConfiguration: 'systems:reset',
+
   listCollections: 'library:collections',
   queryLibrary: 'library:query',
   listSystems: 'library:systems',

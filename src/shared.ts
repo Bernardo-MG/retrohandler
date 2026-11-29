@@ -1,3 +1,10 @@
+import type { SystemCatalogueDefinition } from './main/systems/system-definition';
+
+export interface SystemConfigurationSnapshot {
+  catalogue: SystemCatalogueDefinition;
+  warning: string | null;
+}
+
 export type Rom = {
   id: string;
   name: string;
@@ -260,6 +267,9 @@ export function defaultSettings(): AppSettings {
 }
 
 export interface DesktopApi {
+  getSystemConfiguration(): Promise<SystemConfigurationSnapshot>;
+  saveSystemConfiguration(catalogue: SystemCatalogueDefinition): Promise<SystemConfigurationSnapshot>;
+  resetSystemConfiguration(): Promise<SystemConfigurationSnapshot>;
   getSettings(): Promise<SettingsSnapshot>;
   saveSettings(patch: SettingsPatch): Promise<AppSettings>;
   resetSettings(): Promise<AppSettings>;

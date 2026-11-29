@@ -3,15 +3,10 @@ import { closeSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, ren
 import path from 'node:path';
 import { createDefaultSystemCatalogue } from './default-system-catalogue';
 import { SystemCatalogue } from './system-catalogue';
-import type { SystemCatalogueDefinition } from './system-definition';
+import type { SystemConfigurationSnapshot } from '../../shared';
 
 const MAX_BYTES = 1024 * 1024;
 const missing = (error: unknown) => (error as NodeJS.ErrnoException)?.code === 'ENOENT';
-
-export interface SystemConfigurationSnapshot {
-  catalogue: SystemCatalogueDefinition;
-  warning: string | null;
-}
 
 /** Owns the user catalogue independently of application preferences and library data. */
 export class SystemConfigurationStore {

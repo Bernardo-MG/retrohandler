@@ -6,11 +6,13 @@ import { createScannerApi } from './api/scanner-api';
 import { createMetadataApi } from './api/metadata-api';
 import { createIdentificationApi } from './api/identification-api';
 import { createExportApi } from './api/export-api';
+import { createSystemsApi } from './api/systems-api';
 
 export function createDesktopApi(transport: IpcTransport): DesktopApi {
   const client = new IpcClient(transport);
   return {
     ...createSettingsApi(client),
+    ...createSystemsApi(client),
     ...createLibraryApi(client),
     ...createScannerApi(client),
     ...createMetadataApi(client),

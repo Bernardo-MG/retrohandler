@@ -1,8 +1,9 @@
 import { ipcMain } from 'electron';
+import { channels } from '../../ipc-channels';
 import type { SystemConfigurationStore } from '../systems/system-configuration-store';
 
 export function registerSystemsIpc(store: SystemConfigurationStore): void {
-  ipcMain.handle('systems:get', () => store.snapshot());
-  ipcMain.handle('systems:save', (_event, value: unknown) => store.save(value));
-  ipcMain.handle('systems:reset', () => store.reset());
+  ipcMain.handle(channels.getSystemConfiguration, () => store.snapshot());
+  ipcMain.handle(channels.saveSystemConfiguration, (_event, value: unknown) => store.save(value));
+  ipcMain.handle(channels.resetSystemConfiguration, () => store.reset());
 }
