@@ -1,5 +1,5 @@
 import { isArchiveExtension } from '../components/archives';
-import { createDefaultSystemCatalogue, type SystemCatalogue } from '../systems';
+import { currentSystemCatalogue, type SystemCatalogue } from '../systems';
 
 /** ROM eligibility is separate from system inference and archive format recognition. */
 export class RomFormats {
@@ -28,16 +28,26 @@ export class RomFormats {
   }
 }
 
-const defaults = new RomFormats(createDefaultSystemCatalogue());
+let cachedCatalogue: SystemCatalogue | undefined;
+let cachedFormats: RomFormats;
+
+function currentFormats(): RomFormats {
+  const catalogue = currentSystemCatalogue();
+  if (catalogue !== cachedCatalogue) {
+    cachedFormats = new RomFormats(catalogue);
+    cachedCatalogue = catalogue;
+  }
+  return cachedFormats;
+}
 
 export function isRomArchive(extension: string): boolean {
   return isArchiveExtension(extension);
 }
 
 export function isDirectRom(extension: string): boolean {
-  return defaults.isDirectRom(extension);
+  return currentFormats().isDirectRom(extension);
 }
 
 export function isScannableRom(extension: string): boolean {
-  return defaults.isScannableRom(extension);
+  return currentFormats().isScannableRom(extension);
 }

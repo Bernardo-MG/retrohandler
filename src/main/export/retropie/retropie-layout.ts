@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { LibraryEntry } from '../../../shared';
-import { createDefaultSystemCatalogue, type SystemCatalogue } from '../../systems';
+import { currentSystemCatalogue, type SystemCatalogue } from '../../systems';
 import { lookupSystem } from '../../systems/platform-lookup';
 import { hasInvalidXmlChars } from '../../components/xml/xml-text';
 
@@ -14,7 +14,7 @@ type RomDestination = {
 export class RetroPieLayout {
   constructor(
     private readonly overrides: Readonly<Record<string, string>>,
-    private readonly catalogue: SystemCatalogue = createDefaultSystemCatalogue()
+    private readonly catalogue: SystemCatalogue = currentSystemCatalogue()
   ) {}
 
   /** Determine the RetroPie ROM reference, or explain why it cannot be exported. */

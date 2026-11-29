@@ -1,13 +1,11 @@
-import { createDefaultSystemCatalogue, type SystemCatalogue } from '../../systems';
+import { currentSystemCatalogue, type SystemCatalogue } from '../../systems';
 import { lookupSystem } from '../../systems/platform-lookup';
-
-const defaults = createDefaultSystemCatalogue();
 
 function systemKey(value: string): string {
   return value.trim().toLowerCase().replace(/[\s_-]+/g, ' ');
 }
 
-export function libretroPlatform(system: string, catalogue: SystemCatalogue = defaults): string | null {
+export function libretroPlatform(system: string, catalogue: SystemCatalogue = currentSystemCatalogue()): string | null {
   const resolved = lookupSystem(system, catalogue);
   const matches = resolved
     ? [resolved]

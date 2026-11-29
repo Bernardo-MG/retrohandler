@@ -1,11 +1,9 @@
 import type { MetadataCandidate } from '../../../shared';
 import type { LaunchBoxGame } from '../../contracts/persistence';
-import { createDefaultSystemCatalogue, type SystemCatalogue } from '../../systems';
+import { currentSystemCatalogue, type SystemCatalogue } from '../../systems';
 import { lookupSystem } from '../../systems/platform-lookup';
 
 export type LaunchBoxCandidate = Pick<LaunchBoxGame, 'id' | 'title' | 'platform' | 'released'>;
-
-const defaults = createDefaultSystemCatalogue();
 
 export function normalizeLaunchBoxName(name: string): string {
   return name.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -24,7 +22,7 @@ export class LaunchBoxTitleMatcher {
   public readonly normalizedTitle: string;
   private readonly platforms: ReadonlySet<string>;
 
-  constructor(query: { title: string; platform: string }, catalogue: SystemCatalogue = defaults) {
+  constructor(query: { title: string; platform: string }, catalogue: SystemCatalogue = currentSystemCatalogue()) {
     this.normalizedTitle = normalizeLaunchBoxName(query.title);
     const system = lookupSystem(query.platform, catalogue);
     const configured = system?.plugins.launchbox?.platforms;
