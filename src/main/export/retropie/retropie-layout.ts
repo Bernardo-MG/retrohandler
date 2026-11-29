@@ -1,7 +1,6 @@
 import path from 'node:path';
 import type { LibraryEntry } from '../../../shared';
 import { currentSystemCatalogue, type SystemCatalogue } from '../../systems';
-import { lookupSystem } from '../../systems/platform-lookup';
 import { hasInvalidXmlChars } from '../../components/xml/xml-text';
 
 type RomDestination = {
@@ -107,7 +106,7 @@ export class RetroPieLayout {
     if (Object.hasOwn(this.overrides, system)) {
       return this.overrides[system];
     }
-    const folder = lookupSystem(system, this.catalogue)?.plugins.retropie?.folder;
+    const folder = this.catalogue.lookup(system)?.plugins.retropie?.folder;
     return typeof folder === 'string' ? folder : undefined;
   }
 }

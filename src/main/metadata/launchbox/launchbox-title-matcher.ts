@@ -1,7 +1,6 @@
 import type { MetadataCandidate } from '../../../shared';
 import type { LaunchBoxGame } from '../../contracts/persistence';
 import { currentSystemCatalogue, type SystemCatalogue } from '../../systems';
-import { lookupSystem } from '../../systems/platform-lookup';
 
 export type LaunchBoxCandidate = Pick<LaunchBoxGame, 'id' | 'title' | 'platform' | 'released'>;
 
@@ -24,7 +23,7 @@ export class LaunchBoxTitleMatcher {
 
   constructor(query: { title: string; platform: string }, catalogue: SystemCatalogue = currentSystemCatalogue()) {
     this.normalizedTitle = normalizeLaunchBoxName(query.title);
-    const system = lookupSystem(query.platform, catalogue);
+    const system = catalogue.lookup(query.platform);
     const configured = system?.plugins.launchbox?.platforms;
     this.platforms = new Set(
       [query.platform, ...(Array.isArray(configured) ? configured : [])].map(normalizePlatform).filter(Boolean)

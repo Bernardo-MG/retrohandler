@@ -125,3 +125,27 @@ test('integration configuration rejects unsafe keys and invalid data', () => {
     /plugins.example.aliases/
   );
 });
+
+test('lookup resolves normalized IDs and unique names without changing strict ID retrieval', () => {
+  const catalogue = new SystemCatalogue(configuration());
+  const system = catalogue.get('custom');
+  assert.ok(system);
+  assert.equal(catalogue.lookup(' CUSTOM '), system);
+  assert.equal(catalogue.lookup(' Custom__SYSTEM '), system);
+  assert.equal(catalogue.lookup('custom-system'), system);
+  assert.equal(catalogue.get('CUSTOM'), undefined);
+  assert.equal(catalogue.get('Custom system'), undefined);
+  assert.equal(catalogue.lookup('unknown'), undefined);
+  assert.equal(catalogue.lookup('constructor'), undefined);
+});
+
+test('lookup prefers an exact ID and rejects ambiguous normalized names', () => {
+  const catalogue = new SystemCatalogue(configuration([
+    { ...customSystem(), name: 'Shared name' },
+    { ...customSystem('other'), name: 'Shared-name' },
+    { ...customSystem('third'), name: 'custom' }
+  ]));
+  assert.equal(catalogue.lookup('custom')?.id, 'custom');
+  assert.equal(catalogue.lookup('shared_name'), undefined);
+  assert.equal(catalogue.lookup('other')?.id, 'other');
+});

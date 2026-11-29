@@ -15,11 +15,28 @@ export class SystemCatalogue {
     return this.byId.get(id);
   }
 
+  /** Resolve stable IDs first, then unique catalogue names. */
+  public lookup(value: string): SystemDefinition | undefined {
+    const exact = this.get(value.trim().toLowerCase());
+    if (exact) {
+      return exact;
+    }
+    const normalized = this.normalizeName(value);
+    const matches = this.list().filter(
+      (system) => this.normalizeName(system.name) === normalized
+    );
+    return matches.length === 1 ? matches[0] : undefined;
+  }
+
   public list(): readonly SystemDefinition[] {
     return this.definition.systems;
   }
 
   public snapshot(): SystemCatalogueDefinition {
     return this.definition;
+  }
+
+  private normalizeName(value: string): string {
+    return value.trim().toLowerCase().replace(/[\s_-]+/g, ' ');
   }
 }

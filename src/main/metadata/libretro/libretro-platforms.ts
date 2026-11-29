@@ -1,12 +1,11 @@
 import { currentSystemCatalogue, type SystemCatalogue } from '../../systems';
-import { lookupSystem } from '../../systems/platform-lookup';
 
 function systemKey(value: string): string {
   return value.trim().toLowerCase().replace(/[\s_-]+/g, ' ');
 }
 
 export function libretroPlatform(system: string, catalogue: SystemCatalogue = currentSystemCatalogue()): string | null {
-  const resolved = lookupSystem(system, catalogue);
+  const resolved = catalogue.lookup(system);
   const matches = resolved
     ? [resolved]
     : catalogue.list().filter((entry) => {
