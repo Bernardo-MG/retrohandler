@@ -11,11 +11,11 @@ test('ROM formats distinguish direct ROMs, inventory-only formats and archives',
     assert.equal(formats.isDirectRom(extension), true);
     assert.equal(formats.isScannableRom(extension), true);
   }
-  for (const extension of ['.pbp', '.cso', '.cue', '.gdi', '.chd', '.iso', '.cdi', '.bin', '.wad', '.ZIP', '.7z', '.rar']) {
+  for (const extension of ['.pbp', '.cso', '.cue', '.gdi', '.chd', '.iso', '.cdi', '.bin', '.ZIP', '.7z', '.rar']) {
     assert.equal(formats.isDirectRom(extension), false);
     assert.equal(formats.isScannableRom(extension), true);
   }
-  for (const extension of ['.txt', '.pdf']) {
+  for (const extension of ['.txt', '.pdf', '.wad']) {
     assert.equal(formats.isScannableRom(extension), false, extension);
     assert.equal(formats.isDirectRom(extension), false, extension);
   }

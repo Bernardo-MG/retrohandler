@@ -26,32 +26,25 @@ test('system configuration persists edits and restores defaults', () =>
     };
     store.save(changed);
     assert.equal(new SystemConfigurationStore(file).catalogue().get('nes')?.name, 'Renamed NES');
-    assert.ok(!Object.hasOwn(store.catalogue().get('nes')!, 'enabled'));
     assert.deepEqual(store.reset().catalogue, defaults);
     assert.deepEqual(new SystemConfigurationStore(file).snapshot().catalogue, defaults);
   }));
 
-test('legacy catalogues discard obsolete fields without losing custom system settings', () =>
+test('configuration with unknown fields is preserved and defaults are available read-only', () =>
   fixture((file) => {
     const defaults = new SystemConfigurationStore(file).snapshot().catalogue;
-    const legacy = {
-      systems: defaults.systems.map((system) =>
-        system.id === 'nes' ? { ...system, name: 'Renamed NES', enabled: false } : system
-      ),
-      additionalFormats: ['.rom', '.iso']
-    };
-    const original = JSON.stringify(legacy);
-    writeFileSync(file, original);
-    const store = new SystemConfigurationStore(file);
-    assert.equal(store.snapshot().warning, null);
-    assert.equal(store.catalogue().get('nes')?.name, 'Renamed NES');
-    assert.ok(!Object.hasOwn(store.catalogue().get('nes')!, 'enabled'));
-    assert.deepEqual(Object.keys(store.snapshot().catalogue), ['systems']);
-    assert.equal(readFileSync(file, 'utf8'), original);
-    store.save(store.snapshot().catalogue);
-    const persisted = JSON.parse(readFileSync(file, 'utf8'));
-    assert.deepEqual(Object.keys(persisted), ['systems']);
-    assert.ok(persisted.systems.every((system: object) => !Object.hasOwn(system, 'enabled')));
+    for (const invalid of [
+      { ...defaults, unexpected: true },
+      { systems: defaults.systems.map((system) => ({ ...system, unexpected: true })) }
+    ]) {
+      const original = JSON.stringify(invalid);
+      writeFileSync(file, original);
+      const store = new SystemConfigurationStore(file);
+      assert.match(store.snapshot().warning ?? '', /Invalid system catalogue/);
+      assert.deepEqual(store.snapshot().catalogue, defaults);
+      assert.throws(() => store.save(defaults), /Could not load/);
+      assert.equal(readFileSync(file, 'utf8'), original);
+    }
   }));
 
 test('invalid updates leave the active and persisted catalogue unchanged', () =>

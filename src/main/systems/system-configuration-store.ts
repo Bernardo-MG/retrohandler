@@ -20,20 +20,7 @@ export class SystemConfigurationStore {
       if (!stat.isFile() || stat.size > MAX_BYTES) {
         throw new Error('Invalid system configuration file.');
       }
-      const stored: unknown = JSON.parse(readFileSync(filePath, 'utf8'));
-      // Discard obsolete fields when loading existing user catalogues.
-      if (stored !== null && typeof stored === 'object' && !Array.isArray(stored)) {
-        Reflect.deleteProperty(stored, 'additionalFormats');
-        const systems = (stored as Record<string, unknown>).systems;
-        if (Array.isArray(systems)) {
-          for (const system of systems) {
-            if (system !== null && typeof system === 'object' && !Array.isArray(system)) {
-              Reflect.deleteProperty(system, 'enabled');
-            }
-          }
-        }
-      }
-      this.current = new SystemCatalogue(stored);
+      this.current = new SystemCatalogue(JSON.parse(readFileSync(filePath, 'utf8')));
     } catch (error) {
       if (!missing(error)) {
         this.warning = `Could not load system configuration; defaults are in use: ${String(error)}`;

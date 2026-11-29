@@ -16,12 +16,14 @@ function configuration(systems = [customSystem()]) {
   return { systems };
 }
 
-test('bundled systems retain mappings without an enablement field', () => {
+test('bundled systems retain mappings and conform to the catalogue schema', () => {
   const catalogue = createDefaultSystemCatalogue();
   const snes = catalogue.get('snes');
   assert.equal(snes?.name, 'Super Nintendo');
   assert.deepEqual(snes?.extensions, ['.sfc', '.smc']);
-  assert.ok(catalogue.list().every((system) => !Object.hasOwn(system, 'enabled')));
+  for (const system of catalogue.list()) {
+    assert.deepEqual(Object.keys(system).sort(), ['extensions', 'id', 'manufacturer', 'name', 'plugins']);
+  }
   assert.equal(snes?.plugins.retropie?.folder, 'snes');
   assert.equal(snes?.plugins.libretro?.platform, 'Nintendo - Super Nintendo Entertainment System');
   assert.deepEqual(snes?.plugins.launchbox?.platforms, ['Super Nintendo Entertainment System']);
@@ -41,7 +43,7 @@ test('bundled catalogue contains only system-defined extensions', () => {
     [
       '.nes', '.fds', '.sfc', '.smc', '.gb', '.gbc', '.gba', '.n64', '.z64', '.v64',
       '.nds', '.md', '.gen', '.smd', '.sms', '.gg', '.a26', '.a78', '.pce', '.pbp', '.cso',
-      '.ngp', '.ngc', '.ws', '.wsc', '.rom', '.cue', '.gdi', '.chd', '.iso', '.cdi', '.bin', '.wad'
+      '.ngp', '.ngc', '.ws', '.wsc', '.rom', '.cue', '.gdi', '.chd', '.iso', '.cdi', '.bin'
     ].sort()
   );
 });
@@ -90,14 +92,11 @@ test('invalid identities and malformed catalogue structures are rejected', () =>
   assert.throws(() => new SystemCatalogue(null), /Invalid system catalogue: root/);
   assert.throws(() => new SystemCatalogue({ ...configuration(), systems: {} }), /systems/);
   assert.throws(() => new SystemCatalogue({ ...configuration(), unknown: true }), /root/);
-  assert.throws(() => new SystemCatalogue({ ...configuration(), additionalFormats: ['.rom'] }), /root/);
   assert.throws(() => new SystemCatalogue(configuration([{ ...customSystem(), name: ' ' }])), /name/);
-  for (const enabled of [true, false, 'yes', null, undefined]) {
-    assert.throws(
-      () => new SystemCatalogue({ ...configuration(), systems: [{ ...customSystem(), enabled }] }),
-      /Invalid system catalogue: system/
-    );
-  }
+  assert.throws(
+    () => new SystemCatalogue({ systems: [{ ...customSystem(), unexpected: true }] }),
+    /Invalid system catalogue: system/
+  );
 });
 
 test('invalid and duplicate extensions are rejected', () => {
