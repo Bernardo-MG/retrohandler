@@ -23,7 +23,12 @@ export function useSystemCatalogue() {
   return catalogue;
 }
 
-export function useSuggestedSystems(): string[] {
-  const catalogue = useSystemCatalogue();
+export function suggestedSystems(
+  catalogue: SystemConfigurationSnapshot['catalogue'] | null
+): string[] {
   return [...new Set(catalogue?.systems.map((system) => system.name) ?? [])];
+}
+
+export function useSuggestedSystems(): string[] {
+  return suggestedSystems(useSystemCatalogue());
 }
