@@ -4,12 +4,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { createBuiltinConfigurations } from '../../src/main/plugins/builtin-configurations';
-import { validateRetroPieMappings } from '../../src/main/export/retropie/retropie-configuration';
-import { validateLibretroMappings } from '../../src/main/metadata/libretro/libretro-configuration';
-import { validateLaunchBoxMappings } from '../../src/main/metadata/launchbox/launchbox-configuration';
-import { RetroPieLayout } from '../../src/main/export/retropie/retropie-layout';
-import { libretroPlatform } from '../../src/main/metadata/libretro/libretro-platforms';
-import { LaunchBoxTitleMatcher } from '../../src/main/metadata/launchbox/launchbox-title-matcher';
+import { validateRetroPieMappings } from '../../src/main/plugins/retropie/retropie-configuration';
+import { validateLibretroMappings } from '../../src/main/plugins/libretro/libretro-configuration';
+import { validateLaunchBoxMappings } from '../../src/main/plugins/launchbox/launchbox-configuration';
+import { RetroPieLayout } from '../../src/main/plugins/retropie/retropie-layout';
+import { libretroPlatform } from '../../src/main/plugins/libretro/libretro-platforms';
+import { LaunchBoxTitleMatcher } from '../../src/main/plugins/launchbox/launchbox-title-matcher';
 import { SystemCatalogue } from '../../src/main/systems';
 
 function fixture(run: (root: string) => void): void {

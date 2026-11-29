@@ -6,7 +6,7 @@ import ts from 'typescript';
 
 const mainRoot = path.resolve(__dirname, '../../../src/main');
 const exportRoot = path.join(mainRoot, 'export');
-const retropieRoot = path.join(exportRoot, 'retropie');
+const retropieRoot = path.join(mainRoot, 'plugins', 'retropie');
 
 function inside(directory: string, file: string): boolean {
   const relative = path.relative(directory, file);
@@ -29,7 +29,7 @@ function imports(file: string): string[] {
 }
 
 test('export infrastructure does not depend on Electron, IPC or the RetroPie strategy', () => {
-  const files = sourceFiles(exportRoot);
+  const files = [...sourceFiles(exportRoot), ...sourceFiles(retropieRoot)];
   assert.ok(files.includes(path.join(exportRoot, 'export-service.ts')));
   assert.ok(files.includes(path.join(retropieRoot, 'retropie-exporter.ts')));
   const violations = files.flatMap((file) =>

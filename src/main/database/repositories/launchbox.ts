@@ -4,7 +4,7 @@ import {
   LaunchBoxTitleMatcher,
   normalizeLaunchBoxName,
   type LaunchBoxCandidate
-} from '../../metadata/launchbox/launchbox-title-matcher';
+} from '../../plugins/launchbox';
 import { DatabaseConnection } from '../database-connection';
 import { QueryExecutor } from '../sql/query-executor';
 

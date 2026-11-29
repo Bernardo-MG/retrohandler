@@ -26,20 +26,17 @@ import { registerMetadataIpc } from '../ipc/metadata-ipc';
 import { ImageCache } from '../components/images';
 import { HttpClient } from '../components/http/http-client';
 import { MetadataService } from '../metadata';
-import { LaunchBoxCatalogueImporter } from '../metadata/launchbox/launchbox-catalogue-importer';
 import {
+  LaunchBoxCatalogueImporter,
   LaunchBoxCatalogueUpdater,
-  MAX_LAUNCHBOX_ARCHIVE_BYTES
-} from '../metadata/launchbox/launchbox-catalogue-updater';
-import { MAX_LAUNCHBOX_XML_BYTES } from '../metadata/launchbox/launchbox-xml-reader';
-import { LaunchBoxProvider } from '../metadata/launchbox/launchbox-provider';
-import { LibretroClient } from '../metadata/libretro/libretro-client';
-import { LibretroProvider } from '../metadata/libretro/libretro-provider';
+  MAX_LAUNCHBOX_ARCHIVE_BYTES,
+  MAX_LAUNCHBOX_XML_BYTES,
+  LaunchBoxProvider
+} from '../plugins/launchbox';
+import { LibretroClient, LibretroProvider, libretroPlatform } from '../plugins/libretro';
 import { registerExportIpc } from '../ipc/export-ipc';
 import { ExportService } from '../export';
-import { RetroPieExporter } from '../export/retropie/retropie-exporter';
-import { RetroPieLayout } from '../export/retropie/retropie-layout';
-import { libretroPlatform } from '../metadata/libretro/libretro-platforms';
+import { RetroPieExporter, RetroPieLayout } from '../plugins/retropie';
 import { createBuiltinConfigurations } from '../plugins/builtin-configurations';
 import { PluginRegistry } from '../plugins';
 import { SettingsStore } from '../settings/settings-store';

@@ -10,8 +10,8 @@ import { FileDestination } from '../../src/main/components/file-operations/file-
 import type { FileOperation } from '../../src/main/components/file-operations/file-operation';
 import { FileOperationPlanner } from '../../src/main/components/file-operations/file-operation-planner';
 import { PreparedExport, type ExportDraft } from '../../src/main/export/prepared-export';
-import { RetroPieLayout } from '../../src/main/export/retropie/retropie-layout';
-import { RetroPieExporter } from '../../src/main/export/retropie/retropie-exporter';
+import { RetroPieLayout } from '../../src/main/plugins/retropie/retropie-layout';
+import { RetroPieExporter } from '../../src/main/plugins/retropie/retropie-exporter';
 import { createTestImageCache } from '../helpers/image-cache';
 
 const optionsFor = (destination: string): ExportOptions => ({

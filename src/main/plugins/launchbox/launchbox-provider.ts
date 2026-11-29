@@ -1,6 +1,6 @@
 import type { MetadataCandidate } from '../../../shared';
 import type { LaunchBoxRepository } from '../../contracts/persistence';
-import type { MetadataProvider, MetadataSearch, ProviderMetadata } from '../metadata-provider';
+import type { MetadataProvider, MetadataSearch, ProviderMetadata } from '../../metadata/metadata-provider';
 
 /** Access the imported offline catalogue without depending on SQLite. */
 export class LaunchBoxProvider implements MetadataProvider {

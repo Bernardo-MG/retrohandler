@@ -76,6 +76,7 @@ test('backend features and reusable components do not depend on desktop transpor
     'export',
     'identification',
     'metadata',
+    'plugins',
     'rom',
     'scanner',
     'services',

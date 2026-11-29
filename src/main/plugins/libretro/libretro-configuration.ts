@@ -1,4 +1,4 @@
-import { mappingRecord, PluginConfigurationStore } from '../../plugins/plugin-configuration-store';
+import { mappingRecord, PluginConfigurationStore } from '../plugin-configuration-store';
 import defaults from './default-mappings.json';
 
 export function validateLibretroMappings(value: unknown): Readonly<Record<string, string>> {

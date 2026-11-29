@@ -5,8 +5,8 @@ import type { FileOperation } from '../../components/file-operations/file-operat
 import { FileOperationPlanner } from '../../components/file-operations/file-operation-planner';
 import { childOf } from '../../utils/paths';
 import { isImageId, type ImageCache } from '../../components/images';
-import type { Exporter, ExportTargetOptions } from '../exporter';
-import type { ExportDraft } from '../prepared-export';
+import type { Exporter, ExportTargetOptions } from '../../export/exporter';
+import type { ExportDraft } from '../../export/prepared-export';
 import { RetroPieGameList, type RetroPieGame } from './retropie-gamelist';
 import { RetroPieLayout } from './retropie-layout';
 

@@ -5,10 +5,10 @@ import path from 'node:path';
 import { test } from 'node:test';
 import type { ExportOptions, LibraryEntry } from '../../src/shared';
 import { ExportService, type ExportLibrary } from '../../src/main/export';
-import { RetroPieExporter } from '../../src/main/export/retropie/retropie-exporter';
+import { RetroPieExporter } from '../../src/main/plugins/retropie/retropie-exporter';
 import { createTestImageCache } from '../helpers/image-cache';
-import { RetroPieGameList } from '../../src/main/export/retropie/retropie-gamelist';
-import { RetroPieLayout } from '../../src/main/export/retropie/retropie-layout';
+import { RetroPieGameList } from '../../src/main/plugins/retropie/retropie-gamelist';
+import { RetroPieLayout } from '../../src/main/plugins/retropie/retropie-layout';
 
 const gamelist = new RetroPieGameList(new RetroPieLayout({}), 'nes');
 

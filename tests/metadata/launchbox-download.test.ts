@@ -6,13 +6,13 @@ import { test } from 'node:test';
 import { createRestrictedArchiveReader } from '../../src/main/components/archives';
 import { createArchiveFixture } from '../helpers/archive-fixtures';
 import { HttpClient } from '../../src/main/components/http/http-client';
-import { LaunchBoxCatalogueImporter } from '../../src/main/metadata/launchbox/launchbox-catalogue-importer';
+import { LaunchBoxCatalogueImporter } from '../../src/main/plugins/launchbox/launchbox-catalogue-importer';
 import {
   LaunchBoxCatalogueUpdater,
   LAUNCHBOX_ARCHIVE_URL,
   MAX_LAUNCHBOX_ARCHIVE_BYTES
-} from '../../src/main/metadata/launchbox/launchbox-catalogue-updater';
-import { MAX_LAUNCHBOX_XML_BYTES } from '../../src/main/metadata/launchbox/launchbox-xml-reader';
+} from '../../src/main/plugins/launchbox/launchbox-catalogue-updater';
+import { MAX_LAUNCHBOX_XML_BYTES } from '../../src/main/plugins/launchbox/launchbox-xml-reader';
 import type { LaunchBoxGame, LaunchBoxImportRepository } from '../../src/main/contracts/persistence';
 
 const sample =

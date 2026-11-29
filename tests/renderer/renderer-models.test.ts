@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createDefaultSystemCatalogue } from '../../src/main/systems';
-import retroPieMappings from '../../src/main/export/retropie/default-mappings.json';
+import retroPieMappings from '../../src/main/plugins/retropie/default-mappings.json';
 import {
   defaultSettings,
   type CollectionInfo,

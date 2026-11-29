@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createDefaultSystemCatalogue, SystemCatalogue } from '../../src/main/systems';
-import { RetroPieLayout } from '../../src/main/export/retropie/retropie-layout';
-import retroPieMappings from '../../src/main/export/retropie/default-mappings.json';
-import { LaunchBoxTitleMatcher } from '../../src/main/metadata/launchbox/launchbox-title-matcher';
-import launchBoxMappings from '../../src/main/metadata/launchbox/default-mappings.json';
-import { libretroPlatform } from '../../src/main/metadata/libretro/libretro-platforms';
-import libretroMappings from '../../src/main/metadata/libretro/default-mappings.json';
+import { RetroPieLayout } from '../../src/main/plugins/retropie/retropie-layout';
+import retroPieMappings from '../../src/main/plugins/retropie/default-mappings.json';
+import { LaunchBoxTitleMatcher } from '../../src/main/plugins/launchbox/launchbox-title-matcher';
+import launchBoxMappings from '../../src/main/plugins/launchbox/default-mappings.json';
+import { libretroPlatform } from '../../src/main/plugins/libretro/libretro-platforms';
+import libretroMappings from '../../src/main/plugins/libretro/default-mappings.json';
 import { mappingRows } from '../../src/renderer/features/export/export-model';
 
 const defaults = createDefaultSystemCatalogue();

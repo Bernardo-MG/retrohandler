@@ -1,21 +1,21 @@
 import { dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { channels } from '../../ipc-channels';
-import type { GameMetadataInput, MetadataTarget } from '../../shared';
-import type {
-  ArtworkProvider,
-  CoverLookup,
-  CoverSearch,
-  LaunchBoxCatalogueUpdater,
-  MetadataSearch,
-  MetadataService
-} from '../metadata';
+import type { GameMetadataInput, LaunchBoxDownloadProgress, MetadataTarget } from '../../shared';
+import type { ArtworkProvider, CoverLookup, CoverSearch, MetadataSearch, MetadataService } from '../metadata';
 import { RendererJobs, sendProgress } from './renderer-jobs';
 import { isRecord, isText } from './validation';
 
 type MetadataIpcDependencies = {
   metadata: Pick<MetadataService, 'search' | 'applyCandidate' | 'save'>;
   artwork: ArtworkProvider;
-  launchBox: Pick<LaunchBoxCatalogueUpdater, 'download' | 'importFile' | 'isUpdating'>;
+  launchBox: {
+    readonly isUpdating: boolean;
+    importFile(file: string): Promise<number>;
+    download(options: {
+      signal?: AbortSignal;
+      onProgress?: (update: LaunchBoxDownloadProgress) => void;
+    }): Promise<number>;
+  };
 };
 
 function isPathText(value: unknown): value is string {
