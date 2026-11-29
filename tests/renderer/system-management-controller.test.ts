@@ -4,7 +4,7 @@ import type { SystemCatalogueDefinition } from '../../src/shared';
 import { SystemManagementController } from '../../src/renderer/features/systems/SystemManagementController';
 
 const defaults: SystemCatalogueDefinition = {
-  systems: [{ id: 'nes', name: 'NES', manufacturer: null, extensions: ['.nes'], plugins: {} }]
+  systems: [{ id: 'nes', name: 'NES', manufacturer: null, extensions: ['.nes'] }]
 };
 const snapshot = { catalogue: defaults, warning: null };
 

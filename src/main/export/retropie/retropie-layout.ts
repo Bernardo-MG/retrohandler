@@ -2,6 +2,7 @@ import path from 'node:path';
 import type { LibraryEntry } from '../../../shared';
 import { currentSystemCatalogue, type SystemCatalogue } from '../../systems';
 import { hasInvalidXmlChars } from '../../components/xml/xml-text';
+import defaultMappings from './default-mappings.json';
 
 type RomDestination = {
   system: string;
@@ -13,7 +14,8 @@ type RomDestination = {
 export class RetroPieLayout {
   constructor(
     private readonly overrides: Readonly<Record<string, string>>,
-    private readonly catalogue: SystemCatalogue = currentSystemCatalogue()
+    private readonly catalogue: SystemCatalogue = currentSystemCatalogue(),
+    private readonly mappings: Readonly<Partial<Record<string, string>>> = defaultMappings
   ) {}
 
   /** Determine the RetroPie ROM reference, or explain why it cannot be exported. */
@@ -106,7 +108,9 @@ export class RetroPieLayout {
     if (Object.hasOwn(this.overrides, system)) {
       return this.overrides[system];
     }
-    const folder = this.catalogue.lookup(system)?.plugins.retropie?.folder;
+    const resolved = this.catalogue.lookup(system);
+    const folder =
+      resolved && Object.hasOwn(this.mappings, resolved.id) ? this.mappings[resolved.id] : undefined;
     return typeof folder === 'string' ? folder : undefined;
   }
 }

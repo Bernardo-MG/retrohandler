@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createDefaultSystemCatalogue } from '../../src/main/systems';
+import retroPieMappings from '../../src/main/export/retropie/default-mappings.json';
 import {
   defaultSettings,
   type CollectionInfo,
@@ -202,7 +203,8 @@ test('system mapping respects empty draft edits, overrides and default mappings'
         'Super Nintendo': 'custom',
         Unknown: ''
       },
-      createDefaultSystemCatalogue().snapshot()
+      createDefaultSystemCatalogue().snapshot(),
+      retroPieMappings
     ),
     [
       { system: 'Nintendo Entertainment System', folder: 'nes' },

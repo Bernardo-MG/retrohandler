@@ -18,6 +18,6 @@ test('new systems have unique IDs and edits preserve unrelated catalogue data', 
   assert.equal(edited.systems[0], defaults.systems[0]);
   assert.deepEqual(Object.keys(edited), ['systems']);
   assert.equal(catalogue.systems.at(-1)?.name, first.name);
-  assert.deepEqual(Object.keys(first).sort(), ['extensions', 'id', 'manufacturer', 'name', 'plugins']);
+  assert.deepEqual(Object.keys(first).sort(), ['extensions', 'id', 'manufacturer', 'name']);
   assert.deepEqual(parseList(' .abc, , .def '), ['.abc', '.def']);
 });

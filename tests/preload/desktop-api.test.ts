@@ -25,6 +25,7 @@ const requests: [keyof DesktopApi, string, unknown[]][] = [
   ['getStorageInfo', 'settings:storage', []],
   ['cleanupArtworkCache', 'settings:cleanup-artwork', []],
   ['bulkAssignSystem', 'library:bulk-system', ['selection', 'systemOverride']],
+  ['getRetroPieMappings', 'export:retropie-mappings', []],
   ['chooseExportFolder', 'export:choose', []],
   ['previewRetroPieExport', 'export:preview', ['options']],
   ['runRetroPieExport', 'export:run', ['options', 'fingerprint']],

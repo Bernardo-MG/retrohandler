@@ -38,6 +38,7 @@ import { LibretroProvider } from '../metadata/libretro/libretro-provider';
 import { registerExportIpc } from '../ipc/export-ipc';
 import { ExportService } from '../export';
 import { RetroPieExporter } from '../export/retropie/retropie-exporter';
+import retroPieMappings from '../export/retropie/default-mappings.json';
 import { SettingsStore } from '../settings/settings-store';
 import { registerSettingsIpc } from '../settings/settings-ipc';
 import { SystemConfigurationStore } from '../systems/system-configuration-store';
@@ -113,6 +114,6 @@ export function registerDesktopFeatures(core: ReturnType<typeof createCore>): vo
   );
   const libretro = new LibretroProvider(artwork, new LibretroClient(http));
   registerMetadataIpc({ metadata: metadataService, artwork: libretro, launchBox });
-  registerExportIpc(new ExportService(library, new RetroPieExporter(artwork)));
+  registerExportIpc(new ExportService(library, new RetroPieExporter(artwork)), () => retroPieMappings);
   registerImageProtocol(artwork, ARTWORK_PROTOCOL_OPTIONS);
 }

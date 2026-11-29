@@ -1,6 +1,7 @@
 import type { MetadataCandidate } from '../../../shared';
 import type { LaunchBoxGame } from '../../contracts/persistence';
 import { currentSystemCatalogue, type SystemCatalogue } from '../../systems';
+import defaultMappings from './default-mappings.json';
 
 export type LaunchBoxCandidate = Pick<LaunchBoxGame, 'id' | 'title' | 'platform' | 'released'>;
 
@@ -23,16 +24,13 @@ export class LaunchBoxTitleMatcher {
 
   constructor(
     query: { title: string; platform: string },
-    catalogue: SystemCatalogue = currentSystemCatalogue()
+    catalogue: SystemCatalogue = currentSystemCatalogue(),
+    mappings: Readonly<Partial<Record<string, readonly string[]>>> = defaultMappings
   ) {
     this.normalizedTitle = normalizeLaunchBoxName(query.title);
     const system = catalogue.lookup(query.platform);
-    const configured = system?.plugins.launchbox?.platforms;
-    this.platforms = new Set(
-      [query.platform, ...(Array.isArray(configured) ? configured : [])]
-        .map(normalizePlatform)
-        .filter(Boolean)
-    );
+    const configured = system && Object.hasOwn(mappings, system.id) ? mappings[system.id] : undefined;
+    this.platforms = new Set([query.platform, ...(configured ?? [])].map(normalizePlatform).filter(Boolean));
   }
 
   public rank(candidates: readonly LaunchBoxCandidate[]): MetadataCandidate[] {

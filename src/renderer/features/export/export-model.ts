@@ -24,7 +24,8 @@ export function validPreferences(preferences: ExportPreferences): ExportPreferen
 
 function configuredFolder(
   system: string,
-  catalogue: SystemConfigurationSnapshot['catalogue'] | null
+  catalogue: SystemConfigurationSnapshot['catalogue'] | null,
+  mappings: Readonly<Partial<Record<string, string>>>
 ): string {
   const key = (value: string) =>
     value
@@ -34,7 +35,7 @@ function configuredFolder(
   const exact = catalogue?.systems.find((entry) => entry.id === system.trim().toLowerCase());
   const matches = catalogue?.systems.filter((entry) => key(entry.name) === key(system));
   const resolved = exact ?? (matches?.length === 1 ? matches[0] : undefined);
-  const folder = resolved?.plugins.retropie?.folder;
+  const folder = resolved && Object.hasOwn(mappings, resolved.id) ? mappings[resolved.id] : undefined;
   return typeof folder === 'string' &&
     /^[a-z0-9][a-z0-9_-]{0,49}$/.test(folder) &&
     !['con', 'prn', 'nul', 'aux'].includes(folder)
@@ -45,13 +46,14 @@ function configuredFolder(
 export function mappingRows(
   systems: string[],
   overrides: ExportPreferences['overrides'],
-  catalogue: SystemConfigurationSnapshot['catalogue'] | null = null
+  catalogue: SystemConfigurationSnapshot['catalogue'] | null = null,
+  mappings: Readonly<Partial<Record<string, string>>> = {}
 ) {
   return systems.map((system) => ({
     system,
     folder:
       (Object.hasOwn(overrides, system) ? overrides[system] : undefined) ??
-      configuredFolder(system, catalogue)
+      configuredFolder(system, catalogue, mappings)
   }));
 }
 

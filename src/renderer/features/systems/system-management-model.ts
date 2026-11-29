@@ -9,8 +9,7 @@ export function newSystem(catalogue: SystemCatalogueDefinition): SystemDefinitio
     id: `custom-${number}`,
     name: `Custom system ${number}`,
     manufacturer: null,
-    extensions: [],
-    plugins: {}
+    extensions: []
   };
 }
 

@@ -67,3 +67,25 @@ test('malformed configuration is preserved and defaults are available read-only'
     assert.throws(() => store.reset(), /Could not load/);
     assert.equal(readFileSync(file, 'utf8'), '{invalid');
   }));
+
+test('legacy integration mappings are preserved in the original file until migration', () =>
+  fixture((file) => {
+    const legacy = {
+      systems: [
+        {
+          id: 'custom',
+          name: 'Custom system',
+          manufacturer: null,
+          extensions: ['.custom'],
+          plugins: { retropie: { folder: 'custom-folder' } }
+        }
+      ]
+    };
+    const original = JSON.stringify(legacy);
+    writeFileSync(file, original);
+    const store = new SystemConfigurationStore(file);
+    assert.match(store.snapshot().warning ?? '', /Invalid system catalogue/);
+    assert.throws(() => store.reset(), /Could not load/);
+    assert.throws(() => store.save(store.snapshot().catalogue), /Could not load/);
+    assert.equal(readFileSync(file, 'utf8'), original);
+  }));

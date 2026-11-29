@@ -1,1 +1,1 @@
-export type { SystemCatalogueDefinition, SystemDefinition, SystemPluginSettings } from '../../shared';
+export type { SystemCatalogueDefinition, SystemDefinition } from '../../shared';

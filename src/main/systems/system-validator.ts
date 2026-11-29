@@ -1,4 +1,4 @@
-import type { SystemCatalogueDefinition, SystemDefinition, SystemPluginSettings } from './system-definition';
+import type { SystemCatalogueDefinition, SystemDefinition } from './system-definition';
 
 const ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const EXTENSION = /^\.[a-z0-9]{1,16}$/;
@@ -52,39 +52,13 @@ function extensions(value: unknown, field: string): readonly string[] {
   return Object.freeze(entries);
 }
 
-function dictionary<T>(entries: readonly (readonly [string, T])[]): Readonly<Partial<Record<string, T>>> {
-  const result: Record<string, T> = Object.create(null);
-  for (const [key, value] of entries) {
-    result[key] = value;
-  }
-  return Object.freeze(result);
-}
-
-function plugins(value: unknown): SystemDefinition['plugins'] {
-  const settings = record(value, 'plugins');
-  return dictionary(
-    Object.entries(settings).map(([id, raw]) => {
-      identifier(id, 'plugin ID');
-      const values = record(raw, `plugins.${id}`);
-      const result: SystemPluginSettings = dictionary(
-        Object.entries(values).map(([key, setting]) => {
-          const field = `plugins.${id}.${key}`;
-          return [key, Array.isArray(setting) ? strings(setting, field) : text(setting, field)];
-        })
-      );
-      return [id, result];
-    })
-  );
-}
-
 function system(value: unknown): SystemDefinition {
-  const raw = record(value, 'system', ['id', 'name', 'manufacturer', 'extensions', 'plugins']);
+  const raw = record(value, 'system', ['id', 'name', 'manufacturer', 'extensions']);
   return Object.freeze({
     id: identifier(raw.id, 'id'),
     name: text(raw.name, 'name'),
     manufacturer: raw.manufacturer === null ? null : text(raw.manufacturer, 'manufacturer'),
-    extensions: extensions(raw.extensions, 'extensions'),
-    plugins: plugins(raw.plugins)
+    extensions: extensions(raw.extensions, 'extensions')
   });
 }
 

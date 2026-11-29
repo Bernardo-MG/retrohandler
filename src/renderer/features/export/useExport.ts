@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import type { ExportPreferences } from '../../../shared';
 import { desktopApi } from '../../api/desktop-api';
 import { useControllerState } from '../../hooks/useControllerState';
@@ -15,6 +15,23 @@ export interface ExportPanelProps {
 
 export function useExport({ source, onClose, preferences, onPreferencesChange }: ExportPanelProps) {
   const catalogue = useSystemCatalogue();
+  const [defaultMappings, setDefaultMappings] = useState<Readonly<Record<string, string>>>({});
+  useEffect(() => {
+    let active = true;
+    void desktopApi()
+      .getRetroPieMappings()
+      .then(
+        (mappings) => {
+          if (active) {
+            setDefaultMappings(mappings);
+          }
+        },
+        () => undefined
+      );
+    return () => {
+      active = false;
+    };
+  }, []);
   const [controller, state] = useControllerState(
     () => new ExportController(desktopApi(), source, preferences)
   );
@@ -44,7 +61,7 @@ export function useExport({ source, onClose, preferences, onPreferencesChange }:
     onClose,
     destination,
     includeArtwork,
-    mappings: mappingRows(systems, overrides, catalogue),
+    mappings: mappingRows(systems, overrides, catalogue, defaultMappings),
     preview: plan ? { plan, summary: summarizePlan(plan) } : null,
     completed: completed ? { ...completed, summary: summarizePlan(completed.plan) } : null,
     busy,

@@ -143,8 +143,7 @@ it('derives suggestions from the supplied catalogue and removes duplicate names'
     id: 'custom',
     name: 'Custom system',
     manufacturer: null,
-    extensions: [],
-    plugins: {}
+    extensions: []
   };
   const catalogue = {
     systems: [first, { ...first, id: 'other' }, { ...first, id: 'third', name: 'Another system' }]

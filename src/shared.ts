@@ -1,12 +1,8 @@
-/** Data-only settings; each integration owns the interpretation and validation of its values. */
-export type SystemPluginSettings = Readonly<Partial<Record<string, string | readonly string[]>>>;
-
 export interface SystemDefinition {
   readonly id: string;
   readonly name: string;
   readonly manufacturer: string | null;
   readonly extensions: readonly string[];
-  readonly plugins: Readonly<Partial<Record<string, SystemPluginSettings>>>;
 }
 
 export interface SystemCatalogueDefinition {
@@ -145,32 +141,6 @@ export type BulkSystemSelection =
       filter: Pick<LibraryQuery, 'source' | 'search' | 'system' | 'identification'>;
     };
 
-export const RETROPIE_SYSTEM_MAP: Readonly<Record<string, string>> = {
-  'Nintendo Entertainment System': 'nes',
-  'Super Nintendo': 'snes',
-  'Game Boy': 'gb',
-  'Game Boy Color': 'gbc',
-  'Game Boy Advance': 'gba',
-  'Nintendo 64': 'n64',
-  'Nintendo DS': 'nds',
-  'Mega Drive / Genesis': 'megadrive',
-  'Master System': 'mastersystem',
-  'Game Gear': 'gamegear',
-  PlayStation: 'psx',
-  'PlayStation 2': 'ps2',
-  'PlayStation Portable': 'psp',
-  Dreamcast: 'dreamcast',
-  'Sega Saturn': 'saturn',
-  Arcade: 'arcade',
-  'Neo Geo': 'neogeo',
-  'PC Engine / TurboGrafx-16': 'pcengine',
-  'Atari 2600': 'atari2600',
-  'Atari 7800': 'atari7800',
-  Ports: 'ports',
-  DOS: 'pc',
-  ScummVM: 'scummvm'
-};
-
 /** Local export is preview-first; no export writes to source collections. */
 export interface ExportOptions {
   source: string | null;
@@ -289,6 +259,7 @@ export interface DesktopApi {
   getStorageInfo(): Promise<StorageInfo>;
   cleanupArtworkCache(): Promise<CacheCleanupReceipt>;
   bulkAssignSystem(selection: BulkSystemSelection, systemOverride: string | null): Promise<number>;
+  getRetroPieMappings(): Promise<Readonly<Record<string, string>>>;
   chooseExportFolder(): Promise<string | null>;
   previewRetroPieExport(options: ExportOptions): Promise<ExportPlan>;
   runRetroPieExport(options: ExportOptions, fingerprint: string): Promise<ExportReceipt>;

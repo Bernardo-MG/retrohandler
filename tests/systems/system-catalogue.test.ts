@@ -7,8 +7,7 @@ function customSystem(id = 'custom') {
     id,
     name: 'Custom system',
     manufacturer: null,
-    extensions: ['.TEST'],
-    plugins: { example: { platform: 'Example catalogue', aliases: ['Example One'] } }
+    extensions: ['.TEST']
   };
 }
 
@@ -16,19 +15,14 @@ function configuration(systems = [customSystem()]) {
   return { systems };
 }
 
-test('bundled systems retain mappings and conform to the catalogue schema', () => {
+test('bundled systems conform to the intrinsic catalogue schema', () => {
   const catalogue = createDefaultSystemCatalogue();
   const snes = catalogue.get('snes');
   assert.equal(snes?.name, 'Super Nintendo');
   assert.deepEqual(snes?.extensions, ['.sfc', '.smc']);
   for (const system of catalogue.list()) {
-    assert.deepEqual(Object.keys(system).sort(), ['extensions', 'id', 'manufacturer', 'name', 'plugins']);
+    assert.deepEqual(Object.keys(system).sort(), ['extensions', 'id', 'manufacturer', 'name']);
   }
-  assert.equal(snes?.plugins.retropie?.folder, 'snes');
-  assert.equal(snes?.plugins.libretro?.platform, 'Nintendo - Super Nintendo Entertainment System');
-  assert.deepEqual(snes?.plugins.launchbox?.platforms, ['Super Nintendo Entertainment System']);
-  assert.equal(catalogue.get('dos')?.plugins.retropie?.folder, 'pc');
-  assert.equal(catalogue.get('arcade')?.plugins.libretro, undefined);
   assert.deepEqual(catalogue.get('psx')?.extensions, ['.pbp', '.cue', '.chd', '.iso', '.bin']);
   assert.deepEqual(catalogue.get('psp')?.extensions, ['.cso', '.iso', '.chd']);
   assert.equal(catalogue.get('Needs identification'), undefined);
@@ -89,7 +83,6 @@ test('custom systems retain stable identities and can share extensions', () => {
   );
   assert.equal(catalogue.get('missing'), undefined);
   assert.equal(catalogue.get('constructor'), undefined);
-  assert.equal(catalogue.get('custom')?.plugins.toString, undefined);
 });
 
 test('catalogue snapshots cannot be changed through the original input or returned configuration', () => {
@@ -97,17 +90,11 @@ test('catalogue snapshots cannot be changed through the original input or return
   const catalogue = new SystemCatalogue(input);
   input.systems[0].name = 'Renamed';
   input.systems[0].extensions.push('.iso');
-  input.systems[0].plugins.example.aliases.push('New platform');
   const snapshot = catalogue.snapshot();
   assert.equal(catalogue.get('custom')?.name, 'Custom system');
   assert.deepEqual(catalogue.get('custom')?.extensions, ['.test']);
-  assert.deepEqual(catalogue.get('custom')?.plugins.example?.aliases, ['Example One']);
   assert.throws(() => Object.assign(catalogue.get('custom')!, { name: 'Changed' }), TypeError);
   assert.throws(() => Object.assign(snapshot.systems[0].extensions, { 0: '.iso' }), TypeError);
-  assert.throws(
-    () => Object.assign(snapshot.systems[0].plugins.example!, { platform: 'Changed' }),
-    TypeError
-  );
 });
 
 test('invalid identities and malformed catalogue structures are rejected', () => {
@@ -142,19 +129,10 @@ test('invalid and duplicate extensions are rejected', () => {
   assert.throws(() => new SystemCatalogue(configuration([duplicate])), /extensions/);
 });
 
-test('integration configuration rejects unsafe keys and invalid data', () => {
-  const system = customSystem();
-  const input = (plugins: unknown) => ({ ...configuration(), systems: [{ ...system, plugins }] });
-  assert.throws(() => new SystemCatalogue(input(JSON.parse('{"__proto__":{}}'))), /plugins/);
-  assert.throws(() => new SystemCatalogue(input({ '../example': {} })), /plugin ID/);
-  assert.throws(() => new SystemCatalogue(input({ example: JSON.parse('{"constructor":"x"}') })), /plugins/);
+test('catalogue rejects integration configuration in system definitions', () => {
   assert.throws(
-    () => new SystemCatalogue(input({ example: { platform: true } })),
-    /plugins.example.platform/
-  );
-  assert.throws(
-    () => new SystemCatalogue(input({ example: { aliases: ['valid', 123] } })),
-    /plugins.example.aliases/
+    () => new SystemCatalogue({ systems: [{ ...customSystem(), plugins: {} }] }),
+    /Invalid system catalogue: system/
   );
 });
 

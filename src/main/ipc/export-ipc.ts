@@ -3,7 +3,10 @@ import { channels } from '../../ipc-channels';
 import type { ExportService } from '../export';
 import { parseExportOptions, parsePreviewFingerprint } from './export-validation';
 
-export function registerExportIpc(service: Pick<ExportService, 'preview' | 'execute'>): void {
+export function registerExportIpc(
+  service: Pick<ExportService, 'preview' | 'execute'>,
+  getMappings: () => Readonly<Record<string, string>>
+): void {
   async function chooseDestination(): Promise<string | null> {
     const chosen = await dialog.showOpenDialog({
       title: 'Choose RetroPie export folder',
@@ -12,6 +15,7 @@ export function registerExportIpc(service: Pick<ExportService, 'preview' | 'exec
     return chosen.canceled ? null : (chosen.filePaths[0] ?? null);
   }
 
+  ipcMain.handle(channels.getRetroPieMappings, () => getMappings());
   ipcMain.handle(channels.chooseExportFolder, chooseDestination);
   ipcMain.handle(channels.previewRetroPieExport, (_event, raw: unknown) =>
     service.preview(parseExportOptions(raw))
