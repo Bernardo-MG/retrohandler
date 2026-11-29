@@ -82,18 +82,13 @@ function system(value: unknown): SystemDefinition {
     'id',
     'name',
     'manufacturer',
-    'enabled',
     'extensions',
     'plugins'
   ]);
-  if (typeof raw.enabled !== 'boolean') {
-    return invalid('enabled');
-  }
   return Object.freeze({
     id: identifier(raw.id, 'id'),
     name: text(raw.name, 'name'),
     manufacturer: raw.manufacturer === null ? null : text(raw.manufacturer, 'manufacturer'),
-    enabled: raw.enabled,
     extensions: extensions(raw.extensions, 'extensions'),
     plugins: plugins(raw.plugins)
   });
@@ -101,7 +96,7 @@ function system(value: unknown): SystemDefinition {
 
 /** Validate untrusted data and return an independent, immutable snapshot. */
 export function validateSystemCatalogue(value: unknown): SystemCatalogueDefinition {
-  const raw = record(value, 'root', ['systems', 'additionalFormats']);
+  const raw = record(value, 'root', ['systems']);
   if (!Array.isArray(raw.systems)) {
     return invalid('systems');
   }
@@ -114,7 +109,6 @@ export function validateSystemCatalogue(value: unknown): SystemCatalogueDefiniti
     ids.add(definition.id);
   }
   return Object.freeze({
-    systems: Object.freeze(systems),
-    additionalFormats: extensions(raw.additionalFormats, 'additionalFormats')
+    systems: Object.freeze(systems)
   });
 }

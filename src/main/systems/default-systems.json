@@ -4,7 +4,6 @@
       "id": "nes",
       "name": "Nintendo Entertainment System",
       "manufacturer": "Nintendo",
-      "enabled": true,
       "extensions": [
         ".nes",
         ".fds"
@@ -27,7 +26,6 @@
       "id": "snes",
       "name": "Super Nintendo",
       "manufacturer": "Nintendo",
-      "enabled": true,
       "extensions": [
         ".sfc",
         ".smc"
@@ -50,7 +48,6 @@
       "id": "gb",
       "name": "Game Boy",
       "manufacturer": "Nintendo",
-      "enabled": true,
       "extensions": [
         ".gb"
       ],
@@ -72,7 +69,6 @@
       "id": "gbc",
       "name": "Game Boy Color",
       "manufacturer": "Nintendo",
-      "enabled": true,
       "extensions": [
         ".gbc"
       ],
@@ -94,7 +90,6 @@
       "id": "gba",
       "name": "Game Boy Advance",
       "manufacturer": "Nintendo",
-      "enabled": true,
       "extensions": [
         ".gba"
       ],
@@ -116,7 +111,6 @@
       "id": "n64",
       "name": "Nintendo 64",
       "manufacturer": "Nintendo",
-      "enabled": true,
       "extensions": [
         ".n64",
         ".z64",
@@ -140,7 +134,6 @@
       "id": "nds",
       "name": "Nintendo DS",
       "manufacturer": "Nintendo",
-      "enabled": true,
       "extensions": [
         ".nds"
       ],
@@ -157,11 +150,11 @@
       "id": "megadrive",
       "name": "Mega Drive / Genesis",
       "manufacturer": "Sega",
-      "enabled": true,
       "extensions": [
         ".md",
         ".gen",
-        ".smd"
+        ".smd",
+        ".bin"
       ],
       "plugins": {
         "retropie": {
@@ -178,10 +171,28 @@
       }
     },
     {
+      "id": "segacd",
+      "name": "Sega CD / Mega-CD",
+      "manufacturer": "Sega",
+      "extensions": [
+        ".cue",
+        ".chd",
+        ".iso",
+        ".bin"
+      ],
+      "plugins": {
+        "retropie": {
+          "folder": "segacd"
+        },
+        "libretro": {
+          "platform": "Sega - Mega-CD - Sega CD"
+        }
+      }
+    },
+    {
       "id": "mastersystem",
       "name": "Master System",
       "manufacturer": "Sega",
-      "enabled": true,
       "extensions": [
         ".sms"
       ],
@@ -198,7 +209,6 @@
       "id": "gamegear",
       "name": "Game Gear",
       "manufacturer": "Sega",
-      "enabled": true,
       "extensions": [
         ".gg"
       ],
@@ -215,9 +225,12 @@
       "id": "psx",
       "name": "PlayStation",
       "manufacturer": "Sony",
-      "enabled": true,
       "extensions": [
-        ".pbp"
+        ".pbp",
+        ".cue",
+        ".chd",
+        ".iso",
+        ".bin"
       ],
       "plugins": {
         "retropie": {
@@ -237,8 +250,12 @@
       "id": "ps2",
       "name": "PlayStation 2",
       "manufacturer": "Sony",
-      "enabled": true,
-      "extensions": [],
+      "extensions": [
+        ".iso",
+        ".chd",
+        ".bin",
+        ".cue"
+      ],
       "plugins": {
         "retropie": {
           "folder": "ps2"
@@ -252,9 +269,10 @@
       "id": "psp",
       "name": "PlayStation Portable",
       "manufacturer": "Sony",
-      "enabled": true,
       "extensions": [
-        ".cso"
+        ".cso",
+        ".iso",
+        ".chd"
       ],
       "plugins": {
         "retropie": {
@@ -269,8 +287,13 @@
       "id": "dreamcast",
       "name": "Dreamcast",
       "manufacturer": "Sega",
-      "enabled": true,
-      "extensions": [],
+      "extensions": [
+        ".gdi",
+        ".cdi",
+        ".chd",
+        ".cue",
+        ".bin"
+      ],
       "plugins": {
         "retropie": {
           "folder": "dreamcast"
@@ -284,8 +307,12 @@
       "id": "saturn",
       "name": "Sega Saturn",
       "manufacturer": "Sega",
-      "enabled": true,
-      "extensions": [],
+      "extensions": [
+        ".cue",
+        ".chd",
+        ".iso",
+        ".bin"
+      ],
       "plugins": {
         "retropie": {
           "folder": "saturn"
@@ -299,8 +326,9 @@
       "id": "arcade",
       "name": "Arcade",
       "manufacturer": null,
-      "enabled": true,
-      "extensions": [],
+      "extensions": [
+        ".chd"
+      ],
       "plugins": {
         "retropie": {
           "folder": "arcade"
@@ -311,7 +339,6 @@
       "id": "neogeo",
       "name": "Neo Geo",
       "manufacturer": "SNK",
-      "enabled": true,
       "extensions": [],
       "plugins": {
         "retropie": {
@@ -323,12 +350,79 @@
       }
     },
     {
+      "id": "ngp",
+      "name": "Neo Geo Pocket",
+      "manufacturer": "SNK",
+      "extensions": [
+        ".ngp"
+      ],
+      "plugins": {
+        "retropie": {
+          "folder": "ngp"
+        },
+        "libretro": {
+          "platform": "SNK - Neo Geo Pocket"
+        }
+      }
+    },
+    {
+      "id": "ngpc",
+      "name": "Neo Geo Pocket Color",
+      "manufacturer": "SNK",
+      "extensions": [
+        ".ngc"
+      ],
+      "plugins": {
+        "retropie": {
+          "folder": "ngpc"
+        },
+        "libretro": {
+          "platform": "SNK - Neo Geo Pocket Color"
+        }
+      }
+    },
+    {
+      "id": "wonderswan",
+      "name": "WonderSwan",
+      "manufacturer": "Bandai",
+      "extensions": [
+        ".ws"
+      ],
+      "plugins": {
+        "retropie": {
+          "folder": "wonderswan"
+        },
+        "libretro": {
+          "platform": "Bandai - WonderSwan"
+        }
+      }
+    },
+    {
+      "id": "wonderswancolor",
+      "name": "WonderSwan Color",
+      "manufacturer": "Bandai",
+      "extensions": [
+        ".wsc"
+      ],
+      "plugins": {
+        "retropie": {
+          "folder": "wonderswancolor"
+        },
+        "libretro": {
+          "platform": "Bandai - WonderSwan Color"
+        }
+      }
+    },
+    {
       "id": "pcengine",
       "name": "PC Engine / TurboGrafx-16",
       "manufacturer": "NEC",
-      "enabled": true,
       "extensions": [
-        ".pce"
+        ".pce",
+        ".cue",
+        ".chd",
+        ".iso",
+        ".bin"
       ],
       "plugins": {
         "retropie": {
@@ -343,9 +437,9 @@
       "id": "atari2600",
       "name": "Atari 2600",
       "manufacturer": "Atari",
-      "enabled": true,
       "extensions": [
-        ".a26"
+        ".a26",
+        ".bin"
       ],
       "plugins": {
         "retropie": {
@@ -360,9 +454,9 @@
       "id": "atari7800",
       "name": "Atari 7800",
       "manufacturer": "Atari",
-      "enabled": true,
       "extensions": [
-        ".a78"
+        ".a78",
+        ".bin"
       ],
       "plugins": {
         "retropie": {
@@ -374,14 +468,31 @@
       }
     },
     {
-      "id": "ports",
-      "name": "Ports",
+      "id": "msx",
+      "name": "MSX",
       "manufacturer": null,
-      "enabled": true,
-      "extensions": [],
+      "extensions": [
+        ".rom"
+      ],
       "plugins": {
         "retropie": {
-          "folder": "ports"
+          "folder": "msx"
+        }
+      }
+    },
+    {
+      "id": "coleco",
+      "name": "ColecoVision",
+      "manufacturer": "Coleco",
+      "extensions": [
+        ".rom"
+      ],
+      "plugins": {
+        "retropie": {
+          "folder": "coleco"
+        },
+        "libretro": {
+          "platform": "Coleco - ColecoVision"
         }
       }
     },
@@ -389,7 +500,6 @@
       "id": "dos",
       "name": "DOS",
       "manufacturer": null,
-      "enabled": true,
       "extensions": [],
       "plugins": {
         "retropie": {
@@ -401,7 +511,6 @@
       "id": "scummvm",
       "name": "ScummVM",
       "manufacturer": null,
-      "enabled": true,
       "extensions": [],
       "plugins": {
         "retropie": {
@@ -409,19 +518,5 @@
         }
       }
     }
-  ],
-  "additionalFormats": [
-    ".ngp",
-    ".ngc",
-    ".ws",
-    ".wsc",
-    ".rom",
-    ".cue",
-    ".gdi",
-    ".chd",
-    ".iso",
-    ".cdi",
-    ".bin",
-    ".wad"
   ]
 }

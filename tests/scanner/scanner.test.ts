@@ -8,6 +8,8 @@ import { RomScanner } from '../../src/main/scanner';
 import { inferPlatform } from '../../src/main/scanner/platforms';
 import { isScannableRom } from '../../src/main/rom/rom-formats';
 import { titleFromName } from '../../src/main/scanner/naming';
+import { RomClassifier } from '../../src/main/scanner/rom-classifier';
+import { createDefaultSystemCatalogue, SystemCatalogue } from '../../src/main/systems';
 
 const scanner = new RomScanner();
 const roots: string[] = [];
@@ -20,8 +22,8 @@ async function collection() {
   return realpath(root);
 }
 
-test('platform inference honors folders before extension hints', () => {
-  assert.equal(inferPlatform(path.join('snes', 'anything.gb')), 'Super Nintendo');
+test('platform inference uses configured extension hints, not folder names', () => {
+  assert.equal(inferPlatform(path.join('snes', 'anything.gb')), 'Game Boy');
   assert.equal(inferPlatform('example.gba'), 'Game Boy Advance');
   assert.equal(inferPlatform('example.zip'), 'Needs identification');
   assert.equal(isScannableRom('.ZIP'), true);
@@ -107,6 +109,30 @@ test('progress callback can cancel a running scan', async () => {
   );
 });
 
+test('scanner ignores ROM formats not assigned to a system', async () => {
+  const root = await collection();
+  for (const filename of ['Game.bin', 'Game.iso', 'Game.rom', 'Game.ngp', 'Game.nes']) {
+    await writeFile(path.join(root, filename), 'rom');
+  }
+  const result = await scanner.scan(root);
+  assert.deepEqual(result.games.map((game) => game.extension), ['.nes']);
+  assert.equal(result.ignored, 4);
+});
+
+function discScanner(): RomScanner {
+  const defaults = createDefaultSystemCatalogue();
+  const systems = defaults.list().map((system) => {
+    if (system.id === 'psx') {
+      return { ...system, extensions: [...system.extensions, '.cue', '.bin'] };
+    }
+    if (system.id === 'dreamcast') {
+      return { ...system, extensions: [...system.extensions, '.gdi'] };
+    }
+    return system;
+  });
+  return new RomScanner(undefined, undefined, new RomClassifier(new SystemCatalogue({ systems })));
+}
+
 test('cue sheets consolidate referenced BIN tracks but retain unrelated BIN files', async () => {
   const root = await collection();
   await mkdir(path.join(root, 'psx'));
@@ -117,7 +143,7 @@ test('cue sheets consolidate referenced BIN tracks but retain unrelated BIN file
   await writeFile(path.join(root, 'psx', 'Game Track 01.bin'), 'track');
   await writeFile(path.join(root, 'psx', 'Game Track 02.bin'), 'track');
   await writeFile(path.join(root, 'psx', 'Standalone.bin'), 'rom');
-  const result = await scanner.scan(root);
+  const result = await discScanner().scan(root);
   assert.deepEqual(result.games.map((g) => g.extension).sort(), ['.bin', '.cue']);
   assert.equal(result.ignored, 2);
 });
@@ -131,7 +157,7 @@ test('GDI descriptors consolidate referenced Dreamcast tracks', async () => {
   );
   await writeFile(path.join(root, 'dreamcast', 'track01.bin'), 'track');
   await writeFile(path.join(root, 'dreamcast', 'track 02.bin'), 'track');
-  const result = await scanner.scan(root);
+  const result = await discScanner().scan(root);
   assert.equal(result.games.length, 1);
   assert.equal(result.games[0].extension, '.gdi');
 });
@@ -140,7 +166,7 @@ test('unreadable descriptor is reported without stopping inventory', async () =>
   const root = await collection();
   await writeFile(path.join(root, 'Bad.cue'), Buffer.alloc(1024 * 1024 + 1));
   await writeFile(path.join(root, 'Good.nes'), 'rom');
-  const result = await scanner.scan(root);
+  const result = await discScanner().scan(root);
   assert.equal(result.games.length, 2);
   assert.equal(result.warnings?.length, 1);
   assert.match(result.warnings![0].message, /exceeds 1 MiB/);
@@ -183,6 +209,6 @@ test('descriptor references cannot suppress tracks in another directory', async 
   await mkdir(path.join(root, 'sub'));
   await writeFile(path.join(root, 'Game.cue'), 'FILE "sub/track.bin" BINARY\nFILE "sub\\track.bin" BINARY\n');
   await writeFile(path.join(root, 'sub', 'track.bin'), 'rom');
-  const result = await scanner.scan(root);
+  const result = await discScanner().scan(root);
   assert.equal(result.games.length, 2);
 });

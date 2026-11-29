@@ -5,13 +5,10 @@ export interface SystemDefinition {
   readonly id: string;
   readonly name: string;
   readonly manufacturer: string | null;
-  readonly enabled: boolean;
   readonly extensions: readonly string[];
   readonly plugins: Readonly<Partial<Record<string, SystemPluginSettings>>>;
 }
 
 export interface SystemCatalogueDefinition {
   readonly systems: readonly SystemDefinition[];
-  /** Recognized ROM formats that do not imply any particular system. */
-  readonly additionalFormats: readonly string[];
 }

@@ -8,14 +8,14 @@ function unique(systems: readonly SystemDefinition[]): SystemDefinition | undefi
 
 /** Resolve scanning hints, not verified ROM identity. */
 export class SystemResolver {
-  private readonly enabled: readonly SystemDefinition[];
+  private readonly systems: readonly SystemDefinition[];
 
   constructor(catalogue: SystemCatalogue) {
-    this.enabled = catalogue.list().filter((system) => system.enabled);
+    this.systems = catalogue.list();
   }
 
   public resolve(relativePath: string): SystemDefinition | undefined {
     const extension = path.extname(relativePath).toLowerCase();
-    return unique(this.enabled.filter((system) => system.extensions.includes(extension)));
+    return unique(this.systems.filter((system) => system.extensions.includes(extension)));
   }
 }

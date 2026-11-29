@@ -8,11 +8,12 @@ test('new systems have unique IDs and edits preserve unrelated catalogue data', 
   const first = newSystem(defaults);
   const catalogue = { ...defaults, systems: [...defaults.systems, first] };
   assert.notEqual(newSystem(catalogue).id, first.id);
-  const edited = replaceSystem(catalogue, { ...first, name: 'Renamed', enabled: false });
+  const edited = replaceSystem(catalogue, { ...first, name: 'Renamed' });
   assert.equal(edited.systems.at(-1)?.name, 'Renamed');
   assert.equal(edited.systems.at(-1)?.id, first.id);
   assert.equal(edited.systems[0], defaults.systems[0]);
-  assert.equal(edited.additionalFormats, defaults.additionalFormats);
-  assert.equal(catalogue.systems.at(-1)?.enabled, true);
+  assert.deepEqual(Object.keys(edited), ['systems']);
+  assert.equal(catalogue.systems.at(-1)?.name, first.name);
+  assert.ok(!Object.hasOwn(first, 'enabled'));
   assert.deepEqual(parseList(' .abc, , .def '), ['.abc', '.def']);
 });

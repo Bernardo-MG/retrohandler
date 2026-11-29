@@ -4,33 +4,39 @@ import { createDefaultSystemCatalogue, SystemCatalogue, SystemResolver } from '.
 
 const defaults = createDefaultSystemCatalogue();
 
-test('directory hints precede extension hints and unknown formats remain unresolved', () => {
+test('only configured extensions provide system hints', () => {
   const resolver = new SystemResolver(defaults);
-  assert.equal(resolver.resolve('S-N-E-S/game.gb')?.id, 'snes');
-  assert.equal(resolver.resolve('snes/gb/game.gb')?.id, 'snes');
+  assert.equal(resolver.resolve('S-N-E-S/game.gb')?.id, 'gb');
+  assert.equal(resolver.resolve('snes/gb/game.gb')?.id, 'gb');
   assert.equal(resolver.resolve('game.GBA')?.id, 'gba');
   assert.equal(resolver.resolve('game.iso'), undefined);
+  for (const extension of ['.bin', '.cue', '.chd', '.rom', '.wad']) {
+    assert.equal(resolver.resolve(`game${extension}`), undefined);
+  }
+  for (const [extension, id] of [
+    ['.ngp', 'ngp'], ['.ngc', 'ngpc'], ['.ws', 'wonderswan'],
+    ['.wsc', 'wonderswancolor'], ['.gdi', 'dreamcast'], ['.cdi', 'dreamcast']
+  ]) {
+    assert.equal(resolver.resolve(`game${extension}`)?.id, id);
+  }
   assert.equal(resolver.resolve('constructor/game.zip'), undefined);
 });
 
 test('custom systems are recognized and conflicting hints do not choose arbitrarily', () => {
   const nes = defaults.get('nes')!;
-  const custom = { ...nes, id: 'custom', name: 'Custom', scanning: { ...nes.scanning, directories: ['custom'] } };
+  const custom = { ...nes, id: 'custom', name: 'Custom', extensions: ['.custom', '.nes'] };
   const catalogue = new SystemCatalogue({ ...defaults.snapshot(), systems: [nes, custom] });
   const resolver = new SystemResolver(catalogue);
   assert.equal(resolver.resolve('game.nes'), undefined);
-  assert.equal(resolver.resolve('custom/game.nes')?.id, 'custom');
-  const conflict = new SystemResolver(
-    new SystemCatalogue({ ...catalogue.snapshot(), systems: [nes, { ...custom, scanning: nes.scanning }] })
-  );
-  assert.equal(conflict.resolve('nes/game.nes'), undefined);
+  assert.equal(resolver.resolve('custom/game.nes'), undefined);
+  assert.equal(resolver.resolve('game.custom')?.id, 'custom');
+  assert.equal(resolver.resolve('nes/game.fds')?.id, 'nes');
 });
 
-test('disabled systems do not contribute hints', () => {
-  const nes = defaults.get('nes')!;
-  const catalogue = new SystemCatalogue({ ...defaults.snapshot(), systems: [{ ...nes, enabled: false }] });
+test('systems absent from the catalogue do not contribute hints', () => {
+  const catalogue = new SystemCatalogue({ systems: [] });
   const resolver = new SystemResolver(catalogue);
   assert.equal(resolver.resolve('nes/game.nes'), undefined);
   assert.equal(resolver.resolve('game.nes'), undefined);
-  assert.equal(catalogue.get('nes')?.enabled, false);
+  assert.equal(catalogue.get('nes'), undefined);
 });

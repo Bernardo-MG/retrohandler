@@ -23,5 +23,5 @@ export function useSystemCatalogue() {
 
 export function useSuggestedSystems(): string[] {
   const catalogue = useSystemCatalogue();
-  return [...new Set(catalogue?.systems.filter((system) => system.enabled).map((system) => system.name) ?? [])];
+  return [...new Set(catalogue?.systems.map((system) => system.name) ?? [])];
 }

@@ -1,7 +1,7 @@
 import type { SystemCatalogueDefinition, SystemDefinition } from './system-definition';
 import { validateSystemCatalogue } from './system-validator';
 
-/** A validated catalogue snapshot. Disabled systems remain addressable by stable ID. */
+/** A validated catalogue snapshot indexed by stable system ID. */
 export class SystemCatalogue {
   private readonly definition: SystemCatalogueDefinition;
   private readonly byId: ReadonlyMap<string, SystemDefinition>;

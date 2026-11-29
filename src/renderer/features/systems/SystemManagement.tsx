@@ -75,7 +75,7 @@ export function SystemManagement() {
               <select value={selected} onChange={(event) => setSelected(event.target.value)}>
                 {!draft.systems.length && <option value="">No systems</option>}
                 {draft.systems.map((entry) => (
-                  <option key={entry.id} value={entry.id}>{entry.name} ({entry.id}){entry.enabled ? '' : ' — disabled'}</option>
+                  <option key={entry.id} value={entry.id}>{entry.name} ({entry.id})</option>
                 ))}
               </select>
             </label>
@@ -124,7 +124,6 @@ function SystemFields({ system, update }: { system: SystemDefinition; update(val
       <label>Stable ID<input readOnly value={system.id} /></label>
       <label>Name<input value={system.name} onChange={(event) => update({ ...system, name: event.target.value })} /></label>
       <label>Manufacturer<input value={system.manufacturer ?? ''} onChange={(event) => update({ ...system, manufacturer: event.target.value || null })} /></label>
-      <label className="settings-check"><input type="checkbox" checked={system.enabled} onChange={(event) => update({ ...system, enabled: event.target.checked })} />Enabled</label>
       <ListField label="ROM extensions" values={system.extensions} change={(extensions) => update({ ...system, extensions })} />
       <label>RetroPie folder<input value={String(system.plugins.retropie?.folder ?? '')} onChange={(event) => mapping('retropie', 'folder', event.target.value)} /></label>
       <label>Libretro platform<input value={String(system.plugins.libretro?.platform ?? '')} onChange={(event) => mapping('libretro', 'platform', event.target.value)} /></label>

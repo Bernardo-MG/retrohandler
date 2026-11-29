@@ -8,11 +8,8 @@ const INVENTORY_ONLY = new Set(['.cue', '.gdi', '.chd', '.iso', '.cso', '.pbp', 
 export class RomFormats {
   private readonly scanning: ReadonlySet<string>;
 
-
   constructor(catalogue: SystemCatalogue) {
-    const enabled = catalogue.list().filter((system) => system.enabled);
-    const additional = catalogue.snapshot().additionalFormats;
-    this.scanning = new Set([...additional, ...enabled.flatMap((system) => system.extensions)]);
+    this.scanning = new Set(catalogue.list().flatMap((system) => system.extensions));
   }
 
   public isDirectRom(extension: string): boolean {
