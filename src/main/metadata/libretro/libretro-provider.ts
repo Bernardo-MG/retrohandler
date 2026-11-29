@@ -9,6 +9,9 @@ import { LibretroTitleMatcher } from './libretro-title-matcher';
 const MAX_PREVIEWS = 8;
 
 export class LibretroProvider implements ArtworkProvider {
+  public readonly id = 'libretro';
+  public readonly name = 'Libretro';
+
   private readonly catalogue: LibretroCatalogue;
   private readonly matcher = new LibretroTitleMatcher();
 

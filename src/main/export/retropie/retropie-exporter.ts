@@ -16,6 +16,9 @@ type LayoutFactory = (overrides: Readonly<Record<string, string>>) => RetroPieLa
 
 /** Prepares RetroPie configuration files; ROMs remain references only. */
 export class RetroPieExporter implements Exporter {
+  public readonly id = 'retropie';
+  public readonly name = 'RetroPie';
+
   constructor(
     private readonly artwork: Pick<ImageCache, 'locate' | 'maxImageBytes'>,
     private readonly createLayout: LayoutFactory = (overrides) => new RetroPieLayout(overrides)

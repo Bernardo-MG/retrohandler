@@ -4,6 +4,9 @@ import type { MetadataProvider, MetadataSearch, ProviderMetadata } from '../meta
 
 /** Access the imported offline catalogue without depending on SQLite. */
 export class LaunchBoxProvider implements MetadataProvider {
+  public readonly id = 'launchbox';
+  public readonly name = 'LaunchBox';
+
   constructor(
     private readonly catalogue: Pick<LaunchBoxRepository, 'searchLaunchBox' | 'getLaunchBoxGame'>
   ) {}

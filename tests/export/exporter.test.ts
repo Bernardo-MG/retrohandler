@@ -108,6 +108,8 @@ test('the export workflow accepts an independent strategy and owns the validated
     const options = optionsFor(destination);
     let operations: FileOperation[] = [];
     const exporter: Exporter = {
+      id: 'test-exporter',
+      name: 'Test exporter',
       async prepareDraft(received, receivedOptions) {
         assert.deepEqual(received, entries);
         assert.equal(receivedOptions.destination.root, destination);
@@ -167,6 +169,8 @@ test('overlapping destinations are rejected before invoking the strategy', async
   fixture(async (_, source) => {
     let called = false;
     const exporter: Exporter = {
+      id: 'test-exporter',
+      name: 'Test exporter',
       async prepareDraft() {
         called = true;
         throw new Error('unexpected');
@@ -215,6 +219,8 @@ test('one export service rejects concurrent execution and releases its lock afte
       release = resolve;
     });
     const exporter: Exporter = {
+      id: 'test-exporter',
+      name: 'Test exporter',
       async prepareDraft(items, opts) {
         if (block) {
           entered();
@@ -254,6 +260,8 @@ test('the export service releases its execution lock after a preparation failure
     const target = new RetroPieExporter(createTestImageCache(path.join(root, 'cache')));
     let fail = false;
     const exporter: Exporter = {
+      id: 'test-exporter',
+      name: 'Test exporter',
       async prepareDraft(items, options) {
         if (fail) throw new Error('Preparation failed');
         return target.prepareDraft(items, options);
@@ -331,6 +339,8 @@ test('library pagination uses actual returned counts and never skips short pages
     };
     let received: readonly LibraryEntry[] = [];
     const exporter: Exporter = {
+      id: 'test-exporter',
+      name: 'Test exporter',
       async prepareDraft(items) {
         received = items;
         return {
@@ -350,6 +360,8 @@ test('library pagination rejects oversized or stalled results', async () =>
     const oversized: ExportLibrary = { queryLibrary: async () => ({ items: [item], total: 250001 }) };
     const stalled: ExportLibrary = { queryLibrary: async () => ({ items: [], total: 1 }) };
     const exporter: Exporter = {
+      id: 'test-exporter',
+      name: 'Test exporter',
       async prepareDraft() {
         throw new Error('Strategy must not run');
       }

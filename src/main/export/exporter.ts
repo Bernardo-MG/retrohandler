@@ -9,5 +9,8 @@ export type ExportTargetOptions = Readonly<
 
 /** Prepare a read-only draft and write operations for a validated destination. */
 export interface Exporter {
+  readonly id: string;
+  readonly name: string;
+
   prepareDraft(entries: readonly LibraryEntry[], options: ExportTargetOptions): Promise<ExportDraft>;
 }

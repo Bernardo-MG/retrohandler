@@ -41,6 +41,7 @@ import { RetroPieExporter } from '../export/retropie/retropie-exporter';
 import { RetroPieLayout } from '../export/retropie/retropie-layout';
 import { libretroPlatform } from '../metadata/libretro/libretro-platforms';
 import { createBuiltinConfigurations } from '../plugins/builtin-configurations';
+import { PluginRegistry } from '../plugins';
 import { SettingsStore } from '../settings/settings-store';
 import { registerSettingsIpc } from '../settings/settings-ipc';
 import { SystemConfigurationStore } from '../systems/system-configuration-store';
@@ -73,6 +74,7 @@ export function createCore(root: string) {
   const database = openDatabase(databasePath);
   try {
     const plugins = createBuiltinConfigurations(root);
+    const registry = new PluginRegistry();
     for (const configuration of Object.values(plugins)) {
       if (configuration.warning) {
         console.warn(configuration.warning);
@@ -98,7 +100,7 @@ export function createCore(root: string) {
     registerLibraryIpc(library);
     registerIdentificationIpc(createIdentificationService(createIdentificationRepository(database)), library);
     registerSettingsIpc(settings, databasePath, artwork, metadata);
-    return { database, library, metadata, settings, artwork, systems, plugins };
+    return { database, library, metadata, settings, artwork, systems, plugins, registry };
   } catch (error) {
     database.close();
     throw error;
@@ -106,10 +108,12 @@ export function createCore(root: string) {
 }
 
 export function registerDesktopFeatures(core: ReturnType<typeof createCore>): void {
-  const { database, library, metadata, artwork, systems, plugins } = core;
+  const { database, library, metadata, artwork, systems, plugins, registry } = core;
   const http = new HttpClient();
   const catalogue = createLaunchBoxRepository(database, () => plugins.launchbox.snapshot());
-  const metadataService = new MetadataService(metadata, new LaunchBoxProvider(catalogue));
+  const metadataProvider = new LaunchBoxProvider(catalogue);
+  registry.registerMetadataProvider(metadataProvider);
+  const metadataService = new MetadataService(metadata, metadataProvider);
   // Downloaded metadata must use the restricted reader without external fallback.
   const catalogueArchives = createRestrictedArchiveReader({
     maxArchiveBytes: MAX_LAUNCHBOX_ARCHIVE_BYTES,
@@ -123,11 +127,13 @@ export function registerDesktopFeatures(core: ReturnType<typeof createCore>): vo
   const libretro = new LibretroProvider(artwork, new LibretroClient(http), (system) =>
     libretroPlatform(system, systems.catalogue(), plugins.libretro.snapshot())
   );
+  registry.registerArtworkProvider(libretro);
   registerMetadataIpc({ metadata: metadataService, artwork: libretro, launchBox });
   const exporter = new RetroPieExporter(
     artwork,
     (overrides) => new RetroPieLayout(overrides, systems.catalogue(), plugins.retropie.snapshot())
   );
+  registry.registerExporter(exporter);
   registerExportIpc(new ExportService(library, exporter), () => plugins.retropie.snapshot());
   registerImageProtocol(artwork, ARTWORK_PROTOCOL_OPTIONS);
 }
