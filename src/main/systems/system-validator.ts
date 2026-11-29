@@ -52,14 +52,6 @@ function extensions(value: unknown, field: string): readonly string[] {
   return Object.freeze(entries);
 }
 
-function directories(value: unknown): readonly string[] {
-  const entries = strings(value, 'scanning.directories');
-  if (entries.some((entry) => /[<>:"/\\|?*]/.test(entry) || entry === '.' || entry === '..')) {
-    return invalid('scanning.directories');
-  }
-  return entries;
-}
-
 function dictionary<T>(entries: readonly (readonly [string, T])[]): Readonly<Partial<Record<string, T>>> {
   const result: Record<string, T> = Object.create(null);
   for (const [key, value] of entries) {
@@ -91,29 +83,18 @@ function system(value: unknown): SystemDefinition {
     'name',
     'manufacturer',
     'enabled',
-    'aliases',
-    'scanning',
-    'identification',
+    'extensions',
     'plugins'
   ]);
-  const scanning = record(raw.scanning, 'scanning', ['directories', 'extensions']);
-  const identification = record(raw.identification, 'identification', ['extensions']);
   if (typeof raw.enabled !== 'boolean') {
     return invalid('enabled');
-  }
-  const scanExtensions = extensions(scanning.extensions, 'scanning.extensions');
-  const identifyExtensions = extensions(identification.extensions, 'identification.extensions');
-  if (identifyExtensions.some((extension) => !scanExtensions.includes(extension))) {
-    return invalid('identification extensions must also be scannable');
   }
   return Object.freeze({
     id: identifier(raw.id, 'id'),
     name: text(raw.name, 'name'),
     manufacturer: raw.manufacturer === null ? null : text(raw.manufacturer, 'manufacturer'),
     enabled: raw.enabled,
-    aliases: strings(raw.aliases, 'aliases'),
-    scanning: Object.freeze({ directories: directories(scanning.directories), extensions: scanExtensions }),
-    identification: Object.freeze({ extensions: identifyExtensions }),
+    extensions: extensions(raw.extensions, 'extensions'),
     plugins: plugins(raw.plugins)
   });
 }
@@ -132,14 +113,8 @@ export function validateSystemCatalogue(value: unknown): SystemCatalogueDefiniti
     }
     ids.add(definition.id);
   }
-  const formats = record(raw.additionalFormats, 'additionalFormats', ['scanning', 'identification']);
-  const scanning = extensions(formats.scanning, 'additionalFormats.scanning');
-  const identification = extensions(formats.identification, 'additionalFormats.identification');
-  if (identification.some((extension) => !scanning.includes(extension))) {
-    return invalid('additional identification extensions must also be scannable');
-  }
   return Object.freeze({
     systems: Object.freeze(systems),
-    additionalFormats: Object.freeze({ scanning, identification })
+    additionalFormats: extensions(raw.additionalFormats, 'additionalFormats')
   });
 }

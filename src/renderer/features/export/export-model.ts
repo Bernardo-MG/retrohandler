@@ -26,7 +26,7 @@ function configuredFolder(system: string, catalogue: SystemConfigurationSnapshot
   const key = (value: string) => value.trim().toLowerCase().replace(/[\s_-]+/g, ' ');
   const exact = catalogue?.systems.find((entry) => entry.id === system.trim().toLowerCase());
   const matches = catalogue?.systems.filter((entry) =>
-    [entry.name, ...entry.aliases].some((alias) => key(alias) === key(system))
+    key(entry.name) === key(system)
   );
   const resolved = exact ?? (matches?.length === 1 ? matches[0] : undefined);
   const folder = resolved?.plugins.retropie?.folder;

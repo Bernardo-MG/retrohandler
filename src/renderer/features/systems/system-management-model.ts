@@ -10,9 +10,7 @@ export function newSystem(catalogue: SystemCatalogueDefinition): SystemDefinitio
     name: `Custom system ${number}`,
     manufacturer: null,
     enabled: true,
-    aliases: [],
-    scanning: { directories: [], extensions: [] },
-    identification: { extensions: [] },
+    extensions: [],
     plugins: {}
   };
 }

@@ -6,7 +6,7 @@ function key(value: string): string {
   return value.trim().toLowerCase().replace(/[\s_-]+/g, ' ');
 }
 
-/** Resolve stable IDs first, then unique catalogue names or aliases. */
+/** Resolve stable IDs first, then unique catalogue names. */
 export function lookupSystem(value: string, catalogue: SystemCatalogue = currentSystemCatalogue()): SystemDefinition | undefined {
   const exact = catalogue.get(value.trim().toLowerCase());
   if (exact) {
@@ -14,7 +14,7 @@ export function lookupSystem(value: string, catalogue: SystemCatalogue = current
   }
   const normalized = key(value);
   const matches = catalogue.list().filter((system) =>
-    [system.name, ...system.aliases].some((alias) => key(alias) === normalized)
+    key(system.name) === normalized
   );
   return matches.length === 1 ? matches[0] : undefined;
 }

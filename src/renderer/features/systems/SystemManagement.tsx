@@ -125,10 +125,7 @@ function SystemFields({ system, update }: { system: SystemDefinition; update(val
       <label>Name<input value={system.name} onChange={(event) => update({ ...system, name: event.target.value })} /></label>
       <label>Manufacturer<input value={system.manufacturer ?? ''} onChange={(event) => update({ ...system, manufacturer: event.target.value || null })} /></label>
       <label className="settings-check"><input type="checkbox" checked={system.enabled} onChange={(event) => update({ ...system, enabled: event.target.checked })} />Enabled</label>
-      <ListField label="Aliases" values={system.aliases} change={(aliases) => update({ ...system, aliases })} />
-      <ListField label="Directory hints" values={system.scanning.directories} change={(directories) => update({ ...system, scanning: { ...system.scanning, directories } })} />
-      <ListField label="Scan extensions" values={system.scanning.extensions} change={(extensions) => update({ ...system, scanning: { ...system.scanning, extensions } })} />
-      <ListField label="Identification extensions" values={system.identification.extensions} change={(extensions) => update({ ...system, identification: { extensions } })} />
+      <ListField label="ROM extensions" values={system.extensions} change={(extensions) => update({ ...system, extensions })} />
       <label>RetroPie folder<input value={String(system.plugins.retropie?.folder ?? '')} onChange={(event) => mapping('retropie', 'folder', event.target.value)} /></label>
       <label>Libretro platform<input value={String(system.plugins.libretro?.platform ?? '')} onChange={(event) => mapping('libretro', 'platform', event.target.value)} /></label>
       <ListField label="LaunchBox platforms" values={Array.isArray(system.plugins.launchbox?.platforms) ? system.plugins.launchbox.platforms : []} change={(values) => mapping('launchbox', 'platforms', values)} />
