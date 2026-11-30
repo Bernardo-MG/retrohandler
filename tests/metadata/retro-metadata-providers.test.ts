@@ -14,6 +14,7 @@ import { LibretroTitleMatcher } from '../../src/main/plugins/libretro/libretro-t
 import { libretroPlatform } from '../../src/main/plugins/libretro/libretro-platforms';
 import { LibretroCatalogue, parseLibretroIndex } from '../../src/main/plugins/libretro/libretro-catalogue';
 import { MetadataService } from '../../src/main/metadata';
+import { registryOf } from '../helpers/registry';
 import { LaunchBoxProvider } from '../../src/main/plugins/launchbox/launchbox-provider';
 import { HttpClient } from '../../src/main/components/http/http-client';
 import { createTestImageCache } from '../helpers/image-cache';
@@ -417,16 +418,20 @@ test('metadata service applies a LaunchBox candidate while retaining artwork and
     const filename = path.join(root, 'Metadata.xml');
     await writeFile(filename, sample(17, 'Imported title'));
     await new LaunchBoxCatalogueImporter(repositories.launchBox).importFile(filename);
-    const service = new MetadataService(repositories.metadata, new LaunchBoxProvider(repositories.launchBox));
-    assert.equal(service.search({ query: 'Imported', system: 'NES' })[0].id, 17);
+    const service = new MetadataService(
+      repositories.metadata,
+      registryOf(new LaunchBoxProvider(repositories.launchBox))
+    );
+    assert.equal(service.search('launchbox', { query: 'Imported', system: 'NES' })[0].id, 17);
     const target = { source: '/games', relativePath: 'a.nes' };
-    const applied = service.applyCandidate(target, 17);
+    const applied = service.applyCandidate('launchbox', target, 17);
     assert.equal(applied.title, 'Imported title');
     assert.equal(applied.provider, 'launchbox');
     assert.equal(applied.providerId, '17');
     assert.equal(applied.artworkId, artworkId);
     assert.equal(applied.systemOverride, 'Super Nintendo');
-    assert.throws(() => service.applyCandidate(target, 999), /not found/);
+    assert.throws(() => service.applyCandidate('launchbox', target, 999), /not found/);
+    assert.throws(() => service.search('missing', { query: 'Imported', system: 'NES' }), /Unknown metadata provider/);
   } finally {
     repositories.database.close();
     await rm(root, { recursive: true, force: true });

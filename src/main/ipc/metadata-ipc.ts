@@ -1,13 +1,13 @@
 import { dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { channels } from '../../ipc-channels';
 import type { GameMetadataInput, LaunchBoxDownloadProgress, MetadataTarget } from '../../shared';
-import type { ArtworkProvider, CoverLookup, CoverSearch, MetadataSearch, MetadataService } from '../metadata';
+import type { ArtworkService, CoverLookup, CoverSearch, MetadataSearch, MetadataService } from '../metadata';
 import { RendererJobs, sendProgress } from './renderer-jobs';
 import { isRecord, isText } from './validation';
 
 type MetadataIpcDependencies = {
   metadata: Pick<MetadataService, 'search' | 'applyCandidate' | 'save'>;
-  artwork: ArtworkProvider;
+  artwork: Pick<ArtworkService, 'findCover' | 'searchCovers'>;
   launchBox: {
     readonly isUpdating: boolean;
     importFile(file: string): Promise<number>;
@@ -167,18 +167,18 @@ class LaunchBoxIpc {
 export function registerMetadataIpc({ metadata, artwork, launchBox }: MetadataIpcDependencies): void {
   new LaunchBoxIpc(launchBox).register();
   ipcMain.handle(channels.launchBoxSearch, (_event, query: unknown, system: unknown) =>
-    metadata.search(parseMetadataSearch(query, system))
+    metadata.search('launchbox', parseMetadataSearch(query, system))
   );
   ipcMain.handle(channels.launchBoxApply, (_event, input: unknown, id: unknown) =>
-    metadata.applyCandidate(parseTarget(input), parseCandidateId(id))
+    metadata.applyCandidate('launchbox', parseTarget(input), parseCandidateId(id))
   );
   ipcMain.handle(channels.findLibretroArtwork, (_event, system: unknown, names: unknown) =>
-    artwork.findCover(parseCoverLookup(system, names))
+    artwork.findCover('libretro', parseCoverLookup(system, names))
   );
   ipcMain.handle(
     channels.searchLibretroCovers,
     (_event, system: unknown, query: unknown, regionHint: unknown, refresh: unknown) =>
-      artwork.searchCovers(parseCoverSearch(system, query, regionHint, refresh))
+      artwork.searchCovers('libretro', parseCoverSearch(system, query, regionHint, refresh))
   );
   ipcMain.handle(channels.metadataSave, (_event, input: unknown, data: unknown) =>
     metadata.save(parseTarget(input), parseFields(data))

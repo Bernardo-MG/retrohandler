@@ -25,7 +25,8 @@ import {
 import { registerMetadataIpc } from '../ipc/metadata-ipc';
 import { ImageCache } from '../components/images';
 import { HttpClient } from '../components/http/http-client';
-import { MetadataService } from '../metadata';
+import { Registry } from '../components/registry';
+import { ArtworkService, MetadataService, type ArtworkProvider, type MetadataProvider } from '../metadata';
 import {
   LaunchBoxCatalogueImporter,
   LaunchBoxCatalogueUpdater,
@@ -35,10 +36,9 @@ import {
 } from '../plugins/launchbox';
 import { LibretroClient, LibretroProvider, libretroPlatform } from '../plugins/libretro';
 import { registerExportIpc } from '../ipc/export-ipc';
-import { ExportService } from '../export';
+import { ExportService, type Exporter } from '../export';
 import { RetroPieExporter, RetroPieLayout } from '../plugins/retropie';
 import { createBuiltinConfigurations } from '../plugins/builtin-configurations';
-import { PluginRegistry } from '../plugins';
 import { SettingsStore } from '../settings/settings-store';
 import { registerSettingsIpc } from '../settings/settings-ipc';
 import { SystemConfigurationStore } from '../systems/system-configuration-store';
@@ -71,7 +71,9 @@ export function createCore(root: string) {
   const database = openDatabase(databasePath);
   try {
     const plugins = createBuiltinConfigurations(root);
-    const registry = new PluginRegistry();
+    const metadataProviders = new Registry<MetadataProvider>();
+    const artworkProviders = new Registry<ArtworkProvider>();
+    const exporters = new Registry<Exporter>();
     for (const configuration of Object.values(plugins)) {
       if (configuration.warning) {
         console.warn(configuration.warning);
@@ -97,7 +99,10 @@ export function createCore(root: string) {
     registerLibraryIpc(library);
     registerIdentificationIpc(createIdentificationService(createIdentificationRepository(database)), library);
     registerSettingsIpc(settings, databasePath, artwork, metadata);
-    return { database, library, metadata, settings, artwork, systems, plugins, registry };
+    return {
+      database, library, metadata, settings, artwork, systems, plugins,
+      metadataProviders, artworkProviders, exporters
+    };
   } catch (error) {
     database.close();
     throw error;
@@ -105,12 +110,12 @@ export function createCore(root: string) {
 }
 
 export function registerDesktopFeatures(core: ReturnType<typeof createCore>): void {
-  const { database, library, metadata, artwork, systems, plugins, registry } = core;
+  const { database, library, metadata, artwork, systems, plugins, metadataProviders, artworkProviders, exporters } = core;
   const http = new HttpClient();
   const catalogue = createLaunchBoxRepository(database, () => plugins.launchbox.snapshot());
   const metadataProvider = new LaunchBoxProvider(catalogue);
-  registry.registerMetadataProvider(metadataProvider);
-  const metadataService = new MetadataService(metadata, metadataProvider);
+  metadataProviders.register(metadataProvider);
+  const metadataService = new MetadataService(metadata, metadataProviders);
   // Downloaded metadata must use the restricted reader without external fallback.
   const catalogueArchives = createRestrictedArchiveReader({
     maxArchiveBytes: MAX_LAUNCHBOX_ARCHIVE_BYTES,
@@ -124,13 +129,13 @@ export function registerDesktopFeatures(core: ReturnType<typeof createCore>): vo
   const libretro = new LibretroProvider(artwork, new LibretroClient(http), (system) =>
     libretroPlatform(system, systems.catalogue(), plugins.libretro.snapshot())
   );
-  registry.registerArtworkProvider(libretro);
-  registerMetadataIpc({ metadata: metadataService, artwork: libretro, launchBox });
+  artworkProviders.register(libretro);
+  registerMetadataIpc({ metadata: metadataService, artwork: new ArtworkService(artworkProviders), launchBox });
   const exporter = new RetroPieExporter(
     artwork,
     (overrides) => new RetroPieLayout(overrides, systems.catalogue(), plugins.retropie.snapshot())
   );
-  registry.registerExporter(exporter);
-  registerExportIpc(new ExportService(library, exporter), () => plugins.retropie.snapshot());
+  exporters.register(exporter);
+  registerExportIpc(new ExportService(library, exporters), () => plugins.retropie.snapshot());
   registerImageProtocol(artwork, ARTWORK_PROTOCOL_OPTIONS);
 }

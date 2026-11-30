@@ -19,6 +19,7 @@ export class PreparedExport {
 
   /** Keep the preview in sync with the operations that execution will actually use. */
   public static fromDraft(
+    exporterId: string,
     draft: ExportDraft,
     options: ExportOptions,
     destination: FileDestination
@@ -27,7 +28,7 @@ export class PreparedExport {
     const plan = { ...draft.plan, files, destination: destination.root };
     return new PreparedExport(
       destination,
-      { ...plan, fingerprint: this.calculateFingerprint(plan, options, draft.operations) },
+      { ...plan, fingerprint: this.calculateFingerprint(exporterId, plan, options, draft.operations) },
       draft.operations
     );
   }
@@ -104,8 +105,9 @@ export class PreparedExport {
     return [operation.relativeDestination, operation.previousHash, operation.outputHash];
   }
 
-  /** Retain the existing preview fingerprint format and operation order. */
+  /** Bind approval to the selected exporter, preview inputs and operation order. */
   private static calculateFingerprint(
+    exporterId: string,
     plan: Omit<ExportPlan, 'fingerprint'>,
     options: ExportOptions,
     operations: readonly FileOperation[]
@@ -115,6 +117,7 @@ export class PreparedExport {
     return sha256(
       Buffer.from(
         JSON.stringify({
+          exporterId,
           destination,
           files,
           warnings,

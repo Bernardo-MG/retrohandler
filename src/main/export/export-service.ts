@@ -10,6 +10,7 @@ import type {
 import { FileDestination } from '../components/file-operations/file-destination';
 import { FileOperationExecutor } from '../components/file-operations/file-operation-executor';
 import { FileWriter } from '../components/filesystem/file-writer';
+import type { RegistryView } from '../components/registry';
 import type { Exporter } from './exporter';
 import { PreparedExport } from './prepared-export';
 
@@ -26,20 +27,24 @@ export class ExportService {
 
   constructor(
     private readonly library: ExportLibrary,
-    private readonly exporter: Exporter
+    private readonly exporters: RegistryView<Exporter>
   ) {}
 
-  public async preview(options: ExportOptions): Promise<ExportPlan> {
-    return (await this.prepareExport(options)).plan;
+  public async preview(exporterId: string, options: ExportOptions): Promise<ExportPlan> {
+    return (await this.prepareExport(exporterId, options)).plan;
   }
 
-  public async execute(options: ExportOptions, approvedFingerprint: string): Promise<ExportReceipt> {
+  public async execute(
+    exporterId: string,
+    options: ExportOptions,
+    approvedFingerprint: string
+  ): Promise<ExportReceipt> {
     if (this.exporting) {
       throw new Error('Another configuration export is running.');
     }
     this.exporting = true;
     try {
-      const prepared = await this.prepareExport(options);
+      const prepared = await this.prepareExport(exporterId, options);
       prepared.assertApprovedForExecution(approvedFingerprint);
       const executor = new FileOperationExecutor(prepared.destination, new FileWriter('retrohandler'));
       return await executor.execute(prepared.operations);
@@ -49,7 +54,11 @@ export class ExportService {
   }
 
   /** Validate shared inputs and destination before invoking a target-specific strategy. */
-  private async prepareExport(options: ExportOptions): Promise<PreparedExport> {
+  private async prepareExport(exporterId: string, options: ExportOptions): Promise<PreparedExport> {
+    const exporter = this.exporters.get(exporterId);
+    if (!exporter) {
+      throw new Error(`Unknown exporter: ${exporterId}.`);
+    }
     this.validateOptions(options);
     const entries = await this.readSelectedEntries(options.source);
     const destination = new FileDestination(options.destination);
@@ -59,12 +68,12 @@ export class ExportService {
       protectedRoots.push(options.source);
     }
     await destination.validateAgainst(protectedRoots, 'Export destination overlaps a ROM collection.');
-    const draft = await this.exporter.prepareDraft(entries, {
+    const draft = await exporter.prepareDraft(entries, {
       destination,
       includeArtwork: options.includeArtwork,
       overrides: options.overrides
     });
-    return PreparedExport.fromDraft(draft, options, destination);
+    return PreparedExport.fromDraft(exporterId, draft, options, destination);
   }
 
   private validateOptions(options: ExportOptions): void {

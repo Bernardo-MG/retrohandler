@@ -5,6 +5,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import type { ExportOptions, LibraryEntry } from '../../src/shared';
 import { ExportService, type ExportLibrary } from '../../src/main/export';
+import { registryOf } from '../helpers/registry';
 import { RetroPieExporter } from '../../src/main/plugins/retropie/retropie-exporter';
 import { createTestImageCache } from '../helpers/image-cache';
 import { RetroPieGameList } from '../../src/main/plugins/retropie/retropie-gamelist';
@@ -119,15 +120,15 @@ test('preview makes no files; confirmed export writes XML but never copies ROMs'
     const lib = library([entry(src, 'Game.zip')]);
     const service = new ExportService(
       lib,
-      new RetroPieExporter(createTestImageCache(path.join(src, 'artwork')))
+      registryOf(new RetroPieExporter(createTestImageCache(path.join(src, 'artwork'))))
     );
-    const plan = await service.preview(options(dst));
+    const plan = await service.preview('retropie', options(dst));
     assert.equal(plan.conflicts.length, 0);
     assert.equal(plan.warnings.length, 0);
     assert.equal(plan.files.length, 2);
     await assert.rejects(readdir(dst));
     assert.equal(plan.bytes, 0); // No ROM content is copied in configuration-only mode.
-    assert.deepEqual(await service.execute(options(dst), plan.fingerprint), { copied: 1 });
+    assert.deepEqual(await service.execute('retropie', options(dst), plan.fingerprint), { copied: 1 });
     await assert.rejects(readFile(path.join(dst, 'roms', 'nes', 'Game.zip')));
     assert.match(await readFile(path.join(dst, 'roms', 'nes', 'gamelist.xml'), 'utf8'), /\.\/Game.zip/);
     assert.equal((await readFile(path.join(src, 'Game.zip'))).toString(), 'data');
@@ -141,11 +142,11 @@ test('existing destination ROM is preserved and referenced without overwrite', a
     const lib = library([entry(src, 'A.zip')]);
     const service = new ExportService(
       lib,
-      new RetroPieExporter(createTestImageCache(path.join(src, 'artwork')))
+      registryOf(new RetroPieExporter(createTestImageCache(path.join(src, 'artwork'))))
     );
-    const plan = await service.preview(options(dst));
+    const plan = await service.preview('retropie', options(dst));
     assert.deepEqual(plan.conflicts, []);
-    assert.deepEqual(await service.execute(options(dst), plan.fingerprint), { copied: 1 });
+    assert.deepEqual(await service.execute('retropie', options(dst), plan.fingerprint), { copied: 1 });
     assert.equal(await readFile(path.join(dst, 'roms', 'nes', 'A.zip'), 'utf8'), 'keep');
     assert.match(await readFile(path.join(dst, 'roms', 'nes', 'gamelist.xml'), 'utf8'), /A.zip/);
   }));
@@ -158,9 +159,9 @@ test('duplicate names from different collections are reported as warnings', asyn
     await writeFile(path.join(other, 'Same.zip'), 'bbbb');
     const service = new ExportService(
       library([entry(src, 'Same.zip'), entry(other, 'Same.zip')]),
-      new RetroPieExporter(createTestImageCache(path.join(root, 'art')))
+      registryOf(new RetroPieExporter(createTestImageCache(path.join(root, 'art'))))
     );
-    const plan = await service.preview(options(dst));
+    const plan = await service.preview('retropie', options(dst));
     assert.ok(plan.warnings.some((x) => x.includes('Filename collision')));
     assert.equal(plan.files.filter((x) => x.kind === 'rom').length, 1);
   }));
@@ -169,22 +170,22 @@ test('unknown platform can be configured, and overlapping destination rejected',
   fixture(async (_, src, dst) => {
     await writeFile(path.join(src, 'Mystery.zip'), 'data');
     const lib = library([entry(src, 'Mystery.zip', 'Needs identification')]);
-    const service = new ExportService(lib, new RetroPieExporter(createTestImageCache(path.join(src, 'art'))));
-    const plan = await service.preview(options(dst));
+    const service = new ExportService(lib, registryOf(new RetroPieExporter(createTestImageCache(path.join(src, 'art')))));
+    const plan = await service.preview('retropie', options(dst));
     assert.ok(plan.warnings.some((x) => x.includes('Unmapped')));
-    const mapped = await service.preview({ ...options(dst), overrides: { 'Needs identification': 'nes' } });
+    const mapped = await service.preview('retropie', { ...options(dst), overrides: { 'Needs identification': 'nes' } });
     assert.equal(mapped.warnings.length, 0);
-    await assert.rejects(service.preview(options(path.join(src, 'export'))), /overlaps/);
+    await assert.rejects(service.preview('retropie', options(path.join(src, 'export'))), /overlaps/);
   }));
 
 test('an export cannot run with an outdated preview', async () =>
   fixture(async (_, src, dst) => {
     await writeFile(path.join(src, 'Game.zip'), 'data');
     const lib = library([entry(src, 'Game.zip')]);
-    const service = new ExportService(lib, new RetroPieExporter(createTestImageCache(path.join(src, 'art'))));
-    const plan = await service.preview(options(dst));
+    const service = new ExportService(lib, registryOf(new RetroPieExporter(createTestImageCache(path.join(src, 'art')))));
+    const plan = await service.preview('retropie', options(dst));
     await assert.rejects(
-      service.execute({ ...options(dst), includeArtwork: true }, plan.fingerprint),
+      service.execute('retropie', { ...options(dst), includeArtwork: true }, plan.fingerprint),
       /changed/
     );
   }));
@@ -199,9 +200,9 @@ test('preview paginates large libraries instead of exporting only the visible pa
     }
     const service = new ExportService(
       library(items),
-      new RetroPieExporter(createTestImageCache(path.join(src, 'artwork')))
+      registryOf(new RetroPieExporter(createTestImageCache(path.join(src, 'artwork'))))
     );
-    const plan = await service.preview(options(dst));
+    const plan = await service.preview('retropie', options(dst));
     assert.equal(plan.files.filter((file) => file.kind === 'rom').length, 205);
     assert.equal(plan.warnings.length, 0);
   }));
@@ -211,9 +212,9 @@ test('unsafe relative paths cannot escape the ROM source directory', async () =>
     await writeFile(path.join(root, 'outside.zip'), 'data');
     const service = new ExportService(
       library([entry(src, '../outside.zip')]),
-      new RetroPieExporter(createTestImageCache(path.join(src, 'artwork')))
+      registryOf(new RetroPieExporter(createTestImageCache(path.join(src, 'artwork'))))
     );
-    const plan = await service.preview(options(dst));
+    const plan = await service.preview('retropie', options(dst));
     assert.ok(plan.warnings.some((message) => message.includes('Unsafe source')));
     assert.equal(plan.files.length, 0);
   }));
@@ -226,12 +227,12 @@ test('export uses effective per-ROM metadata system rather than scanner system',
     game.metadata = { ...game.metadata!, systemOverride: 'Super Nintendo' };
     const service = new ExportService(
       library([game]),
-      new RetroPieExporter(createTestImageCache(path.join(src, 'artwork')))
+      registryOf(new RetroPieExporter(createTestImageCache(path.join(src, 'artwork'))))
     );
-    const plan = await service.preview(options(dst));
+    const plan = await service.preview('retropie', options(dst));
     assert.equal(plan.warnings.length, 0);
     assert.ok(plan.files.some((f) => f.relativeDestination === 'roms/snes/Unidentified.zip'));
-    await service.execute(options(dst), plan.fingerprint);
+    await service.execute('retropie', options(dst), plan.fingerprint);
     await assert.rejects(readFile(path.join(dst, 'roms', 'snes', 'Unidentified.zip')));
     assert.match(await readFile(path.join(dst, 'roms', 'snes', 'gamelist.xml'), 'utf8'), /Unidentified.zip/);
   }));
@@ -243,12 +244,12 @@ test('export skips unmapped games and writes gamelist only for approved ROMs', a
     const lib = library([entry(src, 'Ready.zip'), entry(src, 'Unmapped.zip', 'Needs identification')]);
     const service = new ExportService(
       lib,
-      new RetroPieExporter(createTestImageCache(path.join(src, 'artwork')))
+      registryOf(new RetroPieExporter(createTestImageCache(path.join(src, 'artwork'))))
     );
-    const plan = await service.preview(options(dst));
+    const plan = await service.preview('retropie', options(dst));
     assert.equal(plan.files.filter((f) => f.kind === 'rom').length, 1);
     assert.ok(plan.warnings.some((w) => w.includes('Unmapped system')));
-    assert.deepEqual(await service.execute(options(dst), plan.fingerprint), { copied: 1 });
+    assert.deepEqual(await service.execute('retropie', options(dst), plan.fingerprint), { copied: 1 });
     const xml = await readFile(path.join(dst, 'roms', 'nes', 'gamelist.xml'), 'utf8');
     assert.match(xml, /Ready.zip/);
     assert.doesNotMatch(xml, /Unmapped.zip/);
@@ -265,11 +266,11 @@ test('skipped duplicate names are excluded from gamelist', async () =>
     const lib = library([entry(src, 'Same.zip'), entry(other, 'Same.zip')]);
     const service = new ExportService(
       lib,
-      new RetroPieExporter(createTestImageCache(path.join(root, 'artwork')))
+      registryOf(new RetroPieExporter(createTestImageCache(path.join(root, 'artwork'))))
     );
-    const plan = await service.preview(options(dst));
+    const plan = await service.preview('retropie', options(dst));
     assert.ok(plan.warnings.some((w) => w.includes('Filename collision')));
-    await service.execute(options(dst), plan.fingerprint);
+    await service.execute('retropie', options(dst), plan.fingerprint);
     const xml = await readFile(path.join(dst, 'roms', 'nes', 'gamelist.xml'), 'utf8');
     assert.equal((xml.match(/<game>/g) ?? []).length, 1);
   }));
@@ -280,9 +281,9 @@ test('when all systems are unmapped there is nothing to export', async () =>
     const lib = library([entry(src, 'Unmapped.zip', 'Needs identification')]);
     const service = new ExportService(
       lib,
-      new RetroPieExporter(createTestImageCache(path.join(src, 'artwork')))
+      registryOf(new RetroPieExporter(createTestImageCache(path.join(src, 'artwork'))))
     );
-    const plan = await service.preview(options(dst));
+    const plan = await service.preview('retropie', options(dst));
     assert.equal(plan.files.length, 0);
-    await assert.rejects(service.execute(options(dst), plan.fingerprint), /No exportable ROMs/);
+    await assert.rejects(service.execute('retropie', options(dst), plan.fingerprint), /No exportable ROMs/);
   }));

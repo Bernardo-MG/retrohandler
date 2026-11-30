@@ -18,10 +18,10 @@ export function registerExportIpc(
   ipcMain.handle(channels.getRetroPieMappings, () => getMappings());
   ipcMain.handle(channels.chooseExportFolder, chooseDestination);
   ipcMain.handle(channels.previewRetroPieExport, (_event, raw: unknown) =>
-    service.preview(parseExportOptions(raw))
+    service.preview('retropie', parseExportOptions(raw))
   );
   ipcMain.handle(channels.runRetroPieExport, (_event, raw: unknown, fingerprint: unknown) => {
     const approved = parsePreviewFingerprint(fingerprint);
-    return service.execute(parseExportOptions(raw), approved);
+    return service.execute('retropie', parseExportOptions(raw), approved);
   });
 }
