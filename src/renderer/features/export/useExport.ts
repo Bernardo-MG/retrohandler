@@ -46,7 +46,9 @@ export function useExport({ source, onClose, preferences, onPreferencesChange }:
             }
           },
           () => {
-            if (active) setMappingSnapshot(null);
+            if (active) {
+              setMappingSnapshot(null);
+            }
           }
         );
     }
