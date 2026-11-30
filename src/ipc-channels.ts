@@ -44,7 +44,6 @@ export const channels = {
   cancelIdentification: 'identity:cancel',
   onIdentificationProgress: 'identity:progress',
 
-  getRetroPieMappings: 'export:retropie-mappings',
   chooseExportFolder: 'export:choose',
   previewExport: 'export:preview',
   runExport: 'export:run'

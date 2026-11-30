@@ -5,8 +5,7 @@ import { parseExportOptions, parsePreviewFingerprint } from './export-validation
 import { parseCapabilityId } from './validation';
 
 export function registerExportIpc(
-  service: Pick<ExportService, 'preview' | 'execute'>,
-  getMappings: () => Readonly<Record<string, string>>
+  service: Pick<ExportService, 'preview' | 'execute'>
 ): void {
   async function chooseDestination(): Promise<string | null> {
     const chosen = await dialog.showOpenDialog({
@@ -16,7 +15,6 @@ export function registerExportIpc(
     return chosen.canceled ? null : (chosen.filePaths[0] ?? null);
   }
 
-  ipcMain.handle(channels.getRetroPieMappings, () => getMappings());
   ipcMain.handle(channels.chooseExportFolder, chooseDestination);
   ipcMain.handle(channels.previewExport, (_event, exporterId: unknown, raw: unknown) =>
     service.preview(parseCapabilityId(exporterId), parseExportOptions(raw))

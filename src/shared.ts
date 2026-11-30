@@ -284,7 +284,6 @@ export interface DesktopApi {
   getStorageInfo(): Promise<StorageInfo>;
   cleanupArtworkCache(): Promise<CacheCleanupReceipt>;
   bulkAssignSystem(selection: BulkSystemSelection, systemOverride: string | null): Promise<number>;
-  getRetroPieMappings(): Promise<Readonly<Record<string, string>>>;
   chooseExportFolder(): Promise<string | null>;
   previewExport(exporterId: string, options: ExportOptions): Promise<ExportPlan>;
   runExport(exporterId: string, options: ExportOptions, fingerprint: string): Promise<ExportReceipt>;

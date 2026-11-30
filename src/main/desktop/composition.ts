@@ -160,7 +160,7 @@ export function registerDesktopFeatures(core: ReturnType<typeof createCore>): vo
     (overrides) => new RetroPieLayout(overrides, systems.catalogue(), plugins.retropie.snapshot())
   );
   exporters.register(exporter);
-  registerExportIpc(new ExportService(library, exporters), () => plugins.retropie.snapshot());
+  registerExportIpc(new ExportService(library, exporters));
   registerPluginsIpc(
     new PluginManagementService(
       { metadata: metadataProviders, artwork: artworkProviders, export: exporters },
