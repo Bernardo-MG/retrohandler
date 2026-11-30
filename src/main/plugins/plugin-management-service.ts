@@ -1,0 +1,86 @@
+import type {
+  PluginCapability,
+  PluginConfigurationSnapshot,
+  PluginInfo,
+  PluginMappingKind,
+  PluginMappings
+} from '../../shared';
+import type { RegistryView } from '../components/registry';
+import type { PluginConfigurationStore } from './plugin-configuration-store';
+
+type NamedCapability = { readonly id: string; readonly name: string };
+type CapabilityRegistries = Readonly<Record<PluginCapability, RegistryView<NamedCapability>>>;
+
+type MappingConfiguration = {
+  readonly kind: PluginMappingKind;
+  readonly label: string;
+  readonly store: Pick<PluginConfigurationStore<PluginMappings>, 'snapshot' | 'save' | 'reset' | 'warning'>;
+};
+
+/** A read-only discovery projection plus access to explicitly supplied configuration stores. */
+export class PluginManagementService {
+  constructor(
+    private readonly registries: CapabilityRegistries,
+    private readonly configurations: Readonly<Record<string, MappingConfiguration>>
+  ) {}
+
+  public list(): PluginInfo[] {
+    const plugins = new Map<string, PluginInfo>();
+    const capabilities: readonly PluginCapability[] = ['metadata', 'artwork', 'export'];
+    for (const capability of capabilities) {
+      for (const entry of this.registries[capability].list()) {
+        const existing = plugins.get(entry.id);
+        if (existing) {
+          existing.capabilities.push(capability);
+        } else {
+          plugins.set(entry.id, {
+            id: entry.id,
+            name: entry.name,
+            capabilities: [capability],
+            configurable: Object.hasOwn(this.configurations, entry.id)
+          });
+        }
+      }
+    }
+    return [...plugins.values()];
+  }
+
+  public getConfiguration(id: string): PluginConfigurationSnapshot {
+    const configuration = this.configuration(id);
+    return this.snapshot(id, configuration, configuration.store.snapshot());
+  }
+
+  public saveConfiguration(id: string, value: unknown): PluginConfigurationSnapshot {
+    const configuration = this.configuration(id);
+    return this.snapshot(id, configuration, configuration.store.save(value));
+  }
+
+  public resetConfiguration(id: string): PluginConfigurationSnapshot {
+    const configuration = this.configuration(id);
+    return this.snapshot(id, configuration, configuration.store.reset());
+  }
+
+  private configuration(id: string): MappingConfiguration {
+    if (!Object.values(this.registries).some((registry) => registry.get(id))) {
+      throw new Error(`Unknown plugin: ${id}.`);
+    }
+    if (!Object.hasOwn(this.configurations, id)) {
+      throw new Error(`Plugin ${id} has no editable configuration.`);
+    }
+    return this.configurations[id];
+  }
+
+  private snapshot(
+    id: string,
+    configuration: MappingConfiguration,
+    mappings: PluginMappings
+  ): PluginConfigurationSnapshot {
+    return {
+      pluginId: id,
+      kind: configuration.kind,
+      label: configuration.label,
+      mappings,
+      warning: configuration.store.warning
+    };
+  }
+}

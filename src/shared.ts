@@ -249,10 +249,33 @@ export function defaultSettings(): AppSettings {
   };
 }
 
+export type PluginCapability = 'metadata' | 'artwork' | 'export';
+export type PluginMappingKind = 'single' | 'multiple';
+export type PluginMappings = Readonly<Record<string, string | readonly string[]>>;
+
+export interface PluginInfo {
+  id: string;
+  name: string;
+  capabilities: PluginCapability[];
+  configurable: boolean;
+}
+
+export interface PluginConfigurationSnapshot {
+  pluginId: string;
+  kind: PluginMappingKind;
+  label: string;
+  mappings: PluginMappings;
+  warning: string | null;
+}
+
 export interface DesktopApi {
   getSystemConfiguration(): Promise<SystemConfigurationSnapshot>;
   saveSystemConfiguration(catalogue: SystemCatalogueDefinition): Promise<SystemConfigurationSnapshot>;
   resetSystemConfiguration(): Promise<SystemConfigurationSnapshot>;
+  listPlugins(): Promise<PluginInfo[]>;
+  getPluginConfiguration(id: string): Promise<PluginConfigurationSnapshot>;
+  savePluginConfiguration(id: string, mappings: PluginMappings): Promise<PluginConfigurationSnapshot>;
+  resetPluginConfiguration(id: string): Promise<PluginConfigurationSnapshot>;
   getSettings(): Promise<SettingsSnapshot>;
   saveSettings(patch: SettingsPatch): Promise<AppSettings>;
   resetSettings(): Promise<AppSettings>;

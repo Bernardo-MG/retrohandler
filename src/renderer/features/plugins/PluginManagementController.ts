@@ -1,0 +1,165 @@
+import type { DesktopApi, PluginConfigurationSnapshot, PluginInfo } from '../../../shared';
+import { ControllerState } from '../../controllers/controller-state';
+import { mappingRows, mappingValues, mappingsChanged, type MappingRow } from './plugin-management-model';
+
+type PluginsApi = Pick<
+  DesktopApi,
+  'listPlugins' | 'getPluginConfiguration' | 'savePluginConfiguration' | 'resetPluginConfiguration'
+>;
+
+interface PluginManagementState {
+  plugins: PluginInfo[];
+  selected: string;
+  saved: PluginConfigurationSnapshot | null;
+  rows: MappingRow[];
+  busy: boolean;
+  error: string;
+  notice: string;
+  confirmReset: boolean;
+}
+
+export class PluginManagementController extends ControllerState<PluginManagementState> {
+  private nextKey = 0;
+  private loadGeneration = 0;
+  private loading = false;
+
+  constructor(private readonly api: PluginsApi) {
+    super({
+      plugins: [],
+      selected: '',
+      saved: null,
+      rows: [],
+      busy: false,
+      error: '',
+      notice: '',
+      confirmReset: false
+    });
+  }
+
+  public readonly isDirty = (): boolean => {
+    const { rows, saved } = this.getSnapshot();
+    return saved !== null && mappingsChanged(rows, saved.mappings);
+  };
+
+  public readonly load = async (signal?: AbortSignal): Promise<void> => {
+    const { busy, confirmReset } = this.getSnapshot();
+    if (signal?.aborted || this.isDirty() || confirmReset || (busy && !this.loading)) {
+      return;
+    }
+    // React strict mode can replace an in-flight mount request. Only the latest request may update state.
+    const generation = ++this.loadGeneration;
+    const active = () => generation === this.loadGeneration && !signal?.aborted;
+    this.loading = true;
+    this.update({ busy: true, error: '', notice: '', confirmReset: false });
+    try {
+      const plugins = await this.api.listPlugins();
+      if (!active()) {
+        return;
+      }
+      const selected = plugins.find((plugin) => plugin.id === this.getSnapshot().selected) ?? plugins[0];
+      const snapshot = selected?.configurable ? await this.api.getPluginConfiguration(selected.id) : null;
+      if (active()) {
+        this.update({ plugins, selected: selected?.id ?? '' });
+        this.accept(snapshot);
+      }
+    } catch (reason) {
+      if (active()) {
+        this.update({ error: String(reason) });
+      }
+    } finally {
+      if (generation === this.loadGeneration) {
+        this.loading = false;
+        this.update({ busy: false });
+      }
+    }
+  };
+
+  public readonly select = async (id: string): Promise<void> => {
+    const { busy, plugins, selected, confirmReset } = this.getSnapshot();
+    const plugin = plugins.find((entry) => entry.id === id);
+    if (busy || confirmReset || this.isDirty() || !plugin || id === selected) {
+      return;
+    }
+    this.update({ busy: true, error: '', notice: '', confirmReset: false });
+    try {
+      const snapshot = plugin.configurable ? await this.api.getPluginConfiguration(id) : null;
+      this.update({ selected: id });
+      this.accept(snapshot);
+    } catch (reason) {
+      this.update({ error: String(reason) });
+    } finally {
+      this.update({ busy: false });
+    }
+  };
+
+  public readonly add = (): void => {
+    if (this.editable()) {
+      this.update({
+        rows: [...this.getSnapshot().rows, { key: this.nextKey++, systemId: '', value: '' }],
+        notice: ''
+      });
+    }
+  };
+
+  public readonly changeRow = (key: number, patch: Partial<Pick<MappingRow, 'systemId' | 'value'>>): void => {
+    if (this.editable()) {
+      this.update({
+        rows: this.getSnapshot().rows.map((row) => (row.key === key ? { ...row, ...patch } : row)),
+        notice: ''
+      });
+    }
+  };
+
+  public readonly remove = (key: number): void => {
+    if (this.editable()) {
+      this.update({ rows: this.getSnapshot().rows.filter((row) => row.key !== key), notice: '' });
+    }
+  };
+
+  public readonly discard = (): void => {
+    const { saved, busy } = this.getSnapshot();
+    if (!busy) {
+      this.update({ error: '' });
+      this.accept(saved);
+    }
+  };
+
+  public readonly requestReset = (): void => {
+    if (this.editable()) {
+      this.update({ confirmReset: true });
+    }
+  };
+
+  public readonly cancelReset = (): void => this.update({ confirmReset: false });
+  public readonly save = (): Promise<void> => this.commit(false);
+  public readonly reset = (): Promise<void> => this.commit(true);
+
+  private editable(): boolean {
+    const { busy, saved, confirmReset } = this.getSnapshot();
+    return !busy && saved !== null && !saved.warning && !confirmReset;
+  }
+
+  private accept(saved: PluginConfigurationSnapshot | null, notice = ''): void {
+    const rows = saved ? mappingRows(saved.mappings) : [];
+    this.nextKey = rows.length;
+    this.update({ saved, rows, notice, confirmReset: false });
+  }
+
+  private async commit(reset: boolean): Promise<void> {
+    const { busy, saved, selected, rows, confirmReset } = this.getSnapshot();
+    if (busy || !saved || saved.warning || (reset ? !confirmReset : confirmReset || !this.isDirty())) {
+      return;
+    }
+    this.update({ busy: true, error: '', notice: '' });
+    try {
+      const snapshot = reset
+        ? await this.api.resetPluginConfiguration(selected)
+        : await this.api.savePluginConfiguration(selected, mappingValues(rows, saved.kind));
+      this.accept(snapshot, reset ? 'Default plugin configuration restored.' : 'Plugin configuration saved.');
+    } catch (reason) {
+      this.update({ error: String(reason) });
+    } finally {
+      this.update({ busy: false });
+    }
+  }
+}

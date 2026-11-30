@@ -2,6 +2,7 @@ import React from 'react';
 import type { AppSettings, LibraryPreferences } from '../../../shared';
 import { formatSize } from '../../utils/format-size';
 import { SystemManagement } from '../systems/SystemManagement';
+import { PluginManagement } from '../plugins/PluginManagement';
 import { useSettings, type SettingsViewModel, type SettingsPanelProps } from './useSettings';
 
 export function SettingsPanel(props: SettingsPanelProps) {
@@ -64,6 +65,7 @@ export function SettingsPanelView({ model }: { model: SettingsViewModel }) {
         </div>
         <fieldset disabled={busy} className="settings-fields">
           <SystemManagement />
+          <PluginManagement />
           <section className="settings-section">
             <h3>Appearance</h3>
             <label>

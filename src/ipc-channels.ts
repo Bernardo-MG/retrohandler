@@ -12,6 +12,11 @@ export const channels = {
   saveSystemConfiguration: 'systems:save',
   resetSystemConfiguration: 'systems:reset',
 
+  listPlugins: 'plugins:list',
+  getPluginConfiguration: 'plugins:get-configuration',
+  savePluginConfiguration: 'plugins:save-configuration',
+  resetPluginConfiguration: 'plugins:reset-configuration',
+
   listCollections: 'library:collections',
   queryLibrary: 'library:query',
   listSystems: 'library:systems',

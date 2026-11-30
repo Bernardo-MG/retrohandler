@@ -39,6 +39,8 @@ import { registerExportIpc } from '../ipc/export-ipc';
 import { ExportService, type Exporter } from '../export';
 import { RetroPieExporter, RetroPieLayout } from '../plugins/retropie';
 import { createBuiltinConfigurations } from '../plugins/builtin-configurations';
+import { PluginManagementService } from '../plugins/plugin-management-service';
+import { registerPluginsIpc } from '../ipc/plugins-ipc';
 import { SettingsStore } from '../settings/settings-store';
 import { registerSettingsIpc } from '../settings/settings-ipc';
 import { SystemConfigurationStore } from '../systems/system-configuration-store';
@@ -137,5 +139,15 @@ export function registerDesktopFeatures(core: ReturnType<typeof createCore>): vo
   );
   exporters.register(exporter);
   registerExportIpc(new ExportService(library, exporters), () => plugins.retropie.snapshot());
+  registerPluginsIpc(
+    new PluginManagementService(
+      { metadata: metadataProviders, artwork: artworkProviders, export: exporters },
+      {
+        launchbox: { kind: 'multiple', label: 'Platform names', store: plugins.launchbox },
+        libretro: { kind: 'single', label: 'Artwork platform', store: plugins.libretro },
+        retropie: { kind: 'single', label: 'Export folder', store: plugins.retropie }
+      }
+    )
+  );
   registerImageProtocol(artwork, ARTWORK_PROTOCOL_OPTIONS);
 }
