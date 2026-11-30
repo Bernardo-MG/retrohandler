@@ -1,6 +1,7 @@
 import type { GameMetadata, GameMetadataInput, MetadataCandidate, MetadataTarget } from '../../shared';
 import type { RegistryView } from '../components/registry';
 import type { MetadataRepository } from '../contracts/persistence';
+import { isCandidateId } from '../utils/capability-identity';
 import type { MetadataProvider, MetadataSearch } from './metadata-provider';
 
 /** Application metadata workflow, independent of Electron and concrete providers. */
@@ -10,7 +11,7 @@ export class MetadataService {
     private readonly providers: RegistryView<MetadataProvider>
   ) {}
 
-  public search(providerId: string, request: MetadataSearch): MetadataCandidate[] {
+  public async search(providerId: string, request: MetadataSearch): Promise<MetadataCandidate[]> {
     return this.provider(providerId).search(request);
   }
 
@@ -18,17 +19,20 @@ export class MetadataService {
     return this.repository.saveMetadata(target.source, target.relativePath, metadata);
   }
 
-  public applyCandidate(providerId: string, target: MetadataTarget, id: number): GameMetadata {
-    if (!Number.isSafeInteger(id) || id <= 0) {
+  public async applyCandidate(providerId: string, target: MetadataTarget, id: string): Promise<GameMetadata> {
+    if (!isCandidateId(id)) {
       throw new Error('Invalid metadata candidate.');
     }
-    const candidate = this.provider(providerId).getCandidate(id);
+    const provider = this.provider(providerId);
+    const candidate = await provider.getCandidate(id);
     if (!candidate) {
       throw new Error('Metadata candidate was not found.');
     }
     // Omit systemOverride so the repository preserves the user's system assignment.
     return this.save(target, {
       ...candidate,
+      provider: provider.id,
+      providerId: id,
       artworkId: this.repository.getArtworkId(target.source, target.relativePath)
     });
   }

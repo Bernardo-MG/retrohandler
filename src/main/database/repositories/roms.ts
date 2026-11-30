@@ -21,7 +21,7 @@ type LibraryRow = {
   metadataDeveloper: string | null;
   metadataPublisher: string | null;
   metadataGenre: string | null;
-  metadataProvider: 'manual' | 'launchbox' | null;
+  metadataProvider: string | null;
   metadataProviderId: string | null;
   metadataProviderSlug: string | null;
   metadataArtworkId: string | null;

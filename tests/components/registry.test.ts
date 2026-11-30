@@ -35,8 +35,8 @@ test('one instance can register independently in multiple capability registries'
   const combined: MetadataProvider & ArtworkProvider & Exporter = {
     id: 'combined',
     name: 'Combined',
-    search: () => [],
-    getCandidate: () => null,
+    search: async () => [],
+    getCandidate: async () => null,
     findCover: async () => null,
     searchCovers: async () => [],
     prepareDraft: async () => { throw new Error('Not called'); }

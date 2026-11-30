@@ -103,7 +103,7 @@ export interface GameMetadataInput {
   developer: string;
   publisher: string;
   genre: string;
-  provider: 'manual' | 'launchbox';
+  provider: string;
   providerId: string | null;
   providerSlug: string | null;
   artworkId: string | null;
@@ -115,7 +115,7 @@ export interface GameMetadata extends GameMetadataInput {
   relativePath: string;
 }
 export interface MetadataCandidate {
-  id: number;
+  id: string;
   title: string;
   released: string;
   slug: string | null;
@@ -169,7 +169,7 @@ export interface ExportReceipt {
   copied: number;
   backups?: string[];
 }
-export interface LibretroCoverChoice {
+export interface CoverChoice {
   title: string;
   artworkId: string;
 }
@@ -261,8 +261,8 @@ export interface DesktopApi {
   bulkAssignSystem(selection: BulkSystemSelection, systemOverride: string | null): Promise<number>;
   getRetroPieMappings(): Promise<Readonly<Record<string, string>>>;
   chooseExportFolder(): Promise<string | null>;
-  previewRetroPieExport(options: ExportOptions): Promise<ExportPlan>;
-  runRetroPieExport(options: ExportOptions, fingerprint: string): Promise<ExportReceipt>;
+  previewExport(exporterId: string, options: ExportOptions): Promise<ExportPlan>;
+  runExport(exporterId: string, options: ExportOptions, fingerprint: string): Promise<ExportReceipt>;
 
   importLaunchBox(): Promise<{
     count: number;
@@ -272,15 +272,16 @@ export interface DesktopApi {
   }>;
   cancelLaunchBoxDownload(): Promise<boolean>;
   onLaunchBoxProgress(listener: (update: LaunchBoxDownloadProgress) => void): () => void;
-  launchBoxSearch(query: string, system: string): Promise<MetadataCandidate[]>;
-  launchBoxApply(target: MetadataTarget, id: number): Promise<GameMetadata>;
-  findLibretroArtwork(system: string, names: string[]): Promise<string | null>;
-  searchLibretroCovers(
+  searchMetadata(providerId: string, query: string, system: string): Promise<MetadataCandidate[]>;
+  applyMetadataCandidate(providerId: string, target: MetadataTarget, id: string): Promise<GameMetadata>;
+  findArtwork(providerId: string, system: string, names: string[]): Promise<string | null>;
+  searchCovers(
+    providerId: string,
     system: string,
     query: string,
     regionHint: string,
     refresh?: boolean
-  ): Promise<LibretroCoverChoice[]>;
+  ): Promise<CoverChoice[]>;
   metadataSave(target: MetadataTarget, data: GameMetadataInput): Promise<GameMetadata>;
   importDat(): Promise<DatImportReceipt | null>;
   identifyCollection(source: string, jobId: string): Promise<IdentificationReceipt>;

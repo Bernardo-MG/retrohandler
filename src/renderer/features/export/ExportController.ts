@@ -4,7 +4,7 @@ import { normalizedOverrides, summarizePlan } from './export-model';
 
 type ExportApi = Pick<
   DesktopApi,
-  'listSystems' | 'chooseExportFolder' | 'previewRetroPieExport' | 'runRetroPieExport'
+  'listSystems' | 'chooseExportFolder' | 'previewExport' | 'runExport'
 >;
 interface ExportState extends ExportPreferences {
   systems: string[];
@@ -69,7 +69,7 @@ export class ExportController extends ControllerState<ExportState> {
   public requestPreview(source: string | null): Promise<void> {
     return this.execute(async () => {
       this.update({ done: '', completed: null, plan: null });
-      const plan = await this.api.previewRetroPieExport(this.options(source));
+      const plan = await this.api.previewExport('retropie', this.options(source));
       if (source === this.source) {
         this.previewSource = source;
         this.update({ plan });
@@ -83,7 +83,7 @@ export class ExportController extends ControllerState<ExportState> {
       return;
     }
     return this.execute(async () => {
-      const receipt = await this.api.runRetroPieExport(this.options(source), plan.fingerprint);
+      const receipt = await this.api.runExport('retropie', this.options(source), plan.fingerprint);
       const { reused } = summarizePlan(plan);
       this.update({
         done: `RetroPie configuration generated: ${receipt.copied} XML/artwork files written, ${reused} reused, ${plan.skippedRoms} ROMs skipped. No ROMs were copied.`,

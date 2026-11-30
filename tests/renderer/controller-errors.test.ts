@@ -128,13 +128,13 @@ describe('MetadataController', () => {
     let failing = true;
     const controller = new MetadataController(
       {
-        launchBoxSearch: async () =>
-          failing ? reject() : [{ id: 1, title: 'Game', released: '', slug: null }],
-        launchBoxApply: reject,
+        searchMetadata: async () =>
+          failing ? reject() : [{ id: '1', title: 'Game', released: '', slug: null }],
+        applyMetadataCandidate: reject,
         downloadLaunchBox: reject,
         cancelLaunchBoxDownload: reject,
         importLaunchBox: async () => null,
-        searchLibretroCovers: async () => [],
+        searchCovers: async () => [],
         metadataSave: reject,
         onLaunchBoxProgress: () => () => {}
       },

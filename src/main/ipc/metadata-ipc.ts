@@ -3,7 +3,8 @@ import { channels } from '../../ipc-channels';
 import type { GameMetadataInput, LaunchBoxDownloadProgress, MetadataTarget } from '../../shared';
 import type { ArtworkService, CoverLookup, CoverSearch, MetadataSearch, MetadataService } from '../metadata';
 import { RendererJobs, sendProgress } from './renderer-jobs';
-import { isRecord, isText } from './validation';
+import { isCandidateId, isCapabilityId } from '../utils/capability-identity';
+import { isRecord, isText, parseCapabilityId } from './validation';
 
 type MetadataIpcDependencies = {
   metadata: Pick<MetadataService, 'search' | 'applyCandidate' | 'save'>;
@@ -58,7 +59,7 @@ function assertMetadataText(input: Record<string, unknown>): void {
 }
 
 function assertMetadataProvider(input: Record<string, unknown>): void {
-  if (input.provider !== 'manual' && input.provider !== 'launchbox') {
+  if (!isCapabilityId(input.provider)) {
     throw new Error('Invalid provider.');
   }
 }
@@ -74,14 +75,14 @@ function assertSystemOverride(value: unknown): void {
 
 function parseMetadataSearch(query: unknown, system: unknown): MetadataSearch {
   if (!isText(query, 120) || !isText(system, 120)) {
-    throw new Error('Invalid LaunchBox search.');
+    throw new Error('Invalid metadata search.');
   }
   return { query, system };
 }
 
-function parseCandidateId(id: unknown): number {
-  if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0) {
-    throw new Error('Invalid LaunchBox match.');
+function parseCandidateId(id: unknown): string {
+  if (!isCandidateId(id)) {
+    throw new Error('Invalid metadata candidate.');
   }
   return id;
 }
@@ -109,7 +110,7 @@ function parseCoverSearch(
     !isText(regionHint, 200) ||
     typeof refresh !== 'boolean'
   ) {
-    throw new Error('Invalid Libretro cover search.');
+    throw new Error('Invalid cover search.');
   }
   return { system, query, regionHint, refresh };
 }
@@ -166,19 +167,19 @@ class LaunchBoxIpc {
 
 export function registerMetadataIpc({ metadata, artwork, launchBox }: MetadataIpcDependencies): void {
   new LaunchBoxIpc(launchBox).register();
-  ipcMain.handle(channels.launchBoxSearch, (_event, query: unknown, system: unknown) =>
-    metadata.search('launchbox', parseMetadataSearch(query, system))
+  ipcMain.handle(channels.searchMetadata, (_event, providerId: unknown, query: unknown, system: unknown) =>
+    metadata.search(parseCapabilityId(providerId), parseMetadataSearch(query, system))
   );
-  ipcMain.handle(channels.launchBoxApply, (_event, input: unknown, id: unknown) =>
-    metadata.applyCandidate('launchbox', parseTarget(input), parseCandidateId(id))
+  ipcMain.handle(channels.applyMetadataCandidate, (_event, providerId: unknown, input: unknown, id: unknown) =>
+    metadata.applyCandidate(parseCapabilityId(providerId), parseTarget(input), parseCandidateId(id))
   );
-  ipcMain.handle(channels.findLibretroArtwork, (_event, system: unknown, names: unknown) =>
-    artwork.findCover('libretro', parseCoverLookup(system, names))
+  ipcMain.handle(channels.findArtwork, (_event, providerId: unknown, system: unknown, names: unknown) =>
+    artwork.findCover(parseCapabilityId(providerId), parseCoverLookup(system, names))
   );
   ipcMain.handle(
-    channels.searchLibretroCovers,
-    (_event, system: unknown, query: unknown, regionHint: unknown, refresh: unknown) =>
-      artwork.searchCovers('libretro', parseCoverSearch(system, query, regionHint, refresh))
+    channels.searchCovers,
+    (_event, providerId: unknown, system: unknown, query: unknown, regionHint: unknown, refresh: unknown) =>
+      artwork.searchCovers(parseCapabilityId(providerId), parseCoverSearch(system, query, regionHint, refresh))
   );
   ipcMain.handle(channels.metadataSave, (_event, input: unknown, data: unknown) =>
     metadata.save(parseTarget(input), parseFields(data))

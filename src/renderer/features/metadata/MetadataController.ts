@@ -4,7 +4,7 @@ import type {
   LaunchBoxDownloadProgress,
   LibraryEntry,
   MetadataCandidate,
-  LibretroCoverChoice,
+  CoverChoice,
   MetadataPreferences
 } from '../../../shared';
 import { ControllerState } from '../../controllers/controller-state';
@@ -12,12 +12,12 @@ import { cleanTitle, initialMetadata, manualMetadata, type MetadataField } from 
 
 type MetadataApi = Pick<
   DesktopApi,
-  | 'launchBoxSearch'
-  | 'launchBoxApply'
+  | 'searchMetadata'
+  | 'applyMetadataCandidate'
   | 'downloadLaunchBox'
   | 'cancelLaunchBoxDownload'
   | 'importLaunchBox'
-  | 'searchLibretroCovers'
+  | 'searchCovers'
   | 'metadataSave'
   | 'onLaunchBoxProgress'
 >;
@@ -29,7 +29,7 @@ interface MetadataState {
   results: MetadataCandidate[];
   imported: string;
   coverQuery: string;
-  covers: LibretroCoverChoice[];
+  covers: CoverChoice[];
   updating: boolean;
   updateProgress: LaunchBoxDownloadProgress | null;
   busy: boolean;
@@ -98,14 +98,14 @@ export class MetadataController extends ControllerState<MetadataState> {
     return this.execute(async () => {
       const { query, systemOverride } = this.getSnapshot();
       this.update({ notice: '', results: [] });
-      const results = await this.api.launchBoxSearch(query, systemOverride || entry.system);
+      const results = await this.api.searchMetadata('launchbox', query, systemOverride || entry.system);
       this.update({ results });
     });
   }
 
-  public apply(entry: LibraryEntry, id: number, onSaved: () => void): Promise<void> {
+  public apply(entry: LibraryEntry, id: string, onSaved: () => void): Promise<void> {
     return this.execute(async () => {
-      const metadata = await this.api.launchBoxApply(this.target(entry), id);
+      const metadata = await this.api.applyMetadataCandidate('launchbox', this.target(entry), id);
       this.update({
         form: metadata,
         systemOverride: metadata.systemOverride ?? this.getSnapshot().systemOverride,
@@ -150,7 +150,8 @@ export class MetadataController extends ControllerState<MetadataState> {
     return this.execute(async () => {
       const { systemOverride, coverQuery } = this.getSnapshot();
       this.update({ notice: '', covers: [] });
-      const covers = await this.api.searchLibretroCovers(
+      const covers = await this.api.searchCovers(
+        'libretro',
         systemOverride.trim() || entry.system,
         coverQuery.trim(),
         entry.relativePath,

@@ -20,12 +20,12 @@ const unexpected = async (): Promise<never> => assert.fail('Unexpected API call'
 function metadataController() {
   return new MetadataController(
     {
-      launchBoxSearch: unexpected,
-      launchBoxApply: unexpected,
+      searchMetadata: unexpected,
+      applyMetadataCandidate: unexpected,
       downloadLaunchBox: unexpected,
       cancelLaunchBoxDownload: unexpected,
       importLaunchBox: unexpected,
-      searchLibretroCovers: unexpected,
+      searchCovers: unexpected,
       metadataSave: unexpected,
       onLaunchBoxProgress: () => () => {}
     },
@@ -59,12 +59,12 @@ describe('Metadata editor state', () => {
     let completed = 0;
     const controller = new MetadataController(
       {
-        launchBoxSearch: unexpected,
-        launchBoxApply: unexpected,
+        searchMetadata: unexpected,
+        applyMetadataCandidate: unexpected,
         downloadLaunchBox: unexpected,
         cancelLaunchBoxDownload: unexpected,
         importLaunchBox: unexpected,
-        searchLibretroCovers: unexpected,
+        searchCovers: unexpected,
         metadataSave: async (target, input) => {
           assert.deepEqual(target, { source: entry.source, relativePath: entry.relativePath });
           saved = input;

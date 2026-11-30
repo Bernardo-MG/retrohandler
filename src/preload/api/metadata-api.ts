@@ -7,10 +7,10 @@ type MetadataApi = Pick<
   | 'downloadLaunchBox'
   | 'cancelLaunchBoxDownload'
   | 'onLaunchBoxProgress'
-  | 'launchBoxSearch'
-  | 'launchBoxApply'
-  | 'findLibretroArtwork'
-  | 'searchLibretroCovers'
+  | 'searchMetadata'
+  | 'applyMetadataCandidate'
+  | 'findArtwork'
+  | 'searchCovers'
   | 'metadataSave'
 >;
 
@@ -20,11 +20,12 @@ export function createMetadataApi(client: IpcClient): MetadataApi {
     downloadLaunchBox: () => client.invoke('downloadLaunchBox'),
     cancelLaunchBoxDownload: () => client.invoke('cancelLaunchBoxDownload'),
     onLaunchBoxProgress: (listener) => client.subscribe('onLaunchBoxProgress', listener),
-    launchBoxSearch: (query, system) => client.invoke('launchBoxSearch', query, system),
-    launchBoxApply: (target, id) => client.invoke('launchBoxApply', target, id),
-    findLibretroArtwork: (system, names) => client.invoke('findLibretroArtwork', system, names),
-    searchLibretroCovers: (system, query, regionHint, refresh) =>
-      client.invoke('searchLibretroCovers', system, query, regionHint, refresh),
+    searchMetadata: (providerId, query, system) => client.invoke('searchMetadata', providerId, query, system),
+    applyMetadataCandidate: (providerId, target, id) =>
+      client.invoke('applyMetadataCandidate', providerId, target, id),
+    findArtwork: (providerId, system, names) => client.invoke('findArtwork', providerId, system, names),
+    searchCovers: (providerId, system, query, regionHint, refresh = false) =>
+      client.invoke('searchCovers', providerId, system, query, regionHint, refresh),
     metadataSave: (target, data) => client.invoke('metadataSave', target, data)
   };
 }

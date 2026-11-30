@@ -28,10 +28,10 @@ export const channels = {
   downloadLaunchBox: 'launchbox:download',
   cancelLaunchBoxDownload: 'launchbox:cancel',
   onLaunchBoxProgress: 'launchbox:progress',
-  launchBoxSearch: 'launchbox:search',
-  launchBoxApply: 'launchbox:apply',
-  findLibretroArtwork: 'libretro:artwork',
-  searchLibretroCovers: 'libretro:search-covers',
+  searchMetadata: 'metadata:search',
+  applyMetadataCandidate: 'metadata:apply',
+  findArtwork: 'artwork:find',
+  searchCovers: 'artwork:search-covers',
   metadataSave: 'metadata:save',
 
   importDat: 'dat:import',
@@ -41,8 +41,8 @@ export const channels = {
 
   getRetroPieMappings: 'export:retropie-mappings',
   chooseExportFolder: 'export:choose',
-  previewRetroPieExport: 'export:preview',
-  runRetroPieExport: 'export:run'
+  previewExport: 'export:preview',
+  runExport: 'export:run'
 } as const satisfies Record<keyof DesktopApi, string>;
 
 export type ProgressMethod = 'onLaunchBoxProgress' | 'onIdentificationProgress' | 'onScanProgress';

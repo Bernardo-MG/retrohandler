@@ -50,7 +50,7 @@ export function useMetadata({ entry, onClose, onSaved, preferences }: MetadataPa
     setQuery: controller.setQuery,
     setCoverQuery: controller.setCoverQuery,
     search: () => controller.search(entry),
-    apply: (id: number) => controller.apply(entry, id, onSaved),
+    apply: (id: string) => controller.apply(entry, id, onSaved),
     updateLaunchBox: controller.updateLaunchBox,
     cancelLaunchBox: controller.cancelLaunchBox,
     importLaunchBox: controller.importLaunchBox,

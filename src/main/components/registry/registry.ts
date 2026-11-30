@@ -1,3 +1,5 @@
+import { isCapabilityId } from '../../utils/capability-identity';
+
 /** Lookup and discovery without registration authority. */
 export interface RegistryView<T> {
   get(id: string): T | undefined;
@@ -9,7 +11,7 @@ export class Registry<T extends { readonly id: string; readonly name: string }> 
   private readonly entries = new Map<string, T>();
 
   public register(entry: T): void {
-    if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(entry.id) || !entry.name.trim()) {
+    if (!isCapabilityId(entry.id) || !entry.name.trim()) {
       throw new Error('Invalid registry identity.');
     }
     if (this.entries.has(entry.id)) {

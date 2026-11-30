@@ -1,5 +1,4 @@
-import type { MetadataCandidate } from '../../../shared';
-import type { LaunchBoxGame, LaunchBoxRepository } from '../../contracts/persistence';
+import type { LaunchBoxGame, LaunchBoxMatch, LaunchBoxRepository } from '../../contracts/persistence';
 import {
   LaunchBoxTitleMatcher,
   normalizeLaunchBoxName,
@@ -51,7 +50,7 @@ export class SqliteLaunchBoxRepository implements LaunchBoxRepository {
     this.executor.execute('launchbox.clearStaging');
   }
 
-  public searchLaunchBox(term: string, platform: string): MetadataCandidate[] {
+  public searchLaunchBox(term: string, platform: string): LaunchBoxMatch[] {
     const matcher = new LaunchBoxTitleMatcher({ title: term, platform }, undefined, this.mappings?.());
     const normalized = matcher.normalizedTitle;
     if (!normalized || normalized.length > 160) {

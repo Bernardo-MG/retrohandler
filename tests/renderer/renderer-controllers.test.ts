@@ -378,8 +378,9 @@ test('export requires a current valid preview and uses the approved fingerprint'
     {
       listSystems: async () => [{ system: 'NES', count: 1 }],
       chooseExportFolder: async () => '/export',
-      previewRetroPieExport: async () => plan(),
-      runRetroPieExport: async (options, fingerprint) => {
+      previewExport: async () => plan(),
+      runExport: async (exporterId, options, fingerprint) => {
+        assert.equal(exporterId, 'retropie');
         generated.push({ options, fingerprint });
         return { copied: 1, backups: ['backup'] };
       }
@@ -408,8 +409,8 @@ test('export invalidates a preview when collection or mapping changes and reject
     {
       listSystems: async () => [],
       chooseExportFolder: async () => null,
-      previewRetroPieExport: () => (++calls === 1 ? pending.promise : Promise.resolve(plan())),
-      runRetroPieExport: async () => assert.fail('stale preview executed')
+      previewExport: () => (++calls === 1 ? pending.promise : Promise.resolve(plan())),
+      runExport: async () => assert.fail('stale preview executed')
     },
     '/roms',
     defaultSettings().export
@@ -432,12 +433,13 @@ test('metadata workflows preserve chosen artwork, clear provider identity on man
   let refreshes = 0;
   const controller = new MetadataController(
     {
-      launchBoxSearch: async (query, system) => {
+      searchMetadata: async (providerId, query, system) => {
+        assert.equal(providerId, 'launchbox');
         assert.equal(query, 'Game');
         assert.equal(system, 'NES');
-        return [{ id: 1, title: 'Match', released: '', slug: 'match' }];
+        return [{ id: '1', title: 'Match', released: '', slug: 'match' }];
       },
-      launchBoxApply: async () => ({
+      applyMetadataCandidate: async () => ({
         source: entry.source,
         relativePath: entry.relativePath,
         title: 'Match',
@@ -456,7 +458,7 @@ test('metadata workflows preserve chosen artwork, clear provider identity on man
       },
       cancelLaunchBoxDownload: async () => true,
       importLaunchBox: async () => ({ count: 2 }),
-      searchLibretroCovers: async () => [{ title: 'Cover', artworkId: 'cover' }],
+      searchCovers: async () => [{ title: 'Cover', artworkId: 'cover' }],
       metadataSave: async (target, form) => {
         saves.push(form);
         return { ...target, ...form };
@@ -468,7 +470,7 @@ test('metadata workflows preserve chosen artwork, clear provider identity on man
   );
   await controller.search(entry);
   assert.equal(controller.getSnapshot().results.length, 1);
-  await controller.apply(entry, 1, () => refreshes++);
+  await controller.apply(entry, '1', () => refreshes++);
   await controller.artwork(entry);
   controller.selectCover('cover');
   controller.setSystemOverride('  NES  ');

@@ -73,7 +73,10 @@ export interface LaunchBoxImportRepository {
   abortLaunchBoxImport(): void;
 }
 
+/** Numeric catalogue matches stay inside the LaunchBox adapter. */
+export type LaunchBoxMatch = Omit<MetadataCandidate, 'id'> & { id: number };
+
 export interface LaunchBoxRepository extends LaunchBoxImportRepository {
-  searchLaunchBox(query: string, system: string): MetadataCandidate[];
+  searchLaunchBox(query: string, system: string): LaunchBoxMatch[];
   getLaunchBoxGame(id: number): LaunchBoxGame | null;
 }

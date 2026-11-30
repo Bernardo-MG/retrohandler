@@ -1,4 +1,5 @@
-import type { LibretroCoverChoice } from '../../shared';
+import type { CoverChoice } from '../../shared';
+export type { CoverChoice } from '../../shared';
 
 export type CoverLookup = {
   system: string;
@@ -11,8 +12,6 @@ export type CoverSearch = {
   regionHint: string;
   refresh?: boolean;
 };
-
-export type CoverChoice = LibretroCoverChoice;
 
 export interface ArtworkProvider {
   readonly id: string;

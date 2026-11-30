@@ -110,7 +110,7 @@ test('manual metadata validates bad input and artwork names', async () => {
       () =>
         store.metadata.saveMetadata(source, 'one.nes', {
           ...input,
-          provider: 'retired-provider' as 'manual'
+          provider: '../invalid'
         }),
       /Invalid/
     );
@@ -118,6 +118,14 @@ test('manual metadata validates bad input and artwork names', async () => {
       () => store.metadata.saveMetadata(source, 'one.nes', { ...input, artworkId: '../../evil.png' }),
       /Invalid/
     );
+    const metadata = store.metadata.saveMetadata(source, 'one.nes', {
+      ...input,
+      provider: 'new-provider',
+      providerId: 'game:abc-123'
+    });
+    assert.equal(metadata.provider, 'new-provider');
+    assert.equal(store.roms.queryLibrary(query).items[0].metadata?.providerId, 'game:abc-123');
+    assert.equal(store.roms.queryLibrary(query).items[0].metadata?.provider, 'new-provider');
     store.database.close();
   } finally {
     await rm(dir, { recursive: true, force: true });

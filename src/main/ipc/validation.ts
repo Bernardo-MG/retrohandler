@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { isCapabilityId } from '../utils/capability-identity';
 
 export function isText(value: unknown, limit: number): value is string {
   return typeof value === 'string' && value.length <= limit;
@@ -18,4 +19,11 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 
 export function isOneOf<T extends string>(value: unknown, allowed: readonly T[]): value is T {
   return typeof value === 'string' && allowed.some((item) => item === value);
+}
+
+export function parseCapabilityId(value: unknown): string {
+  if (!isCapabilityId(value)) {
+    throw new Error('Invalid capability ID.');
+  }
+  return value;
 }

@@ -11,12 +11,19 @@ export class LaunchBoxProvider implements MetadataProvider {
     private readonly catalogue: Pick<LaunchBoxRepository, 'searchLaunchBox' | 'getLaunchBoxGame'>
   ) {}
 
-  public search(request: MetadataSearch): MetadataCandidate[] {
-    return this.catalogue.searchLaunchBox(request.query, request.system);
+  public async search(request: MetadataSearch): Promise<MetadataCandidate[]> {
+    return this.catalogue.searchLaunchBox(request.query, request.system).map((candidate) => ({
+      ...candidate,
+      id: String(candidate.id)
+    }));
   }
 
-  public getCandidate(id: number): ProviderMetadata | null {
-    const game = this.catalogue.getLaunchBoxGame(id);
+  public async getCandidate(id: string): Promise<ProviderMetadata | null> {
+    const numericId = Number(id);
+    if (!/^[1-9][0-9]*$/.test(id) || !Number.isSafeInteger(numericId)) {
+      return null;
+    }
+    const game = this.catalogue.getLaunchBoxGame(numericId);
     if (!game) {
       return null;
     }
@@ -27,8 +34,6 @@ export class LaunchBoxProvider implements MetadataProvider {
       developer: game.developer,
       publisher: game.publisher,
       genre: game.genre,
-      provider: 'launchbox',
-      providerId: String(game.id),
       providerSlug: null
     };
   }

@@ -1,5 +1,4 @@
-import type { MetadataCandidate } from '../../../shared';
-import type { LaunchBoxGame } from '../../contracts/persistence';
+import type { LaunchBoxGame, LaunchBoxMatch } from '../../contracts/persistence';
 import { currentSystemCatalogue, type SystemCatalogue } from '../../systems';
 import defaultMappings from './default-mappings.json';
 
@@ -13,7 +12,7 @@ function normalizePlatform(platform: string): string {
   return platform.toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
-function toMetadataCandidate(game: LaunchBoxCandidate): MetadataCandidate {
+function toLaunchBoxMatch(game: LaunchBoxCandidate): LaunchBoxMatch {
   return { id: game.id, title: game.title, released: game.released, slug: null, platform: game.platform };
 }
 
@@ -33,11 +32,11 @@ export class LaunchBoxTitleMatcher {
     this.platforms = new Set([query.platform, ...(configured ?? [])].map(normalizePlatform).filter(Boolean));
   }
 
-  public rank(candidates: readonly LaunchBoxCandidate[]): MetadataCandidate[] {
+  public rank(candidates: readonly LaunchBoxCandidate[]): LaunchBoxMatch[] {
     return [...candidates]
       .sort((first, second) => this.compare(first, second))
       .slice(0, 20)
-      .map(toMetadataCandidate);
+      .map(toLaunchBoxMatch);
   }
 
   private compare(first: LaunchBoxCandidate, second: LaunchBoxCandidate): number {
