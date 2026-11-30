@@ -21,10 +21,14 @@ export function useMetadata({ entry, onClose, onSaved, preferences }: MetadataPa
   const discovery = useCapabilityPlugins();
   const metadataProviders = discovery.plugins.filter((plugin) => plugin.capabilities.includes('metadata'));
   const artworkProviders = discovery.plugins.filter((plugin) => plugin.capabilities.includes('artwork'));
-  const metadataProviderId = metadataProviders.find((plugin) => plugin.id === state.metadataProviderId)?.id
-    ?? metadataProviders[0]?.id ?? '';
-  const artworkProviderId = artworkProviders.find((plugin) => plugin.id === state.artworkProviderId)?.id
-    ?? artworkProviders[0]?.id ?? '';
+  const metadataProviderId =
+    metadataProviders.find((plugin) => plugin.id === state.metadataProviderId)?.id ??
+    metadataProviders[0]?.id ??
+    '';
+  const artworkProviderId =
+    artworkProviders.find((plugin) => plugin.id === state.artworkProviderId)?.id ??
+    artworkProviders[0]?.id ??
+    '';
 
   // The controller preserves draft edits when the same game's library row refreshes.
   useEffect(

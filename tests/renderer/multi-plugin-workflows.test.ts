@@ -139,7 +139,10 @@ test('switching exporters discards previous overrides and requires a fresh previ
   controller.changeMapping('NES', 'second');
   await controller.requestPreview(entry.source);
   await controller.run(entry.source);
-  assert.deepEqual(previews.map(([id]) => id), ['first', 'second']);
+  assert.deepEqual(
+    previews.map(([id]) => id),
+    ['first', 'second']
+  );
   assert.deepEqual(runs, [['second', previews[1][1], 'second-approved']]);
   assert.deepEqual(previews[1][1].overrides, { NES: 'second' });
   controller.selectExporter('');

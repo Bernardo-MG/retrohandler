@@ -41,13 +41,24 @@ export function RetroPieExportView({ model }: { model: ExportViewModel }) {
           </button>
         </div>
         {discovery.loading && <p role="status">Loading exporters…</p>}
-        {discovery.error && <p role="alert" className="error">{discovery.error}</p>}
+        {discovery.error && (
+          <p role="alert" className="error">
+            {discovery.error}
+          </p>
+        )}
         <label>
           Exporter
-          <select value={exporterId} disabled={busy || !exporters.length}
-            onChange={(event) => selectExporter(event.target.value)}>
+          <select
+            value={exporterId}
+            disabled={busy || !exporters.length}
+            onChange={(event) => selectExporter(event.target.value)}
+          >
             {!exporters.length && <option value="">No exporters available</option>}
-            {exporters.map((plugin) => <option key={plugin.id} value={plugin.id}>{plugin.name}</option>)}
+            {exporters.map((plugin) => (
+              <option key={plugin.id} value={plugin.id}>
+                {plugin.name}
+              </option>
+            ))}
           </select>
         </label>
         <p>

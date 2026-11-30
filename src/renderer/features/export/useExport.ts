@@ -32,19 +32,27 @@ export function useExport({ source, onClose, preferences, onPreferencesChange }:
   useEffect(() => {
     let active = true;
     if (exporterId && configurable) {
-      void desktopApi().getPluginConfiguration(exporterId).then(
-        (snapshot) => {
-          if (active) {
-            const mappings = Object.fromEntries(
-              Object.entries(snapshot.mappings).filter((entry): entry is [string, string] => typeof entry[1] === 'string')
-            );
-            setMappingSnapshot({ id: exporterId, mappings });
+      void desktopApi()
+        .getPluginConfiguration(exporterId)
+        .then(
+          (snapshot) => {
+            if (active) {
+              const mappings = Object.fromEntries(
+                Object.entries(snapshot.mappings).filter(
+                  (entry): entry is [string, string] => typeof entry[1] === 'string'
+                )
+              );
+              setMappingSnapshot({ id: exporterId, mappings });
+            }
+          },
+          () => {
+            if (active) setMappingSnapshot(null);
           }
-        },
-        () => { if (active) setMappingSnapshot(null); }
-      );
+        );
     }
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [exporterId, configurable]);
   const defaultMappings = mappingSnapshot?.id === exporterId ? mappingSnapshot.mappings : {};
   useEffect(() => {

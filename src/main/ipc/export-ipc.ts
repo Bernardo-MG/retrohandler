@@ -4,9 +4,7 @@ import type { ExportService } from '../export';
 import { parseExportOptions, parsePreviewFingerprint } from './export-validation';
 import { parseCapabilityId } from './validation';
 
-export function registerExportIpc(
-  service: Pick<ExportService, 'preview' | 'execute'>
-): void {
+export function registerExportIpc(service: Pick<ExportService, 'preview' | 'execute'>): void {
   async function chooseDestination(): Promise<string | null> {
     const chosen = await dialog.showOpenDialog({
       title: 'Choose export folder',

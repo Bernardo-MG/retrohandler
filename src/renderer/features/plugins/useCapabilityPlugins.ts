@@ -9,20 +9,22 @@ export function useCapabilityPlugins() {
   const [loading, setLoading] = useState(true);
   useEffect(() => {
     let active = true;
-    void desktopApi().listPlugins().then(
-      (entries) => {
-        if (active) {
-          setPlugins(entries);
-          setLoading(false);
+    void desktopApi()
+      .listPlugins()
+      .then(
+        (entries) => {
+          if (active) {
+            setPlugins(entries);
+            setLoading(false);
+          }
+        },
+        (reason: unknown) => {
+          if (active) {
+            setError(String(reason));
+            setLoading(false);
+          }
         }
-      },
-      (reason: unknown) => {
-        if (active) {
-          setError(String(reason));
-          setLoading(false);
-        }
-      }
-    );
+      );
     return () => {
       active = false;
     };

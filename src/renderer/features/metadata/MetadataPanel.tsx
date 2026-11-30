@@ -121,34 +121,47 @@ export function MetadataPanelView({ model }: { model: MetadataViewModel }) {
         <div className="metadata-search">
           <h3>Find retro-game metadata</h3>
           {discovery.loading && <p role="status">Loading providers…</p>}
-          {discovery.error && <p role="alert" className="error">{discovery.error}</p>}
+          {discovery.error && (
+            <p role="alert" className="error">
+              {discovery.error}
+            </p>
+          )}
           <label>
             Metadata provider
-            <select value={metadataProviderId} disabled={busy || !metadataProviders.length}
-              onChange={(event) => selectMetadataProvider(event.target.value)}>
+            <select
+              value={metadataProviderId}
+              disabled={busy || !metadataProviders.length}
+              onChange={(event) => selectMetadataProvider(event.target.value)}
+            >
               {!metadataProviders.length && <option value="">No metadata providers</option>}
-              {metadataProviders.map((plugin) => <option key={plugin.id} value={plugin.id}>{plugin.name}</option>)}
+              {metadataProviders.map((plugin) => (
+                <option key={plugin.id} value={plugin.id}>
+                  {plugin.name}
+                </option>
+              ))}
             </select>
           </label>
-          {metadataProviderId === 'launchbox' && <>
-          <p>
-            Download the official LaunchBox database and search locally without an API key. Manual XML import
-            is also available.
-          </p>
-          <button className="secondary" disabled={busy} onClick={() => void updateLaunchBox()}>
-            Download / Update LaunchBox Database
-          </button>
-          {updating && (
-            <button className="secondary" onClick={cancelLaunchBox}>
-              Cancel download / import
-            </button>
+          {metadataProviderId === 'launchbox' && (
+            <>
+              <p>
+                Download the official LaunchBox database and search locally without an API key. Manual XML
+                import is also available.
+              </p>
+              <button className="secondary" disabled={busy} onClick={() => void updateLaunchBox()}>
+                Download / Update LaunchBox Database
+              </button>
+              {updating && (
+                <button className="secondary" onClick={cancelLaunchBox}>
+                  Cancel download / import
+                </button>
+              )}
+              {updating && progressText && <p role="status">{progressText}</p>}
+              <button className="secondary" disabled={busy} onClick={() => void importLaunchBox()}>
+                Import LaunchBox Metadata.xml… (manual)
+              </button>
+              {imported && <p role="status">{imported}</p>}
+            </>
           )}
-          {updating && progressText && <p role="status">{progressText}</p>}
-          <button className="secondary" disabled={busy} onClick={() => void importLaunchBox()}>
-            Import LaunchBox Metadata.xml… (manual)
-          </button>
-          {imported && <p role="status">{imported}</p>}
-          </>}
           <label>
             Game title{' '}
             <input
@@ -158,7 +171,11 @@ export function MetadataPanelView({ model }: { model: MetadataViewModel }) {
               onChange={(event) => setQuery(event.target.value)}
             />
           </label>
-          <button className="secondary" disabled={busy || !metadataProviderId || !query.trim()} onClick={() => void search()}>
+          <button
+            className="secondary"
+            disabled={busy || !metadataProviderId || !query.trim()}
+            onClick={() => void search()}
+          >
             Search metadata
           </button>
           {results.map((result) => (
@@ -197,10 +214,17 @@ export function MetadataPanelView({ model }: { model: MetadataViewModel }) {
               </p>
               <label>
                 Artwork provider
-                <select value={artworkProviderId} disabled={busy || !artworkProviders.length}
-                  onChange={(event) => selectArtworkProvider(event.target.value)}>
+                <select
+                  value={artworkProviderId}
+                  disabled={busy || !artworkProviders.length}
+                  onChange={(event) => selectArtworkProvider(event.target.value)}
+                >
                   {!artworkProviders.length && <option value="">No artwork providers</option>}
-                  {artworkProviders.map((plugin) => <option key={plugin.id} value={plugin.id}>{plugin.name}</option>)}
+                  {artworkProviders.map((plugin) => (
+                    <option key={plugin.id} value={plugin.id}>
+                      {plugin.name}
+                    </option>
+                  ))}
                 </select>
               </label>
               <label>
