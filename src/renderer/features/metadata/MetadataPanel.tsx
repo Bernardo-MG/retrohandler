@@ -81,6 +81,7 @@ export function MetadataPanelView({ model }: { model: MetadataViewModel }) {
               {name[0].toUpperCase() + name.slice(1)}
               <input
                 value={form[name]}
+                disabled={busy}
                 maxLength={200}
                 autoFocus={name === 'title' && preferences.startWith === 'manual'}
                 onChange={(event) => set(name, event.target.value)}
@@ -92,6 +93,7 @@ export function MetadataPanelView({ model }: { model: MetadataViewModel }) {
             <input
               list="retrohandler-systems"
               value={systemOverride}
+              disabled={busy}
               maxLength={120}
               placeholder={`Auto: ${entry.system}`}
               onChange={(event) => setSystemOverride(event.target.value)}
@@ -109,6 +111,7 @@ export function MetadataPanelView({ model }: { model: MetadataViewModel }) {
             Description
             <textarea
               value={form.description}
+              disabled={busy}
               maxLength={4000}
               rows={4}
               onChange={(event) => set('description', event.target.value)}
@@ -166,6 +169,7 @@ export function MetadataPanelView({ model }: { model: MetadataViewModel }) {
             Game title{' '}
             <input
               value={query}
+              disabled={busy}
               autoFocus={preferences.startWith !== 'manual'}
               maxLength={120}
               onChange={(event) => setQuery(event.target.value)}
@@ -231,6 +235,7 @@ export function MetadataPanelView({ model }: { model: MetadataViewModel }) {
                 Artwork title{' '}
                 <input
                   value={coverQuery}
+                  disabled={busy}
                   maxLength={120}
                   onChange={(event) => setCoverQuery(event.target.value)}
                 />

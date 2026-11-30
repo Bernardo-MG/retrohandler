@@ -90,11 +90,11 @@ export class MetadataController extends ControllerState<MetadataState> {
   }
 
   public readonly set = (name: MetadataField, value: string): void => {
-    this.update({ form: { ...this.getSnapshot().form, [name]: value } });
+    this.edit({ form: { ...this.getSnapshot().form, [name]: value } });
   };
-  public readonly setSystemOverride = (systemOverride: string): void => this.update({ systemOverride });
-  public readonly setQuery = (query: string): void => this.update({ query });
-  public readonly setCoverQuery = (coverQuery: string): void => this.update({ coverQuery });
+  public readonly setSystemOverride = (systemOverride: string): void => this.edit({ systemOverride });
+  public readonly setQuery = (query: string): void => this.edit({ query });
+  public readonly setCoverQuery = (coverQuery: string): void => this.edit({ coverQuery });
   public readonly toggleArtworkSearch = (): void =>
     this.update({ showArtworkSearch: !this.getSnapshot().showArtworkSearch });
 
@@ -111,14 +111,16 @@ export class MetadataController extends ControllerState<MetadataState> {
   };
 
   public search(entry: LibraryEntry, providerId = this.getSnapshot().metadataProviderId): Promise<void> {
-    return this.execute(async () => {
+    return this.executeForEntry(entry, async (isCurrent) => {
       const { query, systemOverride } = this.getSnapshot();
       this.update({ notice: '', results: [] });
       if (!providerId) {
         throw new Error('Choose a metadata provider.');
       }
       const results = await this.api.searchMetadata(providerId, query, systemOverride || entry.system);
-      this.update({ results });
+      if (isCurrent()) {
+        this.update({ results });
+      }
     });
   }
 
@@ -128,17 +130,20 @@ export class MetadataController extends ControllerState<MetadataState> {
     onSaved: () => void,
     providerId = this.getSnapshot().metadataProviderId
   ): Promise<void> {
-    return this.execute(async () => {
+    return this.executeForEntry(entry, async (isCurrent) => {
       if (!providerId) {
         throw new Error('Choose a metadata provider.');
       }
       const metadata = await this.api.applyMetadataCandidate(providerId, this.target(entry), id);
-      this.update({
-        form: metadata,
-        systemOverride: metadata.systemOverride ?? this.getSnapshot().systemOverride,
-        results: [],
-        notice: 'Metadata matched and saved.'
-      });
+      if (isCurrent()) {
+        this.update({
+          form: metadata,
+          systemOverride: metadata.systemOverride ?? this.getSnapshot().systemOverride,
+          results: [],
+          notice: 'Metadata matched and saved.'
+        });
+      }
+      // A completed write still requires a library refresh even if the editor changed games.
       onSaved();
     });
   }
@@ -178,7 +183,7 @@ export class MetadataController extends ControllerState<MetadataState> {
     refresh = false,
     providerId = this.getSnapshot().artworkProviderId
   ): Promise<void> {
-    return this.execute(async () => {
+    return this.executeForEntry(entry, async (isCurrent) => {
       const { systemOverride, coverQuery } = this.getSnapshot();
       this.update({ notice: '', covers: [] });
       if (!providerId) {
@@ -191,36 +196,59 @@ export class MetadataController extends ControllerState<MetadataState> {
         entry.relativePath,
         refresh
       );
-      this.update({
-        covers,
-        notice: covers.length
-          ? ''
-          : 'No downloadable box art matched this title. Try a shorter game title or refresh the catalogue.'
-      });
+      if (isCurrent()) {
+        this.update({
+          covers,
+          notice: covers.length
+            ? ''
+            : 'No downloadable box art matched this title. Try a shorter game title or refresh the catalogue.'
+        });
+      }
     });
   }
 
   public readonly selectCover = (artworkId: string): void => {
-    this.update({
+    this.edit({
       form: { ...this.getSnapshot().form, artworkId },
       notice: 'Cover selected. Click Save manual metadata to keep it.'
     });
   };
 
   public save(entry: LibraryEntry, onSaved: () => void): Promise<void> {
-    return this.execute(async () => {
+    return this.executeForEntry(entry, async (isCurrent) => {
       const { form, systemOverride } = this.getSnapshot();
       const saved = await this.api.metadataSave(this.target(entry), manualMetadata(form, systemOverride));
-      this.update({ form: saved, notice: 'Manual metadata saved.' });
+      if (isCurrent()) {
+        this.update({ form: saved, notice: 'Manual metadata saved.' });
+      }
       onSaved();
     });
+  }
+
+  private edit(patch: Partial<MetadataState>): void {
+    if (!this.getSnapshot().busy) {
+      this.update(patch);
+    }
+  }
+
+  /** A game change replaces the identity object, including when switching away and back. */
+  private executeForEntry(
+    entry: LibraryEntry,
+    operation: (isCurrent: () => boolean) => Promise<void>
+  ): Promise<void> {
+    const identity = this.entryIdentity;
+    if (entry.source !== identity.source || entry.relativePath !== identity.relativePath) {
+      return Promise.resolve();
+    }
+    const isCurrent = () => this.entryIdentity === identity;
+    return this.execute(() => operation(isCurrent), isCurrent);
   }
 
   private target(entry: LibraryEntry) {
     return { source: entry.source, relativePath: entry.relativePath };
   }
 
-  private async execute(operation: () => Promise<void>): Promise<void> {
+  private async execute(operation: () => Promise<void>, isCurrent = () => true): Promise<void> {
     if (this.getSnapshot().busy) {
       return;
     }
@@ -228,7 +256,9 @@ export class MetadataController extends ControllerState<MetadataState> {
     try {
       await operation();
     } catch (reason) {
-      this.update({ error: String(reason) });
+      if (isCurrent()) {
+        this.update({ error: String(reason) });
+      }
     } finally {
       this.update({ busy: false });
     }
