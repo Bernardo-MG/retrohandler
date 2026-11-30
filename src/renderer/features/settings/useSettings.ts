@@ -2,6 +2,7 @@ import { useEffect, useRef, type KeyboardEvent } from 'react';
 import type { AppSettings, CollectionInfo } from '../../../shared';
 import { desktopApi } from '../../api/desktop-api';
 import { useControllerState } from '../../hooks/useControllerState';
+import { useCapabilityPlugins } from '../plugins/useCapabilityPlugins';
 import { SettingsController } from './SettingsController';
 
 export interface SettingsPanelProps {
@@ -14,6 +15,7 @@ export interface SettingsPanelProps {
 export function useSettings({ settings, collections, onClose, onSaved }: SettingsPanelProps) {
   const [controller, state] = useControllerState(() => new SettingsController(desktopApi(), settings));
   const panel = useRef<HTMLElement>(null);
+  const discovery = useCapabilityPlugins();
 
   useEffect(
     function loadStorageAndFocus() {
@@ -58,6 +60,7 @@ export function useSettings({ settings, collections, onClose, onSaved }: Setting
   }
   return {
     ...state,
+    discovery,
     collections,
     onClose,
     panel,

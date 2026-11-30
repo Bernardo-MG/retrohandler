@@ -143,6 +143,9 @@ describe('MetadataController', () => {
     );
 
     await controller.search(entry);
+    assert.match(controller.getSnapshot().error, /Choose a metadata provider/);
+    controller.selectMetadataProvider('launchbox');
+    await controller.search(entry);
     assert.equal(controller.getSnapshot().busy, false);
     assert.match(controller.getSnapshot().error, /Unavailable/);
     failing = false;

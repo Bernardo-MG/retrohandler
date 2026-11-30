@@ -36,6 +36,7 @@
   "src/renderer/features/metadata/MetadataPanel.tsx": "Requires React rendering or browser lifecycle integration",
   "src/renderer/features/metadata/useMetadata.ts": "Requires React rendering or browser lifecycle integration",
   "src/renderer/features/plugins/PluginManagement.tsx": "Requires React rendering or browser lifecycle integration",
+  "src/renderer/features/plugins/useCapabilityPlugins.ts": "Requires React rendering or browser lifecycle integration",
   "src/renderer/features/plugins/usePluginManagement.ts": "Requires React rendering or browser lifecycle integration",
   "src/renderer/features/scanner/ScanStatus.tsx": "Requires React rendering or browser lifecycle integration",
   "src/renderer/features/scanner/useScan.ts": "Requires React rendering or browser lifecycle integration",

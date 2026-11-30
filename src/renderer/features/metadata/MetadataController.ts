@@ -22,6 +22,8 @@ type MetadataApi = Pick<
   | 'onLaunchBoxProgress'
 >;
 interface MetadataState {
+  metadataProviderId: string;
+  artworkProviderId: string;
   showArtworkSearch: boolean;
   form: GameMetadataInput;
   systemOverride: string;
@@ -46,7 +48,9 @@ export class MetadataController extends ControllerState<MetadataState> {
     preferences: MetadataPreferences
   ) {
     super({
-      showArtworkSearch: preferences.artwork === 'libretro',
+      metadataProviderId: preferences.startWith === 'manual' ? '' : preferences.startWith,
+      artworkProviderId: preferences.artwork === 'saved-only' ? '' : preferences.artwork,
+      showArtworkSearch: preferences.artwork !== 'saved-only',
       form: initialMetadata(entry),
       systemOverride: entry.metadata?.systemOverride ?? '',
       query: cleanTitle(entry),
@@ -94,18 +98,41 @@ export class MetadataController extends ControllerState<MetadataState> {
   public readonly toggleArtworkSearch = (): void =>
     this.update({ showArtworkSearch: !this.getSnapshot().showArtworkSearch });
 
-  public search(entry: LibraryEntry): Promise<void> {
+  public readonly selectMetadataProvider = (metadataProviderId: string): void => {
+    if (!this.getSnapshot().busy) {
+      this.update({ metadataProviderId, results: [], notice: '', error: '' });
+    }
+  };
+
+  public readonly selectArtworkProvider = (artworkProviderId: string): void => {
+    if (!this.getSnapshot().busy) {
+      this.update({ artworkProviderId, covers: [], notice: '', error: '' });
+    }
+  };
+
+  public search(entry: LibraryEntry, providerId = this.getSnapshot().metadataProviderId): Promise<void> {
     return this.execute(async () => {
       const { query, systemOverride } = this.getSnapshot();
       this.update({ notice: '', results: [] });
-      const results = await this.api.searchMetadata('launchbox', query, systemOverride || entry.system);
+      if (!providerId) {
+        throw new Error('Choose a metadata provider.');
+      }
+      const results = await this.api.searchMetadata(providerId, query, systemOverride || entry.system);
       this.update({ results });
     });
   }
 
-  public apply(entry: LibraryEntry, id: string, onSaved: () => void): Promise<void> {
+  public apply(
+    entry: LibraryEntry,
+    id: string,
+    onSaved: () => void,
+    providerId = this.getSnapshot().metadataProviderId
+  ): Promise<void> {
     return this.execute(async () => {
-      const metadata = await this.api.applyMetadataCandidate('launchbox', this.target(entry), id);
+      if (!providerId) {
+        throw new Error('Choose a metadata provider.');
+      }
+      const metadata = await this.api.applyMetadataCandidate(providerId, this.target(entry), id);
       this.update({
         form: metadata,
         systemOverride: metadata.systemOverride ?? this.getSnapshot().systemOverride,
@@ -146,12 +173,19 @@ export class MetadataController extends ControllerState<MetadataState> {
       }
     });
 
-  public artwork(entry: LibraryEntry, refresh = false): Promise<void> {
+  public artwork(
+    entry: LibraryEntry,
+    refresh = false,
+    providerId = this.getSnapshot().artworkProviderId
+  ): Promise<void> {
     return this.execute(async () => {
       const { systemOverride, coverQuery } = this.getSnapshot();
       this.update({ notice: '', covers: [] });
+      if (!providerId) {
+        throw new Error('Choose an artwork provider.');
+      }
       const covers = await this.api.searchCovers(
-        'libretro',
+        providerId,
         systemOverride.trim() || entry.system,
         coverQuery.trim(),
         entry.relativePath,

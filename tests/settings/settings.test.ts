@@ -130,7 +130,10 @@ test('invalid settings patches are rejected before touching the current file', (
       { export: { ...defaultSettings().export, overrides: { NES: '../outside' } } },
       { export: { ...defaultSettings().export, overrides: { NES: 'nul' } } },
       { export: { ...defaultSettings().export, overrides: JSON.parse('{"__proto__":"nes"}') } },
-      { metadata: { startWith: 'unknown-provider', artwork: 'libretro' } }
+      { metadata: { startWith: '../invalid', artwork: 'libretro' } },
+      { metadata: { startWith: 'manual', artwork: '' } },
+      { export: { ...defaultSettings().export, exporterId: '../invalid' } },
+      { export: { ...defaultSettings().export, exporterId: undefined } }
     ];
     for (const candidate of invalid) {
       assert.throws(() => store.update(candidate), /Invalid application settings/);
@@ -161,6 +164,18 @@ test('full settings validation rejects unsupported schemas and unknown fields', 
     { export: { ...defaultSettings().export, overrides: { NES: 'nes' } } }
   );
 });
+
+test('arbitrary valid capability IDs survive settings persistence', () =>
+  fixture((_root, file) => {
+    const store = new SettingsStore(file);
+    const metadata = { startWith: 'metadata-provider', artwork: 'artwork-provider' };
+    const exportOptions = { ...defaultSettings().export, exporterId: 'another-exporter' };
+    store.update({ metadata, export: exportOptions });
+    const restored = new SettingsStore(file).snapshot();
+    assert.equal(restored.warning, null);
+    assert.deepEqual(restored.settings.metadata, metadata);
+    assert.deepEqual(restored.settings.export, exportOptions);
+  }));
 
 test('a corrupt settings file is backed up byte for byte before recovery', () =>
   fixture((root, file) => {

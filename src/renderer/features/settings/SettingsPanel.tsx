@@ -13,6 +13,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
 export function SettingsPanelView({ model }: { model: SettingsViewModel }) {
   const {
     draft,
+    discovery,
     collections,
     onClose,
     storage,
@@ -147,7 +148,7 @@ export function SettingsPanelView({ model }: { model: SettingsViewModel }) {
             </div>
           </section>
           <section className="settings-section">
-            <h3>RetroPie export</h3>
+            <h3>Export preferences</h3>
             <p>These defaults are also updated when you change a valid option in the export dialog.</p>
             <label>
               Last destination
@@ -171,7 +172,7 @@ export function SettingsPanelView({ model }: { model: SettingsViewModel }) {
             </label>
             <h4>System mapping overrides</h4>
             <p>
-              Add or edit mappings in the RetroPie export dialog. Removing an override restores the default
+              Add or edit mappings in the export dialog. Removing an override restores the default
               mapping for that system.
             </p>
             {mappings.length ? (
@@ -212,7 +213,12 @@ export function SettingsPanelView({ model }: { model: SettingsViewModel }) {
                   }
                 >
                   <option value="manual">Manual metadata fields</option>
-                  <option value="launchbox">LaunchBox search</option>
+                  {draft.metadata.startWith !== 'manual' && !discovery.plugins.some((plugin) => plugin.id === draft.metadata.startWith && plugin.capabilities.includes('metadata')) && (
+                    <option value={draft.metadata.startWith}>{draft.metadata.startWith} (unavailable)</option>
+                  )}
+                  {discovery.plugins.filter((plugin) => plugin.capabilities.includes('metadata')).map((plugin) => (
+                    <option key={plugin.id} value={plugin.id}>{plugin.name} search</option>
+                  ))}
                 </select>
               </label>
               <label>
@@ -223,14 +229,18 @@ export function SettingsPanelView({ model }: { model: SettingsViewModel }) {
                     changeMetadataArtwork(event.target.value as AppSettings['metadata']['artwork'])
                   }
                 >
-                  <option value="libretro">Show Libretro search</option>
                   <option value="saved-only">Show saved artwork; hide search</option>
+                  {draft.metadata.artwork !== 'saved-only' && !discovery.plugins.some((plugin) => plugin.id === draft.metadata.artwork && plugin.capabilities.includes('artwork')) && (
+                    <option value={draft.metadata.artwork}>{draft.metadata.artwork} (unavailable)</option>
+                  )}
+                  {discovery.plugins.filter((plugin) => plugin.capabilities.includes('artwork')).map((plugin) => (
+                    <option key={plugin.id} value={plugin.id}>Show {plugin.name} search</option>
+                  ))}
                 </select>
               </label>
             </div>
             <p>
-              Both providers remain available. Settings never automatically download or apply metadata or
-              artwork.
+              Settings never automatically download or apply metadata or artwork.
             </p>
           </section>
           <section className="settings-section">

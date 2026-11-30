@@ -11,6 +11,7 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { isCapabilityId } from '../utils/capability-identity';
 import {
   defaultSettings,
   type AppSettings,
@@ -94,7 +95,15 @@ function library(value: unknown): LibraryPreferences {
   };
 }
 function exportPreferences(value: unknown): ExportPreferences {
-  const v = record(value, ['destination', 'includeArtwork', 'overrides']);
+  const v = record(value);
+  const expected = ['destination', 'includeArtwork', 'overrides'];
+  if (Object.hasOwn(v, 'exporterId')) {
+    expected.push('exporterId');
+  }
+  record(v, expected);
+  if (Object.hasOwn(v, 'exporterId') && !isCapabilityId(v.exporterId)) {
+    return invalid();
+  }
   const raw = record(v.overrides);
   const overrides: Record<string, string> = {};
   if (Object.keys(raw).length > 1000) {
@@ -112,14 +121,19 @@ function exportPreferences(value: unknown): ExportPreferences {
     }
     overrides[key] = val;
   }
-  return { destination: absolute(v.destination, true), includeArtwork: bool(v.includeArtwork), overrides };
+  return {
+    destination: absolute(v.destination, true),
+    includeArtwork: bool(v.includeArtwork),
+    overrides,
+    ...(typeof v.exporterId === 'string' ? { exporterId: v.exporterId } : {})
+  };
 }
 function metadata(value: unknown): MetadataPreferences {
   const v = record(value, ['startWith', 'artwork']);
-  return {
-    startWith: oneOf(v.startWith, ['manual', 'launchbox']),
-    artwork: oneOf(v.artwork, ['libretro', 'saved-only'])
-  };
+  if (!isCapabilityId(v.startWith) || !isCapabilityId(v.artwork)) {
+    return invalid();
+  }
+  return { startWith: v.startWith, artwork: v.artwork };
 }
 function appearance(value: unknown): AppearancePreferences {
   const v = record(value, ['theme']);

@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import type { LibraryEntry, MetadataPreferences } from '../../../shared';
 import { desktopApi } from '../../api/desktop-api';
 import { useControllerState } from '../../hooks/useControllerState';
+import { useCapabilityPlugins } from '../plugins/useCapabilityPlugins';
 import { MetadataController } from './MetadataController';
 import { launchBoxProgress } from './metadata-model';
 
@@ -16,6 +17,14 @@ export function useMetadata({ entry, onClose, onSaved, preferences }: MetadataPa
   const [controller, state] = useControllerState(
     () => new MetadataController(desktopApi(), entry, preferences)
   );
+
+  const discovery = useCapabilityPlugins();
+  const metadataProviders = discovery.plugins.filter((plugin) => plugin.capabilities.includes('metadata'));
+  const artworkProviders = discovery.plugins.filter((plugin) => plugin.capabilities.includes('artwork'));
+  const metadataProviderId = metadataProviders.find((plugin) => plugin.id === state.metadataProviderId)?.id
+    ?? metadataProviders[0]?.id ?? '';
+  const artworkProviderId = artworkProviders.find((plugin) => plugin.id === state.artworkProviderId)?.id
+    ?? artworkProviders[0]?.id ?? '';
 
   // The controller preserves draft edits when the same game's library row refreshes.
   useEffect(
@@ -43,18 +52,25 @@ export function useMetadata({ entry, onClose, onSaved, preferences }: MetadataPa
     entry,
     onClose,
     preferences,
+    metadataProviders,
+    artworkProviders,
+    metadataProviderId,
+    artworkProviderId,
+    discovery,
+    selectMetadataProvider: controller.selectMetadataProvider,
+    selectArtworkProvider: controller.selectArtworkProvider,
     progressText: launchBoxProgress(state.updateProgress),
     toggleArtworkSearch: controller.toggleArtworkSearch,
     set: controller.set,
     setSystemOverride: controller.setSystemOverride,
     setQuery: controller.setQuery,
     setCoverQuery: controller.setCoverQuery,
-    search: () => controller.search(entry),
-    apply: (id: string) => controller.apply(entry, id, onSaved),
+    search: () => controller.search(entry, metadataProviderId),
+    apply: (id: string) => controller.apply(entry, id, onSaved, metadataProviderId),
     updateLaunchBox: controller.updateLaunchBox,
     cancelLaunchBox: controller.cancelLaunchBox,
     importLaunchBox: controller.importLaunchBox,
-    artwork: (refresh = false) => controller.artwork(entry, refresh),
+    artwork: (refresh = false) => controller.artwork(entry, refresh, artworkProviderId),
     selectCover: controller.selectCover,
     save: () => controller.save(entry, onSaved)
   };

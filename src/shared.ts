@@ -184,10 +184,12 @@ export interface LibraryPreferences {
   identification: IdentificationStatus | null;
   view: 'list' | 'grid';
 }
-export type ExportPreferences = Pick<ExportOptions, 'destination' | 'includeArtwork' | 'overrides'>;
+export type ExportPreferences = Pick<ExportOptions, 'destination' | 'includeArtwork' | 'overrides'> & {
+  exporterId?: string;
+};
 export interface MetadataPreferences {
-  startWith: 'manual' | 'launchbox';
-  artwork: 'libretro' | 'saved-only';
+  startWith: string;
+  artwork: string;
 }
 export interface AppearancePreferences {
   theme: 'dark' | 'light' | 'system';
@@ -242,7 +244,7 @@ export function defaultSettings(): AppSettings {
       identification: null,
       view: 'list'
     },
-    export: { destination: '', includeArtwork: true, overrides: {} },
+    export: { destination: '', includeArtwork: true, overrides: {}, exporterId: 'retropie' },
     metadata: { startWith: 'manual', artwork: 'libretro' },
     appearance: { theme: 'dark' },
     window: { bounds: null, maximized: false }

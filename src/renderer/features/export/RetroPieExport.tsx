@@ -10,6 +10,10 @@ export function RetroPieExportView({ model }: { model: ExportViewModel }) {
   const {
     source,
     onClose,
+    exporters,
+    exporterId,
+    discovery,
+    selectExporter,
     destination,
     includeArtwork,
     mappings,
@@ -26,29 +30,37 @@ export function RetroPieExportView({ model }: { model: ExportViewModel }) {
   } = model;
   return (
     <div className="retropie-overlay">
-      <section className="retropie-panel" role="dialog" aria-modal="true" aria-label="RetroPie export">
+      <section className="retropie-panel" role="dialog" aria-modal="true" aria-label="Configuration export">
         <div className="metadata-heading">
           <div>
-            <h2>RetroPie configuration</h2>
+            <h2>Configuration export</h2>
             <small>ROMs are never copied · gamelist backups · preview required</small>
           </div>
           <button className="secondary" onClick={onClose} disabled={busy}>
             Close
           </button>
         </div>
+        {discovery.loading && <p role="status">Loading exporters…</p>}
+        {discovery.error && <p role="alert" className="error">{discovery.error}</p>}
+        <label>
+          Exporter
+          <select value={exporterId} disabled={busy || !exporters.length}
+            onChange={(event) => selectExporter(event.target.value)}>
+            {!exporters.length && <option value="">No exporters available</option>}
+            {exporters.map((plugin) => <option key={plugin.id} value={plugin.id}>{plugin.name}</option>)}
+          </select>
+        </label>
         <p>
           {source
             ? 'Generate configuration for the selected collection.'
             : 'Generate configuration for all indexed collections.'}{' '}
-          Create or merge EmulationStation gamelist.xml files and optional cached artwork only. Existing game
-          metadata not supplied by RetroHandler is preserved. Choose the folder containing (or intended to
-          contain) the roms folder, including on a mounted USB drive or SD card. Place ROMs separately at the
-          referenced paths.
+          Review the planned configuration files and optional cached artwork before generating them. ROM files
+          are not copied; place them separately at the referenced paths.
         </p>
         <div className="retropie-destination">
           <label>
             Destination folder
-            <input readOnly value={destination} placeholder="Choose a new or existing RetroPie folder" />
+            <input readOnly value={destination} placeholder="Choose an export folder" />
           </label>
           <button className="secondary" disabled={busy} onClick={() => void choose()}>
             Browse…
@@ -64,13 +76,13 @@ export function RetroPieExportView({ model }: { model: ExportViewModel }) {
           Include cached artwork
         </label>
         <h3>System mapping</h3>
-        <p>Unknown systems require a RetroPie folder name. Check mappings for your configured emulators.</p>
+        <p>Review system mappings for the selected exporter.</p>
         <div className="retropie-mappings">
           {mappings.map(({ system, folder }) => (
             <label key={system}>
               <span title={system}>{system}</span>
               <input
-                aria-label={`RetroPie folder for ${system}`}
+                aria-label={`Export mapping for ${system}`}
                 value={folder}
                 placeholder="e.g. nes"
                 maxLength={50}
@@ -80,7 +92,7 @@ export function RetroPieExportView({ model }: { model: ExportViewModel }) {
             </label>
           ))}
         </div>
-        <button className="primary" disabled={busy || !destination} onClick={requestPreview}>
+        <button className="primary" disabled={busy || !destination || !exporterId} onClick={requestPreview}>
           Preview configuration
         </button>
         {preview && (

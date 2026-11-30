@@ -4,6 +4,7 @@ import { normalizedOverrides, summarizePlan } from './export-model';
 
 type ExportApi = Pick<DesktopApi, 'listSystems' | 'chooseExportFolder' | 'previewExport' | 'runExport'>;
 interface ExportState extends ExportPreferences {
+  exporterId: string;
   systems: string[];
   plan: ExportPlan | null;
   busy: boolean;
@@ -15,13 +16,23 @@ interface ExportState extends ExportPreferences {
 export class ExportController extends ControllerState<ExportState> {
   private source: string | null;
   private previewSource: string | null = null;
+  private previewExporterId: string | null = null;
 
   constructor(
     private readonly api: ExportApi,
     source: string | null,
     preferences: ExportPreferences
   ) {
-    super({ ...preferences, systems: [], plan: null, busy: false, error: '', done: '', completed: null });
+    super({
+      ...preferences,
+      exporterId: preferences.exporterId ?? '',
+      systems: [],
+      plan: null,
+      busy: false,
+      error: '',
+      done: '',
+      completed: null
+    });
     this.source = source;
   }
 
@@ -41,6 +52,21 @@ export class ExportController extends ControllerState<ExportState> {
       }
     }
   }
+
+  public readonly selectExporter = (exporterId: string): void => {
+    const state = this.getSnapshot();
+    if (!state.busy && exporterId !== state.exporterId) {
+      this.update({
+        exporterId,
+        // Existing preferences without an exporter ID belong to the initial selection.
+        overrides: state.exporterId ? {} : state.overrides,
+        plan: null,
+        completed: null,
+        done: '',
+        error: ''
+      });
+    }
+  };
 
   public readonly changeArtwork = (includeArtwork: boolean): void => {
     if (!this.getSnapshot().busy) {
@@ -63,27 +89,37 @@ export class ExportController extends ControllerState<ExportState> {
       }
     });
 
-  public requestPreview(source: string | null): Promise<void> {
+  public requestPreview(source: string | null, exporterId = this.getSnapshot().exporterId): Promise<void> {
     return this.execute(async () => {
       this.update({ done: '', completed: null, plan: null });
-      const plan = await this.api.previewExport('retropie', this.options(source));
+      if (!exporterId) {
+        throw new Error('Choose an exporter.');
+      }
+      const plan = await this.api.previewExport(exporterId, this.options(source));
       if (source === this.source) {
         this.previewSource = source;
+        this.previewExporterId = exporterId;
         this.update({ plan });
       }
     });
   }
 
-  public run(source: string | null): Promise<void> | undefined {
+  public run(source: string | null, exporterId = this.getSnapshot().exporterId): Promise<void> | undefined {
     const { plan } = this.getSnapshot();
-    if (!plan || this.previewSource !== source || !summarizePlan(plan).canGenerate) {
+    if (
+      !exporterId ||
+      !plan ||
+      this.previewSource !== source ||
+      this.previewExporterId !== exporterId ||
+      !summarizePlan(plan).canGenerate
+    ) {
       return;
     }
     return this.execute(async () => {
-      const receipt = await this.api.runExport('retropie', this.options(source), plan.fingerprint);
+      const receipt = await this.api.runExport(exporterId, this.options(source), plan.fingerprint);
       const { reused } = summarizePlan(plan);
       this.update({
-        done: `RetroPie configuration generated: ${receipt.copied} XML/artwork files written, ${reused} reused, ${plan.skippedRoms} ROMs skipped. No ROMs were copied.`,
+        done: `Configuration generated: ${receipt.copied} files written, ${reused} reused, ${plan.skippedRoms} ROMs skipped. No ROMs were copied.`,
         completed: { plan, backups: receipt.backups ?? [] },
         plan: null
       });

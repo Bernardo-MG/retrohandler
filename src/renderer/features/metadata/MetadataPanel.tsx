@@ -14,6 +14,13 @@ export function MetadataPanelView({ model }: { model: MetadataViewModel }) {
     entry,
     onClose,
     preferences,
+    metadataProviders,
+    artworkProviders,
+    metadataProviderId,
+    artworkProviderId,
+    discovery,
+    selectMetadataProvider,
+    selectArtworkProvider,
     showArtworkSearch,
     toggleArtworkSearch,
     form,
@@ -96,8 +103,7 @@ export function MetadataPanelView({ model }: { model: MetadataViewModel }) {
             ))}
           </datalist>
           <p className="metadata-system-hint">
-            Leave blank to use the scanner-detected system. A manual selection determines the RetroPie folder
-            mapping.
+            Leave blank to use the scanner-detected system. A manual selection determines provider mappings.
           </p>
           <label className="metadata-description">
             Description
@@ -114,6 +120,17 @@ export function MetadataPanelView({ model }: { model: MetadataViewModel }) {
         </button>
         <div className="metadata-search">
           <h3>Find retro-game metadata</h3>
+          {discovery.loading && <p role="status">Loading providers…</p>}
+          {discovery.error && <p role="alert" className="error">{discovery.error}</p>}
+          <label>
+            Metadata provider
+            <select value={metadataProviderId} disabled={busy || !metadataProviders.length}
+              onChange={(event) => selectMetadataProvider(event.target.value)}>
+              {!metadataProviders.length && <option value="">No metadata providers</option>}
+              {metadataProviders.map((plugin) => <option key={plugin.id} value={plugin.id}>{plugin.name}</option>)}
+            </select>
+          </label>
+          {metadataProviderId === 'launchbox' && <>
           <p>
             Download the official LaunchBox database and search locally without an API key. Manual XML import
             is also available.
@@ -131,17 +148,18 @@ export function MetadataPanelView({ model }: { model: MetadataViewModel }) {
             Import LaunchBox Metadata.xml… (manual)
           </button>
           {imported && <p role="status">{imported}</p>}
+          </>}
           <label>
             Game title{' '}
             <input
               value={query}
-              autoFocus={preferences.startWith === 'launchbox'}
+              autoFocus={preferences.startWith !== 'manual'}
               maxLength={120}
               onChange={(event) => setQuery(event.target.value)}
             />
           </label>
-          <button className="secondary" disabled={busy || !query.trim()} onClick={() => void search()}>
-            Search LaunchBox
+          <button className="secondary" disabled={busy || !metadataProviderId || !query.trim()} onClick={() => void search()}>
+            Search metadata
           </button>
           {results.map((result) => (
             <div className="metadata-result" key={result.id}>
@@ -161,7 +179,7 @@ export function MetadataPanelView({ model }: { model: MetadataViewModel }) {
             </p>
           )}
           <div className="settings-artwork-heading">
-            <h3>Libretro box art (no API key)</h3>
+            <h3>Box art</h3>
             <button
               className="secondary"
               type="button"
@@ -178,6 +196,14 @@ export function MetadataPanelView({ model }: { model: MetadataViewModel }) {
                 images, then choose the correct region or edition.
               </p>
               <label>
+                Artwork provider
+                <select value={artworkProviderId} disabled={busy || !artworkProviders.length}
+                  onChange={(event) => selectArtworkProvider(event.target.value)}>
+                  {!artworkProviders.length && <option value="">No artwork providers</option>}
+                  {artworkProviders.map((plugin) => <option key={plugin.id} value={plugin.id}>{plugin.name}</option>)}
+                </select>
+              </label>
+              <label>
                 Artwork title{' '}
                 <input
                   value={coverQuery}
@@ -187,20 +213,20 @@ export function MetadataPanelView({ model }: { model: MetadataViewModel }) {
               </label>
               <button
                 className="secondary"
-                disabled={busy || !coverQuery.trim()}
+                disabled={busy || !artworkProviderId || !coverQuery.trim()}
                 onClick={() => void artwork()}
               >
-                Find Libretro box art
+                Find box art
               </button>
               <button
                 className="secondary"
-                disabled={busy || !coverQuery.trim()}
+                disabled={busy || !artworkProviderId || !coverQuery.trim()}
                 onClick={() => void artwork(true)}
               >
                 Refresh artwork catalogue
               </button>
               {covers.length > 0 && (
-                <div className="libretro-cover-grid" aria-label="Libretro box art search results">
+                <div className="libretro-cover-grid" aria-label="Box art search results">
                   {covers.map((cover) => (
                     <div className="libretro-cover-choice" key={cover.artworkId}>
                       <img src={`retro-art://cover/${cover.artworkId}`} alt={cover.title} />

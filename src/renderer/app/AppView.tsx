@@ -161,7 +161,7 @@ function WorkspaceHeader({ model }: { model: AppViewModel }) {
           }
           onClick={openExport}
         >
-          RetroPie export
+          Export configuration
         </button>
         <button
           className="secondary"

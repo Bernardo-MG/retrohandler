@@ -394,6 +394,7 @@ test('export requires a current valid preview and uses the approved fingerprint'
   controller.changeMapping('NES', 'NES');
   await controller.requestPreview('/roms');
   await controller.run('/other');
+  await controller.run('/roms', 'other-exporter');
   assert.equal(generated.length, 0);
   await controller.run('/roms');
   assert.equal(generated[0].fingerprint, 'approved');
@@ -419,6 +420,10 @@ test('export invalidates a preview when collection or mapping changes and reject
   await controller.loadSystems('/other', signal());
   pending.resolve(plan());
   await first;
+  assert.equal(controller.getSnapshot().plan, null);
+  await controller.requestPreview('/other');
+  assert.ok(controller.getSnapshot().plan);
+  controller.selectExporter('other-exporter');
   assert.equal(controller.getSnapshot().plan, null);
   await controller.requestPreview('/other');
   assert.ok(controller.getSnapshot().plan);
@@ -468,8 +473,13 @@ test('metadata workflows preserve chosen artwork, clear provider identity on man
     entry,
     defaultSettings().metadata
   );
+  controller.selectMetadataProvider('launchbox');
   await controller.search(entry);
   assert.equal(controller.getSnapshot().results.length, 1);
+  controller.selectMetadataProvider('another-provider');
+  assert.deepEqual(controller.getSnapshot().results, []);
+  controller.selectMetadataProvider('launchbox');
+  await controller.search(entry);
   await controller.apply(entry, '1', () => refreshes++);
   await controller.artwork(entry);
   controller.selectCover('cover');
