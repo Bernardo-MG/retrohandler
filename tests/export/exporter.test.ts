@@ -145,7 +145,10 @@ test('the export workflow accepts an independent strategy and owns the validated
         };
       }
     };
-    const service = new ExportService(libraryFor(entries), registryOf(exporter, { ...exporter, id: 'alternate' }));
+    const service = new ExportService(
+      libraryFor(entries),
+      registryOf(exporter, { ...exporter, id: 'alternate' })
+    );
     const plan = await service.preview('test-exporter', options);
     const alternate = await service.preview('alternate', options);
     assert.notEqual(alternate.fingerprint, plan.fingerprint);
@@ -159,7 +162,15 @@ test('the export workflow accepts an independent strategy and owns the validated
       plan.fingerprint,
       createHash('sha256')
         .update(
-          JSON.stringify({ exporterId: 'test-exporter', destination, files, warnings, conflicts, options, versions })
+          JSON.stringify({
+            exporterId: 'test-exporter',
+            destination,
+            files,
+            warnings,
+            conflicts,
+            options,
+            versions
+          })
         )
         .digest('hex')
     );
@@ -184,7 +195,10 @@ test('overlapping destinations are rejected before invoking the strategy', async
       }
     };
     const service = new ExportService(libraryFor([]), registryOf(exporter));
-    await assert.rejects(service.preview('test-exporter', { ...optionsFor(path.join(source, 'export')), source }), /overlaps/);
+    await assert.rejects(
+      service.preview('test-exporter', { ...optionsFor(path.join(source, 'export')), source }),
+      /overlaps/
+    );
     assert.equal(called, false);
   }));
 
@@ -250,7 +264,9 @@ test('one export service rejects concurrent execution and releases its lock afte
       const independent = new ExportService(libraryFor(entries), registryOf(target));
       const otherOptions = optionsFor(path.join(root, 'other-destination'));
       const otherPreview = await independent.preview('retropie', otherOptions);
-      assert.deepEqual(await independent.execute('retropie', otherOptions, otherPreview.fingerprint), { copied: 1 });
+      assert.deepEqual(await independent.execute('retropie', otherOptions, otherPreview.fingerprint), {
+        copied: 1
+      });
     } finally {
       block = false;
       release();
@@ -278,7 +294,10 @@ test('the export service releases its execution lock after a preparation failure
     const options = optionsFor(destination);
     const preview = await service.preview('test-exporter', options);
     fail = true;
-    await assert.rejects(service.execute('test-exporter', options, preview.fingerprint), /Preparation failed/);
+    await assert.rejects(
+      service.execute('test-exporter', options, preview.fingerprint),
+      /Preparation failed/
+    );
     await assert.rejects(readdir(destination));
     fail = false;
     assert.deepEqual(await service.execute('test-exporter', options, preview.fingerprint), { copied: 1 });
@@ -311,26 +330,46 @@ test('export finalization rejects unlisted, missing, duplicate and ROM write ope
       /ROM reference cannot be an export operation/
     );
     assert.throws(
-      () => PreparedExport.fromDraft('test-exporter', { ...draft, plan: { ...draft.plan, files: [] } }, options, scope),
+      () =>
+        PreparedExport.fromDraft(
+          'test-exporter',
+          { ...draft, plan: { ...draft.plan, files: [] } },
+          options,
+          scope
+        ),
       /missing from preview/
     );
     assert.throws(
-      () => PreparedExport.fromDraft('test-exporter', { ...draft, operations: [operation, operation] }, options, scope),
+      () =>
+        PreparedExport.fromDraft(
+          'test-exporter',
+          { ...draft, operations: [operation, operation] },
+          options,
+          scope
+        ),
       /Duplicate export operation/
     );
     const file = { source: '', relativeDestination: 'Game.zip', size: 0, kind: 'gamelist' as const };
     const missing = { ...draft, operations: [], plan: { ...draft.plan, files: [file] } };
-    assert.throws(() => PreparedExport.fromDraft('test-exporter', missing, options, scope), /Export operation missing/);
+    assert.throws(
+      () => PreparedExport.fromDraft('test-exporter', missing, options, scope),
+      /Export operation missing/
+    );
     const conflicted = {
       ...missing,
       plan: { ...missing.plan, conflicts: ['Existing destination conflict'] }
     };
-    assert.deepEqual(PreparedExport.fromDraft('test-exporter', conflicted, options, scope).plan.files, [file]);
+    assert.deepEqual(PreparedExport.fromDraft('test-exporter', conflicted, options, scope).plan.files, [
+      file
+    ]);
     const duplicate = {
       ...draft,
       plan: { ...draft.plan, files: [file, { ...file, relativeDestination: 'game.zip' }] }
     };
-    assert.throws(() => PreparedExport.fromDraft('test-exporter', duplicate, options, scope), /Duplicate export destination/);
+    assert.throws(
+      () => PreparedExport.fromDraft('test-exporter', duplicate, options, scope),
+      /Duplicate export destination/
+    );
     await assert.rejects(readdir(destination));
   }));
 

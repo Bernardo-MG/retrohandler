@@ -2,10 +2,7 @@ import type { DesktopApi, ExportOptions, ExportPlan, ExportPreferences } from '.
 import { ControllerState } from '../../controllers/controller-state';
 import { normalizedOverrides, summarizePlan } from './export-model';
 
-type ExportApi = Pick<
-  DesktopApi,
-  'listSystems' | 'chooseExportFolder' | 'previewExport' | 'runExport'
->;
+type ExportApi = Pick<DesktopApi, 'listSystems' | 'chooseExportFolder' | 'previewExport' | 'runExport'>;
 interface ExportState extends ExportPreferences {
   systems: string[];
   plan: ExportPlan | null;

@@ -102,8 +102,16 @@ export function createCore(root: string) {
     registerIdentificationIpc(createIdentificationService(createIdentificationRepository(database)), library);
     registerSettingsIpc(settings, databasePath, artwork, metadata);
     return {
-      database, library, metadata, settings, artwork, systems, plugins,
-      metadataProviders, artworkProviders, exporters
+      database,
+      library,
+      metadata,
+      settings,
+      artwork,
+      systems,
+      plugins,
+      metadataProviders,
+      artworkProviders,
+      exporters
     };
   } catch (error) {
     database.close();
@@ -112,7 +120,17 @@ export function createCore(root: string) {
 }
 
 export function registerDesktopFeatures(core: ReturnType<typeof createCore>): void {
-  const { database, library, metadata, artwork, systems, plugins, metadataProviders, artworkProviders, exporters } = core;
+  const {
+    database,
+    library,
+    metadata,
+    artwork,
+    systems,
+    plugins,
+    metadataProviders,
+    artworkProviders,
+    exporters
+  } = core;
   const http = new HttpClient();
   const catalogue = createLaunchBoxRepository(database, () => plugins.launchbox.snapshot());
   const metadataProvider = new LaunchBoxProvider(catalogue);
@@ -132,7 +150,11 @@ export function registerDesktopFeatures(core: ReturnType<typeof createCore>): vo
     libretroPlatform(system, systems.catalogue(), plugins.libretro.snapshot())
   );
   artworkProviders.register(libretro);
-  registerMetadataIpc({ metadata: metadataService, artwork: new ArtworkService(artworkProviders), launchBox });
+  registerMetadataIpc({
+    metadata: metadataService,
+    artwork: new ArtworkService(artworkProviders),
+    launchBox
+  });
   const exporter = new RetroPieExporter(
     artwork,
     (overrides) => new RetroPieLayout(overrides, systems.catalogue(), plugins.retropie.snapshot())

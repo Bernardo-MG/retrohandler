@@ -58,10 +58,13 @@ test('configuration saves and resets use only the selected registered plugin sto
       second: { kind: 'single', label: 'Second mapping', store: second },
       orphan: { kind: 'single', label: 'Orphan mapping', store: second }
     });
-    assert.deepEqual(service.list().map((entry) => [entry.id, entry.configurable]), [
-      ['first', true],
-      ['second', true]
-    ]);
+    assert.deepEqual(
+      service.list().map((entry) => [entry.id, entry.configurable]),
+      [
+        ['first', true],
+        ['second', true]
+      ]
+    );
     assert.equal(service.getConfiguration('first').mappings.nes, 'default');
     assert.equal(service.getConfiguration('first').label, 'First mapping');
     assert.equal(service.getConfiguration('first').kind, 'single');

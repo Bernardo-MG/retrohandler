@@ -170,10 +170,16 @@ test('unknown platform can be configured, and overlapping destination rejected',
   fixture(async (_, src, dst) => {
     await writeFile(path.join(src, 'Mystery.zip'), 'data');
     const lib = library([entry(src, 'Mystery.zip', 'Needs identification')]);
-    const service = new ExportService(lib, registryOf(new RetroPieExporter(createTestImageCache(path.join(src, 'art')))));
+    const service = new ExportService(
+      lib,
+      registryOf(new RetroPieExporter(createTestImageCache(path.join(src, 'art'))))
+    );
     const plan = await service.preview('retropie', options(dst));
     assert.ok(plan.warnings.some((x) => x.includes('Unmapped')));
-    const mapped = await service.preview('retropie', { ...options(dst), overrides: { 'Needs identification': 'nes' } });
+    const mapped = await service.preview('retropie', {
+      ...options(dst),
+      overrides: { 'Needs identification': 'nes' }
+    });
     assert.equal(mapped.warnings.length, 0);
     await assert.rejects(service.preview('retropie', options(path.join(src, 'export'))), /overlaps/);
   }));
@@ -182,7 +188,10 @@ test('an export cannot run with an outdated preview', async () =>
   fixture(async (_, src, dst) => {
     await writeFile(path.join(src, 'Game.zip'), 'data');
     const lib = library([entry(src, 'Game.zip')]);
-    const service = new ExportService(lib, registryOf(new RetroPieExporter(createTestImageCache(path.join(src, 'art')))));
+    const service = new ExportService(
+      lib,
+      registryOf(new RetroPieExporter(createTestImageCache(path.join(src, 'art'))))
+    );
     const plan = await service.preview('retropie', options(dst));
     await assert.rejects(
       service.execute('retropie', { ...options(dst), includeArtwork: true }, plan.fingerprint),

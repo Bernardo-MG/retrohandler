@@ -11,6 +11,7 @@ export function createExportApi(client: IpcClient): ExportApi {
     getRetroPieMappings: () => client.invoke('getRetroPieMappings'),
     chooseExportFolder: () => client.invoke('chooseExportFolder'),
     previewExport: (exporterId, options) => client.invoke('previewExport', exporterId, options),
-    runExport: (exporterId, options, fingerprint) => client.invoke('runExport', exporterId, options, fingerprint)
+    runExport: (exporterId, options, fingerprint) =>
+      client.invoke('runExport', exporterId, options, fingerprint)
   };
 }

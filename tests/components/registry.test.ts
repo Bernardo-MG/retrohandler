@@ -39,7 +39,9 @@ test('one instance can register independently in multiple capability registries'
     getCandidate: async () => null,
     findCover: async () => null,
     searchCovers: async () => [],
-    prepareDraft: async () => { throw new Error('Not called'); }
+    prepareDraft: async () => {
+      throw new Error('Not called');
+    }
   };
   metadata.register(combined);
   assert.equal(artwork.get(combined.id), undefined);

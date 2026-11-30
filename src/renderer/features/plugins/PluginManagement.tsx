@@ -11,7 +11,11 @@ export function PluginManagement() {
       <h3>Plugins</h3>
       <p>Manage installed plugins and system mappings. Save these changes separately from preferences.</p>
       {busy && <p role="status">Working…</p>}
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
       {notice && <p role="status">{notice}</p>}
       <div className="settings-line">
         <label>
@@ -19,7 +23,9 @@ export function PluginManagement() {
           <select value={selected} disabled={busy || dirty || confirmReset} onChange={model.select}>
             {!plugins.length && <option value="">No plugins available</option>}
             {plugins.map((entry) => (
-              <option key={entry.id} value={entry.id}>{entry.name} ({entry.id})</option>
+              <option key={entry.id} value={entry.id}>
+                {entry.name} ({entry.id})
+              </option>
             ))}
           </select>
         </label>
@@ -34,40 +40,72 @@ export function PluginManagement() {
           <h4>System mappings</h4>
           <p>Use stable IDs from Systems. Removing a mapping does not delete systems, ROMs or metadata.</p>
           {saved.kind === 'multiple' && <p>Enter one mapping value per line.</p>}
-          {saved.warning && <p className="error" role="alert">{saved.warning} — configuration is read-only.</p>}
+          {saved.warning && (
+            <p className="error" role="alert">
+              {saved.warning} — configuration is read-only.
+            </p>
+          )}
           <fieldset className="settings-fields" disabled={busy || !!saved.warning || confirmReset}>
             {rows.map((row) => (
               <div className="settings-grid" key={row.key}>
                 <label>
                   System ID
-                  <input value={row.systemId} onChange={(event) => model.changeRow(row.key, { systemId: event.target.value })} />
+                  <input
+                    value={row.systemId}
+                    onChange={(event) => model.changeRow(row.key, { systemId: event.target.value })}
+                  />
                 </label>
                 <label>
                   {saved.label}
                   {saved.kind === 'multiple' ? (
-                    <textarea rows={3} value={row.value} onChange={(event) => model.changeRow(row.key, { value: event.target.value })} />
+                    <textarea
+                      rows={3}
+                      value={row.value}
+                      onChange={(event) => model.changeRow(row.key, { value: event.target.value })}
+                    />
                   ) : (
-                    <input value={row.value} onChange={(event) => model.changeRow(row.key, { value: event.target.value })} />
+                    <input
+                      value={row.value}
+                      onChange={(event) => model.changeRow(row.key, { value: event.target.value })}
+                    />
                   )}
                 </label>
-                <button className="secondary" aria-label={`Remove mapping for ${row.systemId || 'new system'}`} onClick={() => model.remove(row.key)}>
+                <button
+                  className="secondary"
+                  aria-label={`Remove mapping for ${row.systemId || 'new system'}`}
+                  onClick={() => model.remove(row.key)}
+                >
                   Remove mapping
                 </button>
               </div>
             ))}
-            <button className="secondary" onClick={model.add}>Add mapping</button>
-            {dirty && <p role="status">Unsaved plugin changes. Save or discard before selecting another plugin.</p>}
+            <button className="secondary" onClick={model.add}>
+              Add mapping
+            </button>
+            {dirty && (
+              <p role="status">Unsaved plugin changes. Save or discard before selecting another plugin.</p>
+            )}
             <div className="settings-actions">
-              <button className="primary" disabled={!dirty} onClick={model.save}>Save plugin configuration</button>
-              <button className="secondary" disabled={!dirty} onClick={model.discard}>Discard changes</button>
-              <button className="secondary" onClick={model.requestReset}>Restore plugin defaults…</button>
+              <button className="primary" disabled={!dirty} onClick={model.save}>
+                Save plugin configuration
+              </button>
+              <button className="secondary" disabled={!dirty} onClick={model.discard}>
+                Discard changes
+              </button>
+              <button className="secondary" onClick={model.requestReset}>
+                Restore plugin defaults…
+              </button>
             </div>
           </fieldset>
           {confirmReset && (
             <div className="settings-line">
               <p>Replace this plugin's configuration with its bundled defaults?</p>
-              <button className="secondary" disabled={busy} onClick={model.cancelReset}>Cancel</button>
-              <button className="primary" disabled={busy} onClick={model.reset}>Restore defaults</button>
+              <button className="secondary" disabled={busy} onClick={model.cancelReset}>
+                Cancel
+              </button>
+              <button className="primary" disabled={busy} onClick={model.reset}>
+                Restore defaults
+              </button>
             </div>
           )}
         </>

@@ -73,8 +73,8 @@ export function SystemManagement() {
           {confirmReset && (
             <div className="settings-line">
               <p>
-                Replace all custom system definitions with bundled defaults? ROM files and library records
-                are not deleted.
+                Replace all custom system definitions with bundled defaults? ROM files and library records are
+                not deleted.
               </p>
               <button className="secondary" onClick={cancelReset}>
                 Cancel

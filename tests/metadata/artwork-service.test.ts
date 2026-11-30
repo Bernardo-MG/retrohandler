@@ -10,8 +10,12 @@ test('artwork workflow selects the requested provider and rejects unknown IDs', 
   const first: ArtworkProvider = {
     id: 'first',
     name: 'First',
-    findCover: async () => { throw new Error('Wrong provider'); },
-    searchCovers: async () => { throw new Error('Wrong provider'); }
+    findCover: async () => {
+      throw new Error('Wrong provider');
+    },
+    searchCovers: async () => {
+      throw new Error('Wrong provider');
+    }
   };
   const second: ArtworkProvider = {
     id: 'second',

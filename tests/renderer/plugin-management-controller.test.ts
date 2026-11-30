@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { DesktopApi, PluginConfigurationSnapshot, PluginInfo, PluginMappings } from '../../src/shared';
 import { PluginManagementController } from '../../src/renderer/features/plugins/PluginManagementController';
-import { capabilityLabel, mappingRows, mappingValues } from '../../src/renderer/features/plugins/plugin-management-model';
+import {
+  capabilityLabel,
+  mappingRows,
+  mappingValues
+} from '../../src/renderer/features/plugins/plugin-management-model';
 
 type PluginsApi = Pick<
   DesktopApi,
@@ -41,9 +45,13 @@ test('mapping editor preserves opaque system IDs and ordered multiline values', 
   assert.equal(capabilityLabel('export'), 'Exporter');
   const rows = mappingRows({ custom: ['Platform, Inc.', 'Other'], orphan: [] });
   assert.equal(rows[0].value, 'Platform, Inc.\nOther');
-  assert.deepEqual({ ...mappingValues(rows, 'multiple') }, {
-    custom: ['Platform, Inc.', 'Other'], orphan: []
-  });
+  assert.deepEqual(
+    { ...mappingValues(rows, 'multiple') },
+    {
+      custom: ['Platform, Inc.', 'Other'],
+      orphan: []
+    }
+  );
   const single = [{ key: 0, systemId: ' custom ', value: ' target ' }];
   assert.deepEqual({ ...mappingValues(single, 'single') }, { custom: 'target' });
   assert.throws(() => mappingValues([...single, { ...single[0], key: 1 }], 'single'), /Duplicate system ID/);
@@ -57,19 +65,21 @@ test('plugin configuration saves independently, preserves drafts on failure and 
   const saved: { id: string; value: PluginMappings }[] = [];
   let fail = true;
   let resets = 0;
-  const controller = new PluginManagementController(api({
-    savePluginConfiguration: async (id, value) => {
-      if (fail) {
-        throw new Error('Write failed');
+  const controller = new PluginManagementController(
+    api({
+      savePluginConfiguration: async (id, value) => {
+        if (fail) {
+          throw new Error('Write failed');
+        }
+        saved.push({ id, value });
+        return snapshot(id, value);
+      },
+      resetPluginConfiguration: async (id) => {
+        resets++;
+        return snapshot(id);
       }
-      saved.push({ id, value });
-      return snapshot(id, value);
-    },
-    resetPluginConfiguration: async (id) => {
-      resets++;
-      return snapshot(id);
-    }
-  }));
+    })
+  );
   await controller.load();
   assert.equal(controller.getSnapshot().selected, 'first');
   assert.equal(controller.isDirty(), false);
@@ -115,13 +125,15 @@ test('plugin configuration saves independently, preserves drafts on failure and 
 
 test('read-only configurations cannot be changed and invalid drafts never reach IPC', async () => {
   let calls = 0;
-  const controller = new PluginManagementController(api({
-    getPluginConfiguration: async (id) => ({ ...snapshot(id), warning: 'Read-only' }),
-    savePluginConfiguration: async (id, value) => {
-      calls++;
-      return snapshot(id, value);
-    }
-  }));
+  const controller = new PluginManagementController(
+    api({
+      getPluginConfiguration: async (id) => ({ ...snapshot(id), warning: 'Read-only' }),
+      savePluginConfiguration: async (id, value) => {
+        calls++;
+        return snapshot(id, value);
+      }
+    })
+  );
   await controller.load();
   controller.changeRow(0, { value: 'Changed' });
   controller.remove(0);
@@ -132,12 +144,14 @@ test('read-only configurations cannot be changed and invalid drafts never reach 
   assert.equal(calls, 0);
   assert.equal(controller.getSnapshot().rows[0].value, 'NES');
   assert.equal(controller.getSnapshot().confirmReset, false);
-  const editable = new PluginManagementController(api({
-    savePluginConfiguration: async (id, value) => {
-      calls++;
-      return snapshot(id, value);
-    }
-  }));
+  const editable = new PluginManagementController(
+    api({
+      savePluginConfiguration: async (id, value) => {
+        calls++;
+        return snapshot(id, value);
+      }
+    })
+  );
   await editable.load();
   editable.add();
   await editable.save();
@@ -152,20 +166,26 @@ test('discovery handles missing plugins, lookup errors and aborted requests', as
   const empty = new PluginManagementController(api({ listPlugins: async () => [] }));
   await empty.load();
   assert.equal(empty.getSnapshot().selected, '');
-  const failure = new PluginManagementController(api({
-    listPlugins: async () => { throw new Error('Discovery failed'); }
-  }));
+  const failure = new PluginManagementController(
+    api({
+      listPlugins: async () => {
+        throw new Error('Discovery failed');
+      }
+    })
+  );
   await failure.load();
   assert.match(failure.getSnapshot().error, /Discovery failed/);
   assert.equal(failure.getSnapshot().busy, false);
-  const selection = new PluginManagementController(api({
-    getPluginConfiguration: async (id) => {
-      if (id === 'second') {
-        throw new Error('Lookup failed');
+  const selection = new PluginManagementController(
+    api({
+      getPluginConfiguration: async (id) => {
+        if (id === 'second') {
+          throw new Error('Lookup failed');
+        }
+        return snapshot(id);
       }
-      return snapshot(id);
-    }
-  }));
+    })
+  );
   await selection.load();
   await selection.select('missing');
   await selection.select('first');
@@ -184,10 +204,14 @@ test('discovery handles missing plugins, lookup errors and aborted requests', as
 test('a stale discovery result cannot replace a newer request', async () => {
   let resolve!: (value: PluginInfo[]) => void;
   let calls = 0;
-  const pending = new Promise<PluginInfo[]>((done) => { resolve = done; });
-  const controller = new PluginManagementController(api({
-    listPlugins: () => (++calls === 1 ? pending : Promise.resolve(plugins))
-  }));
+  const pending = new Promise<PluginInfo[]>((done) => {
+    resolve = done;
+  });
+  const controller = new PluginManagementController(
+    api({
+      listPlugins: () => (++calls === 1 ? pending : Promise.resolve(plugins))
+    })
+  );
   const request = new AbortController();
   const first = controller.load(request.signal);
   request.abort();

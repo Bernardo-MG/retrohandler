@@ -170,8 +170,10 @@ export function registerMetadataIpc({ metadata, artwork, launchBox }: MetadataIp
   ipcMain.handle(channels.searchMetadata, (_event, providerId: unknown, query: unknown, system: unknown) =>
     metadata.search(parseCapabilityId(providerId), parseMetadataSearch(query, system))
   );
-  ipcMain.handle(channels.applyMetadataCandidate, (_event, providerId: unknown, input: unknown, id: unknown) =>
-    metadata.applyCandidate(parseCapabilityId(providerId), parseTarget(input), parseCandidateId(id))
+  ipcMain.handle(
+    channels.applyMetadataCandidate,
+    (_event, providerId: unknown, input: unknown, id: unknown) =>
+      metadata.applyCandidate(parseCapabilityId(providerId), parseTarget(input), parseCandidateId(id))
   );
   ipcMain.handle(channels.findArtwork, (_event, providerId: unknown, system: unknown, names: unknown) =>
     artwork.findCover(parseCapabilityId(providerId), parseCoverLookup(system, names))
@@ -179,7 +181,10 @@ export function registerMetadataIpc({ metadata, artwork, launchBox }: MetadataIp
   ipcMain.handle(
     channels.searchCovers,
     (_event, providerId: unknown, system: unknown, query: unknown, regionHint: unknown, refresh: unknown) =>
-      artwork.searchCovers(parseCapabilityId(providerId), parseCoverSearch(system, query, regionHint, refresh))
+      artwork.searchCovers(
+        parseCapabilityId(providerId),
+        parseCoverSearch(system, query, regionHint, refresh)
+      )
   );
   ipcMain.handle(channels.metadataSave, (_event, input: unknown, data: unknown) =>
     metadata.save(parseTarget(input), parseFields(data))
