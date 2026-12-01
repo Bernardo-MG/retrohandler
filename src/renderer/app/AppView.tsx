@@ -14,7 +14,7 @@ import { CollectionPanel } from '../features/collections/CollectionPanel';
 import { LibraryWorkspace } from '../features/library/LibraryWorkspace';
 import { ScanStatus } from '../features/scanner/ScanStatus';
 import { IdentificationStatus } from '../features/identification/IdentificationStatus';
-import { RetroPieExport } from '../features/export/RetroPieExport';
+import { ExportPanel } from '../features/export/ExportPanel';
 import { SettingsPanel } from '../features/settings/SettingsPanel';
 import type { AppViewModel } from './useApp';
 
@@ -62,7 +62,7 @@ export function AppView({ model }: { model: AppViewModel }) {
           <EmptyLibrary scan={scanner.scan} disabled={!library.ready || scanner.busy || showSettings} />
         )}
         {showExport && (
-          <RetroPieExport
+          <ExportPanel
             source={library.preferences.selected}
             preferences={preferences.settings.export}
             onPreferencesChange={preferences.rememberExport}

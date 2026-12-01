@@ -1,12 +1,12 @@
 import React from 'react';
 import { useExport, type ExportViewModel, type ExportPanelProps } from './useExport';
 
-export function RetroPieExport(props: ExportPanelProps) {
+export function ExportPanel(props: ExportPanelProps) {
   const model = useExport(props);
-  return <RetroPieExportView model={model} />;
+  return <ExportPanelView model={model} />;
 }
 
-export function RetroPieExportView({ model }: { model: ExportViewModel }) {
+export function ExportPanelView({ model }: { model: ExportViewModel }) {
   const {
     source,
     onClose,
@@ -34,8 +34,8 @@ export function RetroPieExportView({ model }: { model: ExportViewModel }) {
     run
   } = model;
   return (
-    <div className="retropie-overlay">
-      <section className="retropie-panel" role="dialog" aria-modal="true" aria-label="Configuration export">
+    <div className="export-overlay">
+      <section className="export-panel" role="dialog" aria-modal="true" aria-label="Configuration export">
         <div className="metadata-heading">
           <div>
             <h2>Configuration export</h2>
@@ -73,7 +73,7 @@ export function RetroPieExportView({ model }: { model: ExportViewModel }) {
           Review the planned configuration files and optional cached artwork before generating them. ROM files
           are not copied; place them separately at the referenced paths.
         </p>
-        <div className="retropie-destination">
+        <div className="export-destination">
           <label>
             Destination folder
             <input readOnly value={destination} placeholder="Choose an export folder" />
@@ -82,7 +82,7 @@ export function RetroPieExportView({ model }: { model: ExportViewModel }) {
             Browse…
           </button>
         </div>
-        <label className="retropie-checkbox">
+        <label className="export-checkbox">
           <input
             type="checkbox"
             checked={includeArtwork}
@@ -105,7 +105,7 @@ export function RetroPieExportView({ model }: { model: ExportViewModel }) {
           </>
         )}
         {configurationWarning && <p role="status">{configurationWarning}</p>}
-        <div className="retropie-mappings">
+        <div className="export-mappings">
           {mappings.map(({ system, folder }) => (
             <label key={system}>
               <span title={system}>{system}</span>
@@ -128,7 +128,7 @@ export function RetroPieExportView({ model }: { model: ExportViewModel }) {
           Preview configuration
         </button>
         {preview && (
-          <div className="retropie-preview">
+          <div className="export-preview">
             <h3>Preview</h3>
             <p>
               {preview.summary.references} ROM references · {preview.plan.systems.length} systems ·{' '}
@@ -204,7 +204,7 @@ export function RetroPieExportView({ model }: { model: ExportViewModel }) {
           </p>
         )}
         {completed && (
-          <div className="retropie-preview">
+          <div className="export-preview">
             <p>
               Output: <code>{completed.plan.destination}</code>
             </p>

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import ts from 'typescript';
@@ -42,4 +42,22 @@ test('export mappings use plugin configuration rather than a built-in transport 
     false
   );
   assert.equal(channels.getPluginConfiguration, 'plugins:get-configuration');
+});
+
+test('export presentation and artwork styling do not name concrete integrations', () => {
+  const renderer = path.join(root, 'renderer');
+  const exportRoot = path.join(renderer, 'features', 'export');
+  const files = [
+    ...readdirSync(exportRoot)
+      .filter((file) => file.endsWith('.tsx'))
+      .map((file) => path.join(exportRoot, file)),
+    path.join(renderer, 'app', 'AppView.tsx'),
+    path.join(renderer, 'styles', 'library.css'),
+    path.join(renderer, 'styles', 'preferences.css'),
+    path.join(renderer, 'features', 'metadata', 'MetadataPanel.tsx')
+  ];
+  const violations = files.filter(
+    (file) => /retropie|libretro/i.test(file) || /retropie|libretro/i.test(readFileSync(file, 'utf8'))
+  );
+  assert.deepEqual(violations, []);
 });

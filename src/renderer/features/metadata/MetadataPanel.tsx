@@ -255,9 +255,9 @@ export function MetadataPanelView({ model }: { model: MetadataViewModel }) {
                 Refresh artwork catalogue
               </button>
               {covers.length > 0 && (
-                <div className="libretro-cover-grid" aria-label="Box art search results">
+                <div className="artwork-cover-grid" aria-label="Box art search results">
                   {covers.map((cover) => (
-                    <div className="libretro-cover-choice" key={cover.artworkId}>
+                    <div className="artwork-cover-choice" key={cover.artworkId}>
                       <img src={`retro-art://cover/${cover.artworkId}`} alt={cover.title} />
                       <small title={cover.title}>{cover.title}</small>
                       <button

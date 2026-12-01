@@ -231,7 +231,7 @@
 :root[data-theme='light'] .game-card,
 :root[data-theme='light'] .collection-system-editor,
 :root[data-theme='light'] .metadata-overlay .metadata-panel,
-:root[data-theme='light'] .retropie-panel,
+:root[data-theme='light'] .export-panel,
 :root[data-theme='light'] .settings-panel,
 :root[data-theme='light'] .settings-footer {
   background: #fff;
@@ -245,7 +245,7 @@
 :root[data-theme='light'] .metadata-result,
 :root[data-theme='light'] .settings-section,
 :root[data-theme='light'] .settings-mappings > div,
-:root[data-theme='light'] .retropie-preview,
+:root[data-theme='light'] .export-preview,
 :root[data-theme='light'] td {
   border-color: #dce3ed;
 }
@@ -286,8 +286,8 @@
 :root[data-theme='light'] .metadata-system-hint,
 :root[data-theme='light'] .metadata-fields label,
 :root[data-theme='light'] .metadata-search label,
-:root[data-theme='light'] .retropie-panel p,
-:root[data-theme='light'] .retropie-panel h3,
+:root[data-theme='light'] .export-panel p,
+:root[data-theme='light'] .export-panel h3,
 :root[data-theme='light'] .settings-section p,
 :root[data-theme='light'] .settings-section label,
 :root[data-theme='light'] .settings-paths dd,
@@ -414,7 +414,7 @@
 }
 
 :root[data-theme='light'] .metadata-overlay,
-:root[data-theme='light'] .retropie-overlay,
+:root[data-theme='light'] .export-overlay,
 :root[data-theme='light'] .settings-overlay {
   background: rgba(31, 41, 55, 0.52);
 }
