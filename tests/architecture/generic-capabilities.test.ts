@@ -58,7 +58,8 @@ test('export presentation and artwork styling do not name concrete integrations'
   ];
   const violations = files.filter(
     (file) =>
-      /launchbox|retropie|libretro/i.test(file) || /launchbox|retropie|libretro/i.test(readFileSync(file, 'utf8'))
+      /launchbox|retropie|libretro/i.test(file) ||
+      /launchbox|retropie|libretro/i.test(readFileSync(file, 'utf8'))
   );
   assert.deepEqual(violations, []);
 });

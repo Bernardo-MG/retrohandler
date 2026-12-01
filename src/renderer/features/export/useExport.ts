@@ -41,8 +41,7 @@ export function useExport({ source, onClose, preferences, onPreferencesChange }:
     exporterId === state.exporterId &&
     configurationMatches &&
     configuration.status === 'ready';
-  const configurationLoading =
-    !!exporterId && (!configurationMatches || configuration.status === 'loading');
+  const configurationLoading = !!exporterId && (!configurationMatches || configuration.status === 'loading');
   useEffect(() => {
     if (!busy && exporterId && exporterId !== state.exporterId) {
       controller.selectExporter(exporterId);

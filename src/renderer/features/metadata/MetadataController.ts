@@ -233,7 +233,11 @@ export class MetadataController extends ControllerState<MetadataState> {
       this.activeCatalogueJobId = jobId;
       this.update({ catalogueUpdating: true, catalogueMessage: '', catalogueProgress: '', results: [] });
       try {
-        const result = await this.api.runPluginAction(providerId, metadataCatalogueActionIds[operation], jobId);
+        const result = await this.api.runPluginAction(
+          providerId,
+          metadataCatalogueActionIds[operation],
+          jobId
+        );
         if (result) {
           this.update({ catalogueMessage: result.message });
         }
