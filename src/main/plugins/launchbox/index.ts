@@ -1,3 +1,4 @@
+export { createLaunchBoxActions } from './launchbox-actions';
 export { LaunchBoxProvider } from './launchbox-provider';
 export { createLaunchBoxConfiguration } from './launchbox-configuration';
 export { LaunchBoxCatalogueImporter } from './launchbox-catalogue-importer';

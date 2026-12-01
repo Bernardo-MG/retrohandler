@@ -57,7 +57,29 @@ test('export presentation and artwork styling do not name concrete integrations'
     path.join(renderer, 'features', 'metadata', 'MetadataPanel.tsx')
   ];
   const violations = files.filter(
-    (file) => /retropie|libretro/i.test(file) || /retropie|libretro/i.test(readFileSync(file, 'utf8'))
+    (file) =>
+      /launchbox|retropie|libretro/i.test(file) || /launchbox|retropie|libretro/i.test(readFileSync(file, 'utf8'))
   );
   assert.deepEqual(violations, []);
+});
+
+test('plugin operations use generic transport and presentation without concrete integration names', () => {
+  const files = [
+    'ipc-channels.ts',
+    'main/ipc/metadata-ipc.ts',
+    'main/ipc/plugins-ipc.ts',
+    'preload/api/metadata-api.ts',
+    'preload/api/plugins-api.ts',
+    'renderer/features/metadata/MetadataController.ts',
+    'renderer/features/metadata/MetadataPanel.tsx',
+    'renderer/features/metadata/metadata-model.ts',
+    'renderer/features/metadata/useMetadata.ts'
+  ];
+  const violations = files.filter((file) =>
+    /launchbox|libretro|retropie/i.test(readFileSync(path.join(root, file), 'utf8'))
+  );
+  assert.deepEqual(violations, []);
+  assert.equal(channels.runPluginAction, 'plugins:run-action');
+  assert.equal(channels.cancelPluginAction, 'plugins:cancel-action');
+  assert.equal(channels.onPluginActionProgress, 'plugins:action-progress');
 });

@@ -27,11 +27,12 @@ export function MetadataPanelView({ model }: { model: MetadataViewModel }) {
     systemOverride,
     query,
     results,
-    imported,
+    actionMessage,
     coverQuery,
     covers,
-    updating,
-    progressText,
+    actions,
+    actionRunning,
+    actionProgress,
     busy,
     error,
     notice,
@@ -41,9 +42,8 @@ export function MetadataPanelView({ model }: { model: MetadataViewModel }) {
     setCoverQuery,
     search,
     apply,
-    updateLaunchBox,
-    cancelLaunchBox,
-    importLaunchBox,
+    runPluginAction,
+    cancelPluginAction,
     artwork,
     selectCover,
     save
@@ -144,27 +144,21 @@ export function MetadataPanelView({ model }: { model: MetadataViewModel }) {
               ))}
             </select>
           </label>
-          {metadataProviderId === 'launchbox' && (
-            <>
-              <p>
-                Download the official LaunchBox database and search locally without an API key. Manual XML
-                import is also available.
-              </p>
-              <button className="secondary" disabled={busy} onClick={() => void updateLaunchBox()}>
-                Download / Update LaunchBox Database
+          {actions.map((action) => (
+            <React.Fragment key={action.id}>
+              <p>{action.description}</p>
+              <button className="secondary" disabled={busy} onClick={() => void runPluginAction(action.id)}>
+                {action.label}
               </button>
-              {updating && (
-                <button className="secondary" onClick={cancelLaunchBox}>
-                  Cancel download / import
-                </button>
-              )}
-              {updating && progressText && <p role="status">{progressText}</p>}
-              <button className="secondary" disabled={busy} onClick={() => void importLaunchBox()}>
-                Import LaunchBox Metadata.xml… (manual)
-              </button>
-              {imported && <p role="status">{imported}</p>}
-            </>
+            </React.Fragment>
+          ))}
+          {actionRunning && (
+            <button className="secondary" onClick={cancelPluginAction}>
+              Cancel plugin action
+            </button>
           )}
+          {actionRunning && actionProgress && <p role="status">{actionProgress}</p>}
+          {actionMessage && <p role="status">{actionMessage}</p>}
           <label>
             Game title{' '}
             <input

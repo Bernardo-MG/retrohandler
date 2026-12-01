@@ -1193,7 +1193,7 @@ td:first-child {
   cursor: not-allowed;
 }
 
-/* Local LaunchBox metadata lookup. */
+/* Metadata provider lookup. */
 
 .metadata-provider-switch {
   display: flex;

@@ -28,6 +28,7 @@ import { HttpClient } from '../components/http/http-client';
 import { Registry } from '../components/registry';
 import { ArtworkService, MetadataService, type ArtworkProvider, type MetadataProvider } from '../metadata';
 import {
+  createLaunchBoxActions,
   LaunchBoxCatalogueImporter,
   LaunchBoxCatalogueUpdater,
   MAX_LAUNCHBOX_ARCHIVE_BYTES,
@@ -39,6 +40,7 @@ import { registerExportIpc } from '../ipc/export-ipc';
 import { ExportService, type Exporter } from '../export';
 import { RetroPieExporter, RetroPieLayout } from '../plugins/retropie';
 import { createBuiltinConfigurations } from '../plugins/builtin-configurations';
+import { PluginActionService } from '../plugins/plugin-action-service';
 import { PluginManagementService } from '../plugins/plugin-management-service';
 import { registerPluginsIpc } from '../ipc/plugins-ipc';
 import { SettingsStore } from '../settings/settings-store';
@@ -146,14 +148,15 @@ export function registerDesktopFeatures(core: ReturnType<typeof createCore>): vo
     catalogueArchives,
     http
   );
+  const actions = new PluginActionService();
+  actions.register(metadataProvider.id, createLaunchBoxActions(launchBox));
   const libretro = new LibretroProvider(artwork, new LibretroClient(http), (system) =>
     libretroPlatform(system, systems.catalogue(), plugins.libretro.snapshot())
   );
   artworkProviders.register(libretro);
   registerMetadataIpc({
     metadata: metadataService,
-    artwork: new ArtworkService(artworkProviders),
-    launchBox
+    artwork: new ArtworkService(artworkProviders)
   });
   const exporter = new RetroPieExporter(
     artwork,
@@ -168,8 +171,10 @@ export function registerDesktopFeatures(core: ReturnType<typeof createCore>): vo
         launchbox: { kind: 'multiple', label: 'Platform names', store: plugins.launchbox },
         libretro: { kind: 'single', label: 'Artwork platform', store: plugins.libretro },
         retropie: { kind: 'single', label: 'Export folder', store: plugins.retropie }
-      }
-    )
+      },
+      actions
+    ),
+    actions
   );
   registerImageProtocol(artwork, ARTWORK_PROTOCOL_OPTIONS);
 }

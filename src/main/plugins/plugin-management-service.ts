@@ -6,6 +6,7 @@ import type {
   PluginMappings
 } from '../../shared';
 import type { RegistryView } from '../components/registry';
+import type { PluginActionService } from './plugin-action-service';
 import type { PluginConfigurationStore } from './plugin-configuration-store';
 
 type NamedCapability = { readonly id: string; readonly name: string };
@@ -21,7 +22,8 @@ type MappingConfiguration = {
 export class PluginManagementService {
   constructor(
     private readonly registries: CapabilityRegistries,
-    private readonly configurations: Readonly<Record<string, MappingConfiguration>>
+    private readonly configurations: Readonly<Record<string, MappingConfiguration>>,
+    private readonly actions?: Pick<PluginActionService, 'list'>
   ) {}
 
   public list(): PluginInfo[] {
@@ -33,11 +35,13 @@ export class PluginManagementService {
         if (existing) {
           existing.capabilities.push(capability);
         } else {
+          const actions = this.actions?.list(entry.id) ?? [];
           plugins.set(entry.id, {
             id: entry.id,
             name: entry.name,
             capabilities: [capability],
-            configurable: Object.hasOwn(this.configurations, entry.id)
+            configurable: Object.hasOwn(this.configurations, entry.id),
+            ...(actions.length ? { actions } : {})
           });
         }
       }

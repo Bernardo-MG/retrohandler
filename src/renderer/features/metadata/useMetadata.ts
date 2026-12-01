@@ -4,7 +4,6 @@ import { desktopApi } from '../../api/desktop-api';
 import { useControllerState } from '../../hooks/useControllerState';
 import { useCapabilityPlugins } from '../plugins/useCapabilityPlugins';
 import { MetadataController } from './MetadataController';
-import { launchBoxProgress } from './metadata-model';
 
 export interface MetadataPanelProps {
   entry: LibraryEntry;
@@ -25,6 +24,7 @@ export function useMetadata({ entry, onClose, onSaved, preferences }: MetadataPa
     metadataProviders.find((plugin) => plugin.id === state.metadataProviderId)?.id ??
     metadataProviders[0]?.id ??
     '';
+  const actions = metadataProviders.find((plugin) => plugin.id === metadataProviderId)?.actions ?? [];
   const artworkProviderId =
     artworkProviders.find((plugin) => plugin.id === state.artworkProviderId)?.id ??
     artworkProviders[0]?.id ??
@@ -63,7 +63,7 @@ export function useMetadata({ entry, onClose, onSaved, preferences }: MetadataPa
     discovery,
     selectMetadataProvider: controller.selectMetadataProvider,
     selectArtworkProvider: controller.selectArtworkProvider,
-    progressText: launchBoxProgress(state.updateProgress),
+    actions,
     toggleArtworkSearch: controller.toggleArtworkSearch,
     set: controller.set,
     setSystemOverride: controller.setSystemOverride,
@@ -71,9 +71,8 @@ export function useMetadata({ entry, onClose, onSaved, preferences }: MetadataPa
     setCoverQuery: controller.setCoverQuery,
     search: () => controller.search(entry, metadataProviderId),
     apply: (id: string) => controller.apply(entry, id, onSaved, metadataProviderId),
-    updateLaunchBox: controller.updateLaunchBox,
-    cancelLaunchBox: controller.cancelLaunchBox,
-    importLaunchBox: controller.importLaunchBox,
+    runPluginAction: (actionId: string) => controller.runPluginAction(metadataProviderId, actionId),
+    cancelPluginAction: controller.cancelPluginAction,
     artwork: (refresh = false) => controller.artwork(entry, refresh, artworkProviderId),
     selectCover: controller.selectCover,
     save: () => controller.save(entry, onSaved)

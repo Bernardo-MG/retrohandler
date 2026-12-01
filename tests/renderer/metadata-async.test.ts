@@ -24,12 +24,11 @@ function fixture(api: Partial<MetadataApi>) {
     {
       searchMetadata: unexpected,
       applyMetadataCandidate: unexpected,
-      downloadLaunchBox: unexpected,
-      cancelLaunchBoxDownload: unexpected,
-      importLaunchBox: unexpected,
+      runPluginAction: unexpected,
+      cancelPluginAction: unexpected,
       searchCovers: unexpected,
       metadataSave: unexpected,
-      onLaunchBoxProgress: () => () => {},
+      onPluginActionProgress: () => () => {},
       ...api
     },
     entry,
@@ -144,4 +143,56 @@ test('busy edits cannot change the pending save, and stale entry actions do not 
   assert.equal(controller.getSnapshot().error, '');
   controller.set('title', 'New edit');
   assert.equal(controller.getSnapshot().form.title, 'New edit');
+});
+
+test('plugin action progress and cancellation are scoped to the current job', async () => {
+  const pending = deferred<{ message: string } | null>();
+  let listener!: Parameters<MetadataApi['onPluginActionProgress']>[0];
+  let job = '';
+  let cancelled = '';
+  let calls = 0;
+  const controller = fixture({
+    runPluginAction: (pluginId, actionId, jobId) => {
+      calls++;
+      assert.equal(pluginId, 'first');
+      assert.equal(actionId, 'refresh');
+      job = jobId;
+      return pending.promise;
+    },
+    cancelPluginAction: async (jobId) => {
+      cancelled = jobId;
+      throw new Error('Cancel failed');
+    },
+    onPluginActionProgress: (callback) => {
+      listener = callback;
+      return () => {};
+    }
+  });
+  const disconnect = controller.connect();
+  await controller.cancelPluginAction();
+  assert.equal(cancelled, '');
+  const running = controller.runPluginAction('first', 'refresh');
+  assert.equal(controller.getSnapshot().actionRunning, true);
+  assert.equal(controller.getSnapshot().busy, true);
+  listener({ jobId: 'old', message: 'Old progress' });
+  assert.equal(controller.getSnapshot().actionProgress, '');
+  listener({ jobId: job, message: 'Working' });
+  assert.equal(controller.getSnapshot().actionProgress, 'Working');
+  await controller.runPluginAction('second', 'refresh');
+  assert.equal(calls, 1);
+  controller.selectMetadataProvider('second');
+  assert.equal(controller.getSnapshot().metadataProviderId, 'first');
+  await controller.cancelPluginAction();
+  assert.equal(cancelled, job);
+  assert.match(controller.getSnapshot().error, /Cancel failed/);
+  pending.resolve({ message: 'Done' });
+  await running;
+  assert.equal(controller.getSnapshot().actionMessage, 'Done');
+  assert.equal(controller.getSnapshot().actionRunning, false);
+  assert.equal(controller.getSnapshot().busy, false);
+  listener({ jobId: job, message: 'Late progress' });
+  assert.equal(controller.getSnapshot().actionProgress, '');
+  controller.selectMetadataProvider('second');
+  assert.equal(controller.getSnapshot().actionMessage, '');
+  disconnect();
 });

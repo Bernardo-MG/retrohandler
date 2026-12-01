@@ -124,19 +124,18 @@ describe('CollectionController', () => {
 });
 
 describe('MetadataController', () => {
-  it('reports failed searches and cancellation, and allows a later successful search', async () => {
+  it('reports failed searches and plugin actions, and allows a later successful search', async () => {
     let failing = true;
     const controller = new MetadataController(
       {
         searchMetadata: async () =>
           failing ? reject() : [{ id: '1', title: 'Game', released: '', slug: null }],
         applyMetadataCandidate: reject,
-        downloadLaunchBox: reject,
-        cancelLaunchBoxDownload: reject,
-        importLaunchBox: async () => null,
+        runPluginAction: reject,
+        cancelPluginAction: reject,
         searchCovers: async () => [],
         metadataSave: reject,
-        onLaunchBoxProgress: () => () => {}
+        onPluginActionProgress: () => () => {}
       },
       entry,
       defaultSettings().metadata
@@ -154,8 +153,9 @@ describe('MetadataController', () => {
     assert.equal(controller.getSnapshot().error, '');
     await controller.artwork(entry);
     assert.match(controller.getSnapshot().notice, /No downloadable box art/);
-    await controller.cancelLaunchBox();
+    await controller.runPluginAction('launchbox', 'download');
     assert.match(controller.getSnapshot().error, /Unavailable/);
+    await controller.cancelPluginAction();
   });
 });
 

@@ -458,17 +458,16 @@ test('metadata workflows preserve chosen artwork, clear provider identity on man
         providerSlug: 'match',
         artworkId: null
       }),
-      downloadLaunchBox: async () => {
+      runPluginAction: async () => {
         throw new Error('offline');
       },
-      cancelLaunchBoxDownload: async () => true,
-      importLaunchBox: async () => ({ count: 2 }),
+      cancelPluginAction: async () => true,
       searchCovers: async () => [{ title: 'Cover', artworkId: 'cover' }],
       metadataSave: async (target, form) => {
         saves.push(form);
         return { ...target, ...form };
       },
-      onLaunchBoxProgress: () => () => {}
+      onPluginActionProgress: () => () => {}
     },
     entry,
     defaultSettings().metadata
@@ -490,9 +489,9 @@ test('metadata workflows preserve chosen artwork, clear provider identity on man
   assert.equal(saves[0].artworkId, 'cover');
   assert.equal(saves[0].systemOverride, 'NES');
   assert.equal(refreshes, 2);
-  await controller.updateLaunchBox();
+  await controller.runPluginAction('launchbox', 'download');
   assert.equal(controller.getSnapshot().busy, false);
-  assert.equal(controller.getSnapshot().updating, false);
+  assert.equal(controller.getSnapshot().actionRunning, false);
   assert.match(controller.getSnapshot().error, /offline/);
 });
 

@@ -32,9 +32,8 @@ const requests: [keyof DesktopApi, string, unknown[]][] = [
   ['chooseExportFolder', 'export:choose', []],
   ['previewExport', 'export:preview', ['retropie', 'options']],
   ['runExport', 'export:run', ['retropie', 'options', 'fingerprint']],
-  ['importLaunchBox', 'launchbox:import', []],
-  ['downloadLaunchBox', 'launchbox:download', []],
-  ['cancelLaunchBoxDownload', 'launchbox:cancel', []],
+  ['runPluginAction', 'plugins:run-action', ['provider', 'action', 'job']],
+  ['cancelPluginAction', 'plugins:cancel-action', ['job']],
   ['searchMetadata', 'metadata:search', ['launchbox', 'query', 'system']],
   ['applyMetadataCandidate', 'metadata:apply', ['launchbox', 'target', 'id']],
   ['findArtwork', 'artwork:find', ['libretro', 'system', 'names']],
@@ -54,7 +53,7 @@ const requests: [keyof DesktopApi, string, unknown[]][] = [
 ];
 
 const progress: [keyof DesktopApi, string][] = [
-  ['onLaunchBoxProgress', 'launchbox:progress'],
+  ['onPluginActionProgress', 'plugins:action-progress'],
   ['onIdentificationProgress', 'identity:progress'],
   ['onScanProgress', 'roms:progress']
 ];

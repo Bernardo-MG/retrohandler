@@ -22,12 +22,11 @@ function metadataController() {
     {
       searchMetadata: unexpected,
       applyMetadataCandidate: unexpected,
-      downloadLaunchBox: unexpected,
-      cancelLaunchBoxDownload: unexpected,
-      importLaunchBox: unexpected,
+      runPluginAction: unexpected,
+      cancelPluginAction: unexpected,
       searchCovers: unexpected,
       metadataSave: unexpected,
-      onLaunchBoxProgress: () => () => {}
+      onPluginActionProgress: () => () => {}
     },
     entry,
     defaultSettings().metadata
@@ -61,16 +60,15 @@ describe('Metadata editor state', () => {
       {
         searchMetadata: unexpected,
         applyMetadataCandidate: unexpected,
-        downloadLaunchBox: unexpected,
-        cancelLaunchBoxDownload: unexpected,
-        importLaunchBox: unexpected,
+        runPluginAction: unexpected,
+        cancelPluginAction: unexpected,
         searchCovers: unexpected,
         metadataSave: async (target, input) => {
           assert.deepEqual(target, { source: entry.source, relativePath: entry.relativePath });
           saved = input;
           return { ...input, ...target };
         },
-        onLaunchBoxProgress: () => () => {}
+        onPluginActionProgress: () => () => {}
       },
       entry,
       defaultSettings().metadata

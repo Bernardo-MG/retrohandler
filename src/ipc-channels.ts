@@ -13,6 +13,9 @@ export const channels = {
   resetSystemConfiguration: 'systems:reset',
 
   listPlugins: 'plugins:list',
+  runPluginAction: 'plugins:run-action',
+  cancelPluginAction: 'plugins:cancel-action',
+  onPluginActionProgress: 'plugins:action-progress',
   getPluginConfiguration: 'plugins:get-configuration',
   savePluginConfiguration: 'plugins:save-configuration',
   resetPluginConfiguration: 'plugins:reset-configuration',
@@ -29,10 +32,6 @@ export const channels = {
   cancelScan: 'roms:cancel',
   onScanProgress: 'roms:progress',
 
-  importLaunchBox: 'launchbox:import',
-  downloadLaunchBox: 'launchbox:download',
-  cancelLaunchBoxDownload: 'launchbox:cancel',
-  onLaunchBoxProgress: 'launchbox:progress',
   searchMetadata: 'metadata:search',
   applyMetadataCandidate: 'metadata:apply',
   findArtwork: 'artwork:find',
@@ -49,5 +48,5 @@ export const channels = {
   runExport: 'export:run'
 } as const satisfies Record<keyof DesktopApi, string>;
 
-export type ProgressMethod = 'onLaunchBoxProgress' | 'onIdentificationProgress' | 'onScanProgress';
+export type ProgressMethod = 'onPluginActionProgress' | 'onIdentificationProgress' | 'onScanProgress';
 export type RequestMethod = Exclude<keyof DesktopApi, ProgressMethod>;

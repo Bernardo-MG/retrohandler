@@ -125,11 +125,6 @@ export interface MetadataTarget {
   source: string;
   relativePath: string;
 }
-export interface LaunchBoxDownloadProgress {
-  phase: 'download' | 'extract' | 'import';
-  processed: number;
-  total: number | null;
-}
 /** Bulk edits operate on explicit games or the whole filtered result, not the current page. */
 export type BulkSystemSelection =
   | {
@@ -255,11 +250,28 @@ export type PluginCapability = 'metadata' | 'artwork' | 'export';
 export type PluginMappingKind = 'single' | 'multiple';
 export type PluginMappings = Readonly<Record<string, string | readonly string[]>>;
 
+/** Actions are advertised by plugins; the renderer never executes arbitrary commands or paths. */
+export interface PluginActionInfo {
+  id: string;
+  label: string;
+  description: string;
+}
+
+export interface PluginActionProgress {
+  jobId: string;
+  message: string;
+}
+
+export interface PluginActionResult {
+  message: string;
+}
+
 export interface PluginInfo {
   id: string;
   name: string;
   capabilities: PluginCapability[];
   configurable: boolean;
+  actions?: PluginActionInfo[];
 }
 
 export interface PluginConfigurationSnapshot {
@@ -275,6 +287,9 @@ export interface DesktopApi {
   saveSystemConfiguration(catalogue: SystemCatalogueDefinition): Promise<SystemConfigurationSnapshot>;
   resetSystemConfiguration(): Promise<SystemConfigurationSnapshot>;
   listPlugins(): Promise<PluginInfo[]>;
+  runPluginAction(pluginId: string, actionId: string, jobId: string): Promise<PluginActionResult | null>;
+  cancelPluginAction(jobId: string): Promise<boolean>;
+  onPluginActionProgress(listener: (update: PluginActionProgress) => void): () => void;
   getPluginConfiguration(id: string): Promise<PluginConfigurationSnapshot>;
   savePluginConfiguration(id: string, mappings: PluginMappings): Promise<PluginConfigurationSnapshot>;
   resetPluginConfiguration(id: string): Promise<PluginConfigurationSnapshot>;
@@ -288,14 +303,6 @@ export interface DesktopApi {
   previewExport(exporterId: string, options: ExportOptions): Promise<ExportPlan>;
   runExport(exporterId: string, options: ExportOptions, fingerprint: string): Promise<ExportReceipt>;
 
-  importLaunchBox(): Promise<{
-    count: number;
-  } | null>;
-  downloadLaunchBox(): Promise<{
-    count: number;
-  }>;
-  cancelLaunchBoxDownload(): Promise<boolean>;
-  onLaunchBoxProgress(listener: (update: LaunchBoxDownloadProgress) => void): () => void;
   searchMetadata(providerId: string, query: string, system: string): Promise<MetadataCandidate[]>;
   applyMetadataCandidate(providerId: string, target: MetadataTarget, id: string): Promise<GameMetadata>;
   findArtwork(providerId: string, system: string, names: string[]): Promise<string | null>;

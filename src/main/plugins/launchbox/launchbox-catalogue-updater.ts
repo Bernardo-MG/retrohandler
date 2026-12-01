@@ -1,7 +1,6 @@
 import { mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { LaunchBoxDownloadProgress } from '../../../shared';
 import {
   ArchiveSource,
   extractArchiveEntry,
@@ -17,7 +16,11 @@ const MAX_REDIRECTS = 5;
 const METADATA_FILENAME = 'Metadata.xml';
 const REDIRECT_STATUS_CODES = new Set([301, 302, 303, 307, 308]);
 
-export type LaunchBoxUpdate = LaunchBoxDownloadProgress;
+export type LaunchBoxUpdate = {
+  phase: 'download' | 'extract' | 'import';
+  processed: number;
+  total: number | null;
+};
 
 export type UpdateOptions = {
   signal?: AbortSignal;

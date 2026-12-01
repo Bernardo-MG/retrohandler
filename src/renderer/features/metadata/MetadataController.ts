@@ -1,7 +1,6 @@
 import type {
   DesktopApi,
   GameMetadataInput,
-  LaunchBoxDownloadProgress,
   LibraryEntry,
   MetadataCandidate,
   CoverChoice,
@@ -14,12 +13,11 @@ type MetadataApi = Pick<
   DesktopApi,
   | 'searchMetadata'
   | 'applyMetadataCandidate'
-  | 'downloadLaunchBox'
-  | 'cancelLaunchBoxDownload'
-  | 'importLaunchBox'
+  | 'runPluginAction'
+  | 'cancelPluginAction'
   | 'searchCovers'
   | 'metadataSave'
-  | 'onLaunchBoxProgress'
+  | 'onPluginActionProgress'
 >;
 interface MetadataState {
   metadataProviderId: string;
@@ -29,17 +27,18 @@ interface MetadataState {
   systemOverride: string;
   query: string;
   results: MetadataCandidate[];
-  imported: string;
+  actionMessage: string;
   coverQuery: string;
   covers: CoverChoice[];
-  updating: boolean;
-  updateProgress: LaunchBoxDownloadProgress | null;
+  actionRunning: boolean;
+  actionProgress: string;
   busy: boolean;
   error: string;
   notice: string;
 }
 
 export class MetadataController extends ControllerState<MetadataState> {
+  private activeAction: string | null = null;
   private entryIdentity: Pick<LibraryEntry, 'source' | 'relativePath'>;
 
   constructor(
@@ -55,11 +54,11 @@ export class MetadataController extends ControllerState<MetadataState> {
       systemOverride: entry.metadata?.systemOverride ?? '',
       query: cleanTitle(entry),
       results: [],
-      imported: '',
+      actionMessage: '',
       coverQuery: cleanTitle(entry),
       covers: [],
-      updating: false,
-      updateProgress: null,
+      actionRunning: false,
+      actionProgress: '',
       busy: false,
       error: '',
       notice: ''
@@ -86,7 +85,11 @@ export class MetadataController extends ControllerState<MetadataState> {
   }
 
   public connect(): () => void {
-    return this.api.onLaunchBoxProgress((updateProgress) => this.update({ updateProgress }));
+    return this.api.onPluginActionProgress(({ jobId, message }) => {
+      if (jobId === this.activeAction) {
+        this.update({ actionProgress: message });
+      }
+    });
   }
 
   public readonly set = (name: MetadataField, value: string): void => {
@@ -100,7 +103,7 @@ export class MetadataController extends ControllerState<MetadataState> {
 
   public readonly selectMetadataProvider = (metadataProviderId: string): void => {
     if (!this.getSnapshot().busy) {
-      this.update({ metadataProviderId, results: [], notice: '', error: '' });
+      this.update({ metadataProviderId, results: [], notice: '', error: '', actionMessage: '' });
     }
   };
 
@@ -148,35 +151,36 @@ export class MetadataController extends ControllerState<MetadataState> {
     });
   }
 
-  public readonly updateLaunchBox = (): Promise<void> =>
-    this.execute(async () => {
-      this.update({ updating: true, imported: '', updateProgress: null });
+  public runPluginAction(pluginId: string, actionId: string): Promise<void> {
+    return this.execute(async () => {
+      const jobId = `plugin_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+      this.activeAction = jobId;
+      this.update({ actionRunning: true, actionMessage: '', actionProgress: '', results: [] });
       try {
-        const result = await this.api.downloadLaunchBox();
-        this.update({
-          imported: `${result.count.toLocaleString()} LaunchBox games downloaded and imported.`
-        });
+        const result = await this.api.runPluginAction(pluginId, actionId, jobId);
+        if (result) {
+          this.update({ actionMessage: result.message });
+        }
       } finally {
-        this.update({ updating: false });
+        this.activeAction = null;
+        this.update({ actionRunning: false, actionProgress: '' });
       }
     });
+  }
 
-  public readonly cancelLaunchBox = async (): Promise<void> => {
+  public readonly cancelPluginAction = async (): Promise<void> => {
+    const jobId = this.activeAction;
+    if (!jobId) {
+      return;
+    }
     try {
-      await this.api.cancelLaunchBoxDownload();
+      await this.api.cancelPluginAction(jobId);
     } catch (reason) {
-      this.update({ error: String(reason) });
+      if (jobId === this.activeAction) {
+        this.update({ error: String(reason) });
+      }
     }
   };
-
-  public readonly importLaunchBox = (): Promise<void> =>
-    this.execute(async () => {
-      this.update({ imported: '' });
-      const result = await this.api.importLaunchBox();
-      if (result) {
-        this.update({ imported: `${result.count.toLocaleString()} LaunchBox games imported.` });
-      }
-    });
 
   public artwork(
     entry: LibraryEntry,

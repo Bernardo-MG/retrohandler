@@ -21,7 +21,6 @@ import {
 import {
   initialMetadata,
   cleanTitle,
-  launchBoxProgress,
   manualMetadata
 } from '../../src/renderer/features/metadata/metadata-model';
 import {
@@ -172,16 +171,6 @@ test('manual metadata preserves artwork and clears provider match details', () =
   assert.equal(result.systemOverride, 'NES');
   assert.equal(manualMetadata(existing, ' ').systemOverride, null);
   assert.equal(existing.provider, 'launchbox');
-});
-
-test('LaunchBox progress text distinguishes downloading, extraction and importing', () => {
-  assert.equal(launchBoxProgress(null), '');
-  assert.equal(
-    launchBoxProgress({ phase: 'download', processed: 1048576, total: 2097152 }),
-    'Downloading 1.0 MiB / 2.0 MiB'
-  );
-  assert.equal(launchBoxProgress({ phase: 'extract', processed: 524288, total: null }), 'Extracting 0.5 MiB');
-  assert.equal(launchBoxProgress({ phase: 'import', processed: 42, total: null }), 'Importing 42 games…');
 });
 
 test('export preferences drop empty overrides and reject unsafe or incomplete edits', () => {

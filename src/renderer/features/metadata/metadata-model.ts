@@ -1,4 +1,4 @@
-import type { GameMetadataInput, LaunchBoxDownloadProgress, LibraryEntry } from '../../../shared';
+import type { GameMetadataInput, LibraryEntry } from '../../../shared';
 
 export type MetadataField = keyof Pick<
   GameMetadataInput,
@@ -35,17 +35,4 @@ export function manualMetadata(form: GameMetadataInput, systemOverride: string):
     providerId: null,
     providerSlug: null
   };
-}
-
-export function launchBoxProgress(progress: LaunchBoxDownloadProgress | null): string {
-  if (!progress) {
-    return '';
-  }
-  if (progress.phase === 'import') {
-    return `Importing ${progress.processed.toLocaleString()} games…`;
-  }
-  const phase = progress.phase === 'download' ? 'Downloading' : 'Extracting';
-  const size = (progress.processed / 1048576).toFixed(1);
-  const total = progress.total ? ` / ${(progress.total / 1048576).toFixed(1)} MiB` : '';
-  return `${phase} ${size} MiB${total}`;
 }

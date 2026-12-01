@@ -1,22 +1,13 @@
-import { dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
+import { ipcMain } from 'electron';
 import { channels } from '../../ipc-channels';
-import type { GameMetadataInput, LaunchBoxDownloadProgress, MetadataTarget } from '../../shared';
+import type { GameMetadataInput, MetadataTarget } from '../../shared';
 import type { ArtworkService, CoverLookup, CoverSearch, MetadataSearch, MetadataService } from '../metadata';
-import { RendererJobs, sendProgress } from './renderer-jobs';
 import { isCandidateId, isCapabilityId } from '../utils/capability-identity';
 import { isRecord, isText, parseCapabilityId } from './validation';
 
 type MetadataIpcDependencies = {
   metadata: Pick<MetadataService, 'search' | 'applyCandidate' | 'save'>;
   artwork: Pick<ArtworkService, 'findCover' | 'searchCovers'>;
-  launchBox: {
-    readonly isUpdating: boolean;
-    importFile(file: string): Promise<number>;
-    download(options: {
-      signal?: AbortSignal;
-      onProgress?: (update: LaunchBoxDownloadProgress) => void;
-    }): Promise<number>;
-  };
 };
 
 function isPathText(value: unknown): value is string {
@@ -115,58 +106,7 @@ function parseCoverSearch(
   return { system, query, regionHint, refresh };
 }
 
-class LaunchBoxIpc {
-  private readonly updates = new RendererJobs({
-    busy: 'A LaunchBox import is already running.',
-    destroyed: 'LaunchBox sender is no longer available.'
-  });
-
-  constructor(private readonly updater: MetadataIpcDependencies['launchBox']) {}
-
-  public register(): void {
-    ipcMain.handle(channels.downloadLaunchBox, (event) => this.download(event));
-    ipcMain.handle(channels.cancelLaunchBoxDownload, (event) => this.cancel(event.sender.id));
-    ipcMain.handle(channels.importLaunchBox, () => this.importFile());
-  }
-
-  private async download(event: IpcMainInvokeEvent): Promise<{ count: number }> {
-    this.assertIdle();
-    const sender = event.sender;
-    const count = await this.updates.run(sender, 'download', (signal) =>
-      this.updater.download({
-        signal,
-        onProgress: (update) => sendProgress(sender, channels.onLaunchBoxProgress, update)
-      })
-    );
-    return { count };
-  }
-
-  private cancel(senderId: number): boolean {
-    return this.updates.cancel(senderId, 'download');
-  }
-
-  private async importFile(): Promise<{ count: number } | null> {
-    this.assertIdle();
-    const selection = await dialog.showOpenDialog({
-      properties: ['openFile'],
-      filters: [{ name: 'LaunchBox Metadata XML', extensions: ['xml'] }]
-    });
-    if (selection.canceled || !selection.filePaths[0]) {
-      return null;
-    }
-    // The updater acquires its lock again after the asynchronous file dialog.
-    return { count: await this.updater.importFile(selection.filePaths[0]) };
-  }
-
-  private assertIdle(): void {
-    if (this.updater.isUpdating) {
-      throw new Error('A LaunchBox import is already running.');
-    }
-  }
-}
-
-export function registerMetadataIpc({ metadata, artwork, launchBox }: MetadataIpcDependencies): void {
-  new LaunchBoxIpc(launchBox).register();
+export function registerMetadataIpc({ metadata, artwork }: MetadataIpcDependencies): void {
   ipcMain.handle(channels.searchMetadata, (_event, providerId: unknown, query: unknown, system: unknown) =>
     metadata.search(parseCapabilityId(providerId), parseMetadataSearch(query, system))
   );
