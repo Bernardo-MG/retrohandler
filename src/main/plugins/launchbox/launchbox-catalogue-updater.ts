@@ -1,5 +1,4 @@
-import { mkdtemp, rm, stat } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { stat } from 'node:fs/promises';
 import path from 'node:path';
 import {
   ArchiveSource,
@@ -7,7 +6,9 @@ import {
   selectEntryByBasename,
   type ArchiveReader
 } from '../../components/archives';
-import { HttpClient, ResponseBodyError } from '../../components/http/http-client';
+import { withTemporaryDirectory } from '../../components/filesystem/temporary-directory';
+import { HttpClient } from '../../components/http/http-client';
+import { ResponseBodyError } from '../../components/http/response-body-error';
 import { throwIfCancelled } from '../../utils/cancellation';
 import { LaunchBoxCatalogueImporter, type ImportOptions } from './launchbox-catalogue-importer';
 
@@ -15,7 +16,6 @@ export const LAUNCHBOX_ARCHIVE_URL = 'https://gamesdb.launchbox-app.com/Metadata
 export const MAX_LAUNCHBOX_ARCHIVE_BYTES = 512 * 1024 * 1024;
 const MAX_REDIRECTS = 5;
 const METADATA_FILENAME = 'Metadata.xml';
-const REDIRECT_STATUS_CODES = new Set([301, 302, 303, 307, 308]);
 
 export type LaunchBoxUpdate = {
   phase: 'download' | 'extract' | 'import';
@@ -60,8 +60,7 @@ export class LaunchBoxCatalogueUpdater {
 
   private async downloadAndImport(options: UpdateOptions): Promise<number> {
     throwIfCancelled(options.signal, 'LaunchBox update cancelled.');
-    const folder = await mkdtemp(path.join(tmpdir(), 'retrohandler-launchbox-'));
-    try {
+    return withTemporaryDirectory('retrohandler-launchbox-', async (folder) => {
       const archiveFile = path.join(folder, path.posix.basename(new URL(LAUNCHBOX_ARCHIVE_URL).pathname));
       const xml = path.join(folder, METADATA_FILENAME);
       await this.downloadArchive(archiveFile, options);
@@ -71,9 +70,7 @@ export class LaunchBoxCatalogueUpdater {
         signal: options.signal,
         onProgress: (count) => options.onProgress?.({ phase: 'import', processed: count, total: null })
       });
-    } finally {
-      await rm(folder, { recursive: true, force: true });
-    }
+    });
   }
 
   private async downloadArchive(destination: string, options: UpdateOptions): Promise<void> {
@@ -118,26 +115,12 @@ export class LaunchBoxCatalogueUpdater {
     });
   }
 
-  private async requestArchive(signal?: AbortSignal): Promise<Response> {
-    let url = new URL(LAUNCHBOX_ARCHIVE_URL);
-    for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects++) {
-      throwIfCancelled(signal, 'LaunchBox update cancelled.');
-      this.assertOfficialUrl(url);
-      const response = await this.http.get(url.href, { signal, redirect: 'manual' });
-      if (response.url) {
-        this.assertOfficialUrl(new URL(response.url));
-      }
-      if (!REDIRECT_STATUS_CODES.has(response.status)) {
-        return response;
-      }
-      const location = response.headers.get('location');
-      await response.body?.cancel().catch(() => undefined);
-      if (!location) {
-        throw new Error('Invalid LaunchBox download redirect.');
-      }
-      url = new URL(location, url);
-    }
-    throw new Error('Too many LaunchBox download redirects.');
+  private requestArchive(signal?: AbortSignal): Promise<Response> {
+    return this.http.getWithRedirects(LAUNCHBOX_ARCHIVE_URL, {
+      signal,
+      maxRedirects: MAX_REDIRECTS,
+      assertUrl: (url) => this.assertOfficialUrl(url)
+    });
   }
 
   /** Never issue a redirected request to a non-LaunchBox host. */

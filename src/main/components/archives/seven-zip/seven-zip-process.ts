@@ -16,13 +16,13 @@ export class SevenZipProcess {
   public extract(filename: string, entryName: string, signal?: AbortSignal): Readable {
     // Disable wildcard expansion so an archive entry is matched literally.
     const child = this.start(['x', '-so', '-bd', '-y', '-spd', '--', filename, entryName], signal);
-    return streamExtraction(child);
+    return this.streamExtraction(child);
   }
 
   public async list(filename: string, signal?: AbortSignal): Promise<string> {
     const child = this.start(['l', '-slt', '-bd', '--', filename], signal);
     const listing = new ProcessOutput(child, MAX_LISTING_BYTES);
-    const diagnostics = diagnosticsFor(child);
+    const diagnostics = this.diagnosticsFor(child);
     try {
       const code = await waitForExit(child);
       throwIfCancelled(signal);
@@ -48,33 +48,33 @@ export class SevenZipProcess {
       signal
     });
   }
-}
 
-function diagnosticsFor(child: PipedProcess): ProcessDiagnostics {
-  return new ProcessDiagnostics(child.stderr, MAX_DIAGNOSTIC_LENGTH, DIAGNOSTIC_SUMMARY_LENGTH);
-}
-
-function streamExtraction(child: PipedProcess): Readable {
-  const diagnostics = diagnosticsFor(child);
-  const output = new PassThrough();
-  // An awaiting caller may not have attached its stream consumer yet.
-  // Destroyed streams retain their error for subsequent readers.
-  output.on('error', () => undefined);
-  const fail = (error: Error) => output.destroy(error);
-  child.on('error', fail);
-  child.stdout.on('error', fail);
-  child.stderr.on('error', fail);
-  // Wait for process success even if stdout ends early.
-  child.stdout.pipe(output, { end: false });
-  child.once('close', (code) => completeExtraction(output, code, diagnostics));
-  output.once('close', () => stopProcess(child));
-  return output;
-}
-
-function completeExtraction(output: PassThrough, code: number | null, diagnostics: ProcessDiagnostics): void {
-  if (code === 0) {
-    output.end();
-    return;
+  private diagnosticsFor(child: PipedProcess): ProcessDiagnostics {
+    return new ProcessDiagnostics(child.stderr, MAX_DIAGNOSTIC_LENGTH, DIAGNOSTIC_SUMMARY_LENGTH);
   }
-  output.destroy(new Error(`7-Zip extraction failed (${code}): ${diagnostics.summary}`));
+
+  private streamExtraction(child: PipedProcess): Readable {
+    const diagnostics = this.diagnosticsFor(child);
+    const output = new PassThrough();
+    // An awaiting caller may not have attached its stream consumer yet.
+    // Destroyed streams retain their error for subsequent readers.
+    output.on('error', () => undefined);
+    const fail = (error: Error) => output.destroy(error);
+    child.on('error', fail);
+    child.stdout.on('error', fail);
+    child.stderr.on('error', fail);
+    // Wait for process success even if stdout ends early.
+    child.stdout.pipe(output, { end: false });
+    child.once('close', (code) => this.completeExtraction(output, code, diagnostics));
+    output.once('close', () => stopProcess(child));
+    return output;
+  }
+
+  private completeExtraction(output: PassThrough, code: number | null, diagnostics: ProcessDiagnostics): void {
+    if (code === 0) {
+      output.end();
+      return;
+    }
+    output.destroy(new Error(`7-Zip extraction failed (${code}): ${diagnostics.summary}`));
+  }
 }

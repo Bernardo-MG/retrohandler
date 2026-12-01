@@ -1,12 +1,9 @@
 import type { LaunchBoxGame, LaunchBoxMatch } from '../../contracts/persistence';
 import { currentSystemCatalogue, type SystemCatalogue } from '../../systems';
 import defaultMappings from './default-mappings.json';
+import { normalizeLaunchBoxName } from './launchbox-name';
 
 export type LaunchBoxCandidate = Pick<LaunchBoxGame, 'id' | 'title' | 'platform' | 'released'>;
-
-export function normalizeLaunchBoxName(name: string): string {
-  return name.trim().toLowerCase().replace(/\s+/g, ' ');
-}
 
 /** Offline title and platform ranking, independent of SQL and persistence. */
 export class LaunchBoxTitleMatcher {

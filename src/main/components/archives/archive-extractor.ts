@@ -1,8 +1,7 @@
 import { createWriteStream } from 'node:fs';
-import { Transform, type TransformCallback } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { throwIfCancelled } from '../../utils/cancellation';
-import { StreamSizeVerifier } from '../streams/stream-size-verifier';
+import { ExtractionVerifier } from './extraction-verifier';
 import type { ArchiveEntry } from './archive-entry';
 import type { ArchiveSource } from './archive-source';
 
@@ -29,40 +28,4 @@ export async function extractArchiveEntry(
       pipeline(stream, verifier, createWriteStream(destination, { flags: 'wx' }), { signal: options.signal }),
     options.signal
   );
-}
-
-class ExtractionVerifier extends Transform {
-  private readonly verifier: StreamSizeVerifier;
-
-  constructor(
-    private readonly expectedSize: number,
-    private readonly onProgress?: ExtractOptions['onProgress']
-  ) {
-    super();
-    this.verifier = new StreamSizeVerifier(expectedSize, {
-      invalidSize: 'Invalid archive entry size.',
-      invalidChunk: 'Archive entry stream must contain bytes.',
-      oversized: 'Archive entry exceeds declared size.',
-      truncated: 'Truncated archive entry.'
-    });
-  }
-
-  public override _transform(chunk: Buffer, _encoding: BufferEncoding, callback: TransformCallback): void {
-    try {
-      this.verifier.accept(chunk);
-      this.onProgress?.(this.verifier.size, this.expectedSize);
-      callback(null, chunk);
-    } catch (error) {
-      callback(error instanceof Error ? error : new Error(String(error)));
-    }
-  }
-
-  public override _flush(callback: TransformCallback): void {
-    try {
-      this.verifier.assertComplete();
-      callback();
-    } catch (error) {
-      callback(error instanceof Error ? error : new Error(String(error)));
-    }
-  }
 }

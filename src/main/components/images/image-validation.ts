@@ -1,10 +1,5 @@
 import { detectImageFormat, type ImageFormat } from './image-format';
-
-export class ImageValidationError extends Error {
-  constructor(readonly reason: 'too-large' | 'unsupported-format') {
-    super(reason === 'too-large' ? 'Image exceeds size limit.' : 'Image is not a supported image.');
-  }
-}
+import { ImageValidationError } from './image-validation-error';
 
 export function requireImageFormat(bytes: Buffer): ImageFormat {
   const format = detectImageFormat(bytes);

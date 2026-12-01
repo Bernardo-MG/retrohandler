@@ -1,4 +1,4 @@
-import type { ExportOptions } from '../../shared';
+import { isExportFolderMapping, type ExportOptions } from '../../shared';
 import { isCollectionPath, isRecord } from './validation';
 
 export function parseExportOptions(value: unknown): ExportOptions {
@@ -27,8 +27,7 @@ function parseOverrides(input: Record<string, unknown>): Record<string, string> 
     if (
       ['__proto__', 'constructor', 'prototype'].includes(key) ||
       key.length > 256 ||
-      typeof value !== 'string' ||
-      !/^[a-z0-9][a-z0-9_-]{0,49}$/.test(value)
+      !isExportFolderMapping(value)
     ) {
       throw new Error('Invalid system mapping.');
     }

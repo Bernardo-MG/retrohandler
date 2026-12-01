@@ -57,9 +57,14 @@ test('concrete plugins are isolated and reached only through public entry points
   assert.deepEqual(violations, []);
 });
 
-test('plugin source files contain at most one class', () => {
+test('plugin, component and settings modules do not mix classes and standalone functions', () => {
   const violations: string[] = [];
-  for (const file of sourceFiles(pluginsRoot)) {
+  const files = [
+    ...sourceFiles(pluginsRoot),
+    ...sourceFiles(path.join(mainRoot, 'components')),
+    ...sourceFiles(path.join(mainRoot, 'settings'))
+  ];
+  for (const file of files) {
     const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
     let classes = 0;
     function visit(node: ts.Node): void {
@@ -69,7 +74,16 @@ test('plugin source files contain at most one class', () => {
       ts.forEachChild(node, visit);
     }
     visit(source);
-    if (classes > 1) {
+    const hasStandaloneFunction = source.statements.some(
+      (statement) =>
+        ts.isFunctionDeclaration(statement) ||
+        (ts.isVariableStatement(statement) &&
+          statement.declarationList.declarations.some(
+            ({ initializer }) =>
+              initializer !== undefined && (ts.isArrowFunction(initializer) || ts.isFunctionExpression(initializer))
+          ))
+    );
+    if (classes > 1 || (classes === 1 && hasStandaloneFunction)) {
       violations.push(path.relative(mainRoot, file));
     }
   }

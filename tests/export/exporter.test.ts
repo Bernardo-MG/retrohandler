@@ -75,7 +75,11 @@ test('RetroPie system mapping respects own overrides and rejects invalid destina
   assert.deepEqual(new RetroPieLayout({}).resolveRomDestination({ ...entry, system: 'constructor' }), {
     warning: 'Unmapped system: constructor'
   });
-  for (const invalid of ['', '../escape', 'NES', 'con', 'aux', 'a'.repeat(51)]) {
+  assert.deepEqual(
+    new RetroPieLayout({ 'Nintendo Entertainment System': 'con' }).resolveRomDestination(entry),
+    { system: 'con', filename: 'Game.zip', relativeDestination: 'roms/con/Game.zip' }
+  );
+  for (const invalid of ['', '../escape', 'NES', 'a'.repeat(51)]) {
     assert.deepEqual(
       new RetroPieLayout({ 'Nintendo Entertainment System': invalid }).resolveRomDestination(entry),
       { warning: 'Unmapped system: Nintendo Entertainment System' }
@@ -98,9 +102,14 @@ test('RetroPie ROM layout flattens filenames and reports unsupported formats and
     /compatibility/
   );
   assert.match(
-    (layout.resolveRomDestination({ ...entry, relativePath: 'Game?.zip' }) as { warning: string }).warning,
+    (layout.resolveRomDestination({ ...entry, relativePath: 'Game\u0001.zip' }) as { warning: string }).warning,
     /Unsupported filename/
   );
+  assert.deepEqual(layout.resolveRomDestination({ ...entry, relativePath: 'Game?.zip' }), {
+    system: 'nes',
+    filename: 'Game?.zip',
+    relativeDestination: 'roms/nes/Game?.zip'
+  });
 });
 
 test('the export workflow accepts an independent strategy and owns the validated destination and fingerprint', async () =>

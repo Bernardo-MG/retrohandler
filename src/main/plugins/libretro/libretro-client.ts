@@ -1,4 +1,5 @@
-import { HttpClient, ResponseBodyError } from '../../components/http/http-client';
+import { HttpClient } from '../../components/http/http-client';
+import { ResponseBodyError } from '../../components/http/response-body-error';
 import { parseGithubTree, type GithubEntry } from '../../components/http/github-tree';
 
 const THUMBNAIL_HOST = 'https://thumbnails.libretro.com';

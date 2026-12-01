@@ -38,7 +38,8 @@ test('plugin-specific validation rejects unsafe mapping keys and values', () =>
   fixture((root) => {
     const stores = createBuiltinConfigurations(root);
     assert.throws(() => stores.retropie.save(JSON.parse('{"__proto__":"nes"}')));
-    assert.throws(() => stores.retropie.save({ nes: 'con' }));
+    assert.throws(() => stores.retropie.save({ nes: '../escape' }));
+    assert.equal(stores.retropie.save({ nes: 'con' }).nes, 'con');
     assert.throws(() => stores.libretro.save({ nes: '../escape' }));
     assert.throws(() => stores.launchbox.save({ nes: [123] }));
     assert.ok(Object.isFrozen(stores.launchbox.save({ nes: ['NES'] }).nes));

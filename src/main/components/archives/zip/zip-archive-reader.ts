@@ -10,9 +10,9 @@ import {
   directoryEntries,
   hasUnsupportedZipFeature,
   readDirectoryLocation,
-  selectEntry,
-  UnsupportedZipFeatureError
+  selectEntry
 } from './zip-central-directory';
+import { UnsupportedZipFeatureError } from './unsupported-zip-feature-error';
 import type { ZipEntry } from './zip-entry';
 import { openEntry } from './zip-entry-stream';
 import { readLocalHeader } from './zip-local-header';

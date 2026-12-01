@@ -1,13 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import {
-  readRegular,
-  statIfExists,
-  statIfExistsSync
-} from '../../src/main/components/filesystem/file-reader';
+import { withTemporaryDirectory } from '../../src/main/components/filesystem/temporary-directory';
+import { FileInspector } from '../../src/main/components/filesystem/file-inspector';
+import { readRegular, statIfExists, statIfExistsSync } from '../../src/main/components/filesystem/file-reader';
 import { FileWriter } from '../../src/main/components/filesystem/file-writer';
 import {
   assertSafeDirectory,
@@ -141,3 +139,47 @@ test('replacement rechecks the destination after backup and reports partial prog
     assert.deepEqual(await readFile(backups[0]), approved);
     assert.equal((await readdir(root)).filter((name) => name.endsWith('.tmp')).length, 0);
   }));
+
+test('contained file inspection rejects missing files, directories and escaping paths', async () =>
+  fixture(async (root) => {
+    const directory = path.join(root, 'collection');
+    await mkdir(directory);
+    const filename = path.join(directory, 'game.zip');
+    await writeFile(filename, 'data');
+    assert.deepEqual(await FileInspector.inspectContainedFile(directory, 'game.zip'), { path: filename, size: 4 });
+    assert.deepEqual(await FileInspector.inspectContainedFile(directory, '../outside'), {
+      warning: 'Unsafe source: ../outside'
+    });
+    assert.deepEqual(await FileInspector.inspectContainedFile(directory, 'missing'), {
+      warning: 'Unavailable or linked source: missing'
+    });
+    await mkdir(path.join(directory, 'nested'));
+    assert.deepEqual(await FileInspector.inspectContainedFile(directory, 'nested'), {
+      warning: 'Unavailable or linked source: nested'
+    });
+    const outside = path.join(root, 'outside');
+    await mkdir(outside);
+    await writeFile(path.join(outside, 'game.zip'), 'data');
+    await symlink(outside, path.join(directory, 'redirect'), process.platform === 'win32' ? 'junction' : 'dir');
+    const redirected = path.join('redirect', 'game.zip');
+    assert.deepEqual(await FileInspector.inspectContainedFile(directory, redirected), {
+      warning: `Source escapes root: ${redirected}`
+    });
+  }));
+
+test('temporary directories are removed on success and failure', async () => {
+  const folder = await withTemporaryDirectory('rh-temp-test-', async (directory) => {
+    await writeFile(path.join(directory, 'content'), 'data');
+    return directory;
+  });
+  assert.equal(await statIfExists(folder), null);
+  let failedFolder = '';
+  await assert.rejects(
+    withTemporaryDirectory('rh-temp-test-', async (directory) => {
+      failedFolder = directory;
+      throw new Error('test failure');
+    }),
+    /test failure/
+  );
+  assert.equal(await statIfExists(failedFolder), null);
+});

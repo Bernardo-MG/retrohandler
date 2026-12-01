@@ -4,6 +4,7 @@ import { selectEntryByName } from '../archive-entry-selector';
 import { isValidArchiveEntrySize } from '../archive-entry-validation';
 import type { ArchiveLimits } from '../archive-limits';
 import type { CentralDirectory, DirectoryEntry } from './zip-entry';
+import { UnsupportedZipFeatureError } from './unsupported-zip-feature-error';
 
 const END_SIGNATURE = 0x06054b50;
 const ENTRY_SIGNATURE = 0x02014b50;
@@ -13,9 +14,6 @@ const ZIP64_END_SIGNATURE = 0x06064b50;
 const MAX_END_BYTES = 65557;
 const MAX_DIRECTORY_BYTES = 32 * 1024 * 1024;
 const MAX_ENTRIES = 50000;
-
-/** An explicitly recognized ZIP feature outside the classic reader's capabilities. */
-export class UnsupportedZipFeatureError extends Error {}
 
 export async function readDirectoryLocation(handle: FileHandle, size: number): Promise<CentralDirectory> {
   const length = Math.min(size, MAX_END_BYTES);

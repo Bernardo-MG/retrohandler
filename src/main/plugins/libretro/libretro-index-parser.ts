@@ -1,14 +1,11 @@
+import { isSafeUrlPathSegment } from '../../components/http/url-path-segment';
+
 const MAX_INDEX_ITEMS = 80000;
 
 export class LibretroIndexParser {
   /** Accept filename entries only, never paths or encoded separators. */
   private isBoxartName(value: string): boolean {
-    return (
-      value.toLowerCase().endsWith('.png') &&
-      value.length <= 220 &&
-      !/[/\\\0-\x1f]/.test(value) &&
-      !value.includes('%')
-    );
+    return value.toLowerCase().endsWith('.png') && value.length <= 220 && isSafeUrlPathSegment(value);
   }
 
   /** Collect bounded, unique filenames from the raw or URI-encoded catalogue. */

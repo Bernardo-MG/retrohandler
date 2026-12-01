@@ -1,4 +1,9 @@
-import type { ExportPlan, ExportPreferences, SystemConfigurationSnapshot } from '../../../shared';
+import {
+  isExportFolderMapping,
+  type ExportPlan,
+  type ExportPreferences,
+  type SystemConfigurationSnapshot
+} from '../../../shared';
 
 export function normalizedOverrides(overrides: ExportPreferences['overrides']): Record<string, string> {
   return Object.fromEntries(Object.entries(overrides).filter(([, value]) => value !== ''));
@@ -13,8 +18,7 @@ export function validPreferences(preferences: ExportPreferences): ExportPreferen
         !key.trim() ||
         key.length > 256 ||
         ['__proto__', 'constructor', 'prototype'].includes(key) ||
-        !/^[a-z0-9][a-z0-9_-]{0,49}$/.test(value) ||
-        ['con', 'prn', 'aux', 'nul'].includes(value)
+        !isExportFolderMapping(value)
     )
   ) {
     return null;
@@ -36,11 +40,7 @@ function configuredFolder(
   const matches = catalogue?.systems.filter((entry) => key(entry.name) === key(system));
   const resolved = exact ?? (matches?.length === 1 ? matches[0] : undefined);
   const folder = resolved && Object.hasOwn(mappings, resolved.id) ? mappings[resolved.id] : undefined;
-  return typeof folder === 'string' &&
-    /^[a-z0-9][a-z0-9_-]{0,49}$/.test(folder) &&
-    !['con', 'prn', 'nul', 'aux'].includes(folder)
-    ? folder
-    : '';
+  return isExportFolderMapping(folder) ? folder : '';
 }
 
 export function mappingRows(

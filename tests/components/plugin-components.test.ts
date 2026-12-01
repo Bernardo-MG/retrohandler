@@ -9,6 +9,7 @@ import {
   writeConfiguration
 } from '../../src/main/components/filesystem/json-configuration-file';
 import { parseGithubTree } from '../../src/main/components/http/github-tree';
+import { isSafeUrlPathSegment } from '../../src/main/components/http/url-path-segment';
 import { mappingRecord } from '../../src/main/components/validation/mapping-record';
 import { decodeLenientXmlText, readLenientXmlTag } from '../../src/main/components/xml/lenient-xml-text';
 import { XmlRecordBuffer } from '../../src/main/components/xml/xml-record-buffer';
@@ -86,5 +87,13 @@ test('configuration file component bounds reads and writes and replaces JSON wit
     assert.throws(() => readConfiguration(path.join(file, 'child.json'), 100), /not a regular directory/);
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('URL path segments reject traversal, separators and ambiguous encoded paths', () => {
+  assert.ok(isSafeUrlPathSegment('Nintendo - NES'));
+  assert.ok(isSafeUrlPathSegment('Game (Europe).png'));
+  for (const value of [null, 1, '', '.', '..', '../Game.png', 'a/b', 'a\\b', '%2f', 'a\u0000b']) {
+    assert.equal(isSafeUrlPathSegment(value), false);
   }
 });

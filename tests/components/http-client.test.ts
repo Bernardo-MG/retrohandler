@@ -3,7 +3,8 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { HttpClient, ResponseBodyError } from '../../src/main/components/http/http-client';
+import { HttpClient } from '../../src/main/components/http/http-client';
+import { ResponseBodyError } from '../../src/main/components/http/response-body-error';
 
 function isOversized(error: unknown): boolean {
   return error instanceof ResponseBodyError && error.reason === 'too-large';
@@ -49,4 +50,52 @@ test('bounded streaming downloads respect actual limits and exclusive creation',
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test('redirect transport follows relative locations and validates every requested URL', async () => {
+  const requests: string[] = [];
+  const client = new HttpClient(async (url, options) => {
+    requests.push(String(url));
+    assert.equal(options?.redirect, 'manual');
+    return requests.length === 1
+      ? new Response(null, { status: 302, headers: { location: '/archive.zip' } })
+      : new Response('data');
+  });
+  const assertUrl = (url: URL) => {
+    if (url.origin !== 'https://example.com') {
+      throw new Error('Disallowed URL');
+    }
+  };
+  const response = await client.getWithRedirects('https://example.com/start', { maxRedirects: 1, assertUrl });
+  assert.equal(await response.text(), 'data');
+  assert.deepEqual(requests, ['https://example.com/start', 'https://example.com/archive.zip']);
+  const unsafe = new HttpClient(
+    async () => new Response(null, { status: 302, headers: { location: 'https://other.example/file' } })
+  );
+  await assert.rejects(
+    unsafe.getWithRedirects('https://example.com/start', { maxRedirects: 1, assertUrl }),
+    /Disallowed URL/
+  );
+  const endless = new HttpClient(
+    async () => new Response(null, { status: 302, headers: { location: '/again' } })
+  );
+  await assert.rejects(
+    endless.getWithRedirects('https://example.com/start', { maxRedirects: 1, assertUrl }),
+    /Too many download redirects/
+  );
+  const invalid = new HttpClient(async () => new Response(null, { status: 302 }));
+  await assert.rejects(
+    invalid.getWithRedirects('https://example.com/start', { maxRedirects: 1, assertUrl }),
+    /Invalid download redirect/
+  );
+  const controller = new AbortController();
+  controller.abort();
+  await assert.rejects(
+    client.getWithRedirects('https://example.com/start', {
+      signal: controller.signal,
+      maxRedirects: 1,
+      assertUrl
+    }),
+    { name: 'AbortError' }
+  );
 });

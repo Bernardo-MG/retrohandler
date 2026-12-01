@@ -2,9 +2,8 @@ import { realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { childOf } from '../../utils/paths';
 import { readRegular } from '../filesystem/file-reader';
+import { isPortableFilename } from '../filesystem/filename';
 import { assertSafeDirectory, ensureSafeDirectory, resolveSafeDirectory } from '../filesystem/paths';
-
-const overlaps = (a: string, b: string) => a === b || childOf(a, b) || childOf(b, a);
 
 /** A root-scoped filesystem destination. Resolve and recheck paths on every access. */
 export class FileDestination {
@@ -24,25 +23,37 @@ export class FileDestination {
     const destinationKey = (await resolveSafeDirectory(this.root)).toLowerCase();
     const roots = new Set(protectedRoots.map((root) => path.resolve(root)));
     for (const root of roots) {
-      if (overlaps(root.toLowerCase(), this.root.toLowerCase())) {
+      if (this.overlaps(root.toLowerCase(), this.root.toLowerCase())) {
         throw new Error(overlapMessage);
       }
     }
     // Also protect canonical source roots, even if the destination does not exist yet.
     for (const root of roots) {
       const realRoot = await realpath(root).catch(() => root);
-      if (overlaps(realRoot.toLowerCase(), destinationKey)) {
+      if (this.overlaps(realRoot.toLowerCase(), destinationKey)) {
         throw new Error(overlapMessage);
       }
     }
   }
 
+  public supportsRelativePath(relativePath: string): boolean {
+    return relativePath.split('/').every(isPortableFilename);
+  }
+
   public resolvePath(relativePath: string): string {
+    if (!this.supportsRelativePath(relativePath)) {
+      throw new Error('Invalid export destination path.');
+    }
     const target = path.join(this.root, ...relativePath.split('/'));
     if (!childOf(this.root, target)) {
       throw new Error('Invalid export destination path.');
     }
     return target;
+  }
+
+  /** Exports may be copied to case-insensitive removable media even on Linux. */
+  public collisionKey(relativePath: string): string {
+    return this.resolvePath(relativePath).toLowerCase();
   }
 
   public async assertSafeParent(relativePath: string): Promise<string> {
@@ -66,5 +77,9 @@ export class FileDestination {
       throw new Error('Invalid export destination path.');
     }
     return path.relative(this.root, file).split(path.sep).join('/');
+  }
+
+  private overlaps(a: string, b: string): boolean {
+    return a === b || childOf(a, b) || childOf(b, a);
   }
 }

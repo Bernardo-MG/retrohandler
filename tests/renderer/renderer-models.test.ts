@@ -178,10 +178,12 @@ test('export preferences drop empty overrides and reject unsafe or incomplete ed
   const value = { ...initial, overrides: { NES: 'nes', SNES: '' } };
   assert.deepEqual(normalizedOverrides(value.overrides), { NES: 'nes' });
   assert.deepEqual(validPreferences(value), { ...initial, overrides: { NES: 'nes' } });
-  for (const invalid of ['../nes', 'NES', 'con', 'a b']) {
+  for (const invalid of ['../nes', 'NES', 'a b']) {
     assert.equal(validPreferences({ ...initial, overrides: { NES: invalid } }), null);
   }
   assert.equal(validPreferences({ ...initial, overrides: { ['__proto__']: 'nes' } }), null);
+  const reserved = { ...initial, overrides: { NES: 'con' } };
+  assert.deepEqual(validPreferences(reserved), reserved);
 });
 
 test('system mapping respects empty draft edits, overrides and default mappings', () => {

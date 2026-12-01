@@ -1,9 +1,8 @@
-import { lstat, realpath } from 'node:fs/promises';
-import path from 'node:path';
 import type { ExportFile, LibraryEntry } from '../../../shared';
 import type { FileOperation } from '../../components/file-operations/file-operation';
 import { FileOperationPlanner } from '../../components/file-operations/file-operation-planner';
-import { childOf } from '../../utils/paths';
+import { FileInspector } from '../../components/filesystem/file-inspector';
+import type { FileDestination } from '../../components/file-operations/file-destination';
 import { isImageId, type ImageCache } from '../../components/images';
 import type { ExportTargetOptions } from '../../export/exporter';
 import type { ExportDraft } from '../../export/prepared-export';
@@ -15,6 +14,7 @@ const MAX_XML_BYTES = 32 * 1024 * 1024;
 /** Per-preview state. Separate previews never share collected files or operations. */
 export class RetroPieDraftBuilder {
   private readonly planner: FileOperationPlanner;
+  private readonly destination: FileDestination;
   private readonly includeArtwork: boolean;
   private readonly files: ExportFile[] = [];
   private readonly warnings: string[] = [];
@@ -28,7 +28,8 @@ export class RetroPieDraftBuilder {
     options: ExportTargetOptions,
     private readonly layout: RetroPieLayout
   ) {
-    this.planner = new FileOperationPlanner(options.destination);
+    this.destination = options.destination;
+    this.planner = new FileOperationPlanner(this.destination);
     this.includeArtwork = options.includeArtwork;
   }
 
@@ -73,30 +74,22 @@ export class RetroPieDraftBuilder {
 
   /** ROMs are references only: validate their sources, but never plan a copy. */
   private async collectRomReference(entry: LibraryEntry, relativeDestination: string): Promise<boolean> {
-    const sourceRoot = path.resolve(entry.source);
-    const sourcePath = path.resolve(sourceRoot, entry.relativePath);
-    if (!childOf(sourceRoot, sourcePath)) {
-      this.warnings.push(`Unsafe source: ${entry.relativePath}`);
+    const source = await FileInspector.inspectContainedFile(entry.source, entry.relativePath);
+    if ('warning' in source) {
+      this.warnings.push(source.warning);
       return false;
     }
-    const destinationKey = relativeDestination.toLowerCase();
+    if (!this.destination.supportsRelativePath(relativeDestination)) {
+      this.warnings.push(`Unsupported destination path: ${relativeDestination}`);
+      return false;
+    }
+    const destinationKey = this.destination.collisionKey(relativeDestination);
     if (this.seenDestinations.has(destinationKey)) {
       this.warnings.push(`Filename collision: ${relativeDestination}`);
       return false;
     }
-    const info = await lstat(sourcePath).catch(() => null);
-    if (!info?.isFile()) {
-      this.warnings.push(`Unavailable or linked source: ${entry.relativePath}`);
-      return false;
-    }
-    const realSource = await realpath(sourcePath).catch(() => '');
-    const realRoot = await realpath(entry.source).catch(() => '');
-    if (!realRoot || !realSource || !childOf(realRoot, realSource)) {
-      this.warnings.push(`Source escapes collection: ${entry.relativePath}`);
-      return false;
-    }
     this.seenDestinations.add(destinationKey);
-    this.files.push({ source: sourcePath, relativeDestination, size: info.size, kind: 'rom' });
+    this.files.push({ source: source.path, relativeDestination, size: source.size, kind: 'rom' });
     return true;
   }
 
@@ -106,7 +99,7 @@ export class RetroPieDraftBuilder {
       return null;
     }
     const relativeDestination = this.layout.artworkDestination(system, artworkId);
-    const destinationKey = relativeDestination.toLowerCase();
+    const destinationKey = this.destination.collisionKey(relativeDestination);
     const cached = await this.artwork.locate(artworkId);
     if (!cached) {
       this.warnings.push(`Cached artwork unavailable: ${artworkId}`);

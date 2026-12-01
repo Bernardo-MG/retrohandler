@@ -1,9 +1,9 @@
 import path from 'node:path';
-import type { LibraryEntry } from '../../../shared';
+import { isExportFolderMapping, type LibraryEntry } from '../../../shared';
 import { currentSystemCatalogue, type SystemCatalogue } from '../../systems';
 import { hasInvalidXmlChars } from '../../components/xml/xml-text';
+import { isFilenameSegment } from '../../components/filesystem/filename';
 import defaultMappings from './default-mappings.json';
-import { RetroPieConfiguration } from './retropie-configuration';
 
 type RomDestination = {
   system: string;
@@ -28,7 +28,7 @@ export class RetroPieLayout {
       return { warning: `Unmapped system: ${entry.system}` };
     }
     const filename = path.win32.basename(entry.relativePath.replace(/\//g, '\\'));
-    if (!this.isSupportedFilename(filename)) {
+    if (!isFilenameSegment(filename) || hasInvalidXmlChars(filename)) {
       return { warning: `Unsupported filename: ${entry.relativePath}` };
     }
     if (['.rar', '.7z'].includes(path.extname(filename).toLowerCase())) {
@@ -78,12 +78,6 @@ export class RetroPieLayout {
     return normalizedPath === '..' || normalizedPath.startsWith('../') ? null : normalizedPath;
   }
 
-  private isSupportedFilename(filename: string): boolean {
-    const reservedName = !filename || filename === '.' || filename === '..';
-    const invalidCharacters = /[<>:"/\\|?*\x00-\x1f]/.test(filename) || hasInvalidXmlChars(filename);
-    return !reservedName && !invalidCharacters && !/[. ]$/.test(filename);
-  }
-
   private systemDirectory(system: string): string {
     return `roms/${system}`;
   }
@@ -95,7 +89,7 @@ export class RetroPieLayout {
   /** Unknown platforms require an explicit override. */
   private mapPlatform(system: string): string | null {
     const mappedSystem = this.lookupPlatform(system);
-    return RetroPieConfiguration.isValidFolder(mappedSystem) ? mappedSystem : null;
+    return isExportFolderMapping(mappedSystem) ? mappedSystem : null;
   }
 
   private lookupPlatform(system: string): string | undefined {

@@ -51,7 +51,7 @@ export class PreparedExport {
     const files: ExportFile[] = [];
     const hasConflicts = draft.plan.conflicts.length > 0;
     for (const file of draft.plan.files) {
-      const destinationKey = destination.resolvePath(file.relativeDestination).toLowerCase();
+      const destinationKey = destination.collisionKey(file.relativeDestination);
       if (seenDestinations.has(destinationKey)) {
         throw new Error(`Duplicate export destination: ${file.relativeDestination}`);
       }

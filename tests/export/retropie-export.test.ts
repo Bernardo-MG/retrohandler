@@ -296,3 +296,18 @@ test('when all systems are unmapped there is nothing to export', async () =>
     assert.equal(plan.files.length, 0);
     await assert.rejects(service.execute('retropie', options(dst), plan.fingerprint), /No exportable ROMs/);
   }));
+
+test('export preview rejects reserved destination names without rejecting the mapping itself', async () =>
+  fixture(async (root, src, dst) => {
+    await writeFile(path.join(src, 'Game.zip'), 'data');
+    const service = new ExportService(
+      library([entry(src, 'Game.zip')]),
+      registryOf(new RetroPieExporter(createTestImageCache(path.join(root, 'artwork'))))
+    );
+    const plan = await service.preview('retropie', {
+      ...options(dst),
+      overrides: { 'Nintendo Entertainment System': 'con' }
+    });
+    assert.equal(plan.files.length, 0);
+    assert.ok(plan.warnings.some((warning) => warning.includes('Unsupported destination path: roms/con/')));
+  }));

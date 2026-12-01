@@ -232,6 +232,7 @@ test('export request validation shares safe path checks and returns only approve
   assert.equal(Object.getPrototypeOf(result.overrides), null);
   assert.deepEqual({ ...result.overrides }, input.overrides);
   assert.equal(parseExportOptions({ ...input, source: null }).source, null);
+  assert.equal(parseExportOptions({ ...input, overrides: { NES: 'nul' } }).overrides.NES, 'nul');
   for (const value of [
     null,
     [],

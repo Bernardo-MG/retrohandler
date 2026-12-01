@@ -398,3 +398,8 @@ export interface ScanReceipt {
   gameCount: number;
   warningCount: number;
 }
+
+/** Syntax of system-folder mappings; destination filesystem rules are checked during export. */
+export function isExportFolderMapping(value: unknown): value is string {
+  return typeof value === 'string' && /^[a-z0-9][a-z0-9_-]{0,49}$/.test(value);
+}

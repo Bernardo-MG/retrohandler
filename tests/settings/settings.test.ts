@@ -13,11 +13,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { defaultSettings } from '../../src/shared';
-import {
-  SettingsStore,
-  validateSettings,
-  validateSettingsPatch
-} from '../../src/main/settings/settings-store';
+import { SettingsStore } from '../../src/main/settings/settings-store';
+import { validateSettings, validateSettingsPatch } from '../../src/main/settings/settings-validation';
 import { restoreWindowBounds } from '../../src/main/settings/window-bounds';
 
 function fixture(run: (root: string, file: string) => void) {
@@ -128,7 +125,6 @@ test('invalid settings patches are rejected before touching the current file', (
       { library: { ...defaultSettings().library, identification: 'made-up' } },
       { export: { ...defaultSettings().export, destination: '../outside' } },
       { export: { ...defaultSettings().export, overrides: { NES: '../outside' } } },
-      { export: { ...defaultSettings().export, overrides: { NES: 'nul' } } },
       { export: { ...defaultSettings().export, overrides: JSON.parse('{"__proto__":"nes"}') } },
       { metadata: { startWith: '../invalid', artwork: 'libretro' } },
       { metadata: { startWith: 'manual', artwork: '' } },
@@ -334,3 +330,11 @@ test('window restoration clamps an off-screen or oversized window to an availabl
     height: 820
   });
 });
+
+test('export mappings do not enforce destination-specific reserved names', () =>
+  fixture((_root, file) => {
+    const store = new SettingsStore(file);
+    const preferences = { ...defaultSettings().export, overrides: { NES: 'nul' } };
+    store.update({ export: preferences });
+    assert.deepEqual(new SettingsStore(file).snapshot().settings.export, preferences);
+  }));

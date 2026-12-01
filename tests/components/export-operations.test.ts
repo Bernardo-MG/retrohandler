@@ -232,3 +232,40 @@ test('execution rejects operations whose action contradicts the approved file st
     assert.equal(await readFile(path.join(destination, relativeDestination), 'utf8'), 'new');
     assert.deepEqual(await readdir(destination), [relativeDestination]);
   }));
+
+test('portable destination policy rejects invalid segments and owns case-insensitive collision keys', async () =>
+  fixture(async (_, destination, planner, executor) => {
+    const scope = new FileDestination(destination);
+    assert.equal(scope.collisionKey('roms/nes/Game.zip'), scope.collisionKey('ROMS/NES/game.ZIP'));
+    for (const invalid of [
+      'con/a.bin',
+      'assets/PRN.txt',
+      'aux',
+      'NUL',
+      'com1.bin',
+      'LPT9',
+      'a./b',
+      'a?/b',
+      'a//b',
+      './a',
+      'a/../b',
+      '/a',
+      'a\\b',
+      'CON .txt',
+      'COM¹.txt',
+      'CONIN$'
+    ]) {
+      assert.equal(scope.supportsRelativePath(invalid), false);
+      assert.throws(() => scope.resolvePath(invalid), /Invalid export destination path/);
+    }
+    const operation = await planner.planGeneratedFile({
+      relativeDestination: 'safe.txt',
+      maxBytes: 100,
+      generate: () => Buffer.from('new')
+    });
+    await assert.rejects(
+      executor.execute([{ ...operation, relativeDestination: 'NUL.txt' }]),
+      /Invalid export destination path/
+    );
+    await assert.rejects(readdir(destination));
+  }));
