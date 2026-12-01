@@ -3,7 +3,7 @@ import { ResponseBodyError } from '../../components/http/http-client';
 import type { ArtworkProvider, CoverChoice, CoverLookup, CoverSearch } from '../../metadata/artwork-provider';
 import { LibretroCatalogue } from './libretro-catalogue';
 import { LibretroClient } from './libretro-client';
-import { libretroPlatform } from './libretro-platforms';
+import { LibretroPlatformResolver } from './libretro-platform-resolver';
 import { LibretroTitleMatcher } from './libretro-title-matcher';
 
 const MAX_PREVIEWS = 8;
@@ -18,7 +18,7 @@ export class LibretroProvider implements ArtworkProvider {
   constructor(
     private readonly artwork: Pick<ImageCache, 'store' | 'maxImageBytes'>,
     private readonly client = new LibretroClient(),
-    private readonly resolvePlatform: (system: string) => string | null = libretroPlatform
+    private readonly resolvePlatform: (system: string) => string | null = LibretroPlatformResolver.resolve
   ) {
     this.catalogue = new LibretroCatalogue(client);
   }

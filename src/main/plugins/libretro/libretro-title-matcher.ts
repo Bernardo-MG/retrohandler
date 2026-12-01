@@ -48,7 +48,7 @@ export class LibretroTitleMatcher {
       }
     }
     return matches
-      .sort(compareMatches)
+      .sort((first, second) => this.compareMatches(first, second))
       .slice(0, MAX_MATCHES)
       .map((match) => match.filename);
   }
@@ -119,8 +119,8 @@ export class LibretroTitleMatcher {
     }
     return null;
   }
-}
 
-function compareMatches(first: TitleMatch, second: TitleMatch): number {
-  return second.score - first.score || first.filename.localeCompare(second.filename);
+  private compareMatches(first: TitleMatch, second: TitleMatch): number {
+    return second.score - first.score || first.filename.localeCompare(second.filename);
+  }
 }

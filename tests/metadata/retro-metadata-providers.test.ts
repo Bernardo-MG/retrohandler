@@ -7,14 +7,14 @@ import { DatabaseSync } from 'node:sqlite';
 import type { DatabaseHandle, Statement } from '../../src/main/database/sql/types';
 import { openTestRepositories } from '../helpers/database';
 import { LaunchBoxCatalogueImporter } from '../../src/main/plugins/launchbox/launchbox-catalogue-importer';
-import { parseLaunchBoxGame } from '../../src/main/plugins/launchbox/launchbox-game-parser';
+import { LaunchBoxGameParser } from '../../src/main/plugins/launchbox/launchbox-game-parser';
 import { decodeLenientXmlText } from '../../src/main/components/xml/lenient-xml-text';
 import { LibretroProvider } from '../../src/main/plugins/libretro/libretro-provider';
 import { LibretroClient } from '../../src/main/plugins/libretro/libretro-client';
 import { LibretroTitleMatcher } from '../../src/main/plugins/libretro/libretro-title-matcher';
-import { libretroPlatform } from '../../src/main/plugins/libretro/libretro-platforms';
+import { LibretroPlatformResolver } from '../../src/main/plugins/libretro/libretro-platform-resolver';
 import { LibretroCatalogue } from '../../src/main/plugins/libretro/libretro-catalogue';
-import { parseLibretroIndex } from '../../src/main/plugins/libretro/libretro-index-parser';
+import { LibretroIndexParser } from '../../src/main/plugins/libretro/libretro-index-parser';
 import { MetadataService } from '../../src/main/metadata';
 import { registryOf } from '../helpers/registry';
 import { LaunchBoxProvider } from '../../src/main/plugins/launchbox/launchbox-provider';
@@ -55,11 +55,12 @@ const png = Buffer.from(
 
 test('LaunchBox parses escaped game text and rejects missing platform', () => {
   assert.equal(decodeLenientXmlText('A &amp; B &#65; &lt;Test&gt;'), 'A & B A <Test>');
-  const value = parseLaunchBoxGame(sample(17, 'Sonic &amp; Knuckles'));
+  const parser = new LaunchBoxGameParser();
+  const value = parser.parse(sample(17, 'Sonic &amp; Knuckles'));
   assert.equal(value?.title, 'Sonic & Knuckles');
   assert.equal(value?.released, '1992-03-01');
   assert.equal(value?.description, 'Good & old');
-  assert.equal(parseLaunchBoxGame('<Game><DatabaseID>2</DatabaseID><Name>Empty</Name></Game>'), null);
+  assert.equal(parser.parse('<Game><DatabaseID>2</DatabaseID><Name>Empty</Name></Game>'), null);
 });
 
 test('LaunchBox import is searchable offline, persists and protects existing metadata', async () => {
@@ -188,14 +189,14 @@ test('Libretro cover is platform-restricted, cached, and returns null on 404', a
 });
 
 test('Libretro accepts catalogue IDs, names and platform mappings and preserves exact regional game matches', async () => {
-  assert.equal(libretroPlatform('SNES'), 'Nintendo - Super Nintendo Entertainment System');
-  assert.equal(libretroPlatform('nes'), 'Nintendo - Nintendo Entertainment System');
+  assert.equal(LibretroPlatformResolver.resolve('SNES'), 'Nintendo - Super Nintendo Entertainment System');
+  assert.equal(LibretroPlatformResolver.resolve('nes'), 'Nintendo - Nintendo Entertainment System');
   assert.equal(
-    libretroPlatform('Nintendo - Super Nintendo Entertainment System'),
+    LibretroPlatformResolver.resolve('Nintendo - Super Nintendo Entertainment System'),
     'Nintendo - Super Nintendo Entertainment System'
   );
-  assert.equal(libretroPlatform('Mega Drive / Genesis'), 'Sega - Mega Drive - Genesis');
-  assert.equal(libretroPlatform('Needs identification'), null);
+  assert.equal(LibretroPlatformResolver.resolve('Mega Drive / Genesis'), 'Sega - Mega Drive - Genesis');
+  assert.equal(LibretroPlatformResolver.resolve('Needs identification'), null);
   const candidates = new LibretroTitleMatcher().candidates(['Alien 3 (Europe).zip', 'Alien 3']);
   assert.equal(candidates[0], 'Alien 3 (Europe)');
   assert.ok(candidates.includes('Alien 3 (USA, Europe)'));
@@ -247,7 +248,8 @@ test('Libretro retries region-qualified filename variants after exact 404', asyn
 
 // Patch 008.5: catalogue-based manual cover choice, without inventing filenames.
 test('Libretro catalogue finds alternate Alien 3 NES naming and ignores unrelated sequels', async () => {
-  const files = parseLibretroIndex(
+  const parser = new LibretroIndexParser();
+  const files = parser.parse(
     'Alien 3 (1993)(LJN)(EU).png\nAlien 3 (USA).png\nAlien 2 (USA).png\nAlien 3D (USA).png\n'
   );
   assert.deepEqual(
@@ -255,7 +257,7 @@ test('Libretro catalogue finds alternate Alien 3 NES naming and ignores unrelate
     ['Alien 3 (1993)(LJN)(EU).png', 'Alien 3 (USA).png']
   );
   assert.deepEqual(
-    parseLibretroIndex('<a href="Alien%203%20%28Europe%29.png">art</a><a href="../bad.png">bad</a>'),
+    parser.parse('<a href="Alien%203%20%28Europe%29.png">art</a><a href="../bad.png">bad</a>'),
     ['Alien 3 (Europe).png']
   );
 });
@@ -325,9 +327,9 @@ test('Libretro cover search skips invalid images but reports cache storage failu
 });
 
 test('PS2 aliases resolve to PlayStation 2 and inherited object keys are not platform names', () => {
-  assert.equal(libretroPlatform('ps2'), 'Sony - PlayStation 2');
-  assert.equal(libretroPlatform('PlayStation 2'), 'Sony - PlayStation 2');
-  assert.equal(libretroPlatform('constructor'), null);
+  assert.equal(LibretroPlatformResolver.resolve('ps2'), 'Sony - PlayStation 2');
+  assert.equal(LibretroPlatformResolver.resolve('PlayStation 2'), 'Sony - PlayStation 2');
+  assert.equal(LibretroPlatformResolver.resolve('constructor'), null);
 });
 
 test('Libretro catalogue instances isolate injected clients, support refresh and expire after one hour', async () => {

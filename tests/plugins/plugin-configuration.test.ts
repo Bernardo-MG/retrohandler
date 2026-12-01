@@ -4,11 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { createBuiltinConfigurations } from '../../src/main/plugins/builtin-configurations';
-import { validateRetroPieMappings } from '../../src/main/plugins/retropie/retropie-configuration';
-import { validateLibretroMappings } from '../../src/main/plugins/libretro/libretro-configuration';
-import { validateLaunchBoxMappings } from '../../src/main/plugins/launchbox/launchbox-configuration';
 import { RetroPieLayout } from '../../src/main/plugins/retropie/retropie-layout';
-import { libretroPlatform } from '../../src/main/plugins/libretro/libretro-platforms';
+import { LibretroPlatformResolver } from '../../src/main/plugins/libretro/libretro-platform-resolver';
 import { LaunchBoxTitleMatcher } from '../../src/main/plugins/launchbox/launchbox-title-matcher';
 import { SystemCatalogue } from '../../src/main/systems';
 
@@ -37,14 +34,16 @@ test('plugin configurations persist independently and reset to defaults', () =>
     assert.equal(createBuiltinConfigurations(root).libretro.snapshot().custom, 'Custom Platform');
   }));
 
-test('plugin-specific validation rejects unsafe mapping keys and values', () => {
-  assert.throws(() => validateRetroPieMappings(JSON.parse('{"__proto__":"nes"}')));
-  assert.throws(() => validateRetroPieMappings({ nes: 'con' }));
-  assert.throws(() => validateLibretroMappings({ nes: '../escape' }));
-  assert.throws(() => validateLaunchBoxMappings({ nes: [123] }));
-  assert.ok(Object.isFrozen(validateLaunchBoxMappings({ nes: ['NES'] }).nes));
-  assert.ok(Object.isFrozen(validateLibretroMappings({ nes: 'NES' })));
-});
+test('plugin-specific validation rejects unsafe mapping keys and values', () =>
+  fixture((root) => {
+    const stores = createBuiltinConfigurations(root);
+    assert.throws(() => stores.retropie.save(JSON.parse('{"__proto__":"nes"}')));
+    assert.throws(() => stores.retropie.save({ nes: 'con' }));
+    assert.throws(() => stores.libretro.save({ nes: '../escape' }));
+    assert.throws(() => stores.launchbox.save({ nes: [123] }));
+    assert.ok(Object.isFrozen(stores.launchbox.save({ nes: ['NES'] }).nes));
+    assert.ok(Object.isFrozen(stores.libretro.save({ nes: 'NES' })));
+  }));
 
 test('fresh installations load defaults without creating files or changing the system catalogue', () =>
   fixture((root) => {
@@ -90,8 +89,9 @@ test('persisted mappings are used by integrations and unresolved system IDs rema
     assert.deepEqual(layout.resolveRomDestination({ system: 'missing', relativePath: 'Game.abc' }), {
       warning: 'Unmapped system: missing'
     });
-    assert.equal(libretroPlatform('Custom', catalogue, loaded.libretro.snapshot()), 'Custom Art');
-    assert.equal(libretroPlatform('Missing Art', catalogue, loaded.libretro.snapshot()), null);
+    const mappings = loaded.libretro.snapshot();
+    assert.equal(LibretroPlatformResolver.resolve('Custom', catalogue, mappings), 'Custom Art');
+    assert.equal(LibretroPlatformResolver.resolve('Missing Art', catalogue, mappings), null);
     const matcher = new LaunchBoxTitleMatcher(
       { title: 'Game', platform: 'Custom' },
       catalogue,

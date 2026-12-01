@@ -1,3 +1,3 @@
 export { RetroPieExporter } from './retropie-exporter';
 export { RetroPieLayout } from './retropie-layout';
-export { createRetroPieConfiguration } from './retropie-configuration';
+export { RetroPieConfiguration } from './retropie-configuration';

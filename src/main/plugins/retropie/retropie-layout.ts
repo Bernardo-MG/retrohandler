@@ -3,7 +3,7 @@ import type { LibraryEntry } from '../../../shared';
 import { currentSystemCatalogue, type SystemCatalogue } from '../../systems';
 import { hasInvalidXmlChars } from '../../components/xml/xml-text';
 import defaultMappings from './default-mappings.json';
-import { isRetroPieFolder } from './retropie-configuration';
+import { RetroPieConfiguration } from './retropie-configuration';
 
 type RomDestination = {
   system: string;
@@ -95,7 +95,7 @@ export class RetroPieLayout {
   /** Unknown platforms require an explicit override. */
   private mapPlatform(system: string): string | null {
     const mappedSystem = this.lookupPlatform(system);
-    return isRetroPieFolder(mappedSystem) ? mappedSystem : null;
+    return RetroPieConfiguration.isValidFolder(mappedSystem) ? mappedSystem : null;
   }
 
   private lookupPlatform(system: string): string | undefined {

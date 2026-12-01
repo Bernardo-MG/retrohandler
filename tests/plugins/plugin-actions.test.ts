@@ -3,10 +3,7 @@ import { test } from 'node:test';
 import { Registry } from '../../src/main/components/registry';
 import { PluginActionService, type PluginActionContext } from '../../src/main/plugins/plugin-action-service';
 import { PluginManagementService } from '../../src/main/plugins/plugin-management-service';
-import {
-  createLaunchBoxActions,
-  formatLaunchBoxProgress
-} from '../../src/main/plugins/launchbox/launchbox-actions';
+import { LaunchBoxCatalogueOperations } from '../../src/main/plugins/launchbox/launchbox-catalogue-operations';
 
 function context(signal = new AbortController().signal): PluginActionContext {
   return { signal, reportProgress: () => {}, selectFile: async () => null };
@@ -88,9 +85,10 @@ test('LaunchBox actions own progress, completion text and the trusted file picke
   const actions = new PluginActionService();
   actions.register(
     'launchbox',
-    createLaunchBoxActions({
+    new LaunchBoxCatalogueOperations({
       download: async (options) => {
         assert.equal(options?.signal, signal);
+        options?.onProgress?.({ phase: 'download', processed: 0, total: null });
         options?.onProgress?.({ phase: 'download', processed: 1048576, total: 2097152 });
         options?.onProgress?.({ phase: 'extract', processed: 524288, total: null });
         return 42;
@@ -102,7 +100,7 @@ test('LaunchBox actions own progress, completion text and the trusted file picke
         options?.onProgress?.(42);
         return 42;
       }
-    })
+    }).actions()
   );
   const base = { ...context(signal), reportProgress: (message: string) => progress.push(message) };
   assert.deepEqual(await actions.run('launchbox', 'download', base), {
@@ -121,9 +119,10 @@ test('LaunchBox actions own progress, completion text and the trusted file picke
     { message: '42 LaunchBox games imported.' }
   );
   assert.equal(imports, 1);
-  assert.deepEqual(progress, ['Downloading 1.0 MiB / 2.0 MiB', 'Extracting 0.5 MiB', 'Importing 42 games…']);
-  assert.equal(
-    formatLaunchBoxProgress({ phase: 'download', processed: 0, total: null }),
-    'Downloading 0.0 MiB'
-  );
+  assert.deepEqual(progress, [
+    'Downloading 0.0 MiB',
+    'Downloading 1.0 MiB / 2.0 MiB',
+    'Extracting 0.5 MiB',
+    'Importing 42 games…'
+  ]);
 });

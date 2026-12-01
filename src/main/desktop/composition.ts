@@ -28,14 +28,14 @@ import { HttpClient } from '../components/http/http-client';
 import { Registry } from '../components/registry';
 import { ArtworkService, MetadataService, type ArtworkProvider, type MetadataProvider } from '../metadata';
 import {
-  createLaunchBoxActions,
+  LaunchBoxCatalogueOperations,
   LaunchBoxCatalogueImporter,
   LaunchBoxCatalogueUpdater,
   MAX_LAUNCHBOX_ARCHIVE_BYTES,
   MAX_LAUNCHBOX_XML_BYTES,
   LaunchBoxProvider
 } from '../plugins/launchbox';
-import { LibretroClient, LibretroProvider, libretroPlatform } from '../plugins/libretro';
+import { LibretroClient, LibretroProvider, LibretroPlatformResolver } from '../plugins/libretro';
 import { registerExportIpc } from '../ipc/export-ipc';
 import { ExportService, type Exporter } from '../export';
 import { RetroPieExporter, RetroPieLayout } from '../plugins/retropie';
@@ -149,9 +149,9 @@ export function registerDesktopFeatures(core: ReturnType<typeof createCore>): vo
     http
   );
   const actions = new PluginActionService();
-  actions.register(metadataProvider.id, createLaunchBoxActions(launchBox));
+  actions.register(metadataProvider.id, new LaunchBoxCatalogueOperations(launchBox).actions());
   const libretro = new LibretroProvider(artwork, new LibretroClient(http), (system) =>
-    libretroPlatform(system, systems.catalogue(), plugins.libretro.snapshot())
+    LibretroPlatformResolver.resolve(system, systems.catalogue(), plugins.libretro.snapshot())
   );
   artworkProviders.register(libretro);
   registerMetadataIpc({

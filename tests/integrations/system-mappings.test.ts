@@ -5,7 +5,7 @@ import { RetroPieLayout } from '../../src/main/plugins/retropie/retropie-layout'
 import retroPieMappings from '../../src/main/plugins/retropie/default-mappings.json';
 import { LaunchBoxTitleMatcher } from '../../src/main/plugins/launchbox/launchbox-title-matcher';
 import launchBoxMappings from '../../src/main/plugins/launchbox/default-mappings.json';
-import { libretroPlatform } from '../../src/main/plugins/libretro/libretro-platforms';
+import { LibretroPlatformResolver } from '../../src/main/plugins/libretro/libretro-platform-resolver';
 import libretroMappings from '../../src/main/plugins/libretro/default-mappings.json';
 import { mappingRows } from '../../src/renderer/features/export/export-model';
 
@@ -60,13 +60,16 @@ test('RetroPie layout and renderer use the same explicit mappings by stable ID',
 
 test('Libretro resolves configured names without requiring integration fields on systems', () => {
   const platform = libretroMappings.snes;
-  assert.equal(libretroPlatform('Renamed console', renamed), platform);
-  assert.equal(libretroPlatform(platform, renamed), platform);
-  assert.equal(libretroPlatform('snes', renamed), platform);
-  assert.equal(libretroPlatform('Custom system', renamed), null);
-  assert.equal(libretroPlatform('custom', renamed, { custom: 'Custom - Platform' }), 'Custom - Platform');
-  assert.equal(libretroPlatform('custom', renamed, { custom: '../unsafe' }), null);
-  assert.equal(libretroPlatform('snes', new SystemCatalogue({ systems: [] })), null);
+  assert.equal(LibretroPlatformResolver.resolve('Renamed console', renamed), platform);
+  assert.equal(LibretroPlatformResolver.resolve(platform, renamed), platform);
+  assert.equal(LibretroPlatformResolver.resolve('snes', renamed), platform);
+  assert.equal(LibretroPlatformResolver.resolve('Custom system', renamed), null);
+  assert.equal(
+    LibretroPlatformResolver.resolve('custom', renamed, { custom: 'Custom - Platform' }),
+    'Custom - Platform'
+  );
+  assert.equal(LibretroPlatformResolver.resolve('custom', renamed, { custom: '../unsafe' }), null);
+  assert.equal(LibretroPlatformResolver.resolve('snes', new SystemCatalogue({ systems: [] })), null);
 });
 
 test('LaunchBox ranking uses its own mappings when the system has been renamed', () => {

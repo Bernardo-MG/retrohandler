@@ -8,14 +8,6 @@ export function normalizeLaunchBoxName(name: string): string {
   return name.trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
-function normalizePlatform(platform: string): string {
-  return platform.toLowerCase().replace(/[^a-z0-9]/g, '');
-}
-
-function toLaunchBoxMatch(game: LaunchBoxCandidate): LaunchBoxMatch {
-  return { id: game.id, title: game.title, released: game.released, slug: null, platform: game.platform };
-}
-
 /** Offline title and platform ranking, independent of SQL and persistence. */
 export class LaunchBoxTitleMatcher {
   public readonly normalizedTitle: string;
@@ -29,14 +21,18 @@ export class LaunchBoxTitleMatcher {
     this.normalizedTitle = normalizeLaunchBoxName(query.title);
     const system = catalogue.lookup(query.platform);
     const configured = system && Object.hasOwn(mappings, system.id) ? mappings[system.id] : undefined;
-    this.platforms = new Set([query.platform, ...(configured ?? [])].map(normalizePlatform).filter(Boolean));
+    this.platforms = new Set(
+      [query.platform, ...(configured ?? [])]
+        .map((platform) => this.normalizePlatform(platform))
+        .filter(Boolean)
+    );
   }
 
   public rank(candidates: readonly LaunchBoxCandidate[]): LaunchBoxMatch[] {
     return [...candidates]
       .sort((first, second) => this.compare(first, second))
       .slice(0, 20)
-      .map(toLaunchBoxMatch);
+      .map((game) => this.toLaunchBoxMatch(game));
   }
 
   private compare(first: LaunchBoxCandidate, second: LaunchBoxCandidate): number {
@@ -53,6 +49,14 @@ export class LaunchBoxTitleMatcher {
   }
 
   private matchesPlatform(platform: string): boolean {
-    return this.platforms.has(normalizePlatform(platform));
+    return this.platforms.has(this.normalizePlatform(platform));
+  }
+
+  private normalizePlatform(platform: string): string {
+    return platform.toLowerCase().replace(/[^a-z0-9]/g, '');
+  }
+
+  private toLaunchBoxMatch(game: LaunchBoxCandidate): LaunchBoxMatch {
+    return { id: game.id, title: game.title, released: game.released, slug: null, platform: game.platform };
   }
 }
