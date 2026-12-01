@@ -17,6 +17,11 @@ export function RetroPieExportView({ model }: { model: ExportViewModel }) {
     destination,
     includeArtwork,
     mappings,
+    configurationReady,
+    configurationLoading,
+    configurationError,
+    configurationWarning,
+    retryConfiguration,
     preview,
     completed,
     busy,
@@ -88,6 +93,18 @@ export function RetroPieExportView({ model }: { model: ExportViewModel }) {
         </label>
         <h3>System mapping</h3>
         <p>Review system mappings for the selected exporter.</p>
+        {configurationLoading && <p role="status">Loading exporter configuration…</p>}
+        {configurationError && (
+          <>
+            <p role="alert" className="error">
+              {configurationError}
+            </p>
+            <button className="secondary" disabled={busy} onClick={retryConfiguration}>
+              Retry configuration
+            </button>
+          </>
+        )}
+        {configurationWarning && <p role="status">{configurationWarning}</p>}
         <div className="retropie-mappings">
           {mappings.map(({ system, folder }) => (
             <label key={system}>
@@ -103,7 +120,11 @@ export function RetroPieExportView({ model }: { model: ExportViewModel }) {
             </label>
           ))}
         </div>
-        <button className="primary" disabled={busy || !destination || !exporterId} onClick={requestPreview}>
+        <button
+          className="primary"
+          disabled={busy || !destination || !configurationReady}
+          onClick={requestPreview}
+        >
           Preview configuration
         </button>
         {preview && (
@@ -165,7 +186,7 @@ export function RetroPieExportView({ model }: { model: ExportViewModel }) {
             </details>
             <button
               className="primary"
-              disabled={busy || !preview.summary.canGenerate}
+              disabled={busy || !configurationReady || !preview.summary.canGenerate}
               onClick={() => void run()}
             >
               Generate / update configuration

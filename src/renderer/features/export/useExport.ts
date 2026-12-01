@@ -5,6 +5,7 @@ import { useControllerState } from '../../hooks/useControllerState';
 import { useCapabilityPlugins } from '../plugins/useCapabilityPlugins';
 import { useSystemCatalogue } from '../../utils/suggested-systems';
 import { ExportController } from './ExportController';
+import { ExportConfigurationController } from './ExportConfigurationController';
 import { mappingRows, summarizePlan, validPreferences } from './export-model';
 
 export interface ExportPanelProps {
@@ -25,43 +26,28 @@ export function useExport({ source, onClose, preferences, onPreferencesChange }:
   const exporter = exporters.find((plugin) => plugin.id === state.exporterId) ?? exporters[0];
   const exporterId = exporter?.id ?? '';
   const configurable = exporter?.configurable ?? false;
-  const [mappingSnapshot, setMappingSnapshot] = useState<{
-    id: string;
-    mappings: Readonly<Record<string, string>>;
-  } | null>(null);
+  const [configurationController, configuration] = useControllerState(
+    () => new ExportConfigurationController(desktopApi())
+  );
+  const [configurationAttempt, setConfigurationAttempt] = useState(0);
   useEffect(() => {
-    let active = true;
-    if (exporterId && configurable) {
-      void desktopApi()
-        .getPluginConfiguration(exporterId)
-        .then(
-          (snapshot) => {
-            if (active) {
-              const mappings = Object.fromEntries(
-                Object.entries(snapshot.mappings).filter(
-                  (entry): entry is [string, string] => typeof entry[1] === 'string'
-                )
-              );
-              setMappingSnapshot({ id: exporterId, mappings });
-            }
-          },
-          () => {
-            if (active) {
-              setMappingSnapshot(null);
-            }
-          }
-        );
-    }
-    return () => {
-      active = false;
-    };
-  }, [exporterId, configurable]);
-  const defaultMappings = mappingSnapshot?.id === exporterId ? mappingSnapshot.mappings : {};
+    const request = new AbortController();
+    void configurationController.load(exporterId, configurable, request.signal);
+    return () => request.abort();
+  }, [configurationController, exporterId, configurable, configurationAttempt]);
+  const configurationMatches = configuration.exporterId === exporterId;
+  const configurationReady =
+    !!exporterId &&
+    exporterId === state.exporterId &&
+    configurationMatches &&
+    configuration.status === 'ready';
+  const configurationLoading =
+    !!exporterId && (!configurationMatches || configuration.status === 'loading');
   useEffect(() => {
-    if (exporterId && exporterId !== state.exporterId) {
+    if (!busy && exporterId && exporterId !== state.exporterId) {
       controller.selectExporter(exporterId);
     }
-  }, [controller, exporterId, state.exporterId]);
+  }, [controller, exporterId, state.exporterId, busy]);
 
   useEffect(
     function loadSystems() {
@@ -91,8 +77,13 @@ export function useExport({ source, onClose, preferences, onPreferencesChange }:
     selectExporter: controller.selectExporter,
     destination,
     includeArtwork,
-    mappings: mappingRows(systems, overrides, catalogue, defaultMappings),
-    preview: plan && exporterId === state.exporterId ? { plan, summary: summarizePlan(plan) } : null,
+    configurationReady,
+    configurationLoading,
+    configurationError: configurationMatches ? configuration.error : '',
+    configurationWarning: configurationMatches ? configuration.warning : null,
+    retryConfiguration: () => setConfigurationAttempt((attempt) => attempt + 1),
+    mappings: configurationReady ? mappingRows(systems, overrides, catalogue, configuration.mappings) : [],
+    preview: plan && configurationReady ? { plan, summary: summarizePlan(plan) } : null,
     completed: completed ? { ...completed, summary: summarizePlan(completed.plan) } : null,
     busy,
     error,
@@ -100,8 +91,9 @@ export function useExport({ source, onClose, preferences, onPreferencesChange }:
     changeArtwork: controller.changeArtwork,
     changeMapping: controller.changeMapping,
     choose: controller.choose,
-    requestPreview: () => controller.requestPreview(source, exporterId),
-    run: () => controller.run(source, exporterId)
+    requestPreview: () =>
+      configurationReady ? controller.requestPreview(source, exporterId) : Promise.resolve(),
+    run: () => (configurationReady ? controller.run(source, exporterId) : undefined)
   };
 }
 
