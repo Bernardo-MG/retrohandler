@@ -1,4 +1,5 @@
 import { HttpClient, ResponseBodyError } from '../../components/http/http-client';
+import { parseGithubTree, type GithubEntry } from '../../components/http/github-tree';
 
 const THUMBNAIL_HOST = 'https://thumbnails.libretro.com';
 const GITHUB_API = 'https://api.github.com/repos/libretro-thumbnails';
@@ -7,8 +8,6 @@ const MAX_INDEX_BYTES = 4 * 1024 * 1024;
 const MAX_GITHUB_TREE_BYTES = 32 * 1024 * 1024;
 const BOXART_TIMEOUT_MS = 12000;
 const INDEX_TIMEOUT_MS = 15000;
-
-type GithubEntry = { path: string; type: string; sha?: unknown };
 
 /** Owns official URLs, timeouts, fallback and response status handling. */
 export class LibretroClient {
@@ -45,12 +44,12 @@ export class LibretroClient {
 
   public async readGithubFiles(platform: string): Promise<string[]> {
     const root = await this.loadGithubTree(platform, 'master');
-    const boxarts = root.find(isBoxartDirectory);
+    const boxarts = root.find((entry) => entry.path === 'Named_Boxarts' && entry.type === 'tree');
     if (!boxarts || typeof boxarts.sha !== 'string' || !/^[a-f0-9]{40}$/i.test(boxarts.sha)) {
       throw new Error('GitHub Named_Boxarts tree not found.');
     }
     const entries = await this.loadGithubTree(platform, boxarts.sha);
-    return entries.filter(isFileEntry).map((entry) => entry.path);
+    return entries.filter((entry) => entry.type === 'blob').map((entry) => entry.path);
   }
 
   public readImage(response: Response, maxBytes: number): Promise<Buffer> {
@@ -76,11 +75,7 @@ export class LibretroClient {
       await response.body?.cancel();
       throw new Error(`GitHub tree HTTP ${response.status}.`);
     }
-    const data = JSON.parse(await this.readIndexText(response, MAX_GITHUB_TREE_BYTES));
-    if (!data || data.truncated || !Array.isArray(data.tree)) {
-      throw new Error('GitHub artwork tree is incomplete.');
-    }
-    return data.tree.filter(isGithubEntry);
+    return parseGithubTree(await this.readIndexText(response, MAX_GITHUB_TREE_BYTES));
   }
 
   private async readIndexText(response: Response, maxBytes: number): Promise<string> {
@@ -96,20 +91,4 @@ export class LibretroClient {
       throw new Error(`Libretro artwork index exceeds ${maxBytes / (1024 * 1024)} MiB.`);
     }
   }
-}
-
-function isGithubEntry(entry: unknown): entry is GithubEntry {
-  if (!entry || typeof entry !== 'object') {
-    return false;
-  }
-  const value = entry as Record<string, unknown>;
-  return typeof value.path === 'string' && typeof value.type === 'string';
-}
-
-function isBoxartDirectory(entry: GithubEntry): boolean {
-  return entry.path === 'Named_Boxarts' && entry.type === 'tree';
-}
-
-function isFileEntry(entry: GithubEntry): boolean {
-  return entry.type === 'blob';
 }

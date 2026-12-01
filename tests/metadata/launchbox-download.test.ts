@@ -134,7 +134,6 @@ test('LaunchBox rejects unsafe redirects before requesting the redirected URL', 
   await assert.rejects(updater.download(), /Unsafe LaunchBox download redirect/);
   assert.deepEqual(requests, [LAUNCHBOX_ARCHIVE_URL]);
   assert.equal(db.games()[0]?.title, 'Original');
-  assert.equal(updater.isUpdating, false);
 });
 
 test('LaunchBox accepts a bounded official HTTPS redirect', async () => {
@@ -162,13 +161,11 @@ test('manual and downloaded catalogue updates share an exclusive lock and releas
     await writeFile(filename, sample);
     const updater = createUpdater(db.store, async () => new Response(null, { status: 503 }));
     const first = updater.download();
-    assert.equal(updater.isUpdating, true);
     await assert.rejects(updater.importFile(filename), /already running/);
     await assert.rejects(updater.download(), /already running/);
     await assert.rejects(first, /HTTP 503/);
-    assert.equal(updater.isUpdating, false);
     assert.equal(await updater.importFile(filename), 1);
-    assert.equal(updater.isUpdating, false);
+    assert.equal(await updater.importFile(filename), 1);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

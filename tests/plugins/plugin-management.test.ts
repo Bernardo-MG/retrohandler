@@ -5,7 +5,8 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { Registry } from '../../src/main/components/registry';
 import { PluginManagementService } from '../../src/main/plugins/plugin-management-service';
-import { mappingRecord, PluginConfigurationStore } from '../../src/main/plugins/plugin-configuration-store';
+import { mappingRecord } from '../../src/main/components/validation/mapping-record';
+import { PluginConfigurationStore } from '../../src/main/plugins/plugin-configuration-store';
 
 type Named = { id: string; name: string };
 

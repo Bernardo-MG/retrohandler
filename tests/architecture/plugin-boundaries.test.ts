@@ -56,3 +56,22 @@ test('concrete plugins are isolated and reached only through public entry points
   }
   assert.deepEqual(violations, []);
 });
+
+test('plugin source files contain at most one class', () => {
+  const violations: string[] = [];
+  for (const file of sourceFiles(pluginsRoot)) {
+    const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+    let classes = 0;
+    function visit(node: ts.Node): void {
+      if (ts.isClassDeclaration(node) || ts.isClassExpression(node)) {
+        classes++;
+      }
+      ts.forEachChild(node, visit);
+    }
+    visit(source);
+    if (classes > 1) {
+      violations.push(path.relative(mainRoot, file));
+    }
+  }
+  assert.deepEqual(violations, []);
+});

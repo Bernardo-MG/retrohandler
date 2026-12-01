@@ -50,16 +50,10 @@ export class RetroPieGameList {
   }
 
   private pathsWithFallbackTitles(games: readonly RetroPieGame[]): ReadonlySet<string> {
-    const paths = new Set<string>();
-    for (const game of games) {
-      if (this.usesFallbackTitle(game)) {
-        paths.add(game.filename);
-      }
-    }
-    return paths;
-  }
-
-  private usesFallbackTitle(game: RetroPieGame): boolean {
-    return !game.entry.metadata?.title?.trim() && !game.entry.identifiedTitle?.trim();
+    return new Set(
+      games
+        .filter(({ entry }) => !entry.metadata?.title?.trim() && !entry.identifiedTitle?.trim())
+        .map((game) => game.filename)
+    );
   }
 }

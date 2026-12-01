@@ -9,7 +9,7 @@ const MAX_CANDIDATES = 24;
 const MAX_MATCHES = 32;
 
 type TitleMatch = { filename: string; score: number };
-export type TitleQuery = { title: string; regionHint?: string };
+type TitleQuery = { title: string; regionHint?: string };
 
 /** Deterministic title matching; no network, artwork or catalogue state. */
 export class LibretroTitleMatcher {

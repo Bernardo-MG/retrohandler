@@ -8,6 +8,7 @@ import {
   type ArchiveReader
 } from '../../components/archives';
 import { HttpClient, ResponseBodyError } from '../../components/http/http-client';
+import { throwIfCancelled } from '../../utils/cancellation';
 import { LaunchBoxCatalogueImporter, type ImportOptions } from './launchbox-catalogue-importer';
 
 export const LAUNCHBOX_ARCHIVE_URL = 'https://gamesdb.launchbox-app.com/Metadata.zip';
@@ -27,12 +28,6 @@ export type UpdateOptions = {
   onProgress?: (update: LaunchBoxUpdate) => void;
 };
 
-function assertNotCancelled(signal?: AbortSignal): void {
-  if (signal?.aborted) {
-    throw new Error('LaunchBox update cancelled.');
-  }
-}
-
 /** One shared updater owns the exclusive catalogue update lifecycle. */
 export class LaunchBoxCatalogueUpdater {
   private updating = false;
@@ -42,10 +37,6 @@ export class LaunchBoxCatalogueUpdater {
     private readonly archive: ArchiveReader,
     private readonly http = new HttpClient()
   ) {}
-
-  public get isUpdating(): boolean {
-    return this.updating;
-  }
 
   public importFile(file: string, options: ImportOptions = {}): Promise<number> {
     return this.runExclusive(() => this.importer.importFile(file, options));
@@ -68,14 +59,14 @@ export class LaunchBoxCatalogueUpdater {
   }
 
   private async downloadAndImport(options: UpdateOptions): Promise<number> {
-    assertNotCancelled(options.signal);
+    throwIfCancelled(options.signal, 'LaunchBox update cancelled.');
     const folder = await mkdtemp(path.join(tmpdir(), 'retrohandler-launchbox-'));
     try {
       const archiveFile = path.join(folder, path.posix.basename(new URL(LAUNCHBOX_ARCHIVE_URL).pathname));
       const xml = path.join(folder, METADATA_FILENAME);
       await this.downloadArchive(archiveFile, options);
       await this.extractArchive(archiveFile, xml, options);
-      assertNotCancelled(options.signal);
+      throwIfCancelled(options.signal, 'LaunchBox update cancelled.');
       return await this.importer.importFile(xml, {
         signal: options.signal,
         onProgress: (count) => options.onProgress?.({ phase: 'import', processed: count, total: null })
@@ -104,14 +95,14 @@ export class LaunchBoxCatalogueUpdater {
       }
       throw error;
     }
-    assertNotCancelled(options.signal);
+    throwIfCancelled(options.signal, 'LaunchBox update cancelled.');
     if ((await stat(destination)).size !== bytes) {
       throw new Error('Incomplete LaunchBox archive download.');
     }
   }
 
   private async extractArchive(filename: string, xml: string, options: UpdateOptions): Promise<void> {
-    assertNotCancelled(options.signal);
+    throwIfCancelled(options.signal, 'LaunchBox update cancelled.');
     const source = await ArchiveSource.resolve(this.archive, filename, options.signal);
     const entries = await source.list(options.signal);
     const selected = selectEntryByBasename(entries, METADATA_FILENAME);
@@ -130,7 +121,7 @@ export class LaunchBoxCatalogueUpdater {
   private async requestArchive(signal?: AbortSignal): Promise<Response> {
     let url = new URL(LAUNCHBOX_ARCHIVE_URL);
     for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects++) {
-      assertNotCancelled(signal);
+      throwIfCancelled(signal, 'LaunchBox update cancelled.');
       this.assertOfficialUrl(url);
       const response = await this.http.get(url.href, { signal, redirect: 'manual' });
       if (response.url) {

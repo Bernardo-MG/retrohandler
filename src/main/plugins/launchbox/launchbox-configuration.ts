@@ -1,4 +1,5 @@
-import { mappingRecord, PluginConfigurationStore } from '../plugin-configuration-store';
+import { mappingRecord } from '../../components/validation/mapping-record';
+import { PluginConfigurationStore } from '../plugin-configuration-store';
 import defaults from './default-mappings.json';
 
 export function validateLaunchBoxMappings(value: unknown): Readonly<Record<string, readonly string[]>> {

@@ -1,5 +1,6 @@
 import { currentSystemCatalogue, type SystemCatalogue } from '../../systems';
 import defaultMappings from './default-mappings.json';
+import { isLibretroPlatform } from './libretro-configuration';
 
 function systemKey(value: string): string {
   return value
@@ -23,7 +24,5 @@ export function libretroPlatform(
       });
   const platform = matches.length === 1 ? mappedPlatform(matches[0].id) : undefined;
   // Only accept a single safe path segment; the HTTP client owns the fixed hosts.
-  return typeof platform === 'string' && /^[A-Za-z0-9][A-Za-z0-9 _().+-]{0,199}$/.test(platform)
-    ? platform
-    : null;
+  return isLibretroPlatform(platform) ? platform : null;
 }

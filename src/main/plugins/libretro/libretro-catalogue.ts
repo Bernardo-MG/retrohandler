@@ -1,57 +1,10 @@
-import { LibretroClient } from './libretro-client';
+import type { LibretroClient } from './libretro-client';
+import { collectBoxartNames, parseLibretroIndex } from './libretro-index-parser';
 
 const INDEX_TTL_MS = 60 * 60 * 1000;
-const MAX_INDEX_ITEMS = 80000;
 const INDEX_PATHS = ['.index', ''] as const;
 
 type CachedIndex = { expires: number; files: readonly string[] };
-
-/** Accept filename entries only, never paths or encoded separators. */
-function isBoxartName(value: string): boolean {
-  return (
-    value.toLowerCase().endsWith('.png') &&
-    value.length <= 220 &&
-    !/[/\\\0-\x1f]/.test(value) &&
-    !value.includes('%')
-  );
-}
-
-/** Collect and deduplicate a bounded set of image filenames. */
-class BoxartNames {
-  private readonly names = new Set<string>();
-
-  public add(value: string): void {
-    if (this.names.size < MAX_INDEX_ITEMS && isBoxartName(value)) {
-      this.names.add(value);
-    }
-  }
-
-  public addEncoded(value: string): void {
-    try {
-      this.add(decodeURIComponent(value));
-    } catch {
-      /* Ignore malformed catalogue entries. */
-    }
-  }
-
-  public toArray(): string[] {
-    return [...this.names];
-  }
-}
-
-export function parseLibretroIndex(data: string): string[] {
-  const names = new BoxartNames();
-  if (/<(?:html|a)\b/i.test(data)) {
-    for (const match of data.matchAll(/href\s*=\s*["']([^"']+\.png)["']/gi)) {
-      names.addEncoded(match[1].replace(/&amp;/g, '&'));
-    }
-  } else {
-    for (const line of data.split(/\r?\n/)) {
-      names.addEncoded(line.trim());
-    }
-  }
-  return names.toArray();
-}
 
 /** Each provider owns its catalogue cache; injected clients never share global state. */
 export class LibretroCatalogue {
@@ -86,11 +39,7 @@ export class LibretroCatalogue {
       }
     }
     try {
-      const names = new BoxartNames();
-      for (const file of await this.client.readGithubFiles(platform)) {
-        names.add(file);
-      }
-      const files = names.toArray();
+      const files = collectBoxartNames(await this.client.readGithubFiles(platform));
       if (files.length) {
         return files;
       }

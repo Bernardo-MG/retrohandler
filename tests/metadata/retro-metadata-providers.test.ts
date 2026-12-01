@@ -7,12 +7,14 @@ import { DatabaseSync } from 'node:sqlite';
 import type { DatabaseHandle, Statement } from '../../src/main/database/sql/types';
 import { openTestRepositories } from '../helpers/database';
 import { LaunchBoxCatalogueImporter } from '../../src/main/plugins/launchbox/launchbox-catalogue-importer';
-import { parseLaunchBoxGame, xmlText } from '../../src/main/plugins/launchbox/launchbox-xml-reader';
+import { parseLaunchBoxGame } from '../../src/main/plugins/launchbox/launchbox-game-parser';
+import { decodeLenientXmlText } from '../../src/main/components/xml/lenient-xml-text';
 import { LibretroProvider } from '../../src/main/plugins/libretro/libretro-provider';
 import { LibretroClient } from '../../src/main/plugins/libretro/libretro-client';
 import { LibretroTitleMatcher } from '../../src/main/plugins/libretro/libretro-title-matcher';
 import { libretroPlatform } from '../../src/main/plugins/libretro/libretro-platforms';
-import { LibretroCatalogue, parseLibretroIndex } from '../../src/main/plugins/libretro/libretro-catalogue';
+import { LibretroCatalogue } from '../../src/main/plugins/libretro/libretro-catalogue';
+import { parseLibretroIndex } from '../../src/main/plugins/libretro/libretro-index-parser';
 import { MetadataService } from '../../src/main/metadata';
 import { registryOf } from '../helpers/registry';
 import { LaunchBoxProvider } from '../../src/main/plugins/launchbox/launchbox-provider';
@@ -52,7 +54,7 @@ const png = Buffer.from(
 );
 
 test('LaunchBox parses escaped game text and rejects missing platform', () => {
-  assert.equal(xmlText('A &amp; B &#65; &lt;Test&gt;'), 'A & B A <Test>');
+  assert.equal(decodeLenientXmlText('A &amp; B &#65; &lt;Test&gt;'), 'A & B A <Test>');
   const value = parseLaunchBoxGame(sample(17, 'Sonic &amp; Knuckles'));
   assert.equal(value?.title, 'Sonic & Knuckles');
   assert.equal(value?.released, '1992-03-01');
