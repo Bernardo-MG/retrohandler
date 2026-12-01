@@ -83,3 +83,17 @@ test('plugin operations use generic transport and presentation without concrete 
   assert.equal(channels.cancelPluginAction, 'plugins:cancel-action');
   assert.equal(channels.onPluginActionProgress, 'plugins:action-progress');
 });
+
+test('metadata presentation exposes catalogue operations rather than generic plugin action dispatch', () => {
+  const files = ['MetadataPanel.tsx', 'useMetadata.ts'];
+  for (const file of files) {
+    const source = readFileSync(path.join(root, 'renderer', 'features', 'metadata', file), 'utf8');
+    assert.doesNotMatch(
+      source,
+      /\b(?:runPluginAction|cancelPluginAction|actionRunning|actionProgress|actionMessage)\b/
+    );
+    for (const operation of ['downloadCatalogue', 'importCatalogue', 'cancelCatalogueUpdate']) {
+      assert.ok(source.includes(operation), `${file}: missing ${operation}`);
+    }
+  }
+});

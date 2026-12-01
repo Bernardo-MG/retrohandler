@@ -27,12 +27,13 @@ export function MetadataPanelView({ model }: { model: MetadataViewModel }) {
     systemOverride,
     query,
     results,
-    actionMessage,
+    catalogueMessage,
     coverQuery,
     covers,
-    actions,
-    actionRunning,
-    actionProgress,
+    catalogueDownload,
+    catalogueImport,
+    catalogueUpdating,
+    catalogueProgress,
     busy,
     error,
     notice,
@@ -42,8 +43,9 @@ export function MetadataPanelView({ model }: { model: MetadataViewModel }) {
     setCoverQuery,
     search,
     apply,
-    runPluginAction,
-    cancelPluginAction,
+    downloadCatalogue,
+    importCatalogue,
+    cancelCatalogueUpdate,
     artwork,
     selectCover,
     save
@@ -144,21 +146,29 @@ export function MetadataPanelView({ model }: { model: MetadataViewModel }) {
               ))}
             </select>
           </label>
-          {actions.map((action) => (
-            <React.Fragment key={action.id}>
-              <p>{action.description}</p>
-              <button className="secondary" disabled={busy} onClick={() => void runPluginAction(action.id)}>
-                {action.label}
+          {catalogueDownload && (
+            <>
+              <p>{catalogueDownload.description}</p>
+              <button className="secondary" disabled={busy} onClick={() => void downloadCatalogue()}>
+                {catalogueDownload.label}
               </button>
-            </React.Fragment>
-          ))}
-          {actionRunning && (
-            <button className="secondary" onClick={cancelPluginAction}>
-              Cancel plugin action
+            </>
+          )}
+          {catalogueImport && (
+            <>
+              <p>{catalogueImport.description}</p>
+              <button className="secondary" disabled={busy} onClick={() => void importCatalogue()}>
+                {catalogueImport.label}
+              </button>
+            </>
+          )}
+          {catalogueUpdating && (
+            <button className="secondary" onClick={cancelCatalogueUpdate}>
+              Cancel catalogue update
             </button>
           )}
-          {actionRunning && actionProgress && <p role="status">{actionProgress}</p>}
-          {actionMessage && <p role="status">{actionMessage}</p>}
+          {catalogueUpdating && catalogueProgress && <p role="status">{catalogueProgress}</p>}
+          {catalogueMessage && <p role="status">{catalogueMessage}</p>}
           <label>
             Game title{' '}
             <input

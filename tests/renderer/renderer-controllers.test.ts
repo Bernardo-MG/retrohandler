@@ -489,9 +489,9 @@ test('metadata workflows preserve chosen artwork, clear provider identity on man
   assert.equal(saves[0].artworkId, 'cover');
   assert.equal(saves[0].systemOverride, 'NES');
   assert.equal(refreshes, 2);
-  await controller.runPluginAction('launchbox', 'download');
+  await controller.downloadCatalogue();
   assert.equal(controller.getSnapshot().busy, false);
-  assert.equal(controller.getSnapshot().actionRunning, false);
+  assert.equal(controller.getSnapshot().catalogueUpdating, false);
   assert.match(controller.getSnapshot().error, /offline/);
 });
 

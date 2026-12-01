@@ -1,3 +1,4 @@
+import { metadataCatalogueActionIds } from '../../../shared';
 import type { PluginAction } from '../plugin-action-service';
 import type { LaunchBoxCatalogueUpdater, LaunchBoxUpdate } from './launchbox-catalogue-updater';
 
@@ -16,7 +17,7 @@ export function createLaunchBoxActions(
 ): PluginAction[] {
   return [
     {
-      id: 'download',
+      id: metadataCatalogueActionIds.download,
       label: 'Download / Update LaunchBox Database',
       description: 'Download the official database and search locally without an API key.',
       async run({ signal, reportProgress }) {
@@ -28,7 +29,7 @@ export function createLaunchBoxActions(
       }
     },
     {
-      id: 'import',
+      id: metadataCatalogueActionIds.import,
       label: 'Import LaunchBox Metadata.xml… (manual)',
       description: 'Import a local, extracted metadata XML file.',
       async run({ signal, selectFile, reportProgress }) {

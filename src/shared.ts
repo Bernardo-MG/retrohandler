@@ -250,6 +250,12 @@ export type PluginCapability = 'metadata' | 'artwork' | 'export';
 export type PluginMappingKind = 'single' | 'multiple';
 export type PluginMappings = Readonly<Record<string, string | readonly string[]>>;
 
+/** Stable action IDs for metadata providers that support local catalogue maintenance. */
+export const metadataCatalogueActionIds = {
+  download: 'download',
+  import: 'import'
+} as const;
+
 /** Actions are advertised by plugins; the renderer never executes arbitrary commands or paths. */
 export interface PluginActionInfo {
   id: string;

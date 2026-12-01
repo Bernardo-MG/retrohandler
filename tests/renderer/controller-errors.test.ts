@@ -153,9 +153,9 @@ describe('MetadataController', () => {
     assert.equal(controller.getSnapshot().error, '');
     await controller.artwork(entry);
     assert.match(controller.getSnapshot().notice, /No downloadable box art/);
-    await controller.runPluginAction('launchbox', 'download');
+    await controller.downloadCatalogue();
     assert.match(controller.getSnapshot().error, /Unavailable/);
-    await controller.cancelPluginAction();
+    await controller.cancelCatalogueUpdate();
   });
 });
 

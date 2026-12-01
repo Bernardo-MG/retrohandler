@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { CoverChoice, GameMetadata, LibraryEntry, MetadataCandidate } from '../../src/shared';
 import { MetadataController } from '../../src/renderer/features/metadata/MetadataController';
-import { initialMetadata } from '../../src/renderer/features/metadata/metadata-model';
+import {
+  availableCatalogueOperations,
+  initialMetadata
+} from '../../src/renderer/features/metadata/metadata-model';
 
 const entry: LibraryEntry = {
   id: 'rom',
@@ -145,7 +148,7 @@ test('busy edits cannot change the pending save, and stale entry actions do not 
   assert.equal(controller.getSnapshot().form.title, 'New edit');
 });
 
-test('plugin action progress and cancellation are scoped to the current job', async () => {
+test('catalogue progress and cancellation are scoped to the current job', async () => {
   const pending = deferred<{ message: string } | null>();
   let listener!: Parameters<MetadataApi['onPluginActionProgress']>[0];
   let job = '';
@@ -155,7 +158,7 @@ test('plugin action progress and cancellation are scoped to the current job', as
     runPluginAction: (pluginId, actionId, jobId) => {
       calls++;
       assert.equal(pluginId, 'first');
-      assert.equal(actionId, 'refresh');
+      assert.equal(actionId, 'download');
       job = jobId;
       return pending.promise;
     },
@@ -169,30 +172,66 @@ test('plugin action progress and cancellation are scoped to the current job', as
     }
   });
   const disconnect = controller.connect();
-  await controller.cancelPluginAction();
+  await controller.cancelCatalogueUpdate();
   assert.equal(cancelled, '');
-  const running = controller.runPluginAction('first', 'refresh');
-  assert.equal(controller.getSnapshot().actionRunning, true);
+  const running = controller.downloadCatalogue();
+  assert.equal(controller.getSnapshot().catalogueUpdating, true);
   assert.equal(controller.getSnapshot().busy, true);
   listener({ jobId: 'old', message: 'Old progress' });
-  assert.equal(controller.getSnapshot().actionProgress, '');
+  assert.equal(controller.getSnapshot().catalogueProgress, '');
   listener({ jobId: job, message: 'Working' });
-  assert.equal(controller.getSnapshot().actionProgress, 'Working');
-  await controller.runPluginAction('second', 'refresh');
+  assert.equal(controller.getSnapshot().catalogueProgress, 'Working');
+  await controller.importCatalogue('second');
   assert.equal(calls, 1);
   controller.selectMetadataProvider('second');
   assert.equal(controller.getSnapshot().metadataProviderId, 'first');
-  await controller.cancelPluginAction();
+  await controller.cancelCatalogueUpdate();
   assert.equal(cancelled, job);
   assert.match(controller.getSnapshot().error, /Cancel failed/);
   pending.resolve({ message: 'Done' });
   await running;
-  assert.equal(controller.getSnapshot().actionMessage, 'Done');
-  assert.equal(controller.getSnapshot().actionRunning, false);
+  assert.equal(controller.getSnapshot().catalogueMessage, 'Done');
+  assert.equal(controller.getSnapshot().catalogueUpdating, false);
   assert.equal(controller.getSnapshot().busy, false);
   listener({ jobId: job, message: 'Late progress' });
-  assert.equal(controller.getSnapshot().actionProgress, '');
+  assert.equal(controller.getSnapshot().catalogueProgress, '');
   controller.selectMetadataProvider('second');
-  assert.equal(controller.getSnapshot().actionMessage, '');
+  assert.equal(controller.getSnapshot().catalogueMessage, '');
   disconnect();
+});
+
+test('catalogue operations dispatch concrete commands for the selected metadata provider', async () => {
+  const calls: [string, string][] = [];
+  const controller = fixture({
+    runPluginAction: async (providerId, actionId, jobId) => {
+      assert.match(jobId, /^catalogue_/);
+      calls.push([providerId, actionId]);
+      return { message: `${actionId} complete` };
+    }
+  });
+  await controller.downloadCatalogue();
+  assert.equal(controller.getSnapshot().catalogueMessage, 'download complete');
+  controller.selectMetadataProvider('second');
+  await controller.importCatalogue();
+  assert.equal(controller.getSnapshot().catalogueMessage, 'import complete');
+  await controller.downloadCatalogue('');
+  assert.match(controller.getSnapshot().error, /Choose a metadata provider/);
+  assert.deepEqual(calls, [
+    ['first', 'download'],
+    ['second', 'import']
+  ]);
+  assert.equal(controller.getSnapshot().catalogueUpdating, false);
+});
+
+test('the metadata editor discovers only supported catalogue operations by ID, not label or order', () => {
+  const download = { id: 'download', label: 'Update game index', description: 'Fetch records' };
+  const importFile = { id: 'import', label: 'Read local data', description: 'Choose a file' };
+  const unrelated = { id: 'refresh-artwork', label: 'Download catalogue', description: 'Other work' };
+  assert.deepEqual(availableCatalogueOperations(undefined), { download: undefined, import: undefined });
+  assert.deepEqual(availableCatalogueOperations([unrelated]), { download: undefined, import: undefined });
+  assert.deepEqual(availableCatalogueOperations([importFile]), { download: undefined, import: importFile });
+  assert.deepEqual(availableCatalogueOperations([importFile, unrelated, download]), {
+    download,
+    import: importFile
+  });
 });

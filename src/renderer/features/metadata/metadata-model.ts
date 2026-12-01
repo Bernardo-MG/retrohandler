@@ -1,9 +1,22 @@
-import type { GameMetadataInput, LibraryEntry } from '../../../shared';
+import {
+  metadataCatalogueActionIds,
+  type GameMetadataInput,
+  type LibraryEntry,
+  type PluginActionInfo
+} from '../../../shared';
 
 export type MetadataField = keyof Pick<
   GameMetadataInput,
   'title' | 'description' | 'released' | 'developer' | 'publisher' | 'genre'
 >;
+
+/** Only catalogue operations belong in the metadata editor; other actions are not metadata commands. */
+export function availableCatalogueOperations(actions: readonly PluginActionInfo[] | undefined) {
+  return {
+    download: actions?.find((action) => action.id === metadataCatalogueActionIds.download),
+    import: actions?.find((action) => action.id === metadataCatalogueActionIds.import)
+  };
+}
 
 export function initialMetadata(entry: LibraryEntry): GameMetadataInput {
   return (

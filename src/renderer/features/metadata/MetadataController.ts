@@ -1,10 +1,11 @@
-import type {
-  DesktopApi,
-  GameMetadataInput,
-  LibraryEntry,
-  MetadataCandidate,
-  CoverChoice,
-  MetadataPreferences
+import {
+  metadataCatalogueActionIds,
+  type DesktopApi,
+  type GameMetadataInput,
+  type LibraryEntry,
+  type MetadataCandidate,
+  type CoverChoice,
+  type MetadataPreferences
 } from '../../../shared';
 import { ControllerState } from '../../controllers/controller-state';
 import { cleanTitle, initialMetadata, manualMetadata, type MetadataField } from './metadata-model';
@@ -27,18 +28,18 @@ interface MetadataState {
   systemOverride: string;
   query: string;
   results: MetadataCandidate[];
-  actionMessage: string;
+  catalogueMessage: string;
   coverQuery: string;
   covers: CoverChoice[];
-  actionRunning: boolean;
-  actionProgress: string;
+  catalogueUpdating: boolean;
+  catalogueProgress: string;
   busy: boolean;
   error: string;
   notice: string;
 }
 
 export class MetadataController extends ControllerState<MetadataState> {
-  private activeAction: string | null = null;
+  private activeCatalogueJobId: string | null = null;
   private entryIdentity: Pick<LibraryEntry, 'source' | 'relativePath'>;
 
   constructor(
@@ -54,11 +55,11 @@ export class MetadataController extends ControllerState<MetadataState> {
       systemOverride: entry.metadata?.systemOverride ?? '',
       query: cleanTitle(entry),
       results: [],
-      actionMessage: '',
+      catalogueMessage: '',
       coverQuery: cleanTitle(entry),
       covers: [],
-      actionRunning: false,
-      actionProgress: '',
+      catalogueUpdating: false,
+      catalogueProgress: '',
       busy: false,
       error: '',
       notice: ''
@@ -86,8 +87,8 @@ export class MetadataController extends ControllerState<MetadataState> {
 
   public connect(): () => void {
     return this.api.onPluginActionProgress(({ jobId, message }) => {
-      if (jobId === this.activeAction) {
-        this.update({ actionProgress: message });
+      if (jobId === this.activeCatalogueJobId) {
+        this.update({ catalogueProgress: message });
       }
     });
   }
@@ -103,7 +104,7 @@ export class MetadataController extends ControllerState<MetadataState> {
 
   public readonly selectMetadataProvider = (metadataProviderId: string): void => {
     if (!this.getSnapshot().busy) {
-      this.update({ metadataProviderId, results: [], notice: '', error: '', actionMessage: '' });
+      this.update({ metadataProviderId, results: [], notice: '', error: '', catalogueMessage: '' });
     }
   };
 
@@ -151,32 +152,23 @@ export class MetadataController extends ControllerState<MetadataState> {
     });
   }
 
-  public runPluginAction(pluginId: string, actionId: string): Promise<void> {
-    return this.execute(async () => {
-      const jobId = `plugin_${Date.now()}_${Math.random().toString(36).slice(2)}`;
-      this.activeAction = jobId;
-      this.update({ actionRunning: true, actionMessage: '', actionProgress: '', results: [] });
-      try {
-        const result = await this.api.runPluginAction(pluginId, actionId, jobId);
-        if (result) {
-          this.update({ actionMessage: result.message });
-        }
-      } finally {
-        this.activeAction = null;
-        this.update({ actionRunning: false, actionProgress: '' });
-      }
-    });
+  public downloadCatalogue(providerId = this.getSnapshot().metadataProviderId): Promise<void> {
+    return this.runCatalogueOperation(providerId, 'download');
   }
 
-  public readonly cancelPluginAction = async (): Promise<void> => {
-    const jobId = this.activeAction;
+  public importCatalogue(providerId = this.getSnapshot().metadataProviderId): Promise<void> {
+    return this.runCatalogueOperation(providerId, 'import');
+  }
+
+  public readonly cancelCatalogueUpdate = async (): Promise<void> => {
+    const jobId = this.activeCatalogueJobId;
     if (!jobId) {
       return;
     }
     try {
       await this.api.cancelPluginAction(jobId);
     } catch (reason) {
-      if (jobId === this.activeAction) {
+      if (jobId === this.activeCatalogueJobId) {
         this.update({ error: String(reason) });
       }
     }
@@ -226,6 +218,29 @@ export class MetadataController extends ControllerState<MetadataState> {
         this.update({ form: saved, notice: 'Manual metadata saved.' });
       }
       onSaved();
+    });
+  }
+
+  private runCatalogueOperation(
+    providerId: string,
+    operation: keyof typeof metadataCatalogueActionIds
+  ): Promise<void> {
+    return this.execute(async () => {
+      if (!providerId) {
+        throw new Error('Choose a metadata provider.');
+      }
+      const jobId = `catalogue_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+      this.activeCatalogueJobId = jobId;
+      this.update({ catalogueUpdating: true, catalogueMessage: '', catalogueProgress: '', results: [] });
+      try {
+        const result = await this.api.runPluginAction(providerId, metadataCatalogueActionIds[operation], jobId);
+        if (result) {
+          this.update({ catalogueMessage: result.message });
+        }
+      } finally {
+        this.activeCatalogueJobId = null;
+        this.update({ catalogueUpdating: false, catalogueProgress: '' });
+      }
     });
   }
 
