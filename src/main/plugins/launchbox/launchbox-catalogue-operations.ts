@@ -19,7 +19,7 @@ export class LaunchBoxCatalogueOperations {
         label: 'Import LaunchBox Metadata.xml… (manual)',
         description: 'Import a local, extracted metadata XML file.',
         input: 'file',
-        fileFilter: { name: 'LaunchBox Metadata XML', extensions: ['xml'] },
+        fileFormat: { name: 'LaunchBox Metadata XML', extensions: ['xml'] },
         run: (file, control) => this.importCatalogue(file, control)
       }
     ];

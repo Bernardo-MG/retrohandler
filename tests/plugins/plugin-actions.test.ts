@@ -79,7 +79,7 @@ test('actions are exclusive per plugin, cancellable, and release ownership after
   assert.equal(await actions.run('first', 'other', control()), null);
 });
 
-test('LaunchBox actions own progress, completion text and the trusted file picker filter', async () => {
+test('LaunchBox actions own progress, completion text and the supported file format', async () => {
   const progress: string[] = [];
   const signal = new AbortController().signal;
   let imports = 0;
@@ -107,15 +107,15 @@ test('LaunchBox actions own progress, completion text and the trusted file picke
   assert.deepEqual(await actions.run('launchbox', 'download', base), {
     message: '42 LaunchBox games downloaded and imported.'
   });
-  assert.equal(await actions.run('launchbox', 'import', base, async () => null), null);
+  assert.deepEqual(actions.requiredFileFormat('launchbox', 'import'), {
+    name: 'LaunchBox Metadata XML',
+    extensions: ['xml']
+  });
+  assert.equal(actions.requiredFileFormat('launchbox', 'download'), null);
   assert.equal(imports, 0);
-  assert.deepEqual(
-    await actions.run('launchbox', 'import', base, async (filter) => {
-      assert.deepEqual(filter, { name: 'LaunchBox Metadata XML', extensions: ['xml'] });
-      return '/local/Metadata.xml';
-    }),
-    { message: '42 LaunchBox games imported.' }
-  );
+  assert.deepEqual(await actions.run('launchbox', 'import', base, '/local/Metadata.xml'), {
+    message: '42 LaunchBox games imported.'
+  });
   assert.equal(imports, 1);
   assert.deepEqual(progress, [
     'Downloading 0.0 MiB',
@@ -125,7 +125,7 @@ test('LaunchBox actions own progress, completion text and the trusted file picke
   ]);
 });
 
-test('file selection is part of the exclusive operation and cancellation prevents import', async () => {
+test('file operations require supplied input and reject invalid or unexpected files', async () => {
   const actions = new PluginActionService();
   const controller = new AbortController();
   let imports = 0;
@@ -135,7 +135,7 @@ test('file selection is part of the exclusive operation and cancellation prevent
       ...info,
       id: 'import',
       input: 'file',
-      fileFilter: { name: 'XML', extensions: ['xml'] },
+      fileFormat: { name: 'XML', extensions: ['xml'] },
       run: async (file, operation) => {
         assert.equal(file, '/local/Metadata.xml');
         assert.equal(operation.signal.aborted, false);
@@ -144,33 +144,27 @@ test('file selection is part of the exclusive operation and cancellation prevent
       }
     }
   ]);
-  await assert.rejects(actions.run('first', 'import', control()), /File selection is required/);
-  let chooseFile!: (file: string) => void;
-  const selection = new Promise<string>((resolve) => {
-    chooseFile = resolve;
-  });
-  const pending = actions.run('first', 'import', control(controller.signal), () => selection);
-  await assert.rejects(actions.run('first', 'refresh', control()), /already running/);
-  controller.abort();
-  chooseFile('/local/Metadata.xml');
-  await assert.rejects(pending, /cancelled/);
+  assert.throws(() => actions.requiredFileFormat('first', 'missing'), /Unknown plugin action/);
+  assert.equal(actions.requiredFileFormat('first', 'refresh'), null);
+  const format = actions.requiredFileFormat('first', 'import')!;
+  format.extensions.push('exe');
+  assert.deepEqual(actions.requiredFileFormat('first', 'import'), { name: 'XML', extensions: ['xml'] });
+  for (const file of [undefined, '', '  ', 'invalid\0file']) {
+    await assert.rejects(actions.run('first', 'import', control(), file), /valid input file is required/);
+  }
   await assert.rejects(
-    actions.run('first', 'import', control(controller.signal), async () => assert.fail('Unexpected picker')),
+    actions.run('first', 'refresh', control(), '/local/Metadata.xml'),
+    /does not accept a file/
+  );
+  controller.abort();
+  await assert.rejects(
+    actions.run('first', 'import', control(controller.signal), '/local/Metadata.xml'),
     /cancelled/
   );
   assert.equal(imports, 0);
-  await assert.rejects(
-    actions.run('first', 'import', control(), async () => {
-      throw new Error('Picker failed');
-    }),
-    /Picker failed/
-  );
-  assert.deepEqual(await actions.run('first', 'import', control(), async () => '/local/Metadata.xml'), {
+  assert.deepEqual(await actions.run('first', 'import', control(), '/local/Metadata.xml'), {
     message: 'Imported'
   });
   assert.equal(imports, 1);
-  assert.deepEqual(
-    await actions.run('first', 'refresh', control(), async () => assert.fail('Unexpected picker')),
-    { message: 'Done' }
-  );
+  assert.deepEqual(await actions.run('first', 'refresh', control()), { message: 'Done' });
 });
