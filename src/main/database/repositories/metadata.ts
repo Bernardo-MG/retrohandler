@@ -5,7 +5,8 @@ import type {
   SystemOverrideRepository
 } from '../../contracts/persistence';
 import { isImageId } from '../../components/images';
-import { isCandidateId, isCapabilityId } from '../../utils/capability-identity';
+import { isRegistryId } from '../../components/registry';
+import { isProviderRecordId } from '../../metadata/provider-record-id';
 import { DatabaseConnection } from '../database-connection';
 import { QueryExecutor } from '../sql/query-executor';
 import { buildFilter, type LibraryFilter } from './library-filter';
@@ -39,8 +40,8 @@ export class SqliteMetadataRepository
       [metadata.released, metadata.developer, metadata.publisher, metadata.genre].some(
         (value) => value.length > 200
       ) ||
-      !isCapabilityId(metadata.provider) ||
-      (metadata.providerId !== null && !isCandidateId(metadata.providerId)) ||
+      !isRegistryId(metadata.provider) ||
+      (metadata.providerId !== null && !isProviderRecordId(metadata.providerId)) ||
       (metadata.providerSlug !== null && !/^[a-z0-9-]{1,150}$/.test(metadata.providerSlug)) ||
       (metadata.artworkId !== null && !isImageId(metadata.artworkId)) ||
       (metadata.systemOverride !== undefined &&

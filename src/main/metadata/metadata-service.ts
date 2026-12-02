@@ -1,7 +1,7 @@
 import type { GameMetadata, GameMetadataInput, MetadataCandidate, MetadataTarget } from '../../shared';
 import type { RegistryView } from '../components/registry';
 import type { MetadataRepository } from '../contracts/persistence';
-import { isCandidateId } from '../utils/capability-identity';
+import { isProviderRecordId } from './provider-record-id';
 import type { MetadataProvider, MetadataSearch } from './metadata-provider';
 
 /** Application metadata workflow, independent of Electron and concrete providers. */
@@ -20,7 +20,7 @@ export class MetadataService {
   }
 
   public async applyCandidate(providerId: string, target: MetadataTarget, id: string): Promise<GameMetadata> {
-    if (!isCandidateId(id)) {
+    if (!isProviderRecordId(id)) {
       throw new Error('Invalid metadata candidate.');
     }
     const provider = this.provider(providerId);

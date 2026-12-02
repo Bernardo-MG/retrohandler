@@ -1,6 +1,6 @@
 import type { PluginActionInfo, PluginActionResult } from '../../shared';
 import { ExclusiveOperation } from '../components/concurrency/exclusive-operation';
-import { isCapabilityId } from '../utils/capability-identity';
+import { isRegistryId } from '../components/registry';
 import { throwIfCancelled } from '../utils/cancellation';
 
 export interface PluginActionContext {
@@ -23,12 +23,12 @@ export class PluginActionService {
   private readonly actions = new Map<string, RegisteredActions>();
 
   public register(pluginId: string, actions: readonly PluginAction[]): void {
-    if (!isCapabilityId(pluginId) || this.actions.has(pluginId)) {
+    if (!isRegistryId(pluginId) || this.actions.has(pluginId)) {
       throw new Error('Invalid or duplicate plugin action registration.');
     }
     const entries = new Map<string, PluginAction>();
     for (const action of actions) {
-      if (!isCapabilityId(action.id) || !action.label.trim() || entries.has(action.id)) {
+      if (!isRegistryId(action.id) || !action.label.trim() || entries.has(action.id)) {
         throw new Error('Invalid or duplicate plugin action.');
       }
       entries.set(action.id, action);

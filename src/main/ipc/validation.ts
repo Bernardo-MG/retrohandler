@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { isCapabilityId } from '../utils/capability-identity';
+import { isRegistryId } from '../components/registry';
 
 export function isText(value: unknown, limit: number): value is string {
   return typeof value === 'string' && value.length <= limit;
@@ -21,9 +21,9 @@ export function isOneOf<T extends string>(value: unknown, allowed: readonly T[])
   return typeof value === 'string' && allowed.some((item) => item === value);
 }
 
-export function parseCapabilityId(value: unknown): string {
-  if (!isCapabilityId(value)) {
-    throw new Error('Invalid capability ID.');
+export function parseRegistryId(value: unknown): string {
+  if (!isRegistryId(value)) {
+    throw new Error('Invalid registry ID.');
   }
   return value;
 }

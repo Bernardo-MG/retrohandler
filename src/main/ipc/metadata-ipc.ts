@@ -1,9 +1,16 @@
 import { ipcMain } from 'electron';
 import { channels } from '../../ipc-channels';
 import type { GameMetadataInput, MetadataTarget } from '../../shared';
-import type { ArtworkService, CoverLookup, CoverSearch, MetadataSearch, MetadataService } from '../metadata';
-import { isCandidateId, isCapabilityId } from '../utils/capability-identity';
-import { isRecord, isText, parseCapabilityId } from './validation';
+import { isRegistryId } from '../components/registry';
+import {
+  isProviderRecordId,
+  type ArtworkService,
+  type CoverLookup,
+  type CoverSearch,
+  type MetadataSearch,
+  type MetadataService
+} from '../metadata';
+import { isRecord, isText, parseRegistryId } from './validation';
 
 type MetadataIpcDependencies = {
   metadata: Pick<MetadataService, 'search' | 'applyCandidate' | 'save'>;
@@ -50,7 +57,7 @@ function assertMetadataText(input: Record<string, unknown>): void {
 }
 
 function assertMetadataProvider(input: Record<string, unknown>): void {
-  if (!isCapabilityId(input.provider)) {
+  if (!isRegistryId(input.provider)) {
     throw new Error('Invalid provider.');
   }
 }
@@ -72,7 +79,7 @@ function parseMetadataSearch(query: unknown, system: unknown): MetadataSearch {
 }
 
 function parseCandidateId(id: unknown): string {
-  if (!isCandidateId(id)) {
+  if (!isProviderRecordId(id)) {
     throw new Error('Invalid metadata candidate.');
   }
   return id;
@@ -108,21 +115,21 @@ function parseCoverSearch(
 
 export function registerMetadataIpc({ metadata, artwork }: MetadataIpcDependencies): void {
   ipcMain.handle(channels.searchMetadata, (_event, providerId: unknown, query: unknown, system: unknown) =>
-    metadata.search(parseCapabilityId(providerId), parseMetadataSearch(query, system))
+    metadata.search(parseRegistryId(providerId), parseMetadataSearch(query, system))
   );
   ipcMain.handle(
     channels.applyMetadataCandidate,
     (_event, providerId: unknown, input: unknown, id: unknown) =>
-      metadata.applyCandidate(parseCapabilityId(providerId), parseTarget(input), parseCandidateId(id))
+      metadata.applyCandidate(parseRegistryId(providerId), parseTarget(input), parseCandidateId(id))
   );
   ipcMain.handle(channels.findArtwork, (_event, providerId: unknown, system: unknown, names: unknown) =>
-    artwork.findCover(parseCapabilityId(providerId), parseCoverLookup(system, names))
+    artwork.findCover(parseRegistryId(providerId), parseCoverLookup(system, names))
   );
   ipcMain.handle(
     channels.searchCovers,
     (_event, providerId: unknown, system: unknown, query: unknown, regionHint: unknown, refresh: unknown) =>
       artwork.searchCovers(
-        parseCapabilityId(providerId),
+        parseRegistryId(providerId),
         parseCoverSearch(system, query, regionHint, refresh)
       )
   );

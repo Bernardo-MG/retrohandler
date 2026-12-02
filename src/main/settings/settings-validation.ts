@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { isCapabilityId } from '../utils/capability-identity';
+import { isRegistryId } from '../components/registry';
 import {
   isExportFolderMapping,
   type AppSettings,
@@ -86,7 +86,7 @@ function exportPreferences(value: unknown): ExportPreferences {
     expected.push('exporterId');
   }
   record(v, expected);
-  if (Object.hasOwn(v, 'exporterId') && !isCapabilityId(v.exporterId)) {
+  if (Object.hasOwn(v, 'exporterId') && !isRegistryId(v.exporterId)) {
     return invalid();
   }
   const raw = record(v.overrides);
@@ -113,7 +113,7 @@ function exportPreferences(value: unknown): ExportPreferences {
 }
 function metadata(value: unknown): MetadataPreferences {
   const v = record(value, ['startWith', 'artwork']);
-  if (!isCapabilityId(v.startWith) || !isCapabilityId(v.artwork)) {
+  if (!isRegistryId(v.startWith) || !isRegistryId(v.artwork)) {
     return invalid();
   }
   return { startWith: v.startWith, artwork: v.artwork };

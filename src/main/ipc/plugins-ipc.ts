@@ -4,7 +4,7 @@ import type { PluginManagementService } from '../plugins/plugin-management-servi
 import type { PluginActionService } from '../plugins/plugin-action-service';
 import { throwIfCancelled } from '../utils/cancellation';
 import { RendererJobs, sendProgress } from './renderer-jobs';
-import { isJobId, parseCapabilityId } from './validation';
+import { isJobId, parseRegistryId } from './validation';
 
 export function registerPluginsIpc(service: PluginManagementService, actions: PluginActionService): void {
   const jobs = new RendererJobs({
@@ -13,8 +13,8 @@ export function registerPluginsIpc(service: PluginManagementService, actions: Pl
   });
 
   function run(event: IpcMainInvokeEvent, plugin: unknown, action: unknown, jobId: unknown) {
-    const pluginId = parseCapabilityId(plugin);
-    const actionId = parseCapabilityId(action);
+    const pluginId = parseRegistryId(plugin);
+    const actionId = parseRegistryId(action);
     if (!isJobId(jobId)) {
       throw new Error('Invalid plugin action job ID.');
     }
@@ -38,12 +38,12 @@ export function registerPluginsIpc(service: PluginManagementService, actions: Pl
   ipcMain.handle(channels.cancelPluginAction, (event, jobId: unknown) => jobs.cancel(event.sender.id, jobId));
   ipcMain.handle(channels.listPlugins, () => service.list());
   ipcMain.handle(channels.getPluginConfiguration, (_event, id: unknown) =>
-    service.getConfiguration(parseCapabilityId(id))
+    service.getConfiguration(parseRegistryId(id))
   );
   ipcMain.handle(channels.savePluginConfiguration, (_event, id: unknown, value: unknown) =>
-    service.saveConfiguration(parseCapabilityId(id), value)
+    service.saveConfiguration(parseRegistryId(id), value)
   );
   ipcMain.handle(channels.resetPluginConfiguration, (_event, id: unknown) =>
-    service.resetConfiguration(parseCapabilityId(id))
+    service.resetConfiguration(parseRegistryId(id))
   );
 }
