@@ -4,15 +4,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { Registry } from '../../src/main/components/registry';
-import {
-  listArtworkProviders,
-  listExporters,
-  listMetadataProviders
-} from '../../src/main/plugins/capability-discovery';
-import {
-  listPluginConfigurations,
-  requirePluginConfiguration
-} from '../../src/main/plugins/plugin-configuration-access';
 import { mappingRecord } from '../../src/main/components/validation/mapping-record';
 import { PluginConfigurationStore } from '../../src/main/plugins/plugin-configuration-store';
 import { MappingConfiguration, type PluginConfiguration } from '../../src/main/plugins/plugin-configuration';
@@ -39,19 +30,18 @@ function singleStore(file: string) {
 test('capability discovery preserves independent identities and exposes only relevant information', () => {
   const capabilities = registries();
   const configurations = new Registry<PluginConfiguration>();
-  assert.deepEqual(listExporters(capabilities.export, configurations), []);
-  assert.deepEqual(listMetadataProviders(capabilities.metadata), []);
-  assert.deepEqual(listArtworkProviders(capabilities.artwork), []);
+  assert.deepEqual(capabilities.export.identities(), []);
+  assert.deepEqual(capabilities.metadata.identities(), []);
+  assert.deepEqual(capabilities.artwork.identities(), []);
   capabilities.export.register({ id: 'same', name: 'Exporter' });
   capabilities.metadata.register({ id: 'same', name: 'Metadata provider' });
   capabilities.artwork.register({ id: 'same', name: 'Artwork provider' });
-  assert.deepEqual(listExporters(capabilities.export, configurations), [
-    { id: 'same', name: 'Exporter', configurable: false }
-  ]);
-  assert.deepEqual(listMetadataProviders(capabilities.metadata), [{ id: 'same', name: 'Metadata provider' }]);
-  assert.deepEqual(listArtworkProviders(capabilities.artwork), [{ id: 'same', name: 'Artwork provider' }]);
-  assert.throws(() => requirePluginConfiguration(configurations, 'same'), /no editable configuration/);
-  assert.throws(() => requirePluginConfiguration(configurations, '../escape'), /no editable configuration/);
+  assert.deepEqual(capabilities.export.identities(), [{ id: 'same', name: 'Exporter' }]);
+  assert.equal(configurations.get('same'), undefined);
+  assert.deepEqual(capabilities.metadata.identities(), [{ id: 'same', name: 'Metadata provider' }]);
+  assert.deepEqual(capabilities.artwork.identities(), [{ id: 'same', name: 'Artwork provider' }]);
+  assert.throws(() => configurations.require('same'), /Unknown registry entry/);
+  assert.throws(() => configurations.require('../escape'), /Unknown registry entry/);
 });
 
 test('configuration saves and resets use only the selected registered plugin store', () => {
@@ -70,20 +60,20 @@ test('configuration saves and resets use only the selected registered plugin sto
     configurations.register(
       new MappingConfiguration('second', 'Second', 'single', 'Second mapping', second, validateSingleMapping)
     );
-    assert.deepEqual(listPluginConfigurations(configurations), [
+    assert.deepEqual(configurations.identities(), [
       { id: 'first', name: 'First' },
       { id: 'second', name: 'Second' }
     ]);
-    assert.deepEqual(listExporters(exporters, configurations), [
-      { id: 'second', name: 'Second exporter', configurable: true }
-    ]);
-    const selected = requirePluginConfiguration(configurations, 'first');
+    assert.deepEqual(exporters.identities(), [{ id: 'second', name: 'Second exporter' }]);
+    assert.equal(configurations.require('second').id, 'second');
+    assert.equal(exporters.get('first'), undefined);
+    const selected = configurations.require('first');
     assert.equal(selected.snapshot().mappings.nes, 'default');
     assert.equal(selected.snapshot().label, 'First mapping');
     assert.equal(selected.snapshot().kind, 'single');
     assert.equal(selected.snapshot().pluginId, 'first');
     assert.equal(selected.snapshot().warning, null);
-    assert.throws(() => requirePluginConfiguration(configurations, 'orphan').save({ nes: 'wrong' }), /no editable configuration/);
+    assert.throws(() => configurations.require('orphan').save({ nes: 'wrong' }), /Unknown registry entry/);
     assert.equal(selected.save({ nes: ' changed ' }).mappings.nes, 'changed');
     assert.equal(first.snapshot().nes, 'changed');
     assert.equal(second.snapshot().nes, 'default');
@@ -107,12 +97,12 @@ test('configuration access never reads capability registries', () => {
     configurations.register(
       new MappingConfiguration('standalone', 'Standalone', 'single', 'Folder', store, validateSingleMapping)
     );
-    assert.deepEqual(listPluginConfigurations(configurations), [{ id: 'standalone', name: 'Standalone' }]);
-    const selected = requirePluginConfiguration(configurations, 'standalone');
+    assert.deepEqual(configurations.identities(), [{ id: 'standalone', name: 'Standalone' }]);
+    const selected = configurations.require('standalone');
     assert.equal(selected.snapshot().mappings.nes, 'default');
     assert.equal(selected.save({ nes: 'new' }).mappings.nes, 'new');
     assert.equal(selected.reset().mappings.nes, 'default');
-    assert.throws(() => requirePluginConfiguration(configurations, 'missing').snapshot(), /no editable configuration/);
+    assert.throws(() => configurations.require('missing').snapshot(), /Unknown registry entry/);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -128,7 +118,7 @@ test('an unreadable configuration remains read-only and its original contents ar
     configurations.register(
       new MappingConfiguration('broken', 'Broken', 'single', 'Folder', store, validateSingleMapping)
     );
-    const selected = requirePluginConfiguration(configurations, 'broken');
+    const selected = configurations.require('broken');
     assert.match(selected.snapshot().warning ?? '', /Could not load/);
     assert.throws(() => selected.save({ nes: 'new' }), /Could not load/);
     assert.throws(() => selected.reset(), /Could not load/);

@@ -1,13 +1,16 @@
 import { isRegistryId } from './registry-id';
+import type { RegistryIdentity } from './registry-identity';
 
 /** Lookup and discovery without registration authority. */
 export interface RegistryView<T> {
   get(id: string): T | undefined;
+  require(id: string, message?: string): T;
   list(): readonly T[];
+  identities(): RegistryIdentity[];
 }
 
 /** Independent, explicitly populated registry of named entries. */
-export class Registry<T extends { readonly id: string; readonly name: string }> implements RegistryView<T> {
+export class Registry<T extends RegistryIdentity> implements RegistryView<T> {
   private readonly entries = new Map<string, T>();
 
   public register(entry: T): void {
@@ -24,7 +27,19 @@ export class Registry<T extends { readonly id: string; readonly name: string }> 
     return this.entries.get(id);
   }
 
+  public require(id: string, message = `Unknown registry entry: ${id}.`): T {
+    const entry = this.get(id);
+    if (entry === undefined) {
+      throw new Error(message);
+    }
+    return entry;
+  }
+
   public list(): readonly T[] {
     return [...this.entries.values()];
+  }
+
+  public identities(): RegistryIdentity[] {
+    return this.list().map(({ id, name }) => ({ id, name }));
   }
 }

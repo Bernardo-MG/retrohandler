@@ -8,7 +8,7 @@ const mainRoot = path.resolve(__dirname, '../../../src/main');
 const pluginsRoot = path.join(mainRoot, 'plugins');
 const packages = ['launchbox', 'libretro', 'retropie'].map((name) => path.join(pluginsRoot, name));
 const composition = path.join(mainRoot, 'desktop', 'composition.ts');
-const configurations = path.join(pluginsRoot, 'builtin-configurations.ts');
+const configurations = path.join(mainRoot, 'desktop', 'builtin-configurations.ts');
 const launchBoxRepository = path.join(mainRoot, 'database', 'repositories', 'launchbox.ts');
 
 test('shared.ts does not own or re-export plugin infrastructure', () => {
@@ -53,6 +53,11 @@ function sourceFiles(directory: string): string[] {
     return entry.isDirectory() ? sourceFiles(file) : entry.name.endsWith('.ts') ? [file] : [];
   });
 }
+
+test('built-in configuration construction belongs to the desktop composition layer', () => {
+  assert.ok(existsSync(configurations));
+  assert.equal(existsSync(path.join(pluginsRoot, 'builtin-configurations.ts')), false);
+});
 
 test('concrete plugins are isolated and reached only through public entry points', () => {
   for (const directory of packages) {

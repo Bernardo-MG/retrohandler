@@ -6,12 +6,6 @@ import type { MetadataProvider } from '../../src/main/metadata/metadata-provider
 import { ArtworkService } from '../../src/main/metadata/artwork-service';
 import type { ArtworkProvider } from '../../src/main/metadata/artwork-provider';
 import type { MetadataRepository } from '../../src/main/contracts/persistence';
-import {
-  listArtworkProviders,
-  listExporters,
-  listMetadataProviders
-} from '../../src/main/plugins/capability-discovery';
-import { requirePluginConfiguration } from '../../src/main/plugins/plugin-configuration-access';
 import type { PluginConfiguration } from '../../src/main/plugins/plugin-configuration';
 
 const target = { source: '/roms', relativePath: 'game.nes' };
@@ -78,18 +72,18 @@ test('discovery and execution preserve independent capability registries', async
   const artwork = new Registry<ArtworkProvider>();
   const exporters = new Registry<{ id: string; name: string }>();
   const configurations = new Registry<PluginConfiguration>();
-  assert.deepEqual(listMetadataProviders(metadata), []);
-  assert.deepEqual(listArtworkProviders(artwork), []);
-  assert.deepEqual(listExporters(exporters, configurations), []);
+  assert.deepEqual(metadata.identities(), []);
+  assert.deepEqual(artwork.identities(), []);
+  assert.deepEqual(exporters.identities(), []);
   metadata.register(metadataProvider('combined'));
   artwork.register(artworkProvider('combined'));
   artwork.register(artworkProvider('art-only'));
-  assert.deepEqual(listMetadataProviders(metadata), [{ id: 'combined', name: 'combined' }]);
-  assert.deepEqual(listArtworkProviders(artwork), [
+  assert.deepEqual(metadata.identities(), [{ id: 'combined', name: 'combined' }]);
+  assert.deepEqual(artwork.identities(), [
     { id: 'combined', name: 'combined' },
     { id: 'art-only', name: 'art-only' }
   ]);
-  assert.deepEqual(listExporters(exporters, configurations), []);
+  assert.deepEqual(exporters.identities(), []);
   assert.equal(metadata.get('art-only'), undefined);
   assert.equal(exporters.get('combined'), undefined);
   const service = new ArtworkService(artwork);
@@ -98,5 +92,5 @@ test('discovery and execution preserve independent capability registries', async
   assert.equal((await service.searchCovers('art-only', query))[0].title, 'art-only');
   assert.equal(await service.findCover('art-only', { system: 'NES', names: ['Game'] }), artworkId);
   await assert.rejects(service.searchCovers('missing', query), /Unknown artwork provider/);
-  assert.throws(() => requirePluginConfiguration(configurations, 'art-only'), /no editable configuration/);
+  assert.throws(() => configurations.require('art-only'), /Unknown registry entry/);
 });

@@ -1,7 +1,7 @@
 import path from 'node:path';
-import { createLaunchBoxConfiguration } from './launchbox';
-import { createLibretroConfiguration } from './libretro';
-import { createRetroPieConfiguration } from './retropie';
+import { createLaunchBoxConfiguration } from '../plugins/launchbox';
+import { createLibretroConfiguration } from '../plugins/libretro';
+import { createRetroPieConfiguration } from '../plugins/retropie';
 
 export function createBuiltinConfigurations(root: string) {
   const directory = path.join(root, 'plugins');

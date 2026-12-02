@@ -20,6 +20,32 @@ test('registry lookup, ordering, duplicate rejection and snapshots', () => {
   assert.equal(registry.get('first'), first);
 });
 
+test('required lookup preserves identity and supports contextual errors', () => {
+  const registry = new Registry<{ id: string; name: string }>();
+  const entry = { id: 'first', name: 'First' };
+  registry.register(entry);
+  assert.equal(registry.require('first'), entry);
+  assert.throws(() => registry.require('missing'), /Unknown registry entry: missing/);
+  assert.throws(() => registry.require('missing', 'Missing configuration.'), /Missing configuration/);
+});
+
+test('registry identities are ordered detached projections, not executable entries', () => {
+  const registry = new Registry<{ id: string; name: string; run(): void }>();
+  assert.deepEqual(registry.identities(), []);
+  const first = { id: 'first', name: 'First', run: () => {} };
+  registry.register(first);
+  const snapshot = registry.identities();
+  registry.register({ id: 'second', name: 'Second', run: () => {} });
+  assert.deepEqual(snapshot, [{ id: 'first', name: 'First' }]);
+  assert.deepEqual(registry.identities(), [
+    { id: 'first', name: 'First' },
+    { id: 'second', name: 'Second' }
+  ]);
+  assert.notEqual(snapshot[0], first);
+  snapshot.pop();
+  assert.equal(registry.identities().length, 2);
+});
+
 test('registry rejects invalid identities', () => {
   const registry = new Registry<{ id: string; name: string }>();
   for (const id of ['', '../escape', 'Uppercase', 'a'.repeat(65)]) {

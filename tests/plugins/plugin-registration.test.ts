@@ -4,12 +4,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { Registry } from '../../src/main/components/registry';
-import { createBuiltinConfigurations } from '../../src/main/plugins/builtin-configurations';
+import { createBuiltinConfigurations } from '../../src/main/desktop/builtin-configurations';
 import { createLaunchBoxMappingConfiguration } from '../../src/main/plugins/launchbox';
 import { createLibretroMappingConfiguration } from '../../src/main/plugins/libretro';
 import { createRetroPieMappingConfiguration } from '../../src/main/plugins/retropie';
 import type { PluginConfiguration } from '../../src/main/plugins/plugin-configuration';
-import { listPluginConfigurations } from '../../src/main/plugins/plugin-configuration-access';
 
 test('built-in plugins own their mapping schemas and share their live configuration stores', () => {
   const root = mkdtempSync(path.join(os.tmpdir(), 'rh-plugin-registration-'));
@@ -25,7 +24,7 @@ test('built-in plugins own their mapping schemas and share their live configurat
     for (const configuration of [launchbox, libretro, retropie]) {
       configurations.register(configuration);
     }
-    assert.deepEqual(listPluginConfigurations(configurations), [
+    assert.deepEqual(configurations.identities(), [
       { id: 'launchbox', name: 'LaunchBox' },
       { id: 'libretro', name: 'Libretro' },
       { id: 'retropie', name: 'RetroPie' }

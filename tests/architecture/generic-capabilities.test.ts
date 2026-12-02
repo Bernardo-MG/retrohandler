@@ -91,7 +91,7 @@ test('metadata catalogue operations use explicit transport without concrete inte
   assert.equal(channels.importMetadataCatalogue, 'metadata:catalogue-import');
   assert.equal(channels.cancelMetadataCatalogueUpdate, 'metadata:catalogue-cancel');
   assert.equal(channels.onMetadataCatalogueProgress, 'metadata:catalogue-progress');
-  const discovery = readFileSync(path.join(root, 'main/plugins/capability-discovery.ts'), 'utf8');
+  const discovery = readFileSync(path.join(root, 'main/ipc/capability-discovery-ipc.ts'), 'utf8');
   assert.doesNotMatch(discovery, /MetadataCatalogue|PluginAction|catalogue|actions/);
 });
 
@@ -110,7 +110,13 @@ test('metadata presentation exposes catalogue operations rather than generic plu
 });
 
 test('capability discovery and configuration access do not use aggregate plugin management', () => {
-  assert.equal(existsSync(path.join(root, 'main/plugins/plugin-management-service.ts')), false);
+  for (const former of [
+    'plugin-management-service.ts',
+    'capability-discovery.ts',
+    'plugin-configuration-access.ts'
+  ]) {
+    assert.equal(existsSync(path.join(root, 'main/plugins', former)), false);
+  }
   assert.equal(Object.hasOwn(channels, 'listPlugins'), false);
   assert.equal(channels.listPluginConfigurations, 'plugins:list-configurations');
   assert.equal(channels.listExporters, 'plugins:list-exporters');

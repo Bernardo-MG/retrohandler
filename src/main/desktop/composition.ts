@@ -50,7 +50,7 @@ import {
 import { registerExportIpc } from '../ipc/export-ipc';
 import { ExportService, type Exporter } from '../export';
 import { RetroPieExporter, RetroPieLayout, createRetroPieMappingConfiguration } from '../plugins/retropie';
-import { createBuiltinConfigurations } from '../plugins/builtin-configurations';
+import { createBuiltinConfigurations } from './builtin-configurations';
 import type { PluginConfiguration } from '../plugins/plugin-configuration';
 import { registerPluginConfigurationsIpc } from '../ipc/plugins-ipc';
 import { registerMetadataCatalogueIpc } from '../ipc/metadata-catalogue-ipc';

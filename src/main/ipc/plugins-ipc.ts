@@ -1,19 +1,22 @@
 import { ipcMain } from 'electron';
 import { channels } from '../../ipc-channels';
+import type { PluginConfigurationInfo } from '../../contracts/plugins/contracts';
 import type { RegistryView } from '../components/registry';
 import type { PluginConfiguration } from '../plugins/plugin-configuration';
-import { listPluginConfigurations, requirePluginConfiguration } from '../plugins/plugin-configuration-access';
 import { parseRegistryId } from './validation';
 
 export function registerPluginConfigurationsIpc(configurations: RegistryView<PluginConfiguration>): void {
-  ipcMain.handle(channels.listPluginConfigurations, () => listPluginConfigurations(configurations));
-  ipcMain.handle(channels.getPluginConfiguration, (_event, id: unknown) =>
-    requirePluginConfiguration(configurations, parseRegistryId(id)).snapshot()
+  function configuration(id: unknown): PluginConfiguration {
+    const pluginId = parseRegistryId(id);
+    return configurations.require(pluginId, `Plugin ${pluginId} has no editable configuration.`);
+  }
+
+  ipcMain.handle(channels.listPluginConfigurations, (): PluginConfigurationInfo[] =>
+    configurations.identities()
   );
+  ipcMain.handle(channels.getPluginConfiguration, (_event, id: unknown) => configuration(id).snapshot());
   ipcMain.handle(channels.savePluginConfiguration, (_event, id: unknown, value: unknown) =>
-    requirePluginConfiguration(configurations, parseRegistryId(id)).save(value)
+    configuration(id).save(value)
   );
-  ipcMain.handle(channels.resetPluginConfiguration, (_event, id: unknown) =>
-    requirePluginConfiguration(configurations, parseRegistryId(id)).reset()
-  );
+  ipcMain.handle(channels.resetPluginConfiguration, (_event, id: unknown) => configuration(id).reset());
 }

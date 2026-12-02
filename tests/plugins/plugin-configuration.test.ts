@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { createBuiltinConfigurations } from '../../src/main/plugins/builtin-configurations';
+import { createBuiltinConfigurations } from '../../src/main/desktop/builtin-configurations';
 import { validateLaunchBoxMappings } from '../../src/main/plugins/launchbox';
 import { RetroPieLayout } from '../../src/main/plugins/retropie/retropie-layout';
 import { LibretroPlatformResolver } from '../../src/main/plugins/libretro/libretro-platform-resolver';
