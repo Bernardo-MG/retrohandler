@@ -1,18 +1,18 @@
 import type { GameMetadataInput, LibraryEntry } from '../../../shared';
-import type { PluginActionInfo } from '../../../contracts/plugins/contracts';
-import { metadataCatalogueActionIds } from '../../../contracts/plugins/metadata-catalogue';
+import type { MetadataCatalogueProviderInfo } from '../../../contracts/plugins/metadata-catalogue';
 
 export type MetadataField = keyof Pick<
   GameMetadataInput,
   'title' | 'description' | 'released' | 'developer' | 'publisher' | 'genre'
 >;
 
-/** Only catalogue operations belong in the metadata editor; other actions are not metadata commands. */
-export function availableCatalogueOperations(actions: readonly PluginActionInfo[] | undefined) {
-  return {
-    download: actions?.find((action) => action.id === metadataCatalogueActionIds.download),
-    import: actions?.find((action) => action.id === metadataCatalogueActionIds.import)
-  };
+/** Match catalogue maintenance to the selected metadata provider in the editor only. */
+export function availableCatalogueOperations(
+  catalogues: readonly MetadataCatalogueProviderInfo[],
+  providerId: string
+) {
+  const catalogue = catalogues.find((entry) => entry.id === providerId);
+  return { download: catalogue?.download, import: catalogue?.import };
 }
 
 export function initialMetadata(entry: LibraryEntry): GameMetadataInput {

@@ -26,9 +26,10 @@ import type {
   SystemCount
 } from './shared';
 import type { PluginApi } from './contracts/plugins/contracts';
+import type { MetadataCatalogueApi } from './contracts/plugins/metadata-catalogue';
 
 /** Compose the desktop bridge from application and plugin capabilities. */
-export interface DesktopApi extends PluginApi {
+export interface DesktopApi extends PluginApi, MetadataCatalogueApi {
   getSystemConfiguration(): Promise<SystemConfigurationSnapshot>;
   saveSystemConfiguration(catalogue: SystemCatalogueDefinition): Promise<SystemConfigurationSnapshot>;
   resetSystemConfiguration(): Promise<SystemConfigurationSnapshot>;

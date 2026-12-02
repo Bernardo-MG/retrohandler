@@ -45,9 +45,10 @@ function metadataFixture() {
       return [{ title: id, artworkId: `${id}-cover` }];
     },
     metadataSave: async (target, form) => ({ ...target, ...form }),
-    runPluginAction: async () => assert.fail('Unexpected plugin action'),
-    cancelPluginAction: async () => false,
-    onPluginActionProgress: () => () => {}
+    downloadMetadataCatalogue: async () => assert.fail('Unexpected catalogue download'),
+    importMetadataCatalogue: async () => assert.fail('Unexpected catalogue import'),
+    cancelMetadataCatalogueUpdate: async () => false,
+    onMetadataCatalogueProgress: () => () => {}
   };
   const controller = new MetadataController(api, entry, { startWith: 'manual', artwork: 'saved-only' });
   return { controller, searches, applications, artwork };

@@ -458,16 +458,19 @@ test('metadata workflows preserve chosen artwork, clear provider identity on man
         providerSlug: 'match',
         artworkId: null
       }),
-      runPluginAction: async () => {
+      downloadMetadataCatalogue: async () => {
         throw new Error('offline');
       },
-      cancelPluginAction: async () => true,
+      importMetadataCatalogue: async () => {
+        throw new Error('offline');
+      },
+      cancelMetadataCatalogueUpdate: async () => true,
       searchCovers: async () => [{ title: 'Cover', artworkId: 'cover' }],
       metadataSave: async (target, form) => {
         saves.push(form);
         return { ...target, ...form };
       },
-      onPluginActionProgress: () => () => {}
+      onMetadataCatalogueProgress: () => () => {}
     },
     entry,
     defaultSettings().metadata

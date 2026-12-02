@@ -133,11 +133,12 @@ describe('MetadataController', () => {
         searchMetadata: async () =>
           failing ? reject() : [{ id: '1', title: 'Game', released: '', slug: null }],
         applyMetadataCandidate: reject,
-        runPluginAction: reject,
-        cancelPluginAction: reject,
+        downloadMetadataCatalogue: reject,
+        importMetadataCatalogue: reject,
+        cancelMetadataCatalogueUpdate: reject,
         searchCovers: async () => [],
         metadataSave: reject,
-        onPluginActionProgress: () => () => {}
+        onMetadataCatalogueProgress: () => () => {}
       },
       entry,
       defaultSettings().metadata

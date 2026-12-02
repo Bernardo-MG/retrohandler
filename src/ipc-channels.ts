@@ -16,9 +16,6 @@ export const channels = {
   listExporters: 'plugins:list-exporters',
   listMetadataProviders: 'plugins:list-metadata-providers',
   listArtworkProviders: 'plugins:list-artwork-providers',
-  runPluginAction: 'plugins:run-action',
-  cancelPluginAction: 'plugins:cancel-action',
-  onPluginActionProgress: 'plugins:action-progress',
   getPluginConfiguration: 'plugins:get-configuration',
   savePluginConfiguration: 'plugins:save-configuration',
   resetPluginConfiguration: 'plugins:reset-configuration',
@@ -37,6 +34,11 @@ export const channels = {
 
   searchMetadata: 'metadata:search',
   applyMetadataCandidate: 'metadata:apply',
+  listMetadataCatalogueProviders: 'metadata:catalogue-providers',
+  downloadMetadataCatalogue: 'metadata:catalogue-download',
+  importMetadataCatalogue: 'metadata:catalogue-import',
+  cancelMetadataCatalogueUpdate: 'metadata:catalogue-cancel',
+  onMetadataCatalogueProgress: 'metadata:catalogue-progress',
   findArtwork: 'artwork:find',
   searchCovers: 'artwork:search-covers',
   metadataSave: 'metadata:save',
@@ -51,5 +53,5 @@ export const channels = {
   runExport: 'export:run'
 } as const satisfies Record<keyof DesktopApi, string>;
 
-export type ProgressMethod = 'onPluginActionProgress' | 'onIdentificationProgress' | 'onScanProgress';
+export type ProgressMethod = 'onMetadataCatalogueProgress' | 'onIdentificationProgress' | 'onScanProgress';
 export type RequestMethod = Exclude<keyof DesktopApi, ProgressMethod>;

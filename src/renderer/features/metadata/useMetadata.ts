@@ -20,18 +20,20 @@ export function useMetadata({ entry, onClose, onSaved, preferences }: MetadataPa
 
   const metadataDiscovery = useCapabilityPlugins(desktopApi().listMetadataProviders);
   const artworkDiscovery = useCapabilityPlugins(desktopApi().listArtworkProviders);
+  const catalogueDiscovery = useCapabilityPlugins(desktopApi().listMetadataCatalogueProviders);
   const metadataProviders = metadataDiscovery.plugins;
   const artworkProviders = artworkDiscovery.plugins;
   const discovery = {
-    loading: metadataDiscovery.loading || artworkDiscovery.loading,
-    error: [metadataDiscovery.error, artworkDiscovery.error].filter(Boolean).join('; ')
+    loading: metadataDiscovery.loading || artworkDiscovery.loading || catalogueDiscovery.loading,
+    error: [metadataDiscovery.error, artworkDiscovery.error, catalogueDiscovery.error].filter(Boolean).join('; ')
   };
   const metadataProviderId =
     metadataProviders.find((plugin) => plugin.id === state.metadataProviderId)?.id ??
     metadataProviders[0]?.id ??
     '';
   const { download: catalogueDownload, import: catalogueImport } = availableCatalogueOperations(
-    metadataProviders.find((provider) => provider.id === metadataProviderId)?.actions
+    catalogueDiscovery.plugins,
+    metadataProviderId
   );
   const artworkProviderId =
     artworkProviders.find((plugin) => plugin.id === state.artworkProviderId)?.id ??

@@ -64,11 +64,13 @@ test('export presentation and artwork styling do not name concrete integrations'
   assert.deepEqual(violations, []);
 });
 
-test('plugin operations use generic transport and presentation without concrete integration names', () => {
+test('metadata catalogue operations use explicit transport without concrete integration names', () => {
   const files = [
     'ipc-channels.ts',
     'main/ipc/metadata-ipc.ts',
+    'main/ipc/metadata-catalogue-ipc.ts',
     'main/ipc/plugins-ipc.ts',
+    'main/metadata/metadata-catalogue-service.ts',
     'preload/api/metadata-api.ts',
     'preload/api/plugins-api.ts',
     'renderer/features/metadata/MetadataController.ts',
@@ -80,9 +82,17 @@ test('plugin operations use generic transport and presentation without concrete 
     /launchbox|libretro|retropie/i.test(readFileSync(path.join(root, file), 'utf8'))
   );
   assert.deepEqual(violations, []);
-  assert.equal(channels.runPluginAction, 'plugins:run-action');
-  assert.equal(channels.cancelPluginAction, 'plugins:cancel-action');
-  assert.equal(channels.onPluginActionProgress, 'plugins:action-progress');
+  assert.equal(existsSync(path.join(root, 'main/plugins/plugin-action-service.ts')), false);
+  assert.equal(Object.hasOwn(channels, 'runPluginAction'), false);
+  assert.equal(Object.hasOwn(channels, 'cancelPluginAction'), false);
+  assert.equal(Object.hasOwn(channels, 'onPluginActionProgress'), false);
+  assert.equal(channels.listMetadataCatalogueProviders, 'metadata:catalogue-providers');
+  assert.equal(channels.downloadMetadataCatalogue, 'metadata:catalogue-download');
+  assert.equal(channels.importMetadataCatalogue, 'metadata:catalogue-import');
+  assert.equal(channels.cancelMetadataCatalogueUpdate, 'metadata:catalogue-cancel');
+  assert.equal(channels.onMetadataCatalogueProgress, 'metadata:catalogue-progress');
+  const discovery = readFileSync(path.join(root, 'main/plugins/capability-discovery.ts'), 'utf8');
+  assert.doesNotMatch(discovery, /MetadataCatalogue|PluginAction|catalogue|actions/);
 });
 
 test('metadata presentation exposes catalogue operations rather than generic plugin action dispatch', () => {
@@ -118,11 +128,11 @@ test('the desktop composition root does not define plugin mapping schemas or val
 test('feature discovery requests only the relevant capability lists', () => {
   const features = [
     ['export/useExport.ts', ['listExporters']],
-    ['metadata/useMetadata.ts', ['listMetadataProviders', 'listArtworkProviders']],
+    ['metadata/useMetadata.ts', ['listMetadataProviders', 'listArtworkProviders', 'listMetadataCatalogueProviders']],
     ['settings/useSettings.ts', ['listMetadataProviders', 'listArtworkProviders']]
   ] as const;
   const discovery =
-    /\b(?:listExporters|listMetadataProviders|listArtworkProviders|listPluginConfigurations|listPlugins)\b/g;
+    /\b(?:listExporters|listMetadataProviders|listArtworkProviders|listMetadataCatalogueProviders|listPluginConfigurations|listPlugins)\b/g;
   for (const [file, expected] of features) {
     const source = readFileSync(path.join(root, 'renderer/features', file), 'utf8');
     assert.deepEqual([...new Set(source.match(discovery) ?? [])].sort(), [...expected].sort(), file);

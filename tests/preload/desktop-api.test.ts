@@ -35,8 +35,10 @@ const requests: [keyof DesktopApi, string, unknown[]][] = [
   ['chooseExportFolder', 'export:choose', []],
   ['previewExport', 'export:preview', ['retropie', 'options']],
   ['runExport', 'export:run', ['retropie', 'options', 'fingerprint']],
-  ['runPluginAction', 'plugins:run-action', ['provider', 'action', 'job']],
-  ['cancelPluginAction', 'plugins:cancel-action', ['job']],
+  ['listMetadataCatalogueProviders', 'metadata:catalogue-providers', []],
+  ['downloadMetadataCatalogue', 'metadata:catalogue-download', ['provider', 'job']],
+  ['importMetadataCatalogue', 'metadata:catalogue-import', ['provider', 'job']],
+  ['cancelMetadataCatalogueUpdate', 'metadata:catalogue-cancel', ['job']],
   ['searchMetadata', 'metadata:search', ['launchbox', 'query', 'system']],
   ['applyMetadataCandidate', 'metadata:apply', ['launchbox', 'target', 'id']],
   ['findArtwork', 'artwork:find', ['libretro', 'system', 'names']],
@@ -56,7 +58,7 @@ const requests: [keyof DesktopApi, string, unknown[]][] = [
 ];
 
 const progress: [keyof DesktopApi, string][] = [
-  ['onPluginActionProgress', 'plugins:action-progress'],
+  ['onMetadataCatalogueProgress', 'metadata:catalogue-progress'],
   ['onIdentificationProgress', 'identity:progress'],
   ['onScanProgress', 'roms:progress']
 ];

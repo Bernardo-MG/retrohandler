@@ -24,7 +24,14 @@ import { registerMetadataIpc } from '../ipc/metadata-ipc';
 import { ImageCache } from '../components/images';
 import { HttpClient } from '../components/http/http-client';
 import { Registry } from '../components/registry';
-import { ArtworkService, MetadataService, type ArtworkProvider, type MetadataProvider } from '../metadata';
+import {
+  ArtworkService,
+  MetadataCatalogueService,
+  MetadataService,
+  type ArtworkProvider,
+  type MetadataCatalogueProvider,
+  type MetadataProvider
+} from '../metadata';
 import {
   LaunchBoxCatalogueOperations,
   LaunchBoxCatalogueImporter,
@@ -44,9 +51,9 @@ import { registerExportIpc } from '../ipc/export-ipc';
 import { ExportService, type Exporter } from '../export';
 import { RetroPieExporter, RetroPieLayout, createRetroPieMappingConfiguration } from '../plugins/retropie';
 import { createBuiltinConfigurations } from '../plugins/builtin-configurations';
-import { PluginActionService } from '../plugins/plugin-action-service';
 import type { PluginConfiguration } from '../plugins/plugin-configuration';
-import { registerPluginActionsIpc, registerPluginConfigurationsIpc } from '../ipc/plugins-ipc';
+import { registerPluginConfigurationsIpc } from '../ipc/plugins-ipc';
+import { registerMetadataCatalogueIpc } from '../ipc/metadata-catalogue-ipc';
 import {
   registerArtworkDiscoveryIpc,
   registerExporterDiscoveryIpc,
@@ -159,8 +166,10 @@ export function registerDesktopFeatures(core: ReturnType<typeof createCore>): vo
     catalogueArchives,
     http
   );
-  const actions = new PluginActionService();
-  actions.register(metadataProvider.id, new LaunchBoxCatalogueOperations(launchBox).catalogueActions());
+  const metadataCatalogues = new Registry<MetadataCatalogueProvider>();
+  metadataCatalogues.register(
+    new LaunchBoxCatalogueOperations(metadataProvider.id, metadataProvider.name, launchBox)
+  );
   const libretro = new LibretroProvider(artwork, new LibretroClient(http), (system) =>
     LibretroPlatformResolver.resolve(system, systems.catalogue(), plugins.libretro.snapshot())
   );
@@ -178,9 +187,9 @@ export function registerDesktopFeatures(core: ReturnType<typeof createCore>): vo
   configurations.register(createRetroPieMappingConfiguration(exporter, plugins.retropie));
   registerExportIpc(new ExportService(library, exporters));
   registerExporterDiscoveryIpc(exporters, configurations);
-  registerMetadataDiscoveryIpc(metadataProviders, actions);
+  registerMetadataDiscoveryIpc(metadataProviders);
   registerArtworkDiscoveryIpc(artworkProviders);
   registerPluginConfigurationsIpc(configurations);
-  registerPluginActionsIpc(actions);
+  registerMetadataCatalogueIpc(new MetadataCatalogueService(metadataCatalogues));
   registerImageProtocol(artwork, ARTWORK_PROTOCOL_OPTIONS);
 }

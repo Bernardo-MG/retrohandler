@@ -40,26 +40,15 @@ test('capability discovery preserves independent identities and exposes only rel
   const capabilities = registries();
   const configurations = new Registry<PluginConfiguration>();
   assert.deepEqual(listExporters(capabilities.export, configurations), []);
-  assert.deepEqual(listMetadataProviders(capabilities.metadata, { list: () => [] }), []);
+  assert.deepEqual(listMetadataProviders(capabilities.metadata), []);
   assert.deepEqual(listArtworkProviders(capabilities.artwork), []);
   capabilities.export.register({ id: 'same', name: 'Exporter' });
   capabilities.metadata.register({ id: 'same', name: 'Metadata provider' });
   capabilities.artwork.register({ id: 'same', name: 'Artwork provider' });
-  const actions = {
-    list(id: string) {
-      assert.equal(id, 'same');
-      return [{ id: 'import', label: 'Import', description: 'Import metadata' }];
-    }
-  };
   assert.deepEqual(listExporters(capabilities.export, configurations), [
     { id: 'same', name: 'Exporter', configurable: false }
   ]);
-  assert.deepEqual(listMetadataProviders(capabilities.metadata, actions), [
-    { id: 'same', name: 'Metadata provider', actions: actions.list('same') }
-  ]);
-  assert.deepEqual(listMetadataProviders(capabilities.metadata, { list: () => [] }), [
-    { id: 'same', name: 'Metadata provider' }
-  ]);
+  assert.deepEqual(listMetadataProviders(capabilities.metadata), [{ id: 'same', name: 'Metadata provider' }]);
   assert.deepEqual(listArtworkProviders(capabilities.artwork), [{ id: 'same', name: 'Artwork provider' }]);
   assert.throws(() => requirePluginConfiguration(configurations, 'same'), /no editable configuration/);
   assert.throws(() => requirePluginConfiguration(configurations, '../escape'), /no editable configuration/);

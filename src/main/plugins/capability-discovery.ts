@@ -1,6 +1,5 @@
 import type { ArtworkProviderInfo, ExporterInfo, MetadataProviderInfo } from '../../contracts/plugins/contracts';
 import type { RegistryView } from '../components/registry';
-import type { PluginActionService } from './plugin-action-service';
 import type { PluginConfiguration } from './plugin-configuration';
 
 export function listExporters(
@@ -14,14 +13,8 @@ export function listExporters(
   }));
 }
 
-export function listMetadataProviders(
-  providers: RegistryView<MetadataProviderInfo>,
-  actions: Pick<PluginActionService, 'list'>
-): MetadataProviderInfo[] {
-  return providers.list().map(({ id, name }) => {
-    const available = actions.list(id);
-    return { id, name, ...(available.length ? { actions: available } : {}) };
-  });
+export function listMetadataProviders(providers: RegistryView<MetadataProviderInfo>): MetadataProviderInfo[] {
+  return providers.list().map(({ id, name }) => ({ id, name }));
 }
 
 export function listArtworkProviders(providers: RegistryView<ArtworkProviderInfo>): ArtworkProviderInfo[] {

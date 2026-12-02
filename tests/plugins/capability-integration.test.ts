@@ -78,14 +78,13 @@ test('discovery and execution preserve independent capability registries', async
   const artwork = new Registry<ArtworkProvider>();
   const exporters = new Registry<{ id: string; name: string }>();
   const configurations = new Registry<PluginConfiguration>();
-  const actions = { list: () => [] };
-  assert.deepEqual(listMetadataProviders(metadata, actions), []);
+  assert.deepEqual(listMetadataProviders(metadata), []);
   assert.deepEqual(listArtworkProviders(artwork), []);
   assert.deepEqual(listExporters(exporters, configurations), []);
   metadata.register(metadataProvider('combined'));
   artwork.register(artworkProvider('combined'));
   artwork.register(artworkProvider('art-only'));
-  assert.deepEqual(listMetadataProviders(metadata, actions), [{ id: 'combined', name: 'combined' }]);
+  assert.deepEqual(listMetadataProviders(metadata), [{ id: 'combined', name: 'combined' }]);
   assert.deepEqual(listArtworkProviders(artwork), [
     { id: 'combined', name: 'combined' },
     { id: 'art-only', name: 'art-only' }

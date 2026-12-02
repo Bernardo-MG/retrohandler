@@ -23,11 +23,12 @@ function metadataController() {
     {
       searchMetadata: unexpected,
       applyMetadataCandidate: unexpected,
-      runPluginAction: unexpected,
-      cancelPluginAction: unexpected,
+      downloadMetadataCatalogue: unexpected,
+      importMetadataCatalogue: unexpected,
+      cancelMetadataCatalogueUpdate: unexpected,
       searchCovers: unexpected,
       metadataSave: unexpected,
-      onPluginActionProgress: () => () => {}
+      onMetadataCatalogueProgress: () => () => {}
     },
     entry,
     defaultSettings().metadata
@@ -61,15 +62,16 @@ describe('Metadata editor state', () => {
       {
         searchMetadata: unexpected,
         applyMetadataCandidate: unexpected,
-        runPluginAction: unexpected,
-        cancelPluginAction: unexpected,
+        downloadMetadataCatalogue: unexpected,
+        importMetadataCatalogue: unexpected,
+        cancelMetadataCatalogueUpdate: unexpected,
         searchCovers: unexpected,
         metadataSave: async (target, input) => {
           assert.deepEqual(target, { source: entry.source, relativePath: entry.relativePath });
           saved = input;
           return { ...input, ...target };
         },
-        onPluginActionProgress: () => () => {}
+        onMetadataCatalogueProgress: () => () => {}
       },
       entry,
       defaultSettings().metadata

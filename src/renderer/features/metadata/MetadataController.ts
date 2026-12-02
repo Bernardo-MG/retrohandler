@@ -6,7 +6,6 @@ import type {
   MetadataPreferences
 } from '../../../shared';
 import type { DesktopApi } from '../../../desktop-api';
-import { metadataCatalogueActionIds } from '../../../contracts/plugins/metadata-catalogue';
 import { ControllerState } from '../../controllers/controller-state';
 import { cleanTitle, initialMetadata, manualMetadata, type MetadataField } from './metadata-model';
 
@@ -14,11 +13,12 @@ type MetadataApi = Pick<
   DesktopApi,
   | 'searchMetadata'
   | 'applyMetadataCandidate'
-  | 'runPluginAction'
-  | 'cancelPluginAction'
+  | 'downloadMetadataCatalogue'
+  | 'importMetadataCatalogue'
+  | 'cancelMetadataCatalogueUpdate'
   | 'searchCovers'
   | 'metadataSave'
-  | 'onPluginActionProgress'
+  | 'onMetadataCatalogueProgress'
 >;
 interface MetadataState {
   metadataProviderId: string;
@@ -86,7 +86,7 @@ export class MetadataController extends ControllerState<MetadataState> {
   }
 
   public connect(): () => void {
-    return this.api.onPluginActionProgress(({ jobId, message }) => {
+    return this.api.onMetadataCatalogueProgress(({ jobId, message }) => {
       if (jobId === this.activeCatalogueJobId) {
         this.update({ catalogueProgress: message });
       }
@@ -166,7 +166,7 @@ export class MetadataController extends ControllerState<MetadataState> {
       return;
     }
     try {
-      await this.api.cancelPluginAction(jobId);
+      await this.api.cancelMetadataCatalogueUpdate(jobId);
     } catch (reason) {
       if (jobId === this.activeCatalogueJobId) {
         this.update({ error: String(reason) });
@@ -221,10 +221,7 @@ export class MetadataController extends ControllerState<MetadataState> {
     });
   }
 
-  private runCatalogueOperation(
-    providerId: string,
-    operation: keyof typeof metadataCatalogueActionIds
-  ): Promise<void> {
+  private runCatalogueOperation(providerId: string, operation: 'download' | 'import'): Promise<void> {
     return this.execute(async () => {
       if (!providerId) {
         throw new Error('Choose a metadata provider.');
@@ -233,11 +230,10 @@ export class MetadataController extends ControllerState<MetadataState> {
       this.activeCatalogueJobId = jobId;
       this.update({ catalogueUpdating: true, catalogueMessage: '', catalogueProgress: '', results: [] });
       try {
-        const result = await this.api.runPluginAction(
-          providerId,
-          metadataCatalogueActionIds[operation],
-          jobId
-        );
+        const result =
+          operation === 'download'
+            ? await this.api.downloadMetadataCatalogue(providerId, jobId)
+            : await this.api.importMetadataCatalogue(providerId, jobId);
         if (result) {
           this.update({ catalogueMessage: result.message });
         }
