@@ -15,7 +15,10 @@ type CapabilityRegistries = Readonly<Record<PluginCapability, RegistryView<Named
 type MappingConfiguration = {
   readonly kind: PluginMappingKind;
   readonly label: string;
-  readonly store: Pick<PluginConfigurationStore<PluginMappings>, 'snapshot' | 'save' | 'reset' | 'warning'>;
+  readonly store: Pick<
+    PluginConfigurationStore<PluginMappings>,
+    'snapshot' | 'parse' | 'save' | 'reset' | 'warning'
+  >;
 };
 
 /** A read-only discovery projection plus access to explicitly supplied configuration stores. */
@@ -56,7 +59,11 @@ export class PluginManagementService {
 
   public saveConfiguration(id: string, value: unknown): PluginConfigurationSnapshot {
     const configuration = this.configuration(id);
-    return this.snapshot(id, configuration, configuration.store.save(value));
+    if (configuration.store.warning) {
+      throw new Error(configuration.store.warning);
+    }
+    const mappings = configuration.store.parse(value);
+    return this.snapshot(id, configuration, configuration.store.save(mappings));
   }
 
   public resetConfiguration(id: string): PluginConfigurationSnapshot {

@@ -13,14 +13,14 @@ type OperationFileFormat = { name: string; extensions: string[] };
 export type PluginAction = PluginActionInfo &
   (
     | {
-        input: 'none';
-        run(control: OperationControl): Promise<PluginActionResult | null>;
-      }
+      input: 'none';
+      run(control: OperationControl): Promise<PluginActionResult | null>;
+    }
     | {
-        input: 'file';
-        fileFormat: OperationFileFormat;
-        run(file: string, control: OperationControl): Promise<PluginActionResult | null>;
-      }
+      input: 'file';
+      fileFormat: OperationFileFormat;
+      run(file: string, control: OperationControl): Promise<PluginActionResult | null>;
+    }
   );
 
 type RegisteredActions = {
