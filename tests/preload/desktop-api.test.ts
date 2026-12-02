@@ -19,7 +19,7 @@ const requests: [keyof DesktopApi, string, unknown[]][] = [
   ['getSystemConfiguration', 'systems:get', []],
   ['saveSystemConfiguration', 'systems:save', ['catalogue']],
   ['resetSystemConfiguration', 'systems:reset', []],
-  ['listPlugins', 'plugins:list', []],
+  ['listPluginConfigurations', 'plugins:list-configurations', []],
   ['listExporters', 'plugins:list-exporters', []],
   ['listMetadataProviders', 'plugins:list-metadata-providers', []],
   ['listArtworkProviders', 'plugins:list-artwork-providers', []],

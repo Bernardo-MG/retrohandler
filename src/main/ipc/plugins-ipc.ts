@@ -1,12 +1,14 @@
 import { dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { channels } from '../../ipc-channels';
-import type { PluginManagementService } from '../plugins/plugin-management-service';
+import type { RegistryView } from '../components/registry';
+import type { PluginConfiguration } from '../plugins/plugin-configuration';
+import { listPluginConfigurations, requirePluginConfiguration } from '../plugins/plugin-configuration-access';
 import type { PluginActionService } from '../plugins/plugin-action-service';
 import { throwIfCancelled } from '../utils/cancellation';
 import { RendererJobs, sendProgress } from './renderer-jobs';
 import { isJobId, parseRegistryId } from './validation';
 
-export function registerPluginsIpc(service: PluginManagementService, actions: PluginActionService): void {
+export function registerPluginActionsIpc(actions: PluginActionService): void {
   const jobs = new RendererJobs({
     busy: 'A plugin action is already running.',
     destroyed: 'Plugin action sender is no longer available.'
@@ -55,17 +57,17 @@ export function registerPluginsIpc(service: PluginManagementService, actions: Pl
 
   ipcMain.handle(channels.runPluginAction, run);
   ipcMain.handle(channels.cancelPluginAction, (event, jobId: unknown) => jobs.cancel(event.sender.id, jobId));
-  ipcMain.handle(channels.listPlugins, () => service.list());
-  ipcMain.handle(channels.listExporters, () => service.listExporters());
-  ipcMain.handle(channels.listMetadataProviders, () => service.listMetadataProviders());
-  ipcMain.handle(channels.listArtworkProviders, () => service.listArtworkProviders());
+}
+
+export function registerPluginConfigurationsIpc(configurations: RegistryView<PluginConfiguration>): void {
+  ipcMain.handle(channels.listPluginConfigurations, () => listPluginConfigurations(configurations));
   ipcMain.handle(channels.getPluginConfiguration, (_event, id: unknown) =>
-    service.getConfiguration(parseRegistryId(id))
+    requirePluginConfiguration(configurations, parseRegistryId(id)).snapshot()
   );
   ipcMain.handle(channels.savePluginConfiguration, (_event, id: unknown, value: unknown) =>
-    service.saveConfiguration(parseRegistryId(id), value)
+    requirePluginConfiguration(configurations, parseRegistryId(id)).save(value)
   );
   ipcMain.handle(channels.resetPluginConfiguration, (_event, id: unknown) =>
-    service.resetConfiguration(parseRegistryId(id))
+    requirePluginConfiguration(configurations, parseRegistryId(id)).reset()
   );
 }

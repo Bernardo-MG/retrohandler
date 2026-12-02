@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import ts from 'typescript';
@@ -97,4 +97,15 @@ test('metadata presentation exposes catalogue operations rather than generic plu
       assert.ok(source.includes(operation), `${file}: missing ${operation}`);
     }
   }
+});
+
+test('capability discovery and configuration access do not use aggregate plugin management', () => {
+  assert.equal(existsSync(path.join(root, 'main/plugins/plugin-management-service.ts')), false);
+  assert.equal(Object.hasOwn(channels, 'listPlugins'), false);
+  assert.equal(channels.listPluginConfigurations, 'plugins:list-configurations');
+  assert.equal(channels.listExporters, 'plugins:list-exporters');
+  assert.equal(channels.listMetadataProviders, 'plugins:list-metadata-providers');
+  assert.equal(channels.listArtworkProviders, 'plugins:list-artwork-providers');
+  const source = readFileSync(path.join(root, 'contracts/plugins/contracts.ts'), 'utf8');
+  assert.doesNotMatch(source, /\b(?:PluginInfo|PluginCapability|listPlugins)\b/);
 });

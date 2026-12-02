@@ -1,8 +1,50 @@
 import type {
-  PluginCapability,
+  ArtworkProviderInfo,
+  ExporterInfo,
+  MetadataProviderInfo,
+  PluginConfigurationInfo,
   PluginMappingKind,
   PluginMappings
 } from '../../../contracts/plugins/contracts';
+
+type PluginCapability = 'metadata' | 'artwork' | 'export';
+
+/** A presentation-only row, never a backend registration or transport contract. */
+export interface ManagedPluginInfo {
+  id: string;
+  name: string;
+  capabilities: PluginCapability[];
+  configurable: boolean;
+}
+
+export function managedPlugins(
+  metadata: readonly MetadataProviderInfo[],
+  artwork: readonly ArtworkProviderInfo[],
+  exporters: readonly ExporterInfo[],
+  configurations: readonly PluginConfigurationInfo[]
+): ManagedPluginInfo[] {
+  const configurableIds = new Set(configurations.map(({ id }) => id));
+  const plugins = new Map<string, ManagedPluginInfo>();
+  function include(entries: readonly PluginConfigurationInfo[], capability: PluginCapability): void {
+    for (const { id, name } of entries) {
+      const existing = plugins.get(id);
+      if (existing) {
+        existing.capabilities.push(capability);
+      } else {
+        plugins.set(id, { id, name, capabilities: [capability], configurable: configurableIds.has(id) });
+      }
+    }
+  }
+  include(metadata, 'metadata');
+  include(artwork, 'artwork');
+  include(exporters, 'export');
+  for (const { id, name } of configurations) {
+    if (!plugins.has(id)) {
+      plugins.set(id, { id, name, capabilities: [], configurable: true });
+    }
+  }
+  return [...plugins.values()];
+}
 
 export interface MappingRow {
   key: number;

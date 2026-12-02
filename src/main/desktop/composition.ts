@@ -45,9 +45,13 @@ import { ExportService, type Exporter } from '../export';
 import { RetroPieExporter, RetroPieLayout, validateRetroPieMappings } from '../plugins/retropie';
 import { createBuiltinConfigurations } from '../plugins/builtin-configurations';
 import { PluginActionService } from '../plugins/plugin-action-service';
-import { PluginManagementService } from '../plugins/plugin-management-service';
 import { MappingConfiguration, type PluginConfiguration } from '../plugins/plugin-configuration';
-import { registerPluginsIpc } from '../ipc/plugins-ipc';
+import { registerPluginActionsIpc, registerPluginConfigurationsIpc } from '../ipc/plugins-ipc';
+import {
+  registerArtworkDiscoveryIpc,
+  registerExporterDiscoveryIpc,
+  registerMetadataDiscoveryIpc
+} from '../ipc/capability-discovery-ipc';
 import { SettingsStore } from '../settings/settings-store';
 import { registerSettingsIpc } from '../settings/settings-ipc';
 import { SystemConfigurationStore } from '../systems/system-configuration-store';
@@ -200,13 +204,10 @@ export function registerDesktopFeatures(core: ReturnType<typeof createCore>): vo
       validateRetroPieMappings
     )
   );
-  registerPluginsIpc(
-    new PluginManagementService(
-      { metadata: metadataProviders, artwork: artworkProviders, export: exporters },
-      configurations,
-      actions
-    ),
-    actions
-  );
+  registerExporterDiscoveryIpc(exporters, configurations);
+  registerMetadataDiscoveryIpc(metadataProviders, actions);
+  registerArtworkDiscoveryIpc(artworkProviders);
+  registerPluginConfigurationsIpc(configurations);
+  registerPluginActionsIpc(actions);
   registerImageProtocol(artwork, ARTWORK_PROTOCOL_OPTIONS);
 }

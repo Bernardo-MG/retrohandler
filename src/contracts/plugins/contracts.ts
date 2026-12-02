@@ -1,4 +1,3 @@
-export type PluginCapability = 'metadata' | 'artwork' | 'export';
 export type PluginMappingKind = 'single' | 'multiple';
 export type PluginMappings = Readonly<Record<string, string | readonly string[]>>;
 
@@ -35,12 +34,9 @@ export interface ArtworkProviderInfo {
   name: string;
 }
 
-export interface PluginInfo {
+export interface PluginConfigurationInfo {
   id: string;
   name: string;
-  capabilities: PluginCapability[];
-  configurable: boolean;
-  actions?: PluginActionInfo[];
 }
 
 export interface PluginConfigurationSnapshot {
@@ -52,7 +48,7 @@ export interface PluginConfigurationSnapshot {
 }
 
 export interface PluginApi {
-  listPlugins(): Promise<PluginInfo[]>;
+  listPluginConfigurations(): Promise<PluginConfigurationInfo[]>;
   listExporters(): Promise<ExporterInfo[]>;
   listMetadataProviders(): Promise<MetadataProviderInfo[]>;
   listArtworkProviders(): Promise<ArtworkProviderInfo[]>;

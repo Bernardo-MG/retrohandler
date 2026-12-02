@@ -6,7 +6,12 @@ import type { MetadataProvider } from '../../src/main/metadata/metadata-provider
 import { ArtworkService } from '../../src/main/metadata/artwork-service';
 import type { ArtworkProvider } from '../../src/main/metadata/artwork-provider';
 import type { MetadataRepository } from '../../src/main/contracts/persistence';
-import { PluginManagementService } from '../../src/main/plugins/plugin-management-service';
+import {
+  listArtworkProviders,
+  listExporters,
+  listMetadataProviders
+} from '../../src/main/plugins/capability-discovery';
+import { requirePluginConfiguration } from '../../src/main/plugins/plugin-configuration-access';
 import type { PluginConfiguration } from '../../src/main/plugins/plugin-configuration';
 
 const target = { source: '/roms', relativePath: 'game.nes' };
@@ -68,22 +73,24 @@ test('independent providers can use the same opaque candidate ID without mixing 
   await assert.rejects(service.applyCandidate('first', target, 'missing'), /not found/);
 });
 
-test('discovery aggregates capabilities without granting one registry access to another', async () => {
+test('discovery and execution preserve independent capability registries', async () => {
   const metadata = new Registry<MetadataProvider>();
   const artwork = new Registry<ArtworkProvider>();
   const exporters = new Registry<{ id: string; name: string }>();
-  const discovery = new PluginManagementService(
-    { metadata, artwork, export: exporters },
-    new Registry<PluginConfiguration>()
-  );
-  assert.deepEqual(discovery.list(), []);
+  const configurations = new Registry<PluginConfiguration>();
+  const actions = { list: () => [] };
+  assert.deepEqual(listMetadataProviders(metadata, actions), []);
+  assert.deepEqual(listArtworkProviders(artwork), []);
+  assert.deepEqual(listExporters(exporters, configurations), []);
   metadata.register(metadataProvider('combined'));
   artwork.register(artworkProvider('combined'));
   artwork.register(artworkProvider('art-only'));
-  assert.deepEqual(discovery.list(), [
-    { id: 'combined', name: 'combined', capabilities: ['metadata', 'artwork'], configurable: false },
-    { id: 'art-only', name: 'art-only', capabilities: ['artwork'], configurable: false }
+  assert.deepEqual(listMetadataProviders(metadata, actions), [{ id: 'combined', name: 'combined' }]);
+  assert.deepEqual(listArtworkProviders(artwork), [
+    { id: 'combined', name: 'combined' },
+    { id: 'art-only', name: 'art-only' }
   ]);
+  assert.deepEqual(listExporters(exporters, configurations), []);
   assert.equal(metadata.get('art-only'), undefined);
   assert.equal(exporters.get('combined'), undefined);
   const service = new ArtworkService(artwork);
@@ -92,5 +99,5 @@ test('discovery aggregates capabilities without granting one registry access to 
   assert.equal((await service.searchCovers('art-only', query))[0].title, 'art-only');
   assert.equal(await service.findCover('art-only', { system: 'NES', names: ['Game'] }), artworkId);
   await assert.rejects(service.searchCovers('missing', query), /Unknown artwork provider/);
-  assert.throws(() => discovery.getConfiguration('art-only'), /no editable configuration/);
+  assert.throws(() => requirePluginConfiguration(configurations, 'art-only'), /no editable configuration/);
 });

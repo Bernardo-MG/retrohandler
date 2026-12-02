@@ -33,7 +33,7 @@ export function PluginManagement() {
           Refresh plugins
         </button>
       </div>
-      {plugin && <p>{plugin.capabilities.map(capabilityLabel).join(' · ')}</p>}
+      {plugin && plugin.capabilities.length > 0 && <p>{plugin.capabilities.map(capabilityLabel).join(' · ')}</p>}
       {plugin && !plugin.configurable && <p>This plugin has no editable configuration.</p>}
       {saved && (
         <>

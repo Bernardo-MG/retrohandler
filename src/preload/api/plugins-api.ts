@@ -3,7 +3,7 @@ import type { IpcClient } from '../ipc/ipc-client';
 
 export function createPluginsApi(client: IpcClient): PluginApi {
   return {
-    listPlugins: () => client.invoke('listPlugins'),
+    listPluginConfigurations: () => client.invoke('listPluginConfigurations'),
     listExporters: () => client.invoke('listExporters'),
     listMetadataProviders: () => client.invoke('listMetadataProviders'),
     listArtworkProviders: () => client.invoke('listArtworkProviders'),

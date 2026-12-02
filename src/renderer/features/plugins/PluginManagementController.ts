@@ -1,18 +1,27 @@
-import type {
-  PluginApi,
-  PluginConfigurationSnapshot,
-  PluginInfo
-} from '../../../contracts/plugins/contracts';
+import type { PluginApi, PluginConfigurationSnapshot } from '../../../contracts/plugins/contracts';
 import { ControllerState } from '../../controllers/controller-state';
-import { mappingRows, mappingValues, mappingsChanged, type MappingRow } from './plugin-management-model';
+import {
+  managedPlugins,
+  mappingRows,
+  mappingValues,
+  mappingsChanged,
+  type ManagedPluginInfo,
+  type MappingRow
+} from './plugin-management-model';
 
 type PluginsApi = Pick<
   PluginApi,
-  'listPlugins' | 'getPluginConfiguration' | 'savePluginConfiguration' | 'resetPluginConfiguration'
+  | 'listMetadataProviders'
+  | 'listArtworkProviders'
+  | 'listExporters'
+  | 'listPluginConfigurations'
+  | 'getPluginConfiguration'
+  | 'savePluginConfiguration'
+  | 'resetPluginConfiguration'
 >;
 
 interface PluginManagementState {
-  plugins: PluginInfo[];
+  plugins: ManagedPluginInfo[];
   selected: string;
   saved: PluginConfigurationSnapshot | null;
   rows: MappingRow[];
@@ -56,7 +65,13 @@ export class PluginManagementController extends ControllerState<PluginManagement
     this.loading = true;
     this.update({ busy: true, error: '', notice: '', confirmReset: false });
     try {
-      const plugins = await this.api.listPlugins();
+      const [metadata, artwork, exporters, configurations] = await Promise.all([
+        this.api.listMetadataProviders(),
+        this.api.listArtworkProviders(),
+        this.api.listExporters(),
+        this.api.listPluginConfigurations()
+      ]);
+      const plugins = managedPlugins(metadata, artwork, exporters, configurations);
       if (!active()) {
         return;
       }

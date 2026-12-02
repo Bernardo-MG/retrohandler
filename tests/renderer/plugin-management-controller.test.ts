@@ -3,25 +3,34 @@ import { test } from 'node:test';
 import type { DesktopApi } from '../../src/desktop-api';
 import type {
   PluginConfigurationSnapshot,
-  PluginInfo,
+  MetadataProviderInfo,
   PluginMappings
 } from '../../src/contracts/plugins/contracts';
 import { PluginManagementController } from '../../src/renderer/features/plugins/PluginManagementController';
 import {
   capabilityLabel,
+  managedPlugins,
   mappingRows,
   mappingValues
 } from '../../src/renderer/features/plugins/plugin-management-model';
 
 type PluginsApi = Pick<
   DesktopApi,
-  'listPlugins' | 'getPluginConfiguration' | 'savePluginConfiguration' | 'resetPluginConfiguration'
+  | 'listMetadataProviders'
+  | 'listArtworkProviders'
+  | 'listExporters'
+  | 'listPluginConfigurations'
+  | 'getPluginConfiguration'
+  | 'savePluginConfiguration'
+  | 'resetPluginConfiguration'
 >;
 
-const plugins: PluginInfo[] = [
-  { id: 'first', name: 'First', capabilities: ['metadata'], configurable: true },
-  { id: 'second', name: 'Second', capabilities: ['export'], configurable: true },
-  { id: 'third', name: 'Third', capabilities: ['artwork'], configurable: false }
+const metadataProviders: MetadataProviderInfo[] = [{ id: 'first', name: 'First' }];
+const artworkProviders = [{ id: 'third', name: 'Third' }];
+const exporters = [{ id: 'second', name: 'Second', configurable: true }];
+const configurations = [
+  { id: 'first', name: 'First' },
+  { id: 'second', name: 'Second' }
 ];
 
 function snapshot(id: string, mappings?: PluginMappings): PluginConfigurationSnapshot {
@@ -36,13 +45,40 @@ function snapshot(id: string, mappings?: PluginMappings): PluginConfigurationSna
 
 function api(overrides: Partial<PluginsApi> = {}): PluginsApi {
   return {
-    listPlugins: async () => plugins,
+    listMetadataProviders: async () => metadataProviders,
+    listArtworkProviders: async () => artworkProviders,
+    listExporters: async () => exporters,
+    listPluginConfigurations: async () => configurations,
     getPluginConfiguration: async (id) => snapshot(id),
     savePluginConfiguration: async (id, value) => snapshot(id, value),
     resetPluginConfiguration: async (id) => snapshot(id),
     ...overrides
   };
 }
+
+test('management presentation combines capabilities and includes configuration-only registrations', async () => {
+  const configurationOnly = { id: 'standalone', name: 'Standalone' };
+  const rows = managedPlugins(
+    metadataProviders,
+    [{ id: 'first', name: 'First artwork' }, ...artworkProviders],
+    exporters,
+    [...configurations, configurationOnly]
+  );
+  assert.deepEqual(rows, [
+    { id: 'first', name: 'First', capabilities: ['metadata', 'artwork'], configurable: true },
+    { id: 'third', name: 'Third', capabilities: ['artwork'], configurable: false },
+    { id: 'second', name: 'Second', capabilities: ['export'], configurable: true },
+    { id: 'standalone', name: 'Standalone', capabilities: [], configurable: true }
+  ]);
+  rows[0].capabilities.length = 0;
+  assert.equal(managedPlugins(metadataProviders, [], [], [])[0].capabilities.length, 1);
+  const controller = new PluginManagementController(
+    api({ listPluginConfigurations: async () => [...configurations, configurationOnly] })
+  );
+  await controller.load();
+  await controller.select('standalone');
+  assert.equal(controller.getSnapshot().saved?.pluginId, 'standalone');
+});
 
 test('mapping editor preserves opaque system IDs and ordered multiline values', () => {
   assert.equal(capabilityLabel('metadata'), 'Metadata provider');
@@ -168,12 +204,19 @@ test('read-only configurations cannot be changed and invalid drafts never reach 
 });
 
 test('discovery handles missing plugins, lookup errors and aborted requests', async () => {
-  const empty = new PluginManagementController(api({ listPlugins: async () => [] }));
+  const empty = new PluginManagementController(
+    api({
+      listMetadataProviders: async () => [],
+      listArtworkProviders: async () => [],
+      listExporters: async () => [],
+      listPluginConfigurations: async () => []
+    })
+  );
   await empty.load();
   assert.equal(empty.getSnapshot().selected, '');
   const failure = new PluginManagementController(
     api({
-      listPlugins: async () => {
+      listMetadataProviders: async () => {
         throw new Error('Discovery failed');
       }
     })
@@ -207,14 +250,14 @@ test('discovery handles missing plugins, lookup errors and aborted requests', as
 });
 
 test('a stale discovery result cannot replace a newer request', async () => {
-  let resolve!: (value: PluginInfo[]) => void;
+  let resolve!: (value: MetadataProviderInfo[]) => void;
   let calls = 0;
-  const pending = new Promise<PluginInfo[]>((done) => {
+  const pending = new Promise<MetadataProviderInfo[]>((done) => {
     resolve = done;
   });
   const controller = new PluginManagementController(
     api({
-      listPlugins: () => (++calls === 1 ? pending : Promise.resolve(plugins))
+      listMetadataProviders: () => (++calls === 1 ? pending : Promise.resolve(metadataProviders))
     })
   );
   const request = new AbortController();
