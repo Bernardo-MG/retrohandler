@@ -128,7 +128,9 @@ test('archive consumers depend only on the public archive API', () => {
     'CompositeArchiveReader',
     'ZipArchiveReader',
     'SevenZipArchiveReader',
-    'SevenZipProcess',
+    'SevenZipExtractor',
+    'ZipCentralDirectory',
+    'ZipEntryStream',
     'resolveSevenZipExecutable',
     'RETROHANDLER_7ZIP'
   ]);

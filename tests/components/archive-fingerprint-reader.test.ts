@@ -6,7 +6,6 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { test } from 'node:test';
 import {
-  ArchiveFingerprintReader,
   ArchiveSource,
   type ArchiveEntry
 } from '../../src/main/components/archives';
@@ -37,12 +36,16 @@ async function fixture(run: (source: ArchiveSource) => Promise<void>): Promise<v
   }
 }
 
-const reader = new ArchiveFingerprintReader(new FingerprintReader());
+const reader = new FingerprintReader();
+
+function fingerprint(source: ArchiveSource, selected: ArchiveEntry) {
+  return source.readEntry(selected, (stream) => reader.readStream(stream, selected.size));
+}
 
 test('archive fingerprint reader hashes the uncompressed entry, not its container', async () =>
   fixture(async (source) => {
     const [selected] = await source.list();
-    assert.deepEqual(await reader.read(source, selected), {
+    assert.deepEqual(await fingerprint(source, selected), {
       crc32: 'cbf43926',
       md5: createHash('md5').update(data).digest('hex'),
       sha1: createHash('sha1').update(data).digest('hex'),
@@ -52,6 +55,6 @@ test('archive fingerprint reader hashes the uncompressed entry, not its containe
 
 test('archive fingerprint reader rejects content that differs from the declared size', async () =>
   fixture(async (source) => {
-    await assert.rejects(reader.read(source, { ...entry, size: entry.size - 1 }), /advertised size/);
-    await assert.rejects(reader.read(source, { ...entry, size: entry.size + 1 }), /Truncated stream/);
+    await assert.rejects(fingerprint(source, { ...entry, size: entry.size - 1 }), /advertised size/);
+    await assert.rejects(fingerprint(source, { ...entry, size: entry.size + 1 }), /Truncated stream/);
   }));

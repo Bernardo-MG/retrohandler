@@ -1,17 +1,7 @@
-import {
-  closeSync,
-  fsyncSync,
-  lstatSync,
-  mkdirSync,
-  openSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  writeFileSync
-} from 'node:fs';
-import path from 'node:path';
+import { lstatSync, readFileSync, renameSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { defaultSettings, type AppSettings, type SettingsSnapshot } from '../../shared';
+import { writeAtomicFile } from '../components/filesystem/atomic-file-writer';
 import { validateSettings, validateSettingsPatch, validateWindowPreferences } from './settings-validation';
 
 const MAX_SETTINGS_BYTES = 1024 * 1024;
@@ -85,33 +75,10 @@ export class SettingsStore {
     if (!force && JSON.stringify(next) === JSON.stringify(this.current)) {
       return structuredClone(this.current);
     }
-    mkdirSync(path.dirname(this.filePath), { recursive: true });
-    // Refuse a redirected target, including a link created after startup.
-    try {
-      if (!lstatSync(this.filePath).isFile()) {
-        throw new Error('Settings path is not a regular file.');
-      }
-    } catch (error) {
-      if (!this.isMissing(error)) {
-        throw error;
-      }
-    }
-    const temp = `${this.filePath}.tmp-${randomUUID()}`;
-    try {
-      const fd = openSync(temp, 'wx', 0o600);
-      try {
-        writeFileSync(fd, data, 'utf8');
-        fsyncSync(fd);
-      } finally {
-        closeSync(fd);
-      }
-      renameSync(temp, this.filePath);
-      this.current = next;
-      this.warning = null;
-      return structuredClone(this.current);
-    } finally {
-      rmSync(temp, { force: true });
-    }
+    writeAtomicFile(this.filePath, data);
+    this.current = next;
+    this.warning = null;
+    return structuredClone(this.current);
   }
 
   private isMissing(error: unknown): boolean {

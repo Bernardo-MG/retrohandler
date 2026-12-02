@@ -26,10 +26,6 @@ export class ImageCache {
     );
   }
 
-  public pathFor(id: string): string {
-    return this.images.pathFor(id);
-  }
-
   public store(bytes: Buffer): Promise<string> {
     return this.images.store(bytes);
   }

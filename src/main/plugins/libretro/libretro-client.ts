@@ -53,7 +53,7 @@ export class LibretroClient {
     return entries.filter((entry) => entry.type === 'blob').map((entry) => entry.path);
   }
 
-  public readImage(response: Response, maxBytes: number): Promise<Buffer> {
+  public readBoxartBytes(response: Response, maxBytes: number): Promise<Buffer> {
     return this.http.readBytes(response, maxBytes);
   }
 

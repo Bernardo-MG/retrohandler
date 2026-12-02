@@ -1,7 +1,7 @@
 import { constants, lstatSync, type Stats } from 'node:fs';
 import { lstat, open, type FileHandle } from 'node:fs/promises';
 import path from 'node:path';
-import { sameFile, sameVersion } from '../../utils/file-version';
+import { sameFile, sameRegularFileVersion } from '../../utils/file-version';
 
 // Only a missing file counts as absent. Permission errors, links and other
 // file types must never be mistaken for a free destination path.
@@ -64,17 +64,18 @@ export async function readRegular(file: string, maxBytes: number): Promise<Buffe
     const bytes = await readObservedBytes(handle, opened.size);
     const after = await handle.stat();
     const named = await statIfExists(file);
-    if (bytes.length !== opened.size || !sameVersion(after, opened) || !matchesNamedFile(named, opened)) {
+    if (
+      bytes.length !== opened.size ||
+      !sameRegularFileVersion(after, opened) ||
+      !named ||
+      !sameRegularFileVersion(named, opened)
+    ) {
       throw new Error(`File changed: ${file}`);
     }
     return bytes;
   } finally {
     await handle.close();
   }
-}
-
-function matchesNamedFile(named: Stats | null, opened: Stats): boolean {
-  return named !== null && named.isFile() && sameFile(named, opened) && sameVersion(named, opened);
 }
 
 async function readObservedBytes(handle: FileHandle, observedSize: number): Promise<Buffer> {

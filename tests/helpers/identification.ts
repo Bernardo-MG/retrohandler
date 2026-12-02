@@ -4,11 +4,9 @@ import type { IdentificationRepository } from '../../src/main/contracts/persiste
 import { IdentificationService } from '../../src/main/identification';
 import { DatReader } from '../../src/main/identification/dat/dat-reader';
 import { MAX_ROM_BYTES } from '../../src/main/identification/rom/archive-rom-selection';
-import {
-  ArchivedRomFingerprint,
-  DirectRomFingerprint,
-  RomFingerprintReader
-} from '../../src/main/identification/rom/rom-fingerprint-reader';
+import { ArchivedRomFingerprint } from '../../src/main/identification/rom/archived-rom-fingerprint';
+import { DirectRomFingerprint } from '../../src/main/identification/rom/direct-rom-fingerprint';
+import { RomFingerprintReader } from '../../src/main/identification/rom/rom-fingerprint-reader';
 
 export function identificationService(
   repository: IdentificationRepository,

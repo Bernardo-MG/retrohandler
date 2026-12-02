@@ -1,10 +1,9 @@
 import { stopProcess, type PipedProcess } from './process-lifecycle';
 
 /** Keep the actual byte count bounded, even when output uses multibyte text. */
-export class ProcessOutput {
+export class BoundedProcessOutput {
   private readonly chunks: Buffer[] = [];
   private size = 0;
-  private overflow = false;
 
   constructor(
     private readonly child: PipedProcess,
@@ -14,7 +13,7 @@ export class ProcessOutput {
   }
 
   public get exceededLimit(): boolean {
-    return this.overflow;
+    return this.size > this.maxBytes;
   }
 
   public get text(): string {
@@ -22,12 +21,11 @@ export class ProcessOutput {
   }
 
   private append(chunk: Buffer): void {
-    if (this.overflow) {
+    if (this.exceededLimit) {
       return;
     }
     this.size += chunk.length;
-    if (this.size > this.maxBytes) {
-      this.overflow = true;
+    if (this.exceededLimit) {
       stopProcess(this.child);
       return;
     }

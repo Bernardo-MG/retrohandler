@@ -100,7 +100,7 @@ test('LaunchBox actions own progress, completion text and the trusted file picke
         options?.onProgress?.(42);
         return 42;
       }
-    }).actions()
+    }).catalogueActions()
   );
   const base = { ...context(signal), reportProgress: (message: string) => progress.push(message) };
   assert.deepEqual(await actions.run('launchbox', 'download', base), {

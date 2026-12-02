@@ -9,11 +9,15 @@ export function stopProcess(child: PipedProcess): void {
   }
 }
 
+export function onProcessError(child: PipedProcess, handler: (error: Error) => void): void {
+  child.on('error', handler);
+  child.stdout.on('error', handler);
+  child.stderr.on('error', handler);
+}
+
 export function waitForExit(child: PipedProcess): Promise<number> {
   return new Promise((resolve, reject) => {
-    child.on('error', reject);
-    child.stdout.on('error', reject);
-    child.stderr.on('error', reject);
+    onProcessError(child, reject);
     child.once('close', (code) => resolve(code ?? -1));
   });
 }

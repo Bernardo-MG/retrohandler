@@ -5,7 +5,7 @@ import type { LaunchBoxCatalogueUpdater, LaunchBoxUpdate } from './launchbox-cat
 export class LaunchBoxCatalogueOperations {
   constructor(private readonly updater: Pick<LaunchBoxCatalogueUpdater, 'download' | 'importFile'>) {}
 
-  public actions(): PluginAction[] {
+  public catalogueActions(): PluginAction[] {
     return [
       {
         id: metadataCatalogueActionIds.download,

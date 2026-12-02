@@ -49,7 +49,7 @@ export class LibretroProvider implements ArtworkProvider {
     if (!query.query.trim() || query.query.length > 120) {
       throw new Error('Enter a game title to search for box art.');
     }
-    const files = await this.catalogue.getFiles(platform, query.refresh);
+    const files = await this.catalogue.getBoxartNames(platform, query.refresh);
     const matches = this.matcher.match(files, { title: query.query, regionHint: query.regionHint });
     const results: CoverChoice[] = [];
     for (const filename of matches) {
@@ -83,7 +83,7 @@ export class LibretroProvider implements ArtworkProvider {
 
   private async readExactImage(response: Response): Promise<Buffer> {
     try {
-      return await this.client.readImage(response, this.artwork.maxImageBytes);
+      return await this.client.readBoxartBytes(response, this.artwork.maxImageBytes);
     } catch (error) {
       if (!(error instanceof ResponseBodyError)) {
         throw error;
@@ -102,7 +102,7 @@ export class LibretroProvider implements ArtworkProvider {
     }
     let bytes: Buffer;
     try {
-      bytes = await this.client.readImage(response, this.artwork.maxImageBytes);
+      bytes = await this.client.readBoxartBytes(response, this.artwork.maxImageBytes);
     } catch (error) {
       if (error instanceof ResponseBodyError) {
         return null;

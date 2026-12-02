@@ -23,7 +23,7 @@ export class RetroPieDraftBuilder {
   private readonly seenDestinations = new Set<string>();
   private readonly gamesBySystem = new Map<string, RetroPieGame[]>();
 
-  constructor(
+  private constructor(
     private readonly artwork: Pick<ImageCache, 'locate' | 'maxImageBytes'>,
     options: ExportTargetOptions,
     private readonly layout: RetroPieLayout
@@ -33,7 +33,16 @@ export class RetroPieDraftBuilder {
     this.includeArtwork = options.includeArtwork;
   }
 
-  public async build(entries: readonly LibraryEntry[]): Promise<ExportDraft> {
+  public static build(
+    artwork: Pick<ImageCache, 'locate' | 'maxImageBytes'>,
+    options: ExportTargetOptions,
+    layout: RetroPieLayout,
+    entries: readonly LibraryEntry[]
+  ): Promise<ExportDraft> {
+    return new RetroPieDraftBuilder(artwork, options, layout).build(entries);
+  }
+
+  private async build(entries: readonly LibraryEntry[]): Promise<ExportDraft> {
     for (const entry of entries) {
       await this.collectGame(entry);
     }
@@ -75,8 +84,13 @@ export class RetroPieDraftBuilder {
   /** ROMs are references only: validate their sources, but never plan a copy. */
   private async collectRomReference(entry: LibraryEntry, relativeDestination: string): Promise<boolean> {
     const source = await FileInspector.inspectContainedFile(entry.source, entry.relativePath);
-    if ('warning' in source) {
-      this.warnings.push(source.warning);
+    if ('reason' in source) {
+      const message = {
+        'unsafe-path': 'Unsafe source',
+        'unavailable-file': 'Unavailable or linked source',
+        'outside-root': 'Source escapes root'
+      }[source.reason];
+      this.warnings.push(`${message}: ${entry.relativePath}`);
       return false;
     }
     if (!this.destination.supportsRelativePath(relativeDestination)) {

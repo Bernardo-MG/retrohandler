@@ -148,14 +148,14 @@ test('contained file inspection rejects missing files, directories and escaping 
     await writeFile(filename, 'data');
     assert.deepEqual(await FileInspector.inspectContainedFile(directory, 'game.zip'), { path: filename, size: 4 });
     assert.deepEqual(await FileInspector.inspectContainedFile(directory, '../outside'), {
-      warning: 'Unsafe source: ../outside'
+      reason: 'unsafe-path'
     });
     assert.deepEqual(await FileInspector.inspectContainedFile(directory, 'missing'), {
-      warning: 'Unavailable or linked source: missing'
+      reason: 'unavailable-file'
     });
     await mkdir(path.join(directory, 'nested'));
     assert.deepEqual(await FileInspector.inspectContainedFile(directory, 'nested'), {
-      warning: 'Unavailable or linked source: nested'
+      reason: 'unavailable-file'
     });
     const outside = path.join(root, 'outside');
     await mkdir(outside);
@@ -163,7 +163,7 @@ test('contained file inspection rejects missing files, directories and escaping 
     await symlink(outside, path.join(directory, 'redirect'), process.platform === 'win32' ? 'junction' : 'dir');
     const redirected = path.join('redirect', 'game.zip');
     assert.deepEqual(await FileInspector.inspectContainedFile(directory, redirected), {
-      warning: `Source escapes root: ${redirected}`
+      reason: 'outside-root'
     });
   }));
 

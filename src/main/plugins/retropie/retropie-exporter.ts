@@ -19,6 +19,6 @@ export class RetroPieExporter implements Exporter {
 
   public prepareDraft(entries: readonly LibraryEntry[], options: ExportTargetOptions): Promise<ExportDraft> {
     const layout = this.createLayout(options.overrides);
-    return new RetroPieDraftBuilder(this.artwork, options, layout).build(entries);
+    return RetroPieDraftBuilder.build(this.artwork, options, layout, entries);
   }
 }

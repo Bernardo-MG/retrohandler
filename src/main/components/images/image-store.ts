@@ -23,7 +23,7 @@ export class ImageStore {
     private readonly maxImageBytes: number
   ) {}
 
-  public pathFor(id: string): string {
+  private pathFor(id: string): string {
     if (!isImageId(id)) {
       throw new Error('Invalid image ID.');
     }

@@ -1,6 +1,6 @@
 import type { Readable } from 'node:stream';
 
-export class ProcessDiagnostics {
+export class ProcessErrorOutput {
   private text = '';
 
   constructor(

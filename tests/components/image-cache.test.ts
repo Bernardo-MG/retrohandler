@@ -34,8 +34,8 @@ test('image cache accepts supported signatures and preserves content for reuse',
     const cache = createTestImageCache(root);
     const id = await cache.store(jpeg);
     assert.match(id, /^[a-f0-9]{64}\.jpg$/);
-    assert.equal(cache.pathFor(id), path.join(root, id));
-    assert.throws(() => cache.pathFor('../../evil.jpg'), /Invalid image ID/);
+    assert.equal((await cache.locate(id))?.path, path.join(root, id));
+    await assert.rejects(cache.read('../../evil.jpg'), /Invalid image ID/);
     assert.deepEqual(await createTestImageCache(root).read(id), { body: jpeg, mime: 'image/jpeg' });
     assert.deepEqual(await cache.locate(id), { path: path.join(root, id), size: jpeg.length });
     await assert.rejects(cache.store(Buffer.from('bad')), /supported image/);
@@ -46,13 +46,13 @@ test('image cache verifies content addresses and repairs a replaced image when s
   fixture(async (root) => {
     const cache = createTestImageCache(root);
     const id = await cache.store(jpeg);
-    await writeFile(cache.pathFor(id), Buffer.from([0xff, 0xd8, 0xff, 0x02]));
+    await writeFile(path.join(root, id), Buffer.from([0xff, 0xd8, 0xff, 0x02]));
     // Location metadata alone is not a content validation result.
     assert.equal((await cache.locate(id))?.size, jpeg.length);
     await assert.rejects(cache.read(id), /Invalid cached image/);
     assert.equal(await cache.store(jpeg), id);
     assert.deepEqual((await cache.read(id)).body, jpeg);
-    const handle = await open(cache.pathFor(id), 'r+');
+    const handle = await open(path.join(root, id), 'r+');
     try {
       await handle.truncate(cache.maxImageBytes + 1);
     } finally {
@@ -66,11 +66,11 @@ test('image cache rejects linked files without changing their targets', async (t
   fixture(async (root) => {
     const cache = createTestImageCache(path.join(root, 'cache'));
     const id = await cache.store(jpeg);
-    await rm(cache.pathFor(id));
+    await rm(path.join(cache.root, id));
     const external = path.join(root, 'external.jpg');
     await writeFile(external, jpeg);
     try {
-      await symlink(external, cache.pathFor(id), 'file');
+      await symlink(external, path.join(cache.root, id), 'file');
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'EPERM') {
         t.skip('Symbolic links are unavailable on this system.');
@@ -180,7 +180,7 @@ test('cache cleanup skips linked image files', { skip: process.platform === 'win
     const file = agedFile(outside, asset('e'), 100, 'retain');
     const cache = createTestImageCache(path.join(root, 'cache'));
     mkdirSync(cache.root);
-    symlinkSync(file, cache.pathFor(asset('e')));
+    symlinkSync(file, path.join(cache.root, asset('e')));
     assert.equal(cache.cleanup(new Set(), NOW).removedFiles, 0);
     assert.equal(readFileSync(file, 'utf8'), 'retain');
   })

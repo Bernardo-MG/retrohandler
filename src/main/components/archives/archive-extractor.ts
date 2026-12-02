@@ -1,7 +1,8 @@
 import { createWriteStream } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import { throwIfCancelled } from '../../utils/cancellation';
-import { ExtractionVerifier } from './extraction-verifier';
+import { StreamSizeVerifier } from '../streams/stream-size-verifier';
+import { verificationStream } from '../streams/verification-stream';
 import type { ArchiveEntry } from './archive-entry';
 import type { ArchiveSource } from './archive-source';
 
@@ -21,7 +22,19 @@ export async function extractArchiveEntry(
   if (entry.directory) {
     throw new Error('Cannot extract an archive directory.');
   }
-  const verifier = new ExtractionVerifier(entry.size, options.onProgress);
+  const size = new StreamSizeVerifier(entry.size, {
+    invalidSize: 'Invalid archive entry size.',
+    invalidChunk: 'Archive entry stream must contain bytes.',
+    oversized: 'Archive entry exceeds declared size.',
+    truncated: 'Truncated archive entry.'
+  });
+  const verifier = verificationStream(
+    (chunk) => {
+      size.accept(chunk);
+      options.onProgress?.(size.size, entry.size);
+    },
+    () => size.assertComplete()
+  );
   await source.readEntry(
     entry,
     (stream) =>

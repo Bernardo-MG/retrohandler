@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { portablePathKey } from '../filesystem/paths';
 import type { GameListRecord } from './gamelist-record';
 
 export type PathMatch = { normalizedPath: string; record: GameListRecord };
@@ -14,21 +15,21 @@ export class GameListRecordIndex {
       if (normalizedPath === null) {
         // Block a possible duplicate rather than guessing a nonstandard path.
         this.unresolvedBasenames.add(
-          path.posix.basename(record.path.trim().replace(/\\/g, '/')).toLowerCase()
+          portablePathKey(path.posix.basename(record.path.trim().replace(/\\/g, '/')))
         );
         continue;
       }
-      const matches = this.recordsByPath.get(normalizedPath.toLowerCase()) ?? [];
+      const matches = this.recordsByPath.get(portablePathKey(normalizedPath)) ?? [];
       matches.push({ normalizedPath, record });
-      this.recordsByPath.set(normalizedPath.toLowerCase(), matches);
+      this.recordsByPath.set(portablePathKey(normalizedPath), matches);
     }
   }
 
   public find(normalizedPath: string): PathMatch | undefined {
-    if (this.unresolvedBasenames.has(path.posix.basename(normalizedPath).toLowerCase())) {
+    if (this.unresolvedBasenames.has(portablePathKey(path.posix.basename(normalizedPath)))) {
       throw new Error(`Unmapped existing ROM path may conflict: ${normalizedPath}`);
     }
-    const matches = this.recordsByPath.get(normalizedPath.toLowerCase()) ?? [];
+    const matches = this.recordsByPath.get(portablePathKey(normalizedPath)) ?? [];
     if (!matches.length) {
       return undefined;
     }

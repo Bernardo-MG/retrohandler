@@ -1,4 +1,5 @@
 import type { PluginActionInfo, PluginActionResult } from '../../shared';
+import { ExclusiveOperation } from '../components/concurrency/exclusive-operation';
 import { isCapabilityId } from '../utils/capability-identity';
 import { throwIfCancelled } from '../utils/cancellation';
 
@@ -12,10 +13,14 @@ export interface PluginAction extends PluginActionInfo {
   run(context: PluginActionContext): Promise<PluginActionResult | null>;
 }
 
+type RegisteredActions = {
+  entries: Map<string, PluginAction>;
+  execution: ExclusiveOperation;
+};
+
 /** Dispatch only registered actions; a plugin owns its labels, file filters and results. */
 export class PluginActionService {
-  private readonly actions = new Map<string, Map<string, PluginAction>>();
-  private readonly running = new Set<string>();
+  private readonly actions = new Map<string, RegisteredActions>();
 
   public register(pluginId: string, actions: readonly PluginAction[]): void {
     if (!isCapabilityId(pluginId) || this.actions.has(pluginId)) {
@@ -28,11 +33,14 @@ export class PluginActionService {
       }
       entries.set(action.id, action);
     }
-    this.actions.set(pluginId, entries);
+    this.actions.set(pluginId, {
+      entries,
+      execution: new ExclusiveOperation('A plugin action is already running.')
+    });
   }
 
   public list(pluginId: string): PluginActionInfo[] {
-    return Array.from(this.actions.get(pluginId)?.values() ?? [], ({ id, label, description }) => ({
+    return Array.from(this.actions.get(pluginId)?.entries.values() ?? [], ({ id, label, description }) => ({
       id,
       label,
       description
@@ -44,19 +52,14 @@ export class PluginActionService {
     actionId: string,
     context: PluginActionContext
   ): Promise<PluginActionResult | null> {
-    const action = this.actions.get(pluginId)?.get(actionId);
-    if (!action) {
+    const registered = this.actions.get(pluginId);
+    const action = registered?.entries.get(actionId);
+    if (!registered || !action) {
       throw new Error('Unknown plugin action.');
     }
-    if (this.running.has(pluginId)) {
-      throw new Error('A plugin action is already running.');
-    }
-    throwIfCancelled(context.signal);
-    this.running.add(pluginId);
-    try {
-      return await action.run(context);
-    } finally {
-      this.running.delete(pluginId);
-    }
+    return registered.execution.run(() => {
+      throwIfCancelled(context.signal);
+      return action.run(context);
+    });
   }
 }

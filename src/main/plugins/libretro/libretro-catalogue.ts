@@ -16,17 +16,17 @@ export class LibretroCatalogue {
     private readonly now = Date.now
   ) {}
 
-  public async getFiles(platform: string, refresh = false): Promise<readonly string[]> {
+  public async getBoxartNames(platform: string, refresh = false): Promise<readonly string[]> {
     const cached = this.cache.get(platform);
     if (!refresh && cached && cached.expires > this.now()) {
       return cached.files;
     }
-    const files = Object.freeze(await this.loadFiles(platform));
+    const files = Object.freeze(await this.loadBoxartNames(platform));
     this.cache.set(platform, { expires: this.now() + INDEX_TTL_MS, files });
     return files;
   }
 
-  private async loadFiles(platform: string): Promise<string[]> {
+  private async loadBoxartNames(platform: string): Promise<string[]> {
     const errors: string[] = [];
     for (const relative of INDEX_PATHS) {
       try {

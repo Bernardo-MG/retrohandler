@@ -2,25 +2,27 @@ import { lstat, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { childOf } from '../../utils/paths';
 
+type ContainedFileFailure = 'unsafe-path' | 'unavailable-file' | 'outside-root';
+
 export class FileInspector {
   /** Inspect a regular source file under a supplied root without reading the contents. */
   public static async inspectContainedFile(
     root: string,
     relativePath: string
-  ): Promise<{ path: string; size: number } | { warning: string }> {
+  ): Promise<{ path: string; size: number } | { reason: ContainedFileFailure }> {
     const sourceRoot = path.resolve(root);
     const sourcePath = path.resolve(sourceRoot, relativePath);
     if (!childOf(sourceRoot, sourcePath)) {
-      return { warning: `Unsafe source: ${relativePath}` };
+      return { reason: 'unsafe-path' };
     }
     const info = await lstat(sourcePath).catch(() => null);
     if (!info?.isFile()) {
-      return { warning: `Unavailable or linked source: ${relativePath}` };
+      return { reason: 'unavailable-file' };
     }
     const realSource = await realpath(sourcePath).catch(() => '');
     const realRoot = await realpath(root).catch(() => '');
     if (!realRoot || !realSource || !childOf(realRoot, realSource)) {
-      return { warning: `Source escapes root: ${relativePath}` };
+      return { reason: 'outside-root' };
     }
     return { path: sourcePath, size: info.size };
   }

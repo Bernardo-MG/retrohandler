@@ -355,15 +355,15 @@ test('Libretro catalogue instances isolate injected clients, support refresh and
     () => now
   );
   const platform = 'Nintendo - Nintendo Entertainment System';
-  assert.deepEqual(await first.getFiles(platform), ['First Game.png']);
-  assert.deepEqual(await second.getFiles(platform), ['Second Game.png']);
-  assert.deepEqual(await first.getFiles(platform), ['First Game.png']);
+  assert.deepEqual(await first.getBoxartNames(platform), ['First Game.png']);
+  assert.deepEqual(await second.getBoxartNames(platform), ['Second Game.png']);
+  assert.deepEqual(await first.getBoxartNames(platform), ['First Game.png']);
   assert.equal(firstRequests, 1);
   assert.equal(secondRequests, 1);
-  await first.getFiles(platform, true);
+  await first.getBoxartNames(platform, true);
   assert.equal(firstRequests, 2);
   now = 60 * 60 * 1000;
-  await first.getFiles(platform);
+  await first.getBoxartNames(platform);
   assert.equal(firstRequests, 3);
 });
 
@@ -388,7 +388,7 @@ test('Libretro uses the official GitHub tree fallback when both index endpoints 
     })
   );
   const catalogue = new LibretroCatalogue(client);
-  assert.deepEqual(await catalogue.getFiles('Nintendo - Game Boy'), ['Game.png']);
+  assert.deepEqual(await catalogue.getBoxartNames('Nintendo - Game Boy'), ['Game.png']);
   assert.equal(requests.length, 4);
   assert.ok(requests[0].endsWith('/Named_Boxarts/.index'));
   assert.ok(requests[1].endsWith('/Named_Boxarts/'));

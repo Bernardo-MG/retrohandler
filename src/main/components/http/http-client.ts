@@ -2,7 +2,7 @@ import { createWriteStream } from 'node:fs';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { throwIfCancelled } from '../../utils/cancellation';
-import { DownloadCounter, type DownloadOptions } from './download-counter';
+import { DownloadSizeLimiter, type DownloadOptions } from './download-size-limiter';
 import { ResponseBodyError } from './response-body-error';
 
 const REDIRECT_STATUS_CODES = new Set([301, 302, 303, 307, 308]);
@@ -83,14 +83,14 @@ export class HttpClient {
   public async download(response: Response, destination: string, options: DownloadOptions): Promise<number> {
     const body = await this.checkedBody(response, options.maxBytes);
     const expected = Number(response.headers.get('content-length'));
-    const counter = new DownloadCounter(options, expected > 0 ? expected : null);
+    const limiter = new DownloadSizeLimiter(options, expected > 0 ? expected : null);
     await pipeline(
       Readable.fromWeb(body as import('node:stream/web').ReadableStream),
-      counter,
+      limiter.stream,
       createWriteStream(destination, { flags: 'wx' }),
       { signal: options.signal }
     );
-    return counter.processed;
+    return limiter.processedBytes;
   }
 
   private async checkedBody(response: Response, maxBytes: number): Promise<ReadableStream<Uint8Array>> {

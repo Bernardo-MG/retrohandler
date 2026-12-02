@@ -1,6 +1,6 @@
 export { LaunchBoxCatalogueOperations } from './launchbox-catalogue-operations';
 export { LaunchBoxProvider } from './launchbox-provider';
-export { LaunchBoxConfiguration } from './launchbox-configuration';
+export { createLaunchBoxConfiguration } from './launchbox-configuration';
 export { LaunchBoxCatalogueImporter } from './launchbox-catalogue-importer';
 export { LaunchBoxCatalogueUpdater, MAX_LAUNCHBOX_ARCHIVE_BYTES } from './launchbox-catalogue-updater';
 export { MAX_LAUNCHBOX_XML_BYTES } from './launchbox-xml-reader';

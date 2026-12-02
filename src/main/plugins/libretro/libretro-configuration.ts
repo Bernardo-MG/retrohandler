@@ -3,18 +3,16 @@ import { PluginConfigurationStore } from '../plugin-configuration-store';
 import defaults from './default-mappings.json';
 import { LibretroPlatformResolver } from './libretro-platform-resolver';
 
-export class LibretroConfiguration extends PluginConfigurationStore<Readonly<Record<string, string>>> {
-  constructor(file: string) {
-    super(file, defaults, LibretroConfiguration.validateMappings);
-  }
+export function createLibretroConfiguration(file: string): PluginConfigurationStore<Readonly<Record<string, string>>> {
+  return new PluginConfigurationStore(file, defaults, validateMappings);
+}
 
-  private static validateMappings(value: unknown): Readonly<Record<string, string>> {
-    return mappingRecord(value, (entry) => {
-      const platform = typeof entry === 'string' ? entry.trim() : '';
-      if (!LibretroPlatformResolver.isValidPlatform(platform)) {
-        throw new Error('Invalid Libretro platform.');
-      }
-      return platform;
-    });
-  }
+function validateMappings(value: unknown): Readonly<Record<string, string>> {
+  return mappingRecord(value, (entry) => {
+    const platform = typeof entry === 'string' ? entry.trim() : '';
+    if (!LibretroPlatformResolver.isValidPlatform(platform)) {
+      throw new Error('Invalid Libretro platform.');
+    }
+    return platform;
+  });
 }

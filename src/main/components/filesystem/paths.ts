@@ -1,12 +1,36 @@
-import { realpathSync } from 'node:fs';
+import { realpathSync, type Stats } from 'node:fs';
 import { mkdir, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { sameFile } from '../../utils/file-version';
 import { childOf } from '../../utils/paths';
 import { statIfExists, statIfExistsSync } from './file-reader';
 
+/** Export paths can end up on a case-insensitive removable filesystem. */
+export function portablePathKey(value: string): string {
+  return value.toLowerCase();
+}
+
 const canonicalKey = (p: string) =>
-  process.platform === 'win32' ? path.normalize(p).toLowerCase() : path.normalize(p);
+  process.platform === 'win32' ? portablePathKey(path.normalize(p)) : path.normalize(p);
+function assertRegularDirectory(info: Stats, filename: string): void {
+  if (!info.isDirectory() || info.isSymbolicLink()) {
+    throw new Error(`Directory redirected or not a directory: ${filename}`);
+  }
+}
+
+function isExpandedAlias(current: string, canonical: string, canonicalParent: string): boolean {
+  // Windows may expand an 8.3 alias without redirecting the directory.
+  return (
+    process.platform === 'win32' &&
+    /~[0-9]+(?:\.[^.]*)?$/.test(path.basename(current)) &&
+    canonicalKey(path.dirname(canonical)) === canonicalKey(canonicalParent)
+  );
+}
+
+function matchesDirectory(info: Stats, resolved: Stats | null): boolean {
+  return !!resolved && resolved.isDirectory() && !resolved.isSymbolicLink() && sameFile(info, resolved);
+}
+
 /** Resolve an ordinary directory path, including any not-yet-created descendants. */
 export async function resolveSafeDirectory(folder: string): Promise<string> {
   const current = path.resolve(folder);
@@ -17,21 +41,14 @@ export async function resolveSafeDirectory(folder: string): Promise<string> {
   if (!st) {
     return expected;
   }
-  if (!st.isDirectory() || st.isSymbolicLink()) {
-    throw new Error(`Directory redirected or not a directory: ${current}`);
-  }
+  assertRegularDirectory(st, current);
   const canonical = await realpath(current);
   if (canonicalKey(canonical) === canonicalKey(expected)) {
     return canonical;
   }
-  // Windows may expand an 8.3 alias without redirecting the directory.
-  if (
-    process.platform === 'win32' &&
-    /~[0-9]+(?:\.[^.]*)?$/.test(path.basename(current)) &&
-    canonicalKey(path.dirname(canonical)) === canonicalKey(canonicalParent)
-  ) {
+  if (isExpandedAlias(current, canonical, canonicalParent)) {
     const resolved = await statIfExists(canonical);
-    if (resolved?.isDirectory() && !resolved.isSymbolicLink() && sameFile(st, resolved)) {
+    if (matchesDirectory(st, resolved)) {
       return canonical;
     }
   }
@@ -48,21 +65,14 @@ export function resolveSafeDirectorySync(folder: string): string {
   if (!st) {
     return expected;
   }
-  if (!st.isDirectory() || st.isSymbolicLink()) {
-    throw new Error(`Directory redirected or not a directory: ${current}`);
-  }
+  assertRegularDirectory(st, current);
   const canonical = realpathSync.native(current);
   if (canonicalKey(canonical) === canonicalKey(expected)) {
     return canonical;
   }
-  // Windows may expand an 8.3 alias without redirecting the directory.
-  if (
-    process.platform === 'win32' &&
-    /~[0-9]+(?:\.[^.]*)?$/.test(path.basename(current)) &&
-    canonicalKey(path.dirname(canonical)) === canonicalKey(canonicalParent)
-  ) {
+  if (isExpandedAlias(current, canonical, canonicalParent)) {
     const resolved = statIfExistsSync(canonical);
-    if (resolved?.isDirectory() && !resolved.isSymbolicLink() && sameFile(st, resolved)) {
+    if (matchesDirectory(st, resolved)) {
       return canonical;
     }
   }

@@ -6,6 +6,7 @@ import {
   selectEntryByBasename,
   type ArchiveReader
 } from '../../components/archives';
+import { ExclusiveOperation } from '../../components/concurrency/exclusive-operation';
 import { withTemporaryDirectory } from '../../components/filesystem/temporary-directory';
 import { HttpClient } from '../../components/http/http-client';
 import { ResponseBodyError } from '../../components/http/response-body-error';
@@ -30,7 +31,7 @@ export type UpdateOptions = {
 
 /** One shared updater owns the exclusive catalogue update lifecycle. */
 export class LaunchBoxCatalogueUpdater {
-  private updating = false;
+  private readonly catalogueUpdate = new ExclusiveOperation('A LaunchBox import is already running.');
 
   constructor(
     private readonly importer: LaunchBoxCatalogueImporter,
@@ -39,23 +40,11 @@ export class LaunchBoxCatalogueUpdater {
   ) {}
 
   public importFile(file: string, options: ImportOptions = {}): Promise<number> {
-    return this.runExclusive(() => this.importer.importFile(file, options));
+    return this.catalogueUpdate.run(() => this.importer.importFile(file, options));
   }
 
   public download(options: UpdateOptions = {}): Promise<number> {
-    return this.runExclusive(() => this.downloadAndImport(options));
-  }
-
-  private async runExclusive(update: () => Promise<number>): Promise<number> {
-    if (this.updating) {
-      throw new Error('A LaunchBox import is already running.');
-    }
-    this.updating = true;
-    try {
-      return await update();
-    } finally {
-      this.updating = false;
-    }
+    return this.catalogueUpdate.run(() => this.downloadAndImport(options));
   }
 
   private async downloadAndImport(options: UpdateOptions): Promise<number> {

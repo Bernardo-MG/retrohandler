@@ -1,28 +1,28 @@
 import { spawn } from 'node:child_process';
 import { PassThrough, type Readable } from 'node:stream';
 import { throwIfCancelled } from '../../../utils/cancellation';
-import { ProcessDiagnostics } from '../../processes/process-diagnostics';
-import { stopProcess, waitForExit, type PipedProcess } from '../../processes/process-lifecycle';
-import { ProcessOutput } from '../../processes/process-output';
+import { ProcessErrorOutput } from '../../processes/process-error-output';
+import { onProcessError, stopProcess, waitForExit, type PipedProcess } from '../../processes/process-lifecycle';
+import { BoundedProcessOutput } from '../../processes/bounded-process-output';
 
 const MAX_LISTING_BYTES = 16 * 1024 * 1024;
 const MAX_DIAGNOSTIC_LENGTH = 2048;
 const DIAGNOSTIC_SUMMARY_LENGTH = 300;
 
 /** Execute 7-Zip commands and preserve process errors and cancellation. */
-export class SevenZipProcess {
+export class SevenZipExtractor {
   constructor(private readonly executable: string) {}
 
   public extract(filename: string, entryName: string, signal?: AbortSignal): Readable {
     // Disable wildcard expansion so an archive entry is matched literally.
-    const child = this.start(['x', '-so', '-bd', '-y', '-spd', '--', filename, entryName], signal);
-    return this.streamExtraction(child);
+    const child = this.spawnCommand(['x', '-so', '-bd', '-y', '-spd', '--', filename, entryName], signal);
+    return this.streamExtractionOutput(child);
   }
 
   public async list(filename: string, signal?: AbortSignal): Promise<string> {
-    const child = this.start(['l', '-slt', '-bd', '--', filename], signal);
-    const listing = new ProcessOutput(child, MAX_LISTING_BYTES);
-    const diagnostics = this.diagnosticsFor(child);
+    const child = this.spawnCommand(['l', '-slt', '-bd', '--', filename], signal);
+    const listing = new BoundedProcessOutput(child, MAX_LISTING_BYTES);
+    const diagnostics = this.collectDiagnostics(child);
     try {
       const code = await waitForExit(child);
       throwIfCancelled(signal);
@@ -40,7 +40,7 @@ export class SevenZipProcess {
     }
   }
 
-  private start(args: string[], signal?: AbortSignal): PipedProcess {
+  private spawnCommand(args: string[], signal?: AbortSignal): PipedProcess {
     throwIfCancelled(signal);
     return spawn(this.executable, args, {
       windowsHide: true,
@@ -49,20 +49,18 @@ export class SevenZipProcess {
     });
   }
 
-  private diagnosticsFor(child: PipedProcess): ProcessDiagnostics {
-    return new ProcessDiagnostics(child.stderr, MAX_DIAGNOSTIC_LENGTH, DIAGNOSTIC_SUMMARY_LENGTH);
+  private collectDiagnostics(child: PipedProcess): ProcessErrorOutput {
+    return new ProcessErrorOutput(child.stderr, MAX_DIAGNOSTIC_LENGTH, DIAGNOSTIC_SUMMARY_LENGTH);
   }
 
-  private streamExtraction(child: PipedProcess): Readable {
-    const diagnostics = this.diagnosticsFor(child);
+  private streamExtractionOutput(child: PipedProcess): Readable {
+    const diagnostics = this.collectDiagnostics(child);
     const output = new PassThrough();
     // An awaiting caller may not have attached its stream consumer yet.
     // Destroyed streams retain their error for subsequent readers.
     output.on('error', () => undefined);
     const fail = (error: Error) => output.destroy(error);
-    child.on('error', fail);
-    child.stdout.on('error', fail);
-    child.stderr.on('error', fail);
+    onProcessError(child, fail);
     // Wait for process success even if stdout ends early.
     child.stdout.pipe(output, { end: false });
     child.once('close', (code) => this.completeExtraction(output, code, diagnostics));
@@ -70,7 +68,7 @@ export class SevenZipProcess {
     return output;
   }
 
-  private completeExtraction(output: PassThrough, code: number | null, diagnostics: ProcessDiagnostics): void {
+  private completeExtraction(output: PassThrough, code: number | null, diagnostics: ProcessErrorOutput): void {
     if (code === 0) {
       output.end();
       return;

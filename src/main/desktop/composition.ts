@@ -3,11 +3,9 @@ import { registerLibraryIpc } from '../ipc/library-ipc';
 import { registerIdentificationIpc } from '../ipc/identification-ipc';
 import { IdentificationService } from '../identification';
 import { DatReader } from '../identification/dat/dat-reader';
-import {
-  ArchivedRomFingerprint,
-  DirectRomFingerprint,
-  RomFingerprintReader
-} from '../identification/rom/rom-fingerprint-reader';
+import { ArchivedRomFingerprint } from '../identification/rom/archived-rom-fingerprint';
+import { DirectRomFingerprint } from '../identification/rom/direct-rom-fingerprint';
+import { RomFingerprintReader } from '../identification/rom/rom-fingerprint-reader';
 import { createArchiveReader, createRestrictedArchiveReader } from '../components/archives';
 import { MAX_ROM_BYTES } from '../identification/rom/archive-rom-selection';
 import { FingerprintReader } from '../components/hashing/fingerprint-reader';
@@ -149,7 +147,7 @@ export function registerDesktopFeatures(core: ReturnType<typeof createCore>): vo
     http
   );
   const actions = new PluginActionService();
-  actions.register(metadataProvider.id, new LaunchBoxCatalogueOperations(launchBox).actions());
+  actions.register(metadataProvider.id, new LaunchBoxCatalogueOperations(launchBox).catalogueActions());
   const libretro = new LibretroProvider(artwork, new LibretroClient(http), (system) =>
     LibretroPlatformResolver.resolve(system, systems.catalogue(), plugins.libretro.snapshot())
   );

@@ -57,12 +57,13 @@ test('concrete plugins are isolated and reached only through public entry points
   assert.deepEqual(violations, []);
 });
 
-test('plugin, component and settings modules do not mix classes and standalone functions', () => {
+test('plugin, component, ROM strategy and settings modules do not mix classes and standalone functions', () => {
   const violations: string[] = [];
   const files = [
     ...sourceFiles(pluginsRoot),
     ...sourceFiles(path.join(mainRoot, 'components')),
-    ...sourceFiles(path.join(mainRoot, 'settings'))
+    ...sourceFiles(path.join(mainRoot, 'settings')),
+    ...sourceFiles(path.join(mainRoot, 'identification', 'rom'))
   ];
   for (const file of files) {
     const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
@@ -86,6 +87,29 @@ test('plugin, component and settings modules do not mix classes and standalone f
     if (classes > 1 || (classes === 1 && hasStandaloneFunction)) {
       violations.push(path.relative(mainRoot, file));
     }
+  }
+  assert.deepEqual(violations, []);
+});
+
+
+test('stream verification uses composition instead of Transform subclasses', () => {
+  const violations: string[] = [];
+  for (const file of sourceFiles(path.join(mainRoot, 'components'))) {
+    const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+    function visit(node: ts.Node): void {
+      if (ts.isClassDeclaration(node) || ts.isClassExpression(node)) {
+        for (const clause of node.heritageClauses ?? []) {
+          if (
+            clause.token === ts.SyntaxKind.ExtendsKeyword &&
+            clause.types.some(({ expression }) => expression.getText(source) === 'Transform')
+          ) {
+            violations.push(path.relative(mainRoot, file));
+          }
+        }
+      }
+      ts.forEachChild(node, visit);
+    }
+    visit(source);
   }
   assert.deepEqual(violations, []);
 });

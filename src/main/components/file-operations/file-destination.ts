@@ -3,7 +3,7 @@ import path from 'node:path';
 import { childOf } from '../../utils/paths';
 import { readRegular } from '../filesystem/file-reader';
 import { isPortableFilename } from '../filesystem/filename';
-import { assertSafeDirectory, ensureSafeDirectory, resolveSafeDirectory } from '../filesystem/paths';
+import { assertSafeDirectory, ensureSafeDirectory, portablePathKey, resolveSafeDirectory } from '../filesystem/paths';
 
 /** A root-scoped filesystem destination. Resolve and recheck paths on every access. */
 export class FileDestination {
@@ -20,17 +20,17 @@ export class FileDestination {
     protectedRoots: readonly string[],
     overlapMessage = 'Destination overlaps a protected directory.'
   ): Promise<void> {
-    const destinationKey = (await resolveSafeDirectory(this.root)).toLowerCase();
+    const destinationKey = portablePathKey(await resolveSafeDirectory(this.root));
     const roots = new Set(protectedRoots.map((root) => path.resolve(root)));
     for (const root of roots) {
-      if (this.overlaps(root.toLowerCase(), this.root.toLowerCase())) {
+      if (this.overlaps(portablePathKey(root), portablePathKey(this.root))) {
         throw new Error(overlapMessage);
       }
     }
     // Also protect canonical source roots, even if the destination does not exist yet.
     for (const root of roots) {
       const realRoot = await realpath(root).catch(() => root);
-      if (this.overlaps(realRoot.toLowerCase(), destinationKey)) {
+      if (this.overlaps(portablePathKey(realRoot), destinationKey)) {
         throw new Error(overlapMessage);
       }
     }
@@ -53,7 +53,7 @@ export class FileDestination {
 
   /** Exports may be copied to case-insensitive removable media even on Linux. */
   public collisionKey(relativePath: string): string {
-    return this.resolvePath(relativePath).toLowerCase();
+    return portablePathKey(this.resolvePath(relativePath));
   }
 
   public async assertSafeParent(relativePath: string): Promise<string> {

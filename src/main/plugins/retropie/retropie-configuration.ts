@@ -3,18 +3,16 @@ import { mappingRecord } from '../../components/validation/mapping-record';
 import { PluginConfigurationStore } from '../plugin-configuration-store';
 import defaults from './default-mappings.json';
 
-export class RetroPieConfiguration extends PluginConfigurationStore<Readonly<Record<string, string>>> {
-  constructor(file: string) {
-    super(file, defaults, RetroPieConfiguration.validateMappings);
-  }
+export function createRetroPieConfiguration(file: string): PluginConfigurationStore<Readonly<Record<string, string>>> {
+  return new PluginConfigurationStore(file, defaults, validateMappings);
+}
 
-  private static validateMappings(value: unknown): Readonly<Record<string, string>> {
-    return mappingRecord(value, (entry) => {
-      const folder = typeof entry === 'string' ? entry.trim() : '';
-      if (!isExportFolderMapping(folder)) {
-        throw new Error('Invalid RetroPie folder.');
-      }
-      return folder;
-    });
-  }
+function validateMappings(value: unknown): Readonly<Record<string, string>> {
+  return mappingRecord(value, (entry) => {
+    const folder = typeof entry === 'string' ? entry.trim() : '';
+    if (!isExportFolderMapping(folder)) {
+      throw new Error('Invalid RetroPie folder.');
+    }
+    return folder;
+  });
 }
