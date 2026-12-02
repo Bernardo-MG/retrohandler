@@ -3,7 +3,9 @@ import { PluginConfigurationStore } from '../plugin-configuration-store';
 import defaults from './default-mappings.json';
 import { LibretroPlatformResolver } from './libretro-platform-resolver';
 
-export function createLibretroConfiguration(file: string): PluginConfigurationStore<Readonly<Record<string, string>>> {
+export function createLibretroConfiguration(
+  file: string
+): PluginConfigurationStore<Readonly<Record<string, string>>> {
   return new PluginConfigurationStore(file, defaults, validateMappings);
 }
 

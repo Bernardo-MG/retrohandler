@@ -83,7 +83,10 @@ export class ZipArchiveReader implements ArchiveFormatReader {
     }
     const nameLength = header.readUInt16LE(26);
     const start = entry.offset + 30 + nameLength + header.readUInt16LE(28);
-    if (start + entry.compressed > directoryOffset || (entry.method === 0 && entry.compressed !== entry.size)) {
+    if (
+      start + entry.compressed > directoryOffset ||
+      (entry.method === 0 && entry.compressed !== entry.size)
+    ) {
       throw new Error('ZIP data boundaries are invalid.');
     }
     const localName = await readExactly(handle, nameLength, entry.offset + 30, 'Invalid ZIP local filename.');

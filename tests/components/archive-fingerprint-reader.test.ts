@@ -5,10 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { test } from 'node:test';
-import {
-  ArchiveSource,
-  type ArchiveEntry
-} from '../../src/main/components/archives';
+import { ArchiveSource, type ArchiveEntry } from '../../src/main/components/archives';
 import { FingerprintReader } from '../../src/main/components/hashing/fingerprint-reader';
 
 const data = Buffer.from('123456789');

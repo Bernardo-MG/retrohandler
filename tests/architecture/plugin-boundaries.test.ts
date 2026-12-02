@@ -81,7 +81,8 @@ test('plugin, component, ROM strategy and settings modules do not mix classes an
         (ts.isVariableStatement(statement) &&
           statement.declarationList.declarations.some(
             ({ initializer }) =>
-              initializer !== undefined && (ts.isArrowFunction(initializer) || ts.isFunctionExpression(initializer))
+              initializer !== undefined &&
+              (ts.isArrowFunction(initializer) || ts.isFunctionExpression(initializer))
           ))
     );
     if (classes > 1 || (classes === 1 && hasStandaloneFunction)) {
@@ -90,7 +91,6 @@ test('plugin, component, ROM strategy and settings modules do not mix classes an
   }
   assert.deepEqual(violations, []);
 });
-
 
 test('stream verification uses composition instead of Transform subclasses', () => {
   const violations: string[] = [];

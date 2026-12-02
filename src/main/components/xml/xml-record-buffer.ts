@@ -5,7 +5,10 @@ export class XmlRecordBuffer {
   private buffer = '';
   private declarationTail = '';
 
-  constructor(tag: string, private readonly maxRecordBytes: number) {
+  constructor(
+    tag: string,
+    private readonly maxRecordBytes: number
+  ) {
     this.startTag = `<${tag}>`;
     this.endTag = `</${tag}>`;
   }

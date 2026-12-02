@@ -2,7 +2,12 @@ import { spawn } from 'node:child_process';
 import { PassThrough, type Readable } from 'node:stream';
 import { throwIfCancelled } from '../../../utils/cancellation';
 import { ProcessErrorOutput } from '../../processes/process-error-output';
-import { onProcessError, stopProcess, waitForExit, type PipedProcess } from '../../processes/process-lifecycle';
+import {
+  onProcessError,
+  stopProcess,
+  waitForExit,
+  type PipedProcess
+} from '../../processes/process-lifecycle';
 import { BoundedProcessOutput } from '../../processes/bounded-process-output';
 
 const MAX_LISTING_BYTES = 16 * 1024 * 1024;
@@ -68,7 +73,11 @@ export class SevenZipExtractor {
     return output;
   }
 
-  private completeExtraction(output: PassThrough, code: number | null, diagnostics: ProcessErrorOutput): void {
+  private completeExtraction(
+    output: PassThrough,
+    code: number | null,
+    diagnostics: ProcessErrorOutput
+  ): void {
     if (code === 0) {
       output.end();
       return;

@@ -5,7 +5,11 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { withTemporaryDirectory } from '../../src/main/components/filesystem/temporary-directory';
 import { FileInspector } from '../../src/main/components/filesystem/file-inspector';
-import { readRegular, statIfExists, statIfExistsSync } from '../../src/main/components/filesystem/file-reader';
+import {
+  readRegular,
+  statIfExists,
+  statIfExistsSync
+} from '../../src/main/components/filesystem/file-reader';
 import { FileWriter } from '../../src/main/components/filesystem/file-writer';
 import {
   assertSafeDirectory,
@@ -146,7 +150,10 @@ test('contained file inspection rejects missing files, directories and escaping 
     await mkdir(directory);
     const filename = path.join(directory, 'game.zip');
     await writeFile(filename, 'data');
-    assert.deepEqual(await FileInspector.inspectContainedFile(directory, 'game.zip'), { path: filename, size: 4 });
+    assert.deepEqual(await FileInspector.inspectContainedFile(directory, 'game.zip'), {
+      path: filename,
+      size: 4
+    });
     assert.deepEqual(await FileInspector.inspectContainedFile(directory, '../outside'), {
       reason: 'unsafe-path'
     });
@@ -160,7 +167,11 @@ test('contained file inspection rejects missing files, directories and escaping 
     const outside = path.join(root, 'outside');
     await mkdir(outside);
     await writeFile(path.join(outside, 'game.zip'), 'data');
-    await symlink(outside, path.join(directory, 'redirect'), process.platform === 'win32' ? 'junction' : 'dir');
+    await symlink(
+      outside,
+      path.join(directory, 'redirect'),
+      process.platform === 'win32' ? 'junction' : 'dir'
+    );
     const redirected = path.join('redirect', 'game.zip');
     assert.deepEqual(await FileInspector.inspectContainedFile(directory, redirected), {
       reason: 'outside-root'

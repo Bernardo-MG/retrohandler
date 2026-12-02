@@ -3,7 +3,12 @@ import path from 'node:path';
 import { childOf } from '../../utils/paths';
 import { readRegular } from '../filesystem/file-reader';
 import { isPortableFilename } from '../filesystem/filename';
-import { assertSafeDirectory, ensureSafeDirectory, portablePathKey, resolveSafeDirectory } from '../filesystem/paths';
+import {
+  assertSafeDirectory,
+  ensureSafeDirectory,
+  portablePathKey,
+  resolveSafeDirectory
+} from '../filesystem/paths';
 
 /** A root-scoped filesystem destination. Resolve and recheck paths on every access. */
 export class FileDestination {

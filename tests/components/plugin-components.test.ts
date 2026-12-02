@@ -18,10 +18,10 @@ test('literal XML record buffering handles split tags and multiple records', () 
   const buffer = new XmlRecordBuffer('Record', 100);
   assert.deepEqual([...buffer.consume('<Root><Rec')], []);
   assert.deepEqual([...buffer.consume('ord>first</Rec')], []);
-  assert.deepEqual([...buffer.consume('ord><Record>second</Record></Root>')], [
-    '<Record>first</Record>',
-    '<Record>second</Record>'
-  ]);
+  assert.deepEqual(
+    [...buffer.consume('ord><Record>second</Record></Root>')],
+    ['<Record>first</Record>', '<Record>second</Record>']
+  );
   buffer.assertComplete();
 });
 

@@ -102,7 +102,8 @@ test('RetroPie ROM layout flattens filenames and reports unsupported formats and
     /compatibility/
   );
   assert.match(
-    (layout.resolveRomDestination({ ...entry, relativePath: 'Game\u0001.zip' }) as { warning: string }).warning,
+    (layout.resolveRomDestination({ ...entry, relativePath: 'Game\u0001.zip' }) as { warning: string })
+      .warning,
     /Unsupported filename/
   );
   assert.deepEqual(layout.resolveRomDestination({ ...entry, relativePath: 'Game?.zip' }), {

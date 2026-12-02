@@ -3,7 +3,9 @@ import { mappingRecord } from '../../components/validation/mapping-record';
 import { PluginConfigurationStore } from '../plugin-configuration-store';
 import defaults from './default-mappings.json';
 
-export function createRetroPieConfiguration(file: string): PluginConfigurationStore<Readonly<Record<string, string>>> {
+export function createRetroPieConfiguration(
+  file: string
+): PluginConfigurationStore<Readonly<Record<string, string>>> {
   return new PluginConfigurationStore(file, defaults, validateMappings);
 }
 
