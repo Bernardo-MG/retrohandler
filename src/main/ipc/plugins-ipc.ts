@@ -2,7 +2,6 @@ import { dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { channels } from '../../ipc-channels';
 import type { PluginManagementService } from '../plugins/plugin-management-service';
 import type { PluginActionService } from '../plugins/plugin-action-service';
-import { throwIfCancelled } from '../utils/cancellation';
 import { RendererJobs, sendProgress } from './renderer-jobs';
 import { isJobId, parseRegistryId } from './validation';
 
@@ -20,17 +19,19 @@ export function registerPluginsIpc(service: PluginManagementService, actions: Pl
     }
     const sender = event.sender;
     return jobs.run(sender, jobId, (signal) =>
-      actions.run(pluginId, actionId, {
-        signal,
-        reportProgress: (message) =>
-          sendProgress(sender, channels.onPluginActionProgress, { jobId, message }),
-        selectFile: async (filter) => {
-          throwIfCancelled(signal);
+      actions.run(
+        pluginId,
+        actionId,
+        {
+          signal,
+          reportProgress: (message) =>
+            sendProgress(sender, channels.onPluginActionProgress, { jobId, message })
+        },
+        async (filter) => {
           const selection = await dialog.showOpenDialog({ properties: ['openFile'], filters: [filter] });
-          throwIfCancelled(signal);
           return selection.canceled ? null : (selection.filePaths[0] ?? null);
         }
-      })
+      )
     );
   }
 

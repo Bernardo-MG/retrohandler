@@ -3,15 +3,26 @@ import { ExclusiveOperation } from '../components/concurrency/exclusive-operatio
 import { isRegistryId } from '../components/registry';
 import { throwIfCancelled } from '../utils/cancellation';
 
-export interface PluginActionContext {
+export interface OperationControl {
   signal: AbortSignal;
   reportProgress(message: string): void;
-  selectFile(filter: { name: string; extensions: string[] }): Promise<string | null>;
 }
 
-export interface PluginAction extends PluginActionInfo {
-  run(context: PluginActionContext): Promise<PluginActionResult | null>;
-}
+type FileSelectionFilter = { name: string; extensions: string[] };
+type FileSelector = (filter: FileSelectionFilter) => Promise<string | null>;
+
+export type PluginAction = PluginActionInfo &
+  (
+    | {
+        input: 'none';
+        run(control: OperationControl): Promise<PluginActionResult | null>;
+      }
+    | {
+        input: 'file';
+        fileFilter: FileSelectionFilter;
+        run(file: string, control: OperationControl): Promise<PluginActionResult | null>;
+      }
+  );
 
 type RegisteredActions = {
   entries: Map<string, PluginAction>;
@@ -50,16 +61,25 @@ export class PluginActionService {
   public async run(
     pluginId: string,
     actionId: string,
-    context: PluginActionContext
+    control: OperationControl,
+    selectFile?: FileSelector
   ): Promise<PluginActionResult | null> {
     const registered = this.actions.get(pluginId);
     const action = registered?.entries.get(actionId);
     if (!registered || !action) {
       throw new Error('Unknown plugin action.');
     }
-    return registered.execution.run(() => {
-      throwIfCancelled(context.signal);
-      return action.run(context);
+    return registered.execution.run(async () => {
+      throwIfCancelled(control.signal);
+      if (action.input === 'none') {
+        return action.run(control);
+      }
+      if (!selectFile) {
+        throw new Error('File selection is required for this operation.');
+      }
+      const file = await selectFile(action.fileFilter);
+      throwIfCancelled(control.signal);
+      return file ? action.run(file, control) : null;
     });
   }
 }
