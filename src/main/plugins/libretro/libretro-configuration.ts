@@ -6,10 +6,10 @@ import { LibretroPlatformResolver } from './libretro-platform-resolver';
 export function createLibretroConfiguration(
   file: string
 ): PluginConfigurationStore<Readonly<Record<string, string>>> {
-  return new PluginConfigurationStore(file, defaults, validateMappings);
+  return new PluginConfigurationStore(file, defaults, validateLibretroMappings);
 }
 
-function validateMappings(value: unknown): Readonly<Record<string, string>> {
+export function validateLibretroMappings(value: unknown): Readonly<Record<string, string>> {
   return mappingRecord(value, (entry) => {
     const platform = typeof entry === 'string' ? entry.trim() : '';
     if (!LibretroPlatformResolver.isValidPlatform(platform)) {

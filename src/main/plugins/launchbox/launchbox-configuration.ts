@@ -5,10 +5,10 @@ import defaults from './default-mappings.json';
 export function createLaunchBoxConfiguration(
   file: string
 ): PluginConfigurationStore<Readonly<Record<string, readonly string[]>>> {
-  return new PluginConfigurationStore(file, defaults, validateMappings);
+  return new PluginConfigurationStore(file, defaults, validateLaunchBoxMappings);
 }
 
-function validateMappings(value: unknown): Readonly<Record<string, readonly string[]>> {
+export function validateLaunchBoxMappings(value: unknown): Readonly<Record<string, readonly string[]>> {
   return mappingRecord(value, (entry) => {
     if (!Array.isArray(entry)) {
       throw new Error('Invalid LaunchBox platforms.');

@@ -31,12 +31,18 @@ import {
   LaunchBoxCatalogueUpdater,
   MAX_LAUNCHBOX_ARCHIVE_BYTES,
   MAX_LAUNCHBOX_XML_BYTES,
-  LaunchBoxProvider
+  LaunchBoxProvider,
+  validateLaunchBoxMappings
 } from '../plugins/launchbox';
-import { LibretroClient, LibretroProvider, LibretroPlatformResolver } from '../plugins/libretro';
+import {
+  LibretroClient,
+  LibretroProvider,
+  LibretroPlatformResolver,
+  validateLibretroMappings
+} from '../plugins/libretro';
 import { registerExportIpc } from '../ipc/export-ipc';
 import { ExportService, type Exporter } from '../export';
-import { RetroPieExporter, RetroPieLayout } from '../plugins/retropie';
+import { RetroPieExporter, RetroPieLayout, validateRetroPieMappings } from '../plugins/retropie';
 import { createBuiltinConfigurations } from '../plugins/builtin-configurations';
 import { PluginActionService } from '../plugins/plugin-action-service';
 import { PluginManagementService } from '../plugins/plugin-management-service';
@@ -166,9 +172,24 @@ export function registerDesktopFeatures(core: ReturnType<typeof createCore>): vo
     new PluginManagementService(
       { metadata: metadataProviders, artwork: artworkProviders, export: exporters },
       {
-        launchbox: { kind: 'multiple', label: 'Platform names', store: plugins.launchbox },
-        libretro: { kind: 'single', label: 'Artwork platform', store: plugins.libretro },
-        retropie: { kind: 'single', label: 'Export folder', store: plugins.retropie }
+        launchbox: {
+          kind: 'multiple',
+          label: 'Platform names',
+          store: plugins.launchbox,
+          validate: validateLaunchBoxMappings
+        },
+        libretro: {
+          kind: 'single',
+          label: 'Artwork platform',
+          store: plugins.libretro,
+          validate: validateLibretroMappings
+        },
+        retropie: {
+          kind: 'single',
+          label: 'Export folder',
+          store: plugins.retropie,
+          validate: validateRetroPieMappings
+        }
       },
       actions
     ),

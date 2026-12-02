@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { createBuiltinConfigurations } from '../../src/main/plugins/builtin-configurations';
+import { validateLaunchBoxMappings } from '../../src/main/plugins/launchbox';
 import { RetroPieLayout } from '../../src/main/plugins/retropie/retropie-layout';
 import { LibretroPlatformResolver } from '../../src/main/plugins/libretro/libretro-platform-resolver';
 import { LaunchBoxTitleMatcher } from '../../src/main/plugins/launchbox/launchbox-title-matcher';
@@ -43,7 +44,8 @@ test('plugin-specific validation rejects unsafe mapping keys and values', () =>
     assert.throws(() => stores.libretro.save({ nes: '../escape' }));
     // @ts-expect-error -- Deliberately bypass the typed API to verify runtime validation.
     assert.throws(() => stores.launchbox.save({ nes: [123] }));
-    assert.throws(() => stores.launchbox.parse({ nes: [123] }));
+    assert.throws(() => validateLaunchBoxMappings({ nes: [123] }));
+    assert.equal('parse' in stores.launchbox, false);
     assert.ok(Object.isFrozen(stores.launchbox.save({ nes: ['NES'] }).nes));
     assert.ok(Object.isFrozen(stores.libretro.save({ nes: 'NES' })));
   }));

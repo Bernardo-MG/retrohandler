@@ -6,10 +6,10 @@ import defaults from './default-mappings.json';
 export function createRetroPieConfiguration(
   file: string
 ): PluginConfigurationStore<Readonly<Record<string, string>>> {
-  return new PluginConfigurationStore(file, defaults, validateMappings);
+  return new PluginConfigurationStore(file, defaults, validateRetroPieMappings);
 }
 
-function validateMappings(value: unknown): Readonly<Record<string, string>> {
+export function validateRetroPieMappings(value: unknown): Readonly<Record<string, string>> {
   return mappingRecord(value, (entry) => {
     const folder = typeof entry === 'string' ? entry.trim() : '';
     if (!isExportFolderMapping(folder)) {

@@ -2,7 +2,6 @@ import type {
   PluginCapability,
   PluginConfigurationSnapshot,
   PluginInfo,
-  PluginMappingKind,
   PluginMappings
 } from '../../plugins/contracts';
 import type { RegistryView } from '../components/registry';
@@ -12,14 +11,15 @@ import type { PluginConfigurationStore } from './plugin-configuration-store';
 type NamedCapability = { readonly id: string; readonly name: string };
 type CapabilityRegistries = Readonly<Record<PluginCapability, RegistryView<NamedCapability>>>;
 
-type MappingConfiguration = {
-  readonly kind: PluginMappingKind;
+type TypedMappingConfiguration<T extends PluginMappings> = {
   readonly label: string;
-  readonly store: Pick<
-    PluginConfigurationStore<PluginMappings>,
-    'snapshot' | 'parse' | 'save' | 'reset' | 'warning'
-  >;
+  readonly validate: (value: unknown) => T;
+  readonly store: Pick<PluginConfigurationStore<T>, 'snapshot' | 'save' | 'reset' | 'warning'>;
 };
+
+type MappingConfiguration =
+  | ({ readonly kind: 'single' } & TypedMappingConfiguration<Readonly<Record<string, string>>>)
+  | ({ readonly kind: 'multiple' } & TypedMappingConfiguration<Readonly<Record<string, readonly string[]>>>);
 
 /** A read-only discovery projection plus access to explicitly supplied configuration stores. */
 export class PluginManagementService {
@@ -62,8 +62,10 @@ export class PluginManagementService {
     if (configuration.store.warning) {
       throw new Error(configuration.store.warning);
     }
-    const mappings = configuration.store.parse(value);
-    return this.snapshot(id, configuration, configuration.store.save(mappings));
+    if (configuration.kind === 'single') {
+      return this.snapshot(id, configuration, configuration.store.save(configuration.validate(value)));
+    }
+    return this.snapshot(id, configuration, configuration.store.save(configuration.validate(value)));
   }
 
   public resetConfiguration(id: string): PluginConfigurationSnapshot {

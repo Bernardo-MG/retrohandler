@@ -14,15 +14,17 @@ function registries() {
   return { metadata: new Registry<Named>(), artwork: new Registry<Named>(), export: new Registry<Named>() };
 }
 
+function validateSingleMapping(value: unknown): Readonly<Record<string, string>> {
+  return mappingRecord(value, (entry) => {
+    if (typeof entry !== 'string' || !entry.trim()) {
+      throw new Error('Invalid mapping.');
+    }
+    return entry.trim();
+  });
+}
+
 function singleStore(file: string) {
-  return new PluginConfigurationStore(file, { nes: 'default' }, (value) =>
-    mappingRecord(value, (entry) => {
-      if (typeof entry !== 'string' || !entry.trim()) {
-        throw new Error('Invalid mapping.');
-      }
-      return entry.trim();
-    })
-  );
+  return new PluginConfigurationStore(file, { nes: 'default' }, validateSingleMapping);
 }
 
 test('plugin discovery projects independent registries and groups capabilities by ID', () => {
@@ -55,9 +57,9 @@ test('configuration saves and resets use only the selected registered plugin sto
     const first = singleStore(firstFile);
     const second = singleStore(secondFile);
     const service = new PluginManagementService(capabilities, {
-      first: { kind: 'single', label: 'First mapping', store: first },
-      second: { kind: 'single', label: 'Second mapping', store: second },
-      orphan: { kind: 'single', label: 'Orphan mapping', store: second }
+      first: { kind: 'single', label: 'First mapping', store: first, validate: validateSingleMapping },
+      second: { kind: 'single', label: 'Second mapping', store: second, validate: validateSingleMapping },
+      orphan: { kind: 'single', label: 'Orphan mapping', store: second, validate: validateSingleMapping }
     });
     assert.deepEqual(
       service.list().map((entry) => [entry.id, entry.configurable]),
@@ -96,7 +98,7 @@ test('an unreadable configuration remains read-only and its original contents ar
     capabilities.export.register({ id: 'broken', name: 'Broken' });
     const store = singleStore(file);
     const service = new PluginManagementService(capabilities, {
-      broken: { kind: 'single', label: 'Folder', store }
+      broken: { kind: 'single', label: 'Folder', store, validate: validateSingleMapping }
     });
     assert.match(service.getConfiguration('broken').warning ?? '', /Could not load/);
     assert.throws(() => service.saveConfiguration('broken', { nes: 'new' }), /Could not load/);

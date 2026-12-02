@@ -31,11 +31,6 @@ export class PluginConfigurationStore<T> {
     return this.current;
   }
 
-  /** Validate external input before passing it to the typed persistence API. */
-  public parse(value: unknown): T {
-    return this.validate(value);
-  }
-
   public save(value: T): T {
     if (this.warning) {
       throw new Error(this.warning);
