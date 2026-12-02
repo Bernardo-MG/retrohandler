@@ -24,7 +24,7 @@ export class DiscDescriptorReader {
     return this.parseTracks(path.extname(filename).toLowerCase(), content.toString('utf8'));
   }
 
-  public parseTracks(extension: string, contents: string): Set<string> {
+  private parseTracks(extension: string, contents: string): Set<string> {
     extension = extension.toLowerCase();
     if (extension !== '.cue' && extension !== '.gdi') {
       return new Set();

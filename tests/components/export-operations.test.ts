@@ -179,9 +179,9 @@ test('destination validation rejects protected roots and resolves paths without 
   fixture(async (root, destination) => {
     const scope = new FileDestination(path.join(destination, '.'));
     assert.equal(scope.root, destination);
-    assert.equal(scope.resolvePath('assets/a.bin'), path.join(destination, 'assets', 'a.bin'));
+    assert.equal(await scope.assertSafeParent('assets/a.bin'), path.join(destination, 'assets', 'a.bin'));
     assert.equal(scope.relativePathOf(path.join(destination, 'assets', 'a.bin')), 'assets/a.bin');
-    assert.throws(() => scope.resolvePath('../escape.bin'), /Invalid export destination path/);
+    await assert.rejects(scope.assertSafeParent('../escape.bin'), /Invalid export destination path/);
     assert.throws(
       () => scope.relativePathOf(path.join(root, 'outside.bin')),
       /Invalid export destination path/
@@ -256,7 +256,7 @@ test('portable destination policy rejects invalid segments and owns case-insensi
       'CONIN$'
     ]) {
       assert.equal(scope.supportsRelativePath(invalid), false);
-      assert.throws(() => scope.resolvePath(invalid), /Invalid export destination path/);
+      await assert.rejects(scope.assertSafeParent(invalid), /Invalid export destination path/);
     }
     const operation = await planner.planGeneratedFile({
       relativeDestination: 'safe.txt',

@@ -45,17 +45,6 @@ export class FileDestination {
     return relativePath.split('/').every(isPortableFilename);
   }
 
-  public resolvePath(relativePath: string): string {
-    if (!this.supportsRelativePath(relativePath)) {
-      throw new Error('Invalid export destination path.');
-    }
-    const target = path.join(this.root, ...relativePath.split('/'));
-    if (!childOf(this.root, target)) {
-      throw new Error('Invalid export destination path.');
-    }
-    return target;
-  }
-
   /** Exports may be copied to case-insensitive removable media even on Linux. */
   public collisionKey(relativePath: string): string {
     return portablePathKey(this.resolvePath(relativePath));
@@ -82,6 +71,17 @@ export class FileDestination {
       throw new Error('Invalid export destination path.');
     }
     return path.relative(this.root, file).split(path.sep).join('/');
+  }
+
+  private resolvePath(relativePath: string): string {
+    if (!this.supportsRelativePath(relativePath)) {
+      throw new Error('Invalid export destination path.');
+    }
+    const target = path.join(this.root, ...relativePath.split('/'));
+    if (!childOf(this.root, target)) {
+      throw new Error('Invalid export destination path.');
+    }
+    return target;
   }
 
   private overlaps(a: string, b: string): boolean {
