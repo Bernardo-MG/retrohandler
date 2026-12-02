@@ -27,6 +27,47 @@ function singleStore(file: string) {
   return new PluginConfigurationStore(file, { nes: 'default' }, validateSingleMapping);
 }
 
+test('capability discovery preserves identities without reading unrelated registries', () => {
+  const capabilities = registries();
+  capabilities.export.register({ id: 'same', name: 'Exporter' });
+  capabilities.metadata.register({ id: 'same', name: 'Metadata provider' });
+  capabilities.artwork.register({ id: 'same', name: 'Artwork provider' });
+  const actions = {
+    list(id: string) {
+      assert.equal(id, 'same');
+      return [{ id: 'import', label: 'Import', description: 'Import metadata' }];
+    }
+  };
+  const forbidden = {
+    get(): never {
+      throw new Error('Unrelated registry accessed');
+    },
+    list(): never {
+      throw new Error('Unrelated registry accessed');
+    }
+  };
+  const exporterDiscovery = new PluginManagementService(
+    { export: capabilities.export, metadata: forbidden, artwork: forbidden },
+    {},
+    { list: forbidden.list }
+  );
+  assert.deepEqual(exporterDiscovery.listExporters(), [{ id: 'same', name: 'Exporter', configurable: false }]);
+  const metadataDiscovery = new PluginManagementService(
+    { export: forbidden, metadata: capabilities.metadata, artwork: forbidden },
+    {},
+    actions
+  );
+  assert.deepEqual(metadataDiscovery.listMetadataProviders(), [
+    { id: 'same', name: 'Metadata provider', actions: actions.list('same') }
+  ]);
+  const artworkDiscovery = new PluginManagementService(
+    { export: forbidden, metadata: forbidden, artwork: capabilities.artwork },
+    {},
+    { list: forbidden.list }
+  );
+  assert.deepEqual(artworkDiscovery.listArtworkProviders(), [{ id: 'same', name: 'Artwork provider' }]);
+});
+
 test('plugin discovery projects independent registries and groups capabilities by ID', () => {
   const capabilities = registries();
   const service = new PluginManagementService(capabilities, {});
@@ -68,6 +109,9 @@ test('configuration saves and resets use only the selected registered plugin sto
         ['second', true]
       ]
     );
+    assert.deepEqual(service.listMetadataProviders(), [{ id: 'first', name: 'First' }]);
+    assert.deepEqual(service.listArtworkProviders(), [{ id: 'second', name: 'Second' }]);
+    assert.deepEqual(service.listExporters(), []);
     assert.equal(service.getConfiguration('first').mappings.nes, 'default');
     assert.equal(service.getConfiguration('first').label, 'First mapping');
     assert.equal(service.getConfiguration('first').kind, 'single');

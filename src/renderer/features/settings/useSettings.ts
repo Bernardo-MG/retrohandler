@@ -15,7 +15,8 @@ export interface SettingsPanelProps {
 export function useSettings({ settings, collections, onClose, onSaved }: SettingsPanelProps) {
   const [controller, state] = useControllerState(() => new SettingsController(desktopApi(), settings));
   const panel = useRef<HTMLElement>(null);
-  const discovery = useCapabilityPlugins();
+  const metadataDiscovery = useCapabilityPlugins(desktopApi().listMetadataProviders);
+  const artworkDiscovery = useCapabilityPlugins(desktopApi().listArtworkProviders);
 
   useEffect(
     function loadStorageAndFocus() {
@@ -60,7 +61,8 @@ export function useSettings({ settings, collections, onClose, onSaved }: Setting
   }
   return {
     ...state,
-    discovery,
+    metadataProviders: metadataDiscovery.plugins,
+    artworkProviders: artworkDiscovery.plugins,
     collections,
     onClose,
     panel,

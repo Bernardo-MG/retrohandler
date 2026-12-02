@@ -13,6 +13,9 @@ export const channels = {
   resetSystemConfiguration: 'systems:reset',
 
   listPlugins: 'plugins:list',
+  listExporters: 'plugins:list-exporters',
+  listMetadataProviders: 'plugins:list-metadata-providers',
+  listArtworkProviders: 'plugins:list-artwork-providers',
   runPluginAction: 'plugins:run-action',
   cancelPluginAction: 'plugins:cancel-action',
   onPluginActionProgress: 'plugins:action-progress',

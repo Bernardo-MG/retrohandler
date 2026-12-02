@@ -18,6 +18,23 @@ export interface PluginActionResult {
   message: string;
 }
 
+export interface ExporterInfo {
+  id: string;
+  name: string;
+  configurable: boolean;
+}
+
+export interface MetadataProviderInfo {
+  id: string;
+  name: string;
+  actions?: PluginActionInfo[];
+}
+
+export interface ArtworkProviderInfo {
+  id: string;
+  name: string;
+}
+
 export interface PluginInfo {
   id: string;
   name: string;
@@ -36,6 +53,9 @@ export interface PluginConfigurationSnapshot {
 
 export interface PluginApi {
   listPlugins(): Promise<PluginInfo[]>;
+  listExporters(): Promise<ExporterInfo[]>;
+  listMetadataProviders(): Promise<MetadataProviderInfo[]>;
+  listArtworkProviders(): Promise<ArtworkProviderInfo[]>;
   runPluginAction(pluginId: string, actionId: string, jobId: string): Promise<PluginActionResult | null>;
   cancelPluginAction(jobId: string): Promise<boolean>;
   onPluginActionProgress(listener: (update: PluginActionProgress) => void): () => void;

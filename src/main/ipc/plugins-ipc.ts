@@ -56,6 +56,9 @@ export function registerPluginsIpc(service: PluginManagementService, actions: Pl
   ipcMain.handle(channels.runPluginAction, run);
   ipcMain.handle(channels.cancelPluginAction, (event, jobId: unknown) => jobs.cancel(event.sender.id, jobId));
   ipcMain.handle(channels.listPlugins, () => service.list());
+  ipcMain.handle(channels.listExporters, () => service.listExporters());
+  ipcMain.handle(channels.listMetadataProviders, () => service.listMetadataProviders());
+  ipcMain.handle(channels.listArtworkProviders, () => service.listArtworkProviders());
   ipcMain.handle(channels.getPluginConfiguration, (_event, id: unknown) =>
     service.getConfiguration(parseRegistryId(id))
   );

@@ -1,4 +1,7 @@
 import type {
+  ArtworkProviderInfo,
+  ExporterInfo,
+  MetadataProviderInfo,
   PluginCapability,
   PluginConfigurationSnapshot,
   PluginInfo,
@@ -28,6 +31,25 @@ export class PluginManagementService {
     private readonly configurations: Readonly<Record<string, MappingConfiguration>>,
     private readonly actions?: Pick<PluginActionService, 'list'>
   ) {}
+
+  public listExporters(): ExporterInfo[] {
+    return this.registries.export.list().map(({ id, name }) => ({
+      id,
+      name,
+      configurable: Object.hasOwn(this.configurations, id)
+    }));
+  }
+
+  public listMetadataProviders(): MetadataProviderInfo[] {
+    return this.registries.metadata.list().map(({ id, name }) => {
+      const actions = this.actions?.list(id) ?? [];
+      return { id, name, ...(actions.length ? { actions } : {}) };
+    });
+  }
+
+  public listArtworkProviders(): ArtworkProviderInfo[] {
+    return this.registries.artwork.list().map(({ id, name }) => ({ id, name }));
+  }
 
   public list(): PluginInfo[] {
     const plugins = new Map<string, PluginInfo>();

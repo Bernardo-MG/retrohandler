@@ -17,8 +17,8 @@ export interface ExportPanelProps {
 
 export function useExport({ source, onClose, preferences, onPreferencesChange }: ExportPanelProps) {
   const catalogue = useSystemCatalogue();
-  const discovery = useCapabilityPlugins();
-  const exporters = discovery.plugins.filter((plugin) => plugin.capabilities.includes('export'));
+  const discovery = useCapabilityPlugins(desktopApi().listExporters);
+  const exporters = discovery.plugins;
   const [controller, state] = useControllerState(
     () => new ExportController(desktopApi(), source, preferences)
   );

@@ -13,7 +13,8 @@ export function SettingsPanel(props: SettingsPanelProps) {
 export function SettingsPanelView({ model }: { model: SettingsViewModel }) {
   const {
     draft,
-    discovery,
+    metadataProviders,
+    artworkProviders,
     collections,
     onClose,
     storage,
@@ -214,21 +215,16 @@ export function SettingsPanelView({ model }: { model: SettingsViewModel }) {
                 >
                   <option value="manual">Manual metadata fields</option>
                   {draft.metadata.startWith !== 'manual' &&
-                    !discovery.plugins.some(
-                      (plugin) =>
-                        plugin.id === draft.metadata.startWith && plugin.capabilities.includes('metadata')
-                    ) && (
+                    !metadataProviders.some((plugin) => plugin.id === draft.metadata.startWith) && (
                       <option value={draft.metadata.startWith}>
                         {draft.metadata.startWith} (unavailable)
                       </option>
                     )}
-                  {discovery.plugins
-                    .filter((plugin) => plugin.capabilities.includes('metadata'))
-                    .map((plugin) => (
-                      <option key={plugin.id} value={plugin.id}>
-                        {plugin.name} search
-                      </option>
-                    ))}
+                  {metadataProviders.map((plugin) => (
+                    <option key={plugin.id} value={plugin.id}>
+                      {plugin.name} search
+                    </option>
+                  ))}
                 </select>
               </label>
               <label>
@@ -241,19 +237,14 @@ export function SettingsPanelView({ model }: { model: SettingsViewModel }) {
                 >
                   <option value="saved-only">Show saved artwork; hide search</option>
                   {draft.metadata.artwork !== 'saved-only' &&
-                    !discovery.plugins.some(
-                      (plugin) =>
-                        plugin.id === draft.metadata.artwork && plugin.capabilities.includes('artwork')
-                    ) && (
+                    !artworkProviders.some((plugin) => plugin.id === draft.metadata.artwork) && (
                       <option value={draft.metadata.artwork}>{draft.metadata.artwork} (unavailable)</option>
                     )}
-                  {discovery.plugins
-                    .filter((plugin) => plugin.capabilities.includes('artwork'))
-                    .map((plugin) => (
-                      <option key={plugin.id} value={plugin.id}>
-                        Show {plugin.name} search
-                      </option>
-                    ))}
+                  {artworkProviders.map((plugin) => (
+                    <option key={plugin.id} value={plugin.id}>
+                      Show {plugin.name} search
+                    </option>
+                  ))}
                 </select>
               </label>
             </div>
