@@ -10,7 +10,6 @@ export type CoverSearch = {
   system: string;
   query: string;
   regionHint: string;
-  refresh?: boolean;
 };
 
 export interface ArtworkProvider {

@@ -174,11 +174,7 @@ export class MetadataController extends ControllerState<MetadataState> {
     }
   };
 
-  public artwork(
-    entry: LibraryEntry,
-    refresh = false,
-    providerId = this.getSnapshot().artworkProviderId
-  ): Promise<void> {
+  public artwork(entry: LibraryEntry, providerId = this.getSnapshot().artworkProviderId): Promise<void> {
     return this.executeForEntry(entry, async (isCurrent) => {
       const { systemOverride, coverQuery } = this.getSnapshot();
       this.update({ notice: '', covers: [] });
@@ -189,15 +185,14 @@ export class MetadataController extends ControllerState<MetadataState> {
         providerId,
         systemOverride.trim() || entry.system,
         coverQuery.trim(),
-        entry.relativePath,
-        refresh
+        entry.relativePath
       );
       if (isCurrent()) {
         this.update({
           covers,
           notice: covers.length
             ? ''
-            : 'No downloadable box art matched this title. Try a shorter game title or refresh the catalogue.'
+            : 'No downloadable box art matched this title. Try a shorter game title.'
         });
       }
     });

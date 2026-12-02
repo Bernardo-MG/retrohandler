@@ -251,13 +251,6 @@ export function MetadataPanelView({ model }: { model: MetadataViewModel }) {
               >
                 Find box art
               </button>
-              <button
-                className="secondary"
-                disabled={busy || !artworkProviderId || !coverQuery.trim()}
-                onClick={() => void artwork(true)}
-              >
-                Refresh artwork catalogue
-              </button>
               {covers.length > 0 && (
                 <div className="artwork-cover-grid" aria-label="Box art search results">
                   {covers.map((cover) => (

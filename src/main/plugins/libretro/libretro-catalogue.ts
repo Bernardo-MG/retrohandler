@@ -16,9 +16,9 @@ export class LibretroCatalogue {
     private readonly now = Date.now
   ) {}
 
-  public async getBoxartNames(platform: string, refresh = false): Promise<readonly string[]> {
+  public async getBoxartNames(platform: string): Promise<readonly string[]> {
     const cached = this.cache.get(platform);
-    if (!refresh && cached && cached.expires > this.now()) {
+    if (cached && cached.expires > this.now()) {
       return cached.files;
     }
     const files = Object.freeze(await this.loadBoxartNames(platform));

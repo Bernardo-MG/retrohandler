@@ -6,7 +6,7 @@ import { registryOf } from '../helpers/registry';
 
 test('artwork workflow selects the requested provider and rejects unknown IDs', async () => {
   const lookup = { system: 'nes', names: ['Game'] };
-  const search = { system: 'nes', query: 'Game', regionHint: '', refresh: false };
+  const search = { system: 'nes', query: 'Game', regionHint: '' };
   const first: ArtworkProvider = {
     id: 'first',
     name: 'First',

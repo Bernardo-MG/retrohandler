@@ -21,8 +21,8 @@ export function createMetadataApi(client: IpcClient): MetadataApi {
     applyMetadataCandidate: (providerId, target, id) =>
       client.invoke('applyMetadataCandidate', providerId, target, id),
     findArtwork: (providerId, system, names) => client.invoke('findArtwork', providerId, system, names),
-    searchCovers: (providerId, system, query, regionHint, refresh = false) =>
-      client.invoke('searchCovers', providerId, system, query, regionHint, refresh),
+    searchCovers: (providerId, system, query, regionHint) =>
+      client.invoke('searchCovers', providerId, system, query, regionHint),
     metadataSave: (target, data) => client.invoke('metadataSave', target, data),
     listMetadataCatalogueProviders: () => client.invoke('listMetadataCatalogueProviders'),
     downloadMetadataCatalogue: (providerId, jobId) => client.invoke('downloadMetadataCatalogue', providerId, jobId),

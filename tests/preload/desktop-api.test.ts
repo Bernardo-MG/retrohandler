@@ -42,7 +42,7 @@ const requests: [keyof DesktopApi, string, unknown[]][] = [
   ['searchMetadata', 'metadata:search', ['launchbox', 'query', 'system']],
   ['applyMetadataCandidate', 'metadata:apply', ['launchbox', 'target', 'id']],
   ['findArtwork', 'artwork:find', ['libretro', 'system', 'names']],
-  ['searchCovers', 'artwork:search-covers', ['libretro', 'system', 'query', 'regionHint', false]],
+  ['searchCovers', 'artwork:search-covers', ['libretro', 'system', 'query', 'regionHint']],
   ['metadataSave', 'metadata:save', ['target', 'data']],
   ['importDat', 'dat:import', []],
   ['identifyCollection', 'identity:run', ['source', 'jobId']],

@@ -87,7 +87,7 @@ export function useMetadata({ entry, onClose, onSaved, preferences }: MetadataPa
     importCatalogue: () =>
       catalogueImport ? controller.importCatalogue(metadataProviderId) : Promise.resolve(),
     cancelCatalogueUpdate: controller.cancelCatalogueUpdate,
-    artwork: (refresh = false) => controller.artwork(entry, refresh, artworkProviderId),
+    artwork: () => controller.artwork(entry, artworkProviderId),
     selectCover: controller.selectCover,
     save: () => controller.save(entry, onSaved)
   };

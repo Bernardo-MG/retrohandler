@@ -49,7 +49,7 @@ export class LibretroProvider implements ArtworkProvider {
     if (!query.query.trim() || query.query.length > 120) {
       throw new Error('Enter a game title to search for box art.');
     }
-    const files = await this.catalogue.getBoxartNames(platform, query.refresh);
+    const files = await this.catalogue.getBoxartNames(platform);
     const matches = this.matcher.match(files, { title: query.query, regionHint: query.regionHint });
     const results: CoverChoice[] = [];
     for (const filename of matches) {

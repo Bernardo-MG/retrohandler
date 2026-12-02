@@ -50,8 +50,7 @@ export interface DesktopApi extends PluginApi, MetadataCatalogueApi {
     providerId: string,
     system: string,
     query: string,
-    regionHint: string,
-    refresh?: boolean
+    regionHint: string
   ): Promise<CoverChoice[]>;
   metadataSave(target: MetadataTarget, data: GameMetadataInput): Promise<GameMetadata>;
   importDat(): Promise<DatImportReceipt | null>;

@@ -278,8 +278,7 @@ test('Libretro search returns cached image previews and skips unavailable catalo
     const covers = await createProvider(dir, request).searchCovers({
       system: 'NES',
       query: 'Alien 3',
-      regionHint: 'Alien 3 (Europe).zip',
-      refresh: true
+      regionHint: 'Alien 3 (Europe).zip'
     });
     assert.equal(covers.length, 1);
     assert.equal(covers[0].title, 'Alien 3 (1993)(LJN)(EU)');
@@ -302,7 +301,7 @@ test('Libretro search returns cached image previews and skips unavailable catalo
 test('Libretro cover search skips invalid images but reports cache storage failures', async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'rh-libretro-cache-'));
   try {
-    const query = { system: 'NES', query: 'Game', regionHint: 'Game (USA)', refresh: true };
+    const query = { system: 'NES', query: 'Game', regionHint: 'Game (USA)' };
     const catalogue = 'Game (USA).png\n';
     const invalid: typeof fetch = async (url) =>
       String(url).endsWith('/.index') ? new Response(catalogue) : new Response('invalid image');
@@ -332,7 +331,7 @@ test('PS2 aliases resolve to PlayStation 2 and inherited object keys are not pla
   assert.equal(LibretroPlatformResolver.resolve('constructor'), null);
 });
 
-test('Libretro catalogue instances isolate injected clients, support refresh and expire after one hour', async () => {
+test('Libretro catalogue instances isolate injected clients and expire after one hour', async () => {
   let firstRequests = 0;
   let secondRequests = 0;
   let now = 0;
@@ -360,11 +359,13 @@ test('Libretro catalogue instances isolate injected clients, support refresh and
   assert.deepEqual(await first.getBoxartNames(platform), ['First Game.png']);
   assert.equal(firstRequests, 1);
   assert.equal(secondRequests, 1);
-  await first.getBoxartNames(platform, true);
+  now = 60 * 60 * 1000 - 1;
+  assert.deepEqual(await first.getBoxartNames(platform), ['First Game.png']);
+  assert.equal(firstRequests, 1);
+  now++;
+  assert.deepEqual(await first.getBoxartNames(platform), ['First Game.png']);
   assert.equal(firstRequests, 2);
-  now = 60 * 60 * 1000;
-  await first.getBoxartNames(platform);
-  assert.equal(firstRequests, 3);
+  assert.equal(secondRequests, 1);
 });
 
 test('Libretro uses the official GitHub tree fallback when both index endpoints fail', async () => {
