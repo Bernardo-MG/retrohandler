@@ -7,6 +7,7 @@ import { ArtworkService } from '../../src/main/metadata/artwork-service';
 import type { ArtworkProvider } from '../../src/main/metadata/artwork-provider';
 import type { MetadataRepository } from '../../src/main/contracts/persistence';
 import { PluginManagementService } from '../../src/main/plugins/plugin-management-service';
+import type { PluginConfiguration } from '../../src/main/plugins/plugin-configuration';
 
 const target = { source: '/roms', relativePath: 'game.nes' };
 const search = { query: 'Game', system: 'NES' };
@@ -71,7 +72,10 @@ test('discovery aggregates capabilities without granting one registry access to 
   const metadata = new Registry<MetadataProvider>();
   const artwork = new Registry<ArtworkProvider>();
   const exporters = new Registry<{ id: string; name: string }>();
-  const discovery = new PluginManagementService({ metadata, artwork, export: exporters }, {});
+  const discovery = new PluginManagementService(
+    { metadata, artwork, export: exporters },
+    new Registry<PluginConfiguration>()
+  );
   assert.deepEqual(discovery.list(), []);
   metadata.register(metadataProvider('combined'));
   artwork.register(artworkProvider('combined'));

@@ -7,6 +7,7 @@ import { Registry } from '../../src/main/components/registry';
 import { PluginManagementService } from '../../src/main/plugins/plugin-management-service';
 import { mappingRecord } from '../../src/main/components/validation/mapping-record';
 import { PluginConfigurationStore } from '../../src/main/plugins/plugin-configuration-store';
+import { MappingConfiguration, type PluginConfiguration } from '../../src/main/plugins/plugin-configuration';
 
 type Named = { id: string; name: string };
 
@@ -48,13 +49,13 @@ test('capability discovery preserves identities without reading unrelated regist
   };
   const exporterDiscovery = new PluginManagementService(
     { export: capabilities.export, metadata: forbidden, artwork: forbidden },
-    {},
+    new Registry<PluginConfiguration>(),
     { list: forbidden.list }
   );
   assert.deepEqual(exporterDiscovery.listExporters(), [{ id: 'same', name: 'Exporter', configurable: false }]);
   const metadataDiscovery = new PluginManagementService(
     { export: forbidden, metadata: capabilities.metadata, artwork: forbidden },
-    {},
+    new Registry<PluginConfiguration>(),
     actions
   );
   assert.deepEqual(metadataDiscovery.listMetadataProviders(), [
@@ -62,7 +63,7 @@ test('capability discovery preserves identities without reading unrelated regist
   ]);
   const artworkDiscovery = new PluginManagementService(
     { export: forbidden, metadata: forbidden, artwork: capabilities.artwork },
-    {},
+    new Registry<PluginConfiguration>(),
     { list: forbidden.list }
   );
   assert.deepEqual(artworkDiscovery.listArtworkProviders(), [{ id: 'same', name: 'Artwork provider' }]);
@@ -70,7 +71,7 @@ test('capability discovery preserves identities without reading unrelated regist
 
 test('plugin discovery projects independent registries and groups capabilities by ID', () => {
   const capabilities = registries();
-  const service = new PluginManagementService(capabilities, {});
+  const service = new PluginManagementService(capabilities, new Registry<PluginConfiguration>());
   assert.deepEqual(service.list(), []);
   capabilities.metadata.register({ id: 'combined', name: 'Combined' });
   capabilities.artwork.register({ id: 'combined', name: 'Combined' });
@@ -83,8 +84,8 @@ test('plugin discovery projects independent registries and groups capabilities b
   service.list()[0].capabilities.length = 0;
   assert.deepEqual(service.list(), expected);
   assert.throws(() => service.getConfiguration('combined'), /no editable configuration/);
-  assert.throws(() => service.getConfiguration('missing'), /Unknown plugin/);
-  assert.throws(() => service.saveConfiguration('../escape', {}), /Unknown plugin/);
+  assert.throws(() => service.getConfiguration('missing'), /no editable configuration/);
+  assert.throws(() => service.saveConfiguration('../escape', {}), /no editable configuration/);
 });
 
 test('configuration saves and resets use only the selected registered plugin store', () => {
@@ -97,11 +98,14 @@ test('configuration saves and resets use only the selected registered plugin sto
     const secondFile = path.join(directory, 'second.json');
     const first = singleStore(firstFile);
     const second = singleStore(secondFile);
-    const service = new PluginManagementService(capabilities, {
-      first: { kind: 'single', label: 'First mapping', store: first, validate: validateSingleMapping },
-      second: { kind: 'single', label: 'Second mapping', store: second, validate: validateSingleMapping },
-      orphan: { kind: 'single', label: 'Orphan mapping', store: second, validate: validateSingleMapping }
-    });
+    const configurations = new Registry<PluginConfiguration>();
+    configurations.register(
+      new MappingConfiguration('first', 'First', 'single', 'First mapping', first, validateSingleMapping)
+    );
+    configurations.register(
+      new MappingConfiguration('second', 'Second', 'single', 'Second mapping', second, validateSingleMapping)
+    );
+    const service = new PluginManagementService(capabilities, configurations);
     assert.deepEqual(
       service.list().map((entry) => [entry.id, entry.configurable]),
       [
@@ -117,7 +121,7 @@ test('configuration saves and resets use only the selected registered plugin sto
     assert.equal(service.getConfiguration('first').kind, 'single');
     assert.equal(service.getConfiguration('first').pluginId, 'first');
     assert.equal(service.getConfiguration('first').warning, null);
-    assert.throws(() => service.saveConfiguration('orphan', { nes: 'wrong' }), /Unknown plugin/);
+    assert.throws(() => service.saveConfiguration('orphan', { nes: 'wrong' }), /no editable configuration/);
     assert.equal(service.saveConfiguration('first', { nes: ' changed ' }).mappings.nes, 'changed');
     assert.equal(first.snapshot().nes, 'changed');
     assert.equal(second.snapshot().nes, 'default');
@@ -133,6 +137,35 @@ test('configuration saves and resets use only the selected registered plugin sto
   }
 });
 
+test('configuration access never reads capability registries', () => {
+  const directory = mkdtempSync(path.join(os.tmpdir(), 'rh-independent-config-'));
+  try {
+    const forbidden = {
+      get(): never {
+        throw new Error('Capability registry accessed');
+      },
+      list(): never {
+        throw new Error('Capability registry accessed');
+      }
+    };
+    const configurations = new Registry<PluginConfiguration>();
+    const store = singleStore(path.join(directory, 'standalone.json'));
+    configurations.register(
+      new MappingConfiguration('standalone', 'Standalone', 'single', 'Folder', store, validateSingleMapping)
+    );
+    const service = new PluginManagementService(
+      { metadata: forbidden, artwork: forbidden, export: forbidden },
+      configurations
+    );
+    assert.equal(service.getConfiguration('standalone').mappings.nes, 'default');
+    assert.equal(service.saveConfiguration('standalone', { nes: 'new' }).mappings.nes, 'new');
+    assert.equal(service.resetConfiguration('standalone').mappings.nes, 'default');
+    assert.throws(() => service.getConfiguration('missing'), /no editable configuration/);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test('an unreadable configuration remains read-only and its original contents are preserved', () => {
   const directory = mkdtempSync(path.join(os.tmpdir(), 'rh-plugin-warning-'));
   try {
@@ -141,9 +174,11 @@ test('an unreadable configuration remains read-only and its original contents ar
     const capabilities = registries();
     capabilities.export.register({ id: 'broken', name: 'Broken' });
     const store = singleStore(file);
-    const service = new PluginManagementService(capabilities, {
-      broken: { kind: 'single', label: 'Folder', store, validate: validateSingleMapping }
-    });
+    const configurations = new Registry<PluginConfiguration>();
+    configurations.register(
+      new MappingConfiguration('broken', 'Broken', 'single', 'Folder', store, validateSingleMapping)
+    );
+    const service = new PluginManagementService(capabilities, configurations);
     assert.match(service.getConfiguration('broken').warning ?? '', /Could not load/);
     assert.throws(() => service.saveConfiguration('broken', { nes: 'new' }), /Could not load/);
     assert.throws(() => service.resetConfiguration('broken'), /Could not load/);

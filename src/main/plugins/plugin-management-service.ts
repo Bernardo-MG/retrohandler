@@ -4,31 +4,20 @@ import type {
   MetadataProviderInfo,
   PluginCapability,
   PluginConfigurationSnapshot,
-  PluginInfo,
-  PluginMappings
+  PluginInfo
 } from '../../contracts/plugins/contracts';
 import type { RegistryView } from '../components/registry';
 import type { PluginActionService } from './plugin-action-service';
-import type { PluginConfigurationStore } from './plugin-configuration-store';
+import type { PluginConfiguration } from './plugin-configuration';
 
 type NamedCapability = { readonly id: string; readonly name: string };
 type CapabilityRegistries = Readonly<Record<PluginCapability, RegistryView<NamedCapability>>>;
 
-type TypedMappingConfiguration<T extends PluginMappings> = {
-  readonly label: string;
-  readonly validate: (value: unknown) => T;
-  readonly store: Pick<PluginConfigurationStore<T>, 'snapshot' | 'save' | 'reset' | 'warning'>;
-};
-
-type MappingConfiguration =
-  | ({ readonly kind: 'single' } & TypedMappingConfiguration<Readonly<Record<string, string>>>)
-  | ({ readonly kind: 'multiple' } & TypedMappingConfiguration<Readonly<Record<string, readonly string[]>>>);
-
-/** A read-only discovery projection plus access to explicitly supplied configuration stores. */
+/** Discovery projection with temporary configuration forwarding for the desktop API. */
 export class PluginManagementService {
   constructor(
     private readonly registries: CapabilityRegistries,
-    private readonly configurations: Readonly<Record<string, MappingConfiguration>>,
+    private readonly configurations: RegistryView<PluginConfiguration>,
     private readonly actions?: Pick<PluginActionService, 'list'>
   ) {}
 
@@ -36,7 +25,7 @@ export class PluginManagementService {
     return this.registries.export.list().map(({ id, name }) => ({
       id,
       name,
-      configurable: Object.hasOwn(this.configurations, id)
+      configurable: this.configurations.get(id) !== undefined
     }));
   }
 
@@ -65,7 +54,7 @@ export class PluginManagementService {
             id: entry.id,
             name: entry.name,
             capabilities: [capability],
-            configurable: Object.hasOwn(this.configurations, entry.id),
+            configurable: this.configurations.get(entry.id) !== undefined,
             ...(actions.length ? { actions } : {})
           });
         }
@@ -75,47 +64,22 @@ export class PluginManagementService {
   }
 
   public getConfiguration(id: string): PluginConfigurationSnapshot {
-    const configuration = this.configuration(id);
-    return this.snapshot(id, configuration, configuration.store.snapshot());
+    return this.configuration(id).snapshot();
   }
 
   public saveConfiguration(id: string, value: unknown): PluginConfigurationSnapshot {
-    const configuration = this.configuration(id);
-    if (configuration.store.warning) {
-      throw new Error(configuration.store.warning);
-    }
-    if (configuration.kind === 'single') {
-      return this.snapshot(id, configuration, configuration.store.save(configuration.validate(value)));
-    }
-    return this.snapshot(id, configuration, configuration.store.save(configuration.validate(value)));
+    return this.configuration(id).save(value);
   }
 
   public resetConfiguration(id: string): PluginConfigurationSnapshot {
-    const configuration = this.configuration(id);
-    return this.snapshot(id, configuration, configuration.store.reset());
+    return this.configuration(id).reset();
   }
 
-  private configuration(id: string): MappingConfiguration {
-    if (!Object.values(this.registries).some((registry) => registry.get(id))) {
-      throw new Error(`Unknown plugin: ${id}.`);
-    }
-    if (!Object.hasOwn(this.configurations, id)) {
+  private configuration(id: string): PluginConfiguration {
+    const configuration = this.configurations.get(id);
+    if (!configuration) {
       throw new Error(`Plugin ${id} has no editable configuration.`);
     }
-    return this.configurations[id];
-  }
-
-  private snapshot(
-    id: string,
-    configuration: MappingConfiguration,
-    mappings: PluginMappings
-  ): PluginConfigurationSnapshot {
-    return {
-      pluginId: id,
-      kind: configuration.kind,
-      label: configuration.label,
-      mappings,
-      warning: configuration.store.warning
-    };
+    return configuration;
   }
 }

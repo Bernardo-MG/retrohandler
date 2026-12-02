@@ -46,6 +46,7 @@ import { RetroPieExporter, RetroPieLayout, validateRetroPieMappings } from '../p
 import { createBuiltinConfigurations } from '../plugins/builtin-configurations';
 import { PluginActionService } from '../plugins/plugin-action-service';
 import { PluginManagementService } from '../plugins/plugin-management-service';
+import { MappingConfiguration, type PluginConfiguration } from '../plugins/plugin-configuration';
 import { registerPluginsIpc } from '../ipc/plugins-ipc';
 import { SettingsStore } from '../settings/settings-store';
 import { registerSettingsIpc } from '../settings/settings-ipc';
@@ -168,29 +169,41 @@ export function registerDesktopFeatures(core: ReturnType<typeof createCore>): vo
   );
   exporters.register(exporter);
   registerExportIpc(new ExportService(library, exporters));
+  const configurations = new Registry<PluginConfiguration>();
+  configurations.register(
+    new MappingConfiguration(
+      metadataProvider.id,
+      metadataProvider.name,
+      'multiple',
+      'Platform names',
+      plugins.launchbox,
+      validateLaunchBoxMappings
+    )
+  );
+  configurations.register(
+    new MappingConfiguration(
+      libretro.id,
+      libretro.name,
+      'single',
+      'Artwork platform',
+      plugins.libretro,
+      validateLibretroMappings
+    )
+  );
+  configurations.register(
+    new MappingConfiguration(
+      exporter.id,
+      exporter.name,
+      'single',
+      'Export folder',
+      plugins.retropie,
+      validateRetroPieMappings
+    )
+  );
   registerPluginsIpc(
     new PluginManagementService(
       { metadata: metadataProviders, artwork: artworkProviders, export: exporters },
-      {
-        launchbox: {
-          kind: 'multiple',
-          label: 'Platform names',
-          store: plugins.launchbox,
-          validate: validateLaunchBoxMappings
-        },
-        libretro: {
-          kind: 'single',
-          label: 'Artwork platform',
-          store: plugins.libretro,
-          validate: validateLibretroMappings
-        },
-        retropie: {
-          kind: 'single',
-          label: 'Export folder',
-          store: plugins.retropie,
-          validate: validateRetroPieMappings
-        }
-      },
+      configurations,
       actions
     ),
     actions
