@@ -1,6 +1,8 @@
 import { mappingRecord } from '../../components/validation/mapping-record';
 import { PluginConfigurationStore } from '../plugin-configuration-store';
-import { MappingConfiguration, type PluginConfiguration } from '../plugin-configuration';
+import type { MappingConfigurationSnapshot } from '../../../contracts/plugins/contracts';
+import { MappingConfiguration } from '../mapping-configuration';
+import type { PluginConfiguration } from '../plugin-configuration';
 import defaults from './default-mappings.json';
 
 export function createLaunchBoxConfiguration(
@@ -12,11 +14,11 @@ export function createLaunchBoxConfiguration(
 export function createLaunchBoxMappingConfiguration(
   plugin: Pick<PluginConfiguration, 'id' | 'name'>,
   store: PluginConfigurationStore<Readonly<Record<string, readonly string[]>>>
-): PluginConfiguration {
+): PluginConfiguration<MappingConfigurationSnapshot> {
   return new MappingConfiguration(
     plugin.id,
     plugin.name,
-    'multiple',
+    'string-array',
     'Platform names',
     store,
     validateLaunchBoxMappings

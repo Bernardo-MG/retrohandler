@@ -3,7 +3,7 @@ import type {
   ExporterInfo,
   MetadataProviderInfo,
   PluginConfigurationInfo,
-  PluginMappingKind,
+  MappingValueKind,
   PluginMappings
 } from '../../../contracts/plugins/contracts';
 
@@ -70,7 +70,7 @@ export function mappingRows(mappings: PluginMappings): MappingRow[] {
   }));
 }
 
-export function mappingValues(rows: readonly MappingRow[], kind: PluginMappingKind): PluginMappings {
+export function mappingValues(rows: readonly MappingRow[], kind: MappingValueKind): PluginMappings {
   const values: Record<string, string | readonly string[]> = Object.create(null);
   for (const row of rows) {
     const id = row.systemId.trim();
@@ -80,7 +80,7 @@ export function mappingValues(rows: readonly MappingRow[], kind: PluginMappingKi
     if (Object.hasOwn(values, id)) {
       throw new Error(`Duplicate system ID: ${id}.`);
     }
-    if (kind === 'multiple') {
+    if (kind === 'string-array') {
       values[id] = row.value
         .split(/\r?\n/)
         .map((value) => value.trim())

@@ -1,6 +1,3 @@
-export type PluginMappingKind = 'single' | 'multiple';
-export type PluginMappings = Readonly<Record<string, string | readonly string[]>>;
-
 export interface ExporterInfo {
   id: string;
   name: string;
@@ -24,10 +21,17 @@ export interface PluginConfigurationInfo {
 
 export interface PluginConfigurationSnapshot {
   pluginId: string;
-  kind: PluginMappingKind;
+  warning: string | null;
+}
+
+/** Mapping-specific editor contract. Other configurations need not contain mappings. */
+export type MappingValueKind = 'string' | 'string-array';
+export type PluginMappings = Readonly<Record<string, string | readonly string[]>>;
+
+export interface MappingConfigurationSnapshot extends PluginConfigurationSnapshot {
+  kind: MappingValueKind;
   label: string;
   mappings: PluginMappings;
-  warning: string | null;
 }
 
 export interface PluginApi {
@@ -35,7 +39,7 @@ export interface PluginApi {
   listExporters(): Promise<ExporterInfo[]>;
   listMetadataProviders(): Promise<MetadataProviderInfo[]>;
   listArtworkProviders(): Promise<ArtworkProviderInfo[]>;
-  getPluginConfiguration(id: string): Promise<PluginConfigurationSnapshot>;
-  savePluginConfiguration(id: string, mappings: PluginMappings): Promise<PluginConfigurationSnapshot>;
-  resetPluginConfiguration(id: string): Promise<PluginConfigurationSnapshot>;
+  getPluginConfiguration(id: string): Promise<MappingConfigurationSnapshot>;
+  savePluginConfiguration(id: string, mappings: PluginMappings): Promise<MappingConfigurationSnapshot>;
+  resetPluginConfiguration(id: string): Promise<MappingConfigurationSnapshot>;
 }

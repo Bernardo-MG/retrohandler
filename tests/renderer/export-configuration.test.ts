@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { PluginConfigurationSnapshot } from '../../src/contracts/plugins/contracts';
+import type { MappingConfigurationSnapshot } from '../../src/contracts/plugins/contracts';
 import { ExportConfigurationController } from '../../src/renderer/features/export/ExportConfigurationController';
 
 const signal = () => new AbortController().signal;
-function snapshot(pluginId: string, warning: string | null = null): PluginConfigurationSnapshot {
-  return { pluginId, kind: 'single', label: 'Mapping', mappings: { nes: pluginId }, warning };
+function snapshot(pluginId: string, warning: string | null = null): MappingConfigurationSnapshot {
+  return { pluginId, kind: 'string', label: 'Mapping', mappings: { nes: pluginId }, warning };
 }
 
 function deferred<T>() {
@@ -66,9 +66,9 @@ test('a configuration belonging to a different exporter cannot become ready', as
 });
 
 test('switching away and back discards older configuration responses and errors', async () => {
-  const first = deferred<PluginConfigurationSnapshot>();
-  const second = deferred<PluginConfigurationSnapshot>();
-  const third = deferred<PluginConfigurationSnapshot>();
+  const first = deferred<MappingConfigurationSnapshot>();
+  const second = deferred<MappingConfigurationSnapshot>();
+  const third = deferred<MappingConfigurationSnapshot>();
   const requests = [first, second, third];
   const controller = new ExportConfigurationController({
     getPluginConfiguration: () => requests.shift()!.promise
@@ -89,7 +89,7 @@ test('switching away and back discards older configuration responses and errors'
 });
 
 test('aborted loads cannot replace current configuration state', async () => {
-  const pending = deferred<PluginConfigurationSnapshot>();
+  const pending = deferred<MappingConfigurationSnapshot>();
   const controller = new ExportConfigurationController({ getPluginConfiguration: () => pending.promise });
   const request = new AbortController();
   const old = controller.load('first', true, request.signal);

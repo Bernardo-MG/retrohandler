@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { DesktopApi } from '../../src/desktop-api';
 import type {
-  PluginConfigurationSnapshot,
+  MappingConfigurationSnapshot,
   MetadataProviderInfo,
   PluginMappings
 } from '../../src/contracts/plugins/contracts';
@@ -33,11 +33,11 @@ const configurations = [
   { id: 'second', name: 'Second' }
 ];
 
-function snapshot(id: string, mappings?: PluginMappings): PluginConfigurationSnapshot {
+function snapshot(id: string, mappings?: PluginMappings): MappingConfigurationSnapshot {
   return {
     pluginId: id,
     label: 'Mapping',
-    kind: id === 'first' ? 'multiple' : 'single',
+    kind: id === 'first' ? 'string-array' : 'string',
     mappings: mappings ?? (id === 'first' ? { nes: ['NES'] } : { nes: 'nes' }),
     warning: null
   };
@@ -87,19 +87,19 @@ test('mapping editor preserves opaque system IDs and ordered multiline values', 
   const rows = mappingRows({ custom: ['Platform, Inc.', 'Other'], orphan: [] });
   assert.equal(rows[0].value, 'Platform, Inc.\nOther');
   assert.deepEqual(
-    { ...mappingValues(rows, 'multiple') },
+    { ...mappingValues(rows, 'string-array') },
     {
       custom: ['Platform, Inc.', 'Other'],
       orphan: []
     }
   );
   const single = [{ key: 0, systemId: ' custom ', value: ' target ' }];
-  assert.deepEqual({ ...mappingValues(single, 'single') }, { custom: 'target' });
-  assert.throws(() => mappingValues([...single, { ...single[0], key: 1 }], 'single'), /Duplicate system ID/);
+  assert.deepEqual({ ...mappingValues(single, 'string') }, { custom: 'target' });
+  assert.throws(() => mappingValues([...single, { ...single[0], key: 1 }], 'string'), /Duplicate system ID/);
   for (const id of ['', '../escape', 'constructor', 'prototype', '__proto__']) {
-    assert.throws(() => mappingValues([{ ...single[0], systemId: id }], 'single'), /Invalid system ID/);
+    assert.throws(() => mappingValues([{ ...single[0], systemId: id }], 'string'), /Invalid system ID/);
   }
-  assert.throws(() => mappingValues([{ ...single[0], value: ' ' }], 'single'), /Missing mapping/);
+  assert.throws(() => mappingValues([{ ...single[0], value: ' ' }], 'string'), /Missing mapping/);
 });
 
 test('plugin configuration saves independently, preserves drafts on failure and confirms reset', async () => {
@@ -157,7 +157,7 @@ test('plugin configuration saves independently, preserves drafts on failure and 
   assert.equal(controller.getSnapshot().rows[0].value, 'NES');
   assert.match(controller.getSnapshot().notice, /restored/);
   await controller.select('second');
-  assert.equal(controller.getSnapshot().saved?.kind, 'single');
+  assert.equal(controller.getSnapshot().saved?.kind, 'string');
   await controller.select('third');
   assert.equal(controller.getSnapshot().saved, null);
   controller.add();

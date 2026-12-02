@@ -39,7 +39,7 @@ export function PluginManagement() {
         <>
           <h4>System mappings</h4>
           <p>Use stable IDs from Systems. Removing a mapping does not delete systems, ROMs or metadata.</p>
-          {saved.kind === 'multiple' && <p>Enter one mapping value per line.</p>}
+          {saved.kind === 'string-array' && <p>Enter one mapping value per line.</p>}
           {saved.warning && (
             <p className="error" role="alert">
               {saved.warning} — configuration is read-only.
@@ -57,7 +57,7 @@ export function PluginManagement() {
                 </label>
                 <label>
                   {saved.label}
-                  {saved.kind === 'multiple' ? (
+                  {saved.kind === 'string-array' ? (
                     <textarea
                       rows={3}
                       value={row.value}

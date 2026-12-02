@@ -52,6 +52,7 @@ import { ExportService, type Exporter } from '../export';
 import { RetroPieExporter, RetroPieLayout, createRetroPieMappingConfiguration } from '../plugins/retropie';
 import { createBuiltinConfigurations } from './builtin-configurations';
 import type { PluginConfiguration } from '../plugins/plugin-configuration';
+import type { MappingConfigurationSnapshot } from '../../contracts/plugins/contracts';
 import { registerPluginConfigurationsIpc } from '../ipc/plugins-ipc';
 import { registerMetadataCatalogueIpc } from '../ipc/metadata-catalogue-ipc';
 import {
@@ -150,7 +151,7 @@ export function registerDesktopFeatures(core: ReturnType<typeof createCore>): vo
     exporters
   } = core;
   const http = new HttpClient();
-  const configurations = new Registry<PluginConfiguration>();
+  const configurations = new Registry<PluginConfiguration<MappingConfigurationSnapshot>>();
   const catalogue = createLaunchBoxRepository(database, () => plugins.launchbox.snapshot());
   const metadataProvider = new LaunchBoxProvider(catalogue);
   metadataProviders.register(metadataProvider);

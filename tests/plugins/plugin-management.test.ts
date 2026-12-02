@@ -6,7 +6,12 @@ import { test } from 'node:test';
 import { Registry } from '../../src/main/components/registry';
 import { mappingRecord } from '../../src/main/components/validation/mapping-record';
 import { PluginConfigurationStore } from '../../src/main/plugins/plugin-configuration-store';
-import { MappingConfiguration, type PluginConfiguration } from '../../src/main/plugins/plugin-configuration';
+import { MappingConfiguration } from '../../src/main/plugins/mapping-configuration';
+import type { PluginConfiguration } from '../../src/main/plugins/plugin-configuration';
+import type {
+  MappingConfigurationSnapshot,
+  PluginConfigurationSnapshot
+} from '../../src/contracts/plugins/contracts';
 
 type Named = { id: string; name: string };
 
@@ -29,7 +34,7 @@ function singleStore(file: string) {
 
 test('capability discovery preserves independent identities and exposes only relevant information', () => {
   const capabilities = registries();
-  const configurations = new Registry<PluginConfiguration>();
+  const configurations = new Registry<PluginConfiguration<MappingConfigurationSnapshot>>();
   assert.deepEqual(capabilities.export.identities(), []);
   assert.deepEqual(capabilities.metadata.identities(), []);
   assert.deepEqual(capabilities.artwork.identities(), []);
@@ -53,12 +58,12 @@ test('configuration saves and resets use only the selected registered plugin sto
     const secondFile = path.join(directory, 'second.json');
     const first = singleStore(firstFile);
     const second = singleStore(secondFile);
-    const configurations = new Registry<PluginConfiguration>();
+    const configurations = new Registry<PluginConfiguration<MappingConfigurationSnapshot>>();
     configurations.register(
-      new MappingConfiguration('first', 'First', 'single', 'First mapping', first, validateSingleMapping)
+      new MappingConfiguration('first', 'First', 'string', 'First mapping', first, validateSingleMapping)
     );
     configurations.register(
-      new MappingConfiguration('second', 'Second', 'single', 'Second mapping', second, validateSingleMapping)
+      new MappingConfiguration('second', 'Second', 'string', 'Second mapping', second, validateSingleMapping)
     );
     assert.deepEqual(configurations.identities(), [
       { id: 'first', name: 'First' },
@@ -70,7 +75,7 @@ test('configuration saves and resets use only the selected registered plugin sto
     const selected = configurations.require('first');
     assert.equal(selected.snapshot().mappings.nes, 'default');
     assert.equal(selected.snapshot().label, 'First mapping');
-    assert.equal(selected.snapshot().kind, 'single');
+    assert.equal(selected.snapshot().kind, 'string');
     assert.equal(selected.snapshot().pluginId, 'first');
     assert.equal(selected.snapshot().warning, null);
     assert.throws(() => configurations.require('orphan').save({ nes: 'wrong' }), /Unknown registry entry/);
@@ -92,10 +97,10 @@ test('configuration saves and resets use only the selected registered plugin sto
 test('configuration access never reads capability registries', () => {
   const directory = mkdtempSync(path.join(os.tmpdir(), 'rh-independent-config-'));
   try {
-    const configurations = new Registry<PluginConfiguration>();
+    const configurations = new Registry<PluginConfiguration<MappingConfigurationSnapshot>>();
     const store = singleStore(path.join(directory, 'standalone.json'));
     configurations.register(
-      new MappingConfiguration('standalone', 'Standalone', 'single', 'Folder', store, validateSingleMapping)
+      new MappingConfiguration('standalone', 'Standalone', 'string', 'Folder', store, validateSingleMapping)
     );
     assert.deepEqual(configurations.identities(), [{ id: 'standalone', name: 'Standalone' }]);
     const selected = configurations.require('standalone');
@@ -114,15 +119,78 @@ test('an unreadable configuration remains read-only and its original contents ar
     const file = path.join(directory, 'broken.json');
     writeFileSync(file, '{broken');
     const store = singleStore(file);
-    const configurations = new Registry<PluginConfiguration>();
+    const configurations = new Registry<PluginConfiguration<MappingConfigurationSnapshot>>();
     configurations.register(
-      new MappingConfiguration('broken', 'Broken', 'single', 'Folder', store, validateSingleMapping)
+      new MappingConfiguration('broken', 'Broken', 'string', 'Folder', store, validateSingleMapping)
     );
     const selected = configurations.require('broken');
     assert.match(selected.snapshot().warning ?? '', /Could not load/);
     assert.throws(() => selected.save({ nes: 'new' }), /Could not load/);
     assert.throws(() => selected.reset(), /Could not load/);
     assert.equal(readFileSync(file, 'utf8'), '{broken');
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('the generic configuration contract accepts non-mapping snapshots', () => {
+  interface FlagSnapshot extends PluginConfigurationSnapshot {
+    enabled: boolean;
+  }
+  let enabled = false;
+  const snapshot = (): FlagSnapshot => ({ pluginId: 'flag', warning: null, enabled });
+  const configuration: PluginConfiguration<FlagSnapshot> = {
+    id: 'flag',
+    name: 'Flag configuration',
+    snapshot,
+    save(value) {
+      if (typeof value !== 'boolean') {
+        throw new Error('Expected a boolean.');
+      }
+      enabled = value;
+      return snapshot();
+    },
+    reset() {
+      enabled = false;
+      return snapshot();
+    }
+  };
+  const configurations = new Registry<PluginConfiguration<FlagSnapshot>>();
+  configurations.register(configuration);
+  assert.deepEqual(configurations.identities(), [{ id: 'flag', name: 'Flag configuration' }]);
+  const selected = configurations.require('flag');
+  assert.equal(selected.snapshot().enabled, false);
+  assert.throws(() => selected.save({ nes: 'nes' }), /Expected a boolean/);
+  assert.equal(selected.save(true).enabled, true);
+  assert.equal(selected.reset().enabled, false);
+  assert.equal('mappings' in selected.snapshot(), false);
+});
+
+test('mapping configuration kinds describe the stored value types, not the number of systems', () => {
+  const directory = mkdtempSync(path.join(os.tmpdir(), 'rh-mapping-kind-'));
+  try {
+    const file = path.join(directory, 'aliases.json');
+    const validate = (value: unknown): Readonly<Record<string, readonly string[]>> =>
+      mappingRecord(value, (entry) => {
+        if (!Array.isArray(entry) || !entry.every((item) => typeof item === 'string')) {
+          throw new Error('Expected string array.');
+        }
+        return Object.freeze([...entry] as string[]);
+      });
+    const store = new PluginConfigurationStore(file, { nes: ['NES'] }, validate);
+    const mapping = new MappingConfiguration(
+      'aliases',
+      'Aliases',
+      'string-array',
+      'Aliases',
+      store,
+      validate
+    );
+    assert.equal(mapping.snapshot().kind, 'string-array');
+    assert.deepEqual(mapping.save({ nes: ['NES', 'Famicom'] }).mappings.nes, ['NES', 'Famicom']);
+    assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), { nes: ['NES', 'Famicom'] });
+    assert.throws(() => mapping.save({ nes: 'NES' }), /Expected string array/);
+    assert.deepEqual(mapping.reset().mappings.nes, ['NES']);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

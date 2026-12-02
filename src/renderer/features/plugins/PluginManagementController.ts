@@ -1,4 +1,4 @@
-import type { PluginApi, PluginConfigurationSnapshot } from '../../../contracts/plugins/contracts';
+import type { PluginApi, MappingConfigurationSnapshot } from '../../../contracts/plugins/contracts';
 import { ControllerState } from '../../controllers/controller-state';
 import {
   managedPlugins,
@@ -23,7 +23,7 @@ type PluginsApi = Pick<
 interface PluginManagementState {
   plugins: ManagedPluginInfo[];
   selected: string;
-  saved: PluginConfigurationSnapshot | null;
+  saved: MappingConfigurationSnapshot | null;
   rows: MappingRow[];
   busy: boolean;
   error: string;
@@ -158,7 +158,7 @@ export class PluginManagementController extends ControllerState<PluginManagement
     return !busy && saved !== null && !saved.warning && !confirmReset;
   }
 
-  private accept(saved: PluginConfigurationSnapshot | null, notice = ''): void {
+  private accept(saved: MappingConfigurationSnapshot | null, notice = ''): void {
     const rows = saved ? mappingRows(saved.mappings) : [];
     this.nextKey = rows.length;
     this.update({ saved, rows, notice, confirmReset: false });

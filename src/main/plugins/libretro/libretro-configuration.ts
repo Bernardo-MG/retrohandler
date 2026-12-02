@@ -1,6 +1,8 @@
 import { mappingRecord } from '../../components/validation/mapping-record';
 import { PluginConfigurationStore } from '../plugin-configuration-store';
-import { MappingConfiguration, type PluginConfiguration } from '../plugin-configuration';
+import type { MappingConfigurationSnapshot } from '../../../contracts/plugins/contracts';
+import { MappingConfiguration } from '../mapping-configuration';
+import type { PluginConfiguration } from '../plugin-configuration';
 import defaults from './default-mappings.json';
 import { LibretroPlatformResolver } from './libretro-platform-resolver';
 
@@ -13,11 +15,11 @@ export function createLibretroConfiguration(
 export function createLibretroMappingConfiguration(
   plugin: Pick<PluginConfiguration, 'id' | 'name'>,
   store: PluginConfigurationStore<Readonly<Record<string, string>>>
-): PluginConfiguration {
+): PluginConfiguration<MappingConfigurationSnapshot> {
   return new MappingConfiguration(
     plugin.id,
     plugin.name,
-    'single',
+    'string',
     'Artwork platform',
     store,
     validateLibretroMappings

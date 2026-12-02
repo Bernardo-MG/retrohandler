@@ -9,12 +9,13 @@ import { createLaunchBoxMappingConfiguration } from '../../src/main/plugins/laun
 import { createLibretroMappingConfiguration } from '../../src/main/plugins/libretro';
 import { createRetroPieMappingConfiguration } from '../../src/main/plugins/retropie';
 import type { PluginConfiguration } from '../../src/main/plugins/plugin-configuration';
+import type { MappingConfigurationSnapshot } from '../../src/contracts/plugins/contracts';
 
 test('built-in plugins own their mapping schemas and share their live configuration stores', () => {
   const root = mkdtempSync(path.join(os.tmpdir(), 'rh-plugin-registration-'));
   try {
     const stores = createBuiltinConfigurations(root);
-    const configurations = new Registry<PluginConfiguration>();
+    const configurations = new Registry<PluginConfiguration<MappingConfigurationSnapshot>>();
     const launchbox = createLaunchBoxMappingConfiguration(
       { id: 'launchbox', name: 'LaunchBox' },
       stores.launchbox
@@ -29,11 +30,11 @@ test('built-in plugins own their mapping schemas and share their live configurat
       { id: 'libretro', name: 'Libretro' },
       { id: 'retropie', name: 'RetroPie' }
     ]);
-    assert.equal(launchbox.snapshot().kind, 'multiple');
+    assert.equal(launchbox.snapshot().kind, 'string-array');
     assert.equal(launchbox.snapshot().label, 'Platform names');
-    assert.equal(libretro.snapshot().kind, 'single');
+    assert.equal(libretro.snapshot().kind, 'string');
     assert.equal(libretro.snapshot().label, 'Artwork platform');
-    assert.equal(retropie.snapshot().kind, 'single');
+    assert.equal(retropie.snapshot().kind, 'string');
     assert.equal(retropie.snapshot().label, 'Export folder');
     assert.throws(() => launchbox.save({ nes: 'invalid' }), /Invalid LaunchBox/);
     assert.throws(() => libretro.save({ nes: '../escape' }), /Invalid Libretro/);
