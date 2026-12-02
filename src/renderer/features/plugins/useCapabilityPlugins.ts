@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { PluginInfo } from '../../../plugins/contracts';
+import type { PluginInfo } from '../../../contracts/plugins/contracts';
 import { desktopApi } from '../../api/desktop-api';
 
 /** Discover installed capabilities without maintaining a second registry in the renderer. */

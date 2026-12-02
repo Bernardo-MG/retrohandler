@@ -9,8 +9,8 @@ const api = path.join(root, 'api', 'desktop-api.ts');
 const sharedModules = new Set([
   path.resolve(root, '../shared'),
   path.resolve(root, '../desktop-api'),
-  path.resolve(root, '../plugins/contracts'),
-  path.resolve(root, '../plugins/metadata-catalogue'),
+  path.resolve(root, '../contracts/plugins/contracts'),
+  path.resolve(root, '../contracts/plugins/metadata-catalogue'),
   path.resolve(root, '../settings/default-settings')
 ]);
 

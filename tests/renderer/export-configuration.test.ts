@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { PluginConfigurationSnapshot } from '../../src/plugins/contracts';
+import type { PluginConfigurationSnapshot } from '../../src/contracts/plugins/contracts';
 import { ExportConfigurationController } from '../../src/renderer/features/export/ExportConfigurationController';
 
 const signal = () => new AbortController().signal;

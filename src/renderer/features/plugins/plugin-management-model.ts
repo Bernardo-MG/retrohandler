@@ -1,4 +1,8 @@
-import type { PluginCapability, PluginMappingKind, PluginMappings } from '../../../plugins/contracts';
+import type {
+  PluginCapability,
+  PluginMappingKind,
+  PluginMappings
+} from '../../../contracts/plugins/contracts';
 
 export interface MappingRow {
   key: number;

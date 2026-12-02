@@ -25,7 +25,7 @@ import type {
   SystemConfigurationSnapshot,
   SystemCount
 } from './shared';
-import type { PluginApi } from './plugins/contracts';
+import type { PluginApi } from './contracts/plugins/contracts';
 
 /** Compose the desktop bridge from application and plugin capabilities. */
 export interface DesktopApi extends PluginApi {

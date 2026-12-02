@@ -23,6 +23,22 @@ test('shared.ts does not own or re-export plugin infrastructure', () => {
   assert.ok(imports.every(({ fileName }) => !fileName.split('/').includes('plugins')));
 });
 
+test('plugin contracts are separate from implementation packages', () => {
+  const sourceRoot = path.dirname(mainRoot);
+  const contractsRoot = path.join(sourceRoot, 'contracts', 'plugins');
+  assert.equal(existsSync(path.join(sourceRoot, 'plugins')), false);
+  for (const name of ['contracts.ts', 'metadata-catalogue.ts']) {
+    assert.ok(existsSync(path.join(contractsRoot, name)));
+  }
+  for (const file of sourceFiles(contractsRoot)) {
+    const source = readFileSync(file, 'utf8');
+    assert.deepEqual(ts.preProcessFile(source, true, true).importedFiles, []);
+    assert.doesNotMatch(source, /\b(?:launchbox|libretro|retropie)\b/i);
+  }
+  const defaults = readFileSync(path.join(pluginsRoot, 'defaults.ts'), 'utf8');
+  assert.deepEqual(ts.preProcessFile(defaults, true, true).importedFiles, []);
+});
+
 function inside(directory: string, file: string): boolean {
   const relative = path.relative(directory, file);
   return (

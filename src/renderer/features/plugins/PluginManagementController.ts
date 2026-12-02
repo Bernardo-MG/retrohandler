@@ -1,4 +1,8 @@
-import type { PluginApi, PluginConfigurationSnapshot, PluginInfo } from '../../../plugins/contracts';
+import type {
+  PluginApi,
+  PluginConfigurationSnapshot,
+  PluginInfo
+} from '../../../contracts/plugins/contracts';
 import { ControllerState } from '../../controllers/controller-state';
 import { mappingRows, mappingValues, mappingsChanged, type MappingRow } from './plugin-management-model';
 

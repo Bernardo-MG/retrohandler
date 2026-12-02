@@ -1,5 +1,5 @@
 import type { AppSettings } from '../shared';
-import { defaultPluginSelections } from '../plugins/defaults';
+import { defaultPluginSelections } from '../main/plugins/defaults';
 
 export function defaultSettings(): AppSettings {
   return {

@@ -1,4 +1,4 @@
-import type { PluginApi } from '../../plugins/contracts';
+import type { PluginApi } from '../../contracts/plugins/contracts';
 import type { IpcClient } from '../ipc/ipc-client';
 
 export function createPluginsApi(client: IpcClient): PluginApi {

@@ -6,7 +6,7 @@ import type {
   MetadataPreferences
 } from '../../../shared';
 import type { DesktopApi } from '../../../desktop-api';
-import { metadataCatalogueActionIds } from '../../../plugins/metadata-catalogue';
+import { metadataCatalogueActionIds } from '../../../contracts/plugins/metadata-catalogue';
 import { ControllerState } from '../../controllers/controller-state';
 import { cleanTitle, initialMetadata, manualMetadata, type MetadataField } from './metadata-model';
 

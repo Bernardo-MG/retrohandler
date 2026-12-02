@@ -3,7 +3,7 @@ import type {
   PluginConfigurationSnapshot,
   PluginInfo,
   PluginMappings
-} from '../../plugins/contracts';
+} from '../../contracts/plugins/contracts';
 import type { RegistryView } from '../components/registry';
 import type { PluginActionService } from './plugin-action-service';
 import type { PluginConfigurationStore } from './plugin-configuration-store';

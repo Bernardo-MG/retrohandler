@@ -1,4 +1,4 @@
-import type { PluginActionInfo, PluginActionResult } from '../../plugins/contracts';
+import type { PluginActionInfo, PluginActionResult } from '../../contracts/plugins/contracts';
 import { ExclusiveOperation } from '../components/concurrency/exclusive-operation';
 import { isRegistryId } from '../components/registry';
 import { throwIfCancelled } from '../utils/cancellation';
