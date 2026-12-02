@@ -109,3 +109,22 @@ test('capability discovery and configuration access do not use aggregate plugin 
   const source = readFileSync(path.join(root, 'contracts/plugins/contracts.ts'), 'utf8');
   assert.doesNotMatch(source, /\b(?:PluginInfo|PluginCapability|listPlugins)\b/);
 });
+
+test('the desktop composition root does not define plugin mapping schemas or validators', () => {
+  const source = readFileSync(path.join(root, 'main/desktop/composition.ts'), 'utf8');
+  assert.doesNotMatch(source, /\b(?:MappingConfiguration|validate\w+Mappings)\b/);
+});
+
+test('feature discovery requests only the relevant capability lists', () => {
+  const features = [
+    ['export/useExport.ts', ['listExporters']],
+    ['metadata/useMetadata.ts', ['listMetadataProviders', 'listArtworkProviders']],
+    ['settings/useSettings.ts', ['listMetadataProviders', 'listArtworkProviders']]
+  ] as const;
+  const discovery =
+    /\b(?:listExporters|listMetadataProviders|listArtworkProviders|listPluginConfigurations|listPlugins)\b/g;
+  for (const [file, expected] of features) {
+    const source = readFileSync(path.join(root, 'renderer/features', file), 'utf8');
+    assert.deepEqual([...new Set(source.match(discovery) ?? [])].sort(), [...expected].sort(), file);
+  }
+});

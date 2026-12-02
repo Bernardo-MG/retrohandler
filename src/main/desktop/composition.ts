@@ -32,20 +32,20 @@ import {
   MAX_LAUNCHBOX_ARCHIVE_BYTES,
   MAX_LAUNCHBOX_XML_BYTES,
   LaunchBoxProvider,
-  validateLaunchBoxMappings
+  createLaunchBoxMappingConfiguration
 } from '../plugins/launchbox';
 import {
   LibretroClient,
   LibretroProvider,
   LibretroPlatformResolver,
-  validateLibretroMappings
+  createLibretroMappingConfiguration
 } from '../plugins/libretro';
 import { registerExportIpc } from '../ipc/export-ipc';
 import { ExportService, type Exporter } from '../export';
-import { RetroPieExporter, RetroPieLayout, validateRetroPieMappings } from '../plugins/retropie';
+import { RetroPieExporter, RetroPieLayout, createRetroPieMappingConfiguration } from '../plugins/retropie';
 import { createBuiltinConfigurations } from '../plugins/builtin-configurations';
 import { PluginActionService } from '../plugins/plugin-action-service';
-import { MappingConfiguration, type PluginConfiguration } from '../plugins/plugin-configuration';
+import type { PluginConfiguration } from '../plugins/plugin-configuration';
 import { registerPluginActionsIpc, registerPluginConfigurationsIpc } from '../ipc/plugins-ipc';
 import {
   registerArtworkDiscoveryIpc,
@@ -143,9 +143,11 @@ export function registerDesktopFeatures(core: ReturnType<typeof createCore>): vo
     exporters
   } = core;
   const http = new HttpClient();
+  const configurations = new Registry<PluginConfiguration>();
   const catalogue = createLaunchBoxRepository(database, () => plugins.launchbox.snapshot());
   const metadataProvider = new LaunchBoxProvider(catalogue);
   metadataProviders.register(metadataProvider);
+  configurations.register(createLaunchBoxMappingConfiguration(metadataProvider, plugins.launchbox));
   const metadataService = new MetadataService(metadata, metadataProviders);
   // Downloaded metadata must use the restricted reader without external fallback.
   const catalogueArchives = createRestrictedArchiveReader({
@@ -163,6 +165,7 @@ export function registerDesktopFeatures(core: ReturnType<typeof createCore>): vo
     LibretroPlatformResolver.resolve(system, systems.catalogue(), plugins.libretro.snapshot())
   );
   artworkProviders.register(libretro);
+  configurations.register(createLibretroMappingConfiguration(libretro, plugins.libretro));
   registerMetadataIpc({
     metadata: metadataService,
     artwork: new ArtworkService(artworkProviders)
@@ -172,38 +175,8 @@ export function registerDesktopFeatures(core: ReturnType<typeof createCore>): vo
     (overrides) => new RetroPieLayout(overrides, systems.catalogue(), plugins.retropie.snapshot())
   );
   exporters.register(exporter);
+  configurations.register(createRetroPieMappingConfiguration(exporter, plugins.retropie));
   registerExportIpc(new ExportService(library, exporters));
-  const configurations = new Registry<PluginConfiguration>();
-  configurations.register(
-    new MappingConfiguration(
-      metadataProvider.id,
-      metadataProvider.name,
-      'multiple',
-      'Platform names',
-      plugins.launchbox,
-      validateLaunchBoxMappings
-    )
-  );
-  configurations.register(
-    new MappingConfiguration(
-      libretro.id,
-      libretro.name,
-      'single',
-      'Artwork platform',
-      plugins.libretro,
-      validateLibretroMappings
-    )
-  );
-  configurations.register(
-    new MappingConfiguration(
-      exporter.id,
-      exporter.name,
-      'single',
-      'Export folder',
-      plugins.retropie,
-      validateRetroPieMappings
-    )
-  );
   registerExporterDiscoveryIpc(exporters, configurations);
   registerMetadataDiscoveryIpc(metadataProviders, actions);
   registerArtworkDiscoveryIpc(artworkProviders);

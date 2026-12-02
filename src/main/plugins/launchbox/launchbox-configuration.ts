@@ -1,11 +1,26 @@
 import { mappingRecord } from '../../components/validation/mapping-record';
 import { PluginConfigurationStore } from '../plugin-configuration-store';
+import { MappingConfiguration, type PluginConfiguration } from '../plugin-configuration';
 import defaults from './default-mappings.json';
 
 export function createLaunchBoxConfiguration(
   file: string
 ): PluginConfigurationStore<Readonly<Record<string, readonly string[]>>> {
   return new PluginConfigurationStore(file, defaults, validateLaunchBoxMappings);
+}
+
+export function createLaunchBoxMappingConfiguration(
+  plugin: Pick<PluginConfiguration, 'id' | 'name'>,
+  store: PluginConfigurationStore<Readonly<Record<string, readonly string[]>>>
+): PluginConfiguration {
+  return new MappingConfiguration(
+    plugin.id,
+    plugin.name,
+    'multiple',
+    'Platform names',
+    store,
+    validateLaunchBoxMappings
+  );
 }
 
 export function validateLaunchBoxMappings(value: unknown): Readonly<Record<string, readonly string[]>> {
