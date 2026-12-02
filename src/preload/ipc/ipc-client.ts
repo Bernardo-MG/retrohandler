@@ -1,5 +1,5 @@
 import { channels, type ProgressMethod, type RequestMethod } from '../../ipc-channels';
-import type { DesktopApi } from '../../shared';
+import type { DesktopApi } from '../../desktop-api';
 import { subscribe } from './ipc-subscription';
 
 export type ProgressHandler = (event: unknown, update: unknown) => void;

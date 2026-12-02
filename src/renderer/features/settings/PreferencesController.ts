@@ -1,4 +1,5 @@
-import type { AppSettings, DesktopApi, ExportPreferences, LibraryPreferences } from '../../../shared';
+import type { AppSettings, ExportPreferences, LibraryPreferences } from '../../../shared';
+import type { DesktopApi } from '../../../desktop-api';
 import { ControllerState } from '../../controllers/controller-state';
 
 /** Library preferences remain owned by the library controller, not duplicated here. */

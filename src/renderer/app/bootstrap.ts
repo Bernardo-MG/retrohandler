@@ -1,4 +1,5 @@
-import { defaultSettings, type SettingsSnapshot } from '../../shared';
+import type { SettingsSnapshot } from '../../shared';
+import { defaultSettings } from '../../settings/default-settings';
 import { desktopApi } from '../api/desktop-api';
 import { applyTheme } from './theme';
 

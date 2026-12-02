@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { DesktopApi, PluginConfigurationSnapshot, PluginInfo, PluginMappings } from '../../src/shared';
+import type { DesktopApi } from '../../src/desktop-api';
+import type { PluginConfigurationSnapshot, PluginInfo, PluginMappings } from '../../src/plugins/contracts';
 import { PluginManagementController } from '../../src/renderer/features/plugins/PluginManagementController';
 import {
   capabilityLabel,

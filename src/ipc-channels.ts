@@ -1,4 +1,4 @@
-import type { DesktopApi } from './shared';
+import type { DesktopApi } from './desktop-api';
 
 /** IPC names are a shared transport contract; the renderer never receives this object. */
 export const channels = {

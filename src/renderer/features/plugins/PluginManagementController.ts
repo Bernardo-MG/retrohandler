@@ -1,9 +1,9 @@
-import type { DesktopApi, PluginConfigurationSnapshot, PluginInfo } from '../../../shared';
+import type { PluginApi, PluginConfigurationSnapshot, PluginInfo } from '../../../plugins/contracts';
 import { ControllerState } from '../../controllers/controller-state';
 import { mappingRows, mappingValues, mappingsChanged, type MappingRow } from './plugin-management-model';
 
 type PluginsApi = Pick<
-  DesktopApi,
+  PluginApi,
   'listPlugins' | 'getPluginConfiguration' | 'savePluginConfiguration' | 'resetPluginConfiguration'
 >;
 

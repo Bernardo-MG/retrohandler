@@ -1,4 +1,4 @@
-import type { DesktopApi } from '../../shared';
+import type { DesktopApi } from '../../desktop-api';
 import type { IpcClient } from '../ipc/ipc-client';
 
 type LibraryApi = Pick<

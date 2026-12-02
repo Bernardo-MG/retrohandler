@@ -1,4 +1,5 @@
-import { metadataCatalogueActionIds, type PluginActionResult } from '../../../shared';
+import type { PluginActionResult } from '../../../plugins/contracts';
+import { metadataCatalogueActionIds } from '../../../plugins/metadata-catalogue';
 import type { OperationControl, PluginAction } from '../plugin-action-service';
 import type { LaunchBoxCatalogueUpdater, LaunchBoxUpdate } from './launchbox-catalogue-updater';
 

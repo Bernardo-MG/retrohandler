@@ -1,4 +1,5 @@
-import type { DesktopApi, IdentificationProgress } from '../../../shared';
+import type { IdentificationProgress } from '../../../shared';
+import type { DesktopApi } from '../../../desktop-api';
 import { ControllerState } from '../../controllers/controller-state';
 
 type IdentificationApi = Pick<

@@ -17,7 +17,12 @@ function sourceFiles(directory: string): string[] {
 }
 
 test('preload modules depend only on shared contracts and other preload modules', () => {
-  const allowed = [path.join(sourceRoot, 'shared'), path.join(sourceRoot, 'ipc-channels')];
+  const allowed = [
+    path.join(sourceRoot, 'shared'),
+    path.join(sourceRoot, 'ipc-channels'),
+    path.join(sourceRoot, 'desktop-api'),
+    path.join(sourceRoot, 'plugins', 'contracts')
+  ];
   for (const file of sourceFiles(preloadRoot)) {
     const imports = ts.preProcessFile(readFileSync(file, 'utf8'), true, true).importedFiles;
     for (const item of imports) {

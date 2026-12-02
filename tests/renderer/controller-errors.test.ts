@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { defaultSettings, type CollectionInfo, type DesktopApi, type LibraryEntry } from '../../src/shared';
+import type { CollectionInfo, LibraryEntry } from '../../src/shared';
+import type { DesktopApi } from '../../src/desktop-api';
+import { defaultSettings } from '../../src/settings/default-settings';
 import { CollectionController } from '../../src/renderer/features/collections/CollectionController';
 import { LibraryController } from '../../src/renderer/features/library/LibraryController';
 import { MetadataController } from '../../src/renderer/features/metadata/MetadataController';

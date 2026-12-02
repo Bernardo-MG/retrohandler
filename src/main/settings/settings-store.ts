@@ -1,6 +1,7 @@
 import { lstatSync, readFileSync, renameSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
-import { defaultSettings, type AppSettings, type SettingsSnapshot } from '../../shared';
+import type { AppSettings, SettingsSnapshot } from '../../shared';
+import { defaultSettings } from '../../settings/default-settings';
 import { writeAtomicFile } from '../components/filesystem/atomic-file-writer';
 import { validateSettings, validateSettingsPatch, validateWindowPreferences } from './settings-validation';
 

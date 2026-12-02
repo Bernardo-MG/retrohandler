@@ -1,18 +1,7 @@
-import type { DesktopApi } from '../../shared';
+import type { PluginApi } from '../../plugins/contracts';
 import type { IpcClient } from '../ipc/ipc-client';
 
-type PluginsApi = Pick<
-  DesktopApi,
-  | 'listPlugins'
-  | 'getPluginConfiguration'
-  | 'savePluginConfiguration'
-  | 'resetPluginConfiguration'
-  | 'runPluginAction'
-  | 'cancelPluginAction'
-  | 'onPluginActionProgress'
->;
-
-export function createPluginsApi(client: IpcClient): PluginsApi {
+export function createPluginsApi(client: IpcClient): PluginApi {
   return {
     listPlugins: () => client.invoke('listPlugins'),
     runPluginAction: (pluginId, actionId, jobId) =>

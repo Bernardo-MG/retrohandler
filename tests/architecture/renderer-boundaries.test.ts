@@ -6,6 +6,13 @@ import ts from 'typescript';
 
 const root = path.resolve(__dirname, '../../../src/renderer');
 const api = path.join(root, 'api', 'desktop-api.ts');
+const sharedModules = new Set([
+  path.resolve(root, '../shared'),
+  path.resolve(root, '../desktop-api'),
+  path.resolve(root, '../plugins/contracts'),
+  path.resolve(root, '../plugins/metadata-catalogue'),
+  path.resolve(root, '../settings/default-settings')
+]);
 
 function sourceFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -55,7 +62,7 @@ test('renderer code reaches the preload bridge only through the dedicated API mo
       }
       if (reference.startsWith('.')) {
         const target = path.resolve(path.dirname(file), reference);
-        if (!inside(root, target) && target !== path.resolve(root, '../shared')) {
+        if (!inside(root, target) && !sharedModules.has(target)) {
           violations.push(referenceName(file, reference));
         }
       }
@@ -186,7 +193,7 @@ test('framework-independent controllers cannot reach React, Electron, DOM global
         continue;
       }
       const target = path.resolve(path.dirname(file), reference);
-      if (target === path.resolve(root, '../shared')) continue;
+      if (sharedModules.has(target)) continue;
       if (
         !inside(root, target) ||
         target === api.slice(0, -3) ||

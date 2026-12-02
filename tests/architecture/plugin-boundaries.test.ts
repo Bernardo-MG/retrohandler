@@ -11,6 +11,18 @@ const composition = path.join(mainRoot, 'desktop', 'composition.ts');
 const configurations = path.join(pluginsRoot, 'builtin-configurations.ts');
 const launchBoxRepository = path.join(mainRoot, 'database', 'repositories', 'launchbox.ts');
 
+test('shared.ts does not own or re-export plugin infrastructure', () => {
+  const source = readFileSync(path.resolve(mainRoot, '../shared.ts'), 'utf8');
+  assert.doesNotMatch(source, /\b(?:Plugin[A-Z]\w*|metadataCatalogueActionIds|DesktopApi)\b/);
+  assert.doesNotMatch(source, /\b(?:launchbox|libretro|retropie)\b/i);
+  assert.doesNotMatch(
+    source,
+    /\b(?:listPlugins|runPluginAction|cancelPluginAction|onPluginActionProgress|getPluginConfiguration|savePluginConfiguration|resetPluginConfiguration)\b/
+  );
+  const imports = ts.preProcessFile(source, true, true).importedFiles;
+  assert.ok(imports.every(({ fileName }) => !fileName.split('/').includes('plugins')));
+});
+
 function inside(directory: string, file: string): boolean {
   const relative = path.relative(directory, file);
   return (

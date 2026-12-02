@@ -1,9 +1,9 @@
 import type {
-  DesktopApi,
   SystemCatalogueDefinition,
   SystemConfigurationSnapshot,
   SystemDefinition
 } from '../../../shared';
+import type { DesktopApi } from '../../../desktop-api';
 import { ControllerState } from '../../controllers/controller-state';
 import { newSystem, replaceSystem } from './system-management-model';
 

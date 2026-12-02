@@ -4,7 +4,7 @@ import type {
   PluginInfo,
   PluginMappingKind,
   PluginMappings
-} from '../../shared';
+} from '../../plugins/contracts';
 import type { RegistryView } from '../components/registry';
 import type { PluginActionService } from './plugin-action-service';
 import type { PluginConfigurationStore } from './plugin-configuration-store';

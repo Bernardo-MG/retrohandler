@@ -12,7 +12,7 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { defaultSettings } from '../../src/shared';
+import { defaultSettings } from '../../src/settings/default-settings';
 import { SettingsStore } from '../../src/main/settings/settings-store';
 import { validateSettings, validateSettingsPatch } from '../../src/main/settings/settings-validation';
 import { restoreWindowBounds } from '../../src/main/settings/window-bounds';

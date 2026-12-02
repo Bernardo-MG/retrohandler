@@ -1,21 +1,21 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import {
-  defaultSettings,
-  type CollectionInfo,
-  type DesktopApi,
-  type ExportOptions,
-  type ExportPlan,
-  type GameMetadataInput,
-  type IdentificationReceipt,
-  type IdentificationUpdate,
-  type LibraryEntry,
-  type LibraryPage,
-  type ScanReceipt,
-  type ScanUpdate,
-  type SettingsPatch,
-  type StorageInfo
+import type {
+  CollectionInfo,
+  ExportOptions,
+  ExportPlan,
+  GameMetadataInput,
+  IdentificationReceipt,
+  IdentificationUpdate,
+  LibraryEntry,
+  LibraryPage,
+  ScanReceipt,
+  ScanUpdate,
+  SettingsPatch,
+  StorageInfo
 } from '../../src/shared';
+import type { DesktopApi } from '../../src/desktop-api';
+import { defaultSettings } from '../../src/settings/default-settings';
 import { ScanController } from '../../src/renderer/features/scanner/ScanController';
 import { IdentificationController } from '../../src/renderer/features/identification/IdentificationController';
 import { LibraryController } from '../../src/renderer/features/library/LibraryController';

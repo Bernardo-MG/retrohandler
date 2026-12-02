@@ -1,9 +1,6 @@
-import {
-  metadataCatalogueActionIds,
-  type GameMetadataInput,
-  type LibraryEntry,
-  type PluginActionInfo
-} from '../../../shared';
+import type { GameMetadataInput, LibraryEntry } from '../../../shared';
+import type { PluginActionInfo } from '../../../plugins/contracts';
+import { metadataCatalogueActionIds } from '../../../plugins/metadata-catalogue';
 
 export type MetadataField = keyof Pick<
   GameMetadataInput,

@@ -3,7 +3,7 @@ import { EventEmitter } from 'node:events';
 import { test } from 'node:test';
 import { createDesktopApi } from '../../src/preload/desktop-api';
 import type { IpcTransport } from '../../src/preload/ipc/ipc-client';
-import type { DesktopApi } from '../../src/shared';
+import type { DesktopApi } from '../../src/desktop-api';
 
 class FakeTransport extends EventEmitter implements IpcTransport {
   readonly requests: { channel: string; args: unknown[] }[] = [];

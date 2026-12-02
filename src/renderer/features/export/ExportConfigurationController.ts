@@ -1,4 +1,4 @@
-import type { DesktopApi } from '../../../shared';
+import type { PluginApi } from '../../../plugins/contracts';
 import { ControllerState } from '../../controllers/controller-state';
 
 interface ExportConfigurationState {
@@ -13,7 +13,7 @@ interface ExportConfigurationState {
 export class ExportConfigurationController extends ControllerState<ExportConfigurationState> {
   private generation = 0;
 
-  constructor(private readonly api: Pick<DesktopApi, 'getPluginConfiguration'>) {
+  constructor(private readonly api: Pick<PluginApi, 'getPluginConfiguration'>) {
     super({ exporterId: '', status: 'idle', mappings: {}, warning: null, error: '' });
   }
 

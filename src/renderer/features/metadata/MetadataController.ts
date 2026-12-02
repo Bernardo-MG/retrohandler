@@ -1,12 +1,12 @@
-import {
-  metadataCatalogueActionIds,
-  type DesktopApi,
-  type GameMetadataInput,
-  type LibraryEntry,
-  type MetadataCandidate,
-  type CoverChoice,
-  type MetadataPreferences
+import type {
+  GameMetadataInput,
+  LibraryEntry,
+  MetadataCandidate,
+  CoverChoice,
+  MetadataPreferences
 } from '../../../shared';
+import type { DesktopApi } from '../../../desktop-api';
+import { metadataCatalogueActionIds } from '../../../plugins/metadata-catalogue';
 import { ControllerState } from '../../controllers/controller-state';
 import { cleanTitle, initialMetadata, manualMetadata, type MetadataField } from './metadata-model';
 

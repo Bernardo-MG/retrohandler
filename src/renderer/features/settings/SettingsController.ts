@@ -1,10 +1,5 @@
-import type {
-  AppSettings,
-  DesktopApi,
-  LibraryPreferences,
-  SettingsPatch,
-  StorageInfo
-} from '../../../shared';
+import type { AppSettings, LibraryPreferences, SettingsPatch, StorageInfo } from '../../../shared';
+import type { DesktopApi } from '../../../desktop-api';
 import { ControllerState } from '../../controllers/controller-state';
 import { formatSize } from '../../utils/format-size';
 

@@ -1,12 +1,12 @@
 import type {
   CollectionInfo,
-  DesktopApi,
   LibraryEntry,
   LibraryPage,
   LibraryPreferences,
   LibraryQuery,
   SystemCount
 } from '../../../shared';
+import type { DesktopApi } from '../../../desktop-api';
 import { ControllerState } from '../../controllers/controller-state';
 import {
   collectionPreferences,

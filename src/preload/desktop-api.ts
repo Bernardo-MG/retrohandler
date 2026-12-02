@@ -1,4 +1,4 @@
-import type { DesktopApi } from '../shared';
+import type { DesktopApi } from '../desktop-api';
 import { IpcClient, type IpcTransport } from './ipc/ipc-client';
 import { createSettingsApi } from './api/settings-api';
 import { createLibraryApi } from './api/library-api';

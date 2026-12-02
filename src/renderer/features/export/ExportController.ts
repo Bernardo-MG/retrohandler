@@ -1,4 +1,5 @@
-import type { DesktopApi, ExportOptions, ExportPlan, ExportPreferences } from '../../../shared';
+import type { ExportOptions, ExportPlan, ExportPreferences } from '../../../shared';
+import type { DesktopApi } from '../../../desktop-api';
 import { ControllerState } from '../../controllers/controller-state';
 import { normalizedOverrides, summarizePlan } from './export-model';
 

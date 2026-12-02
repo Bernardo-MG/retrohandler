@@ -1,4 +1,5 @@
-import type { DesktopApi, ScanProgress, ScanReceipt } from '../../../shared';
+import type { ScanProgress, ScanReceipt } from '../../../shared';
+import type { DesktopApi } from '../../../desktop-api';
 import { ControllerState } from '../../controllers/controller-state';
 
 type ScanApi = Pick<DesktopApi, 'chooseRomFolder' | 'scanIndexedFolder' | 'cancelScan' | 'onScanProgress'>;
