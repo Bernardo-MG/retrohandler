@@ -79,6 +79,9 @@ test('artwork IPC resolves the selected provider and forwards arbitrary regions'
   await assert.rejects(invoke(channels.findArtwork, 'missing', 'NES', ['Game']), /Unknown artwork provider/);
   await assert.rejects(invoke(channels.findArtwork, 'art', 'NES', [1]), /Invalid artwork search/);
   await assert.rejects(invoke(channels.searchCovers, 'art', 'NES', 'Game', 1), /Invalid cover search/);
-  await assert.rejects(invoke(channels.searchMetadata, 'missing', 'Game', 'NES'), /Unknown metadata provider/);
+  await assert.rejects(
+    invoke(channels.searchMetadata, 'missing', 'Game', 'NES'),
+    /Unknown metadata provider/
+  );
   await assert.rejects(invoke(channels.searchMetadata, 'missing', 1, 'NES'), /Invalid metadata search/);
 });

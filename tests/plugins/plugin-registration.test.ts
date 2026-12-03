@@ -20,8 +20,14 @@ test('built-in plugins own their mapping schemas and share their live configurat
       { id: 'launchbox', name: 'LaunchBox' },
       stores.launchbox
     );
-    const libretro = createLibretroMappingConfiguration({ id: 'libretro', name: 'Libretro' }, stores.libretro);
-    const retropie = createRetroPieMappingConfiguration({ id: 'retropie', name: 'RetroPie' }, stores.retropie);
+    const libretro = createLibretroMappingConfiguration(
+      { id: 'libretro', name: 'Libretro' },
+      stores.libretro
+    );
+    const retropie = createRetroPieMappingConfiguration(
+      { id: 'retropie', name: 'RetroPie' },
+      stores.retropie
+    );
     for (const configuration of [launchbox, libretro, retropie]) {
       configurations.register(configuration);
     }

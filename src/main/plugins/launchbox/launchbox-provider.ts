@@ -1,4 +1,8 @@
-import type { MetadataCandidate, MetadataSearch, ProviderMetadata } from '../../../contracts/plugins/metadata';
+import type {
+  MetadataCandidate,
+  MetadataSearch,
+  ProviderMetadata
+} from '../../../contracts/plugins/metadata';
 import type { LaunchBoxRepository } from '../../contracts/persistence';
 import type { MetadataProvider } from '../../metadata/metadata-provider';
 

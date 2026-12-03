@@ -26,7 +26,9 @@ export function useMetadata({ entry, onClose, onSaved, preferences }: MetadataPa
   const artworkProviders = artworkDiscovery.plugins;
   const discovery = {
     loading: metadataDiscovery.loading || artworkDiscovery.loading || catalogueDiscovery.loading,
-    error: [metadataDiscovery.error, artworkDiscovery.error, catalogueDiscovery.error].filter(Boolean).join('; ')
+    error: [metadataDiscovery.error, artworkDiscovery.error, catalogueDiscovery.error]
+      .filter(Boolean)
+      .join('; ')
   };
   const metadataProviderId =
     metadataProviders.find((plugin) => plugin.id === state.metadataProviderId)?.id ??

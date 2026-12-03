@@ -59,12 +59,8 @@ test('configuration saves and resets use only the selected registered plugin sto
     const first = singleStore(firstFile);
     const second = singleStore(secondFile);
     const configurations = new Registry<PluginConfiguration<MappingConfigurationSnapshot>>();
-    configurations.register(
-      new MappingConfiguration('first', 'First', 'string', 'First mapping', first)
-    );
-    configurations.register(
-      new MappingConfiguration('second', 'Second', 'string', 'Second mapping', second)
-    );
+    configurations.register(new MappingConfiguration('first', 'First', 'string', 'First mapping', first));
+    configurations.register(new MappingConfiguration('second', 'Second', 'string', 'Second mapping', second));
     assert.deepEqual(configurations.identities(), [
       { id: 'first', name: 'First' },
       { id: 'second', name: 'Second' }
@@ -99,9 +95,7 @@ test('configuration access never reads capability registries', () => {
   try {
     const configurations = new Registry<PluginConfiguration<MappingConfigurationSnapshot>>();
     const store = singleStore(path.join(directory, 'standalone.json'));
-    configurations.register(
-      new MappingConfiguration('standalone', 'Standalone', 'string', 'Folder', store)
-    );
+    configurations.register(new MappingConfiguration('standalone', 'Standalone', 'string', 'Folder', store));
     assert.deepEqual(configurations.identities(), [{ id: 'standalone', name: 'Standalone' }]);
     const selected = configurations.require('standalone');
     assert.equal(selected.snapshot().mappings.nes, 'default');
@@ -120,9 +114,7 @@ test('an unreadable configuration remains read-only and its original contents ar
     writeFileSync(file, '{broken');
     const store = singleStore(file);
     const configurations = new Registry<PluginConfiguration<MappingConfigurationSnapshot>>();
-    configurations.register(
-      new MappingConfiguration('broken', 'Broken', 'string', 'Folder', store)
-    );
+    configurations.register(new MappingConfiguration('broken', 'Broken', 'string', 'Folder', store));
     const selected = configurations.require('broken');
     assert.match(selected.snapshot().warning ?? '', /Could not load/);
     assert.throws(() => selected.save({ nes: 'new' }), /Could not load/);

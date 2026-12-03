@@ -255,10 +255,10 @@ test('Libretro catalogue finds alternate Alien 3 NES naming and ignores unrelate
   const files = parser.parse(
     'Alien 3 (1993)(LJN)(EU).png\nAlien 3 (USA).png\nAlien 2 (USA).png\nAlien 3D (USA).png\n'
   );
-  assert.deepEqual(
-    new LibretroTitleMatcher().match(files, { title: 'Alien 3', region: 'europe' }),
-    ['Alien 3 (1993)(LJN)(EU).png', 'Alien 3 (USA).png']
-  );
+  assert.deepEqual(new LibretroTitleMatcher().match(files, { title: 'Alien 3', region: 'europe' }), [
+    'Alien 3 (1993)(LJN)(EU).png',
+    'Alien 3 (USA).png'
+  ]);
   assert.deepEqual(
     parser.parse('<a href="Alien%203%20%28Europe%29.png">art</a><a href="../bad.png">bad</a>'),
     ['Alien 3 (Europe).png']

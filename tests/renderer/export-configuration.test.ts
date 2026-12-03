@@ -119,7 +119,6 @@ test('aborted loads cannot replace current configuration state', async () => {
   assert.equal(current.status, 'ready');
 });
 
-
 test('failed configuration discovery blocks readiness until a successful retry', async () => {
   let failing = true;
   let reads = 0;

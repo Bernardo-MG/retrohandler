@@ -202,9 +202,7 @@ export class MetadataController extends ControllerState<MetadataState> {
       if (isCurrent()) {
         this.update({
           covers,
-          notice: covers.length
-            ? ''
-            : 'No downloadable box art matched this title. Try a shorter game title.'
+          notice: covers.length ? '' : 'No downloadable box art matched this title. Try a shorter game title.'
         });
       }
     });

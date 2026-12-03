@@ -13,7 +13,10 @@ const launchBoxRepository = path.join(mainRoot, 'database', 'repositories', 'lau
 
 test('shared.ts does not own or re-export plugin infrastructure', () => {
   const source = readFileSync(path.resolve(mainRoot, '../shared.ts'), 'utf8');
-  assert.doesNotMatch(source, /\b(?:Plugin[A-Z]\w*|MetadataCatalogue[A-Z]\w*|metadataCatalogueActionIds|DesktopApi)\b/);
+  assert.doesNotMatch(
+    source,
+    /\b(?:Plugin[A-Z]\w*|MetadataCatalogue[A-Z]\w*|metadataCatalogueActionIds|DesktopApi)\b/
+  );
   assert.doesNotMatch(source, /\b(?:launchbox|libretro|retropie)\b/i);
   assert.doesNotMatch(
     source,
@@ -35,13 +38,15 @@ test('plugin contracts are separate from implementation packages', () => {
     const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
     const imports = tree.statements.filter(ts.isImportDeclaration);
     if (path.basename(file) === 'metadata.ts') {
-      assert.deepEqual(imports.map((statement) => statement.getText(tree)), [
-        "import type { MetadataFields } from '../metadata';"
-      ]);
+      assert.deepEqual(
+        imports.map((statement) => statement.getText(tree)),
+        ["import type { MetadataFields } from '../metadata';"]
+      );
     } else if (['contracts.ts', 'metadata-catalogue.ts'].includes(path.basename(file))) {
-      assert.deepEqual(imports.map((statement) => statement.getText(tree)), [
-        "import type { RegistryIdentity } from '../registry-identity';"
-      ]);
+      assert.deepEqual(
+        imports.map((statement) => statement.getText(tree)),
+        ["import type { RegistryIdentity } from '../registry-identity';"]
+      );
     } else {
       assert.deepEqual(imports, []);
     }

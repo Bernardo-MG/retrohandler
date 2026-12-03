@@ -89,7 +89,11 @@ export class LaunchBoxCatalogueUpdater implements MetadataCatalogueProvider {
     }
   }
 
-  private async extractArchive(filename: string, xml: string, options: CatalogueOperationControl): Promise<void> {
+  private async extractArchive(
+    filename: string,
+    xml: string,
+    options: CatalogueOperationControl
+  ): Promise<void> {
     throwIfCancelled(options.signal, 'LaunchBox update cancelled.');
     const source = await ArchiveSource.resolve(this.archive, filename, options.signal);
     const entries = await source.list(options.signal);

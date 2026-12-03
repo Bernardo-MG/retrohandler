@@ -80,9 +80,10 @@ test('downloads fixed official URL, extracts the archive and commits the parsed 
   assert.equal(db.games()[0]?.title, 'Retro Test');
   assert.ok(events.some((event) => event.phase === 'download' && event.unit === 'bytes'));
   assert.ok(events.some((event) => event.phase === 'extract' && event.unit === 'bytes'));
-  assert.deepEqual(events.filter((event) => event.phase === 'import'), [
-    { phase: 'import', processed: 1, total: null, unit: 'records' }
-  ]);
+  assert.deepEqual(
+    events.filter((event) => event.phase === 'import'),
+    [{ phase: 'import', processed: 1, total: null, unit: 'records' }]
+  );
 });
 
 test('Archive extraction rejects corrupted contents and keeps existing catalogue untouched', async () => {
@@ -95,7 +96,9 @@ test('Archive extraction rejects corrupted contents and keeps existing catalogue
 test('missing Metadata.xml is rejected without replacing the catalogue', async () => {
   const db = fakeStore();
   await assert.rejects(
-    createUpdater(db.store, async () => response(createArchiveFixture(sample, 'Other.xml'))).download(control()),
+    createUpdater(db.store, async () => response(createArchiveFixture(sample, 'Other.xml'))).download(
+      control()
+    ),
     /Metadata.xml/
   );
   assert.equal(db.games()[0]?.title, 'Original');
@@ -210,6 +213,9 @@ test('LaunchBox rejects entity declarations split across stream chunks and rolls
 test('LaunchBox rejects inconsistent archive entry names without replacing the catalogue', async () => {
   const db = fakeStore();
   const bytes = createArchiveFixture(sample, 'Metadata.xml', { localName: 'Xetadata.xml' });
-  await assert.rejects(createUpdater(db.store, async () => response(bytes)).download(control()), /header mismatch/);
+  await assert.rejects(
+    createUpdater(db.store, async () => response(bytes)).download(control()),
+    /header mismatch/
+  );
   assert.equal(db.games()[0]?.title, 'Original');
 });
