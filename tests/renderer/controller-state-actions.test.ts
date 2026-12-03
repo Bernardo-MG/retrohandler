@@ -69,7 +69,7 @@ describe('Metadata editor state', () => {
         metadataSave: async (target, input) => {
           assert.deepEqual(target, { source: entry.source, relativePath: entry.relativePath });
           saved = input;
-          return { ...input, ...target };
+          return { ...input, ...target, artworkId: input.artworkId ?? null };
         },
         onMetadataCatalogueProgress: () => () => {}
       },

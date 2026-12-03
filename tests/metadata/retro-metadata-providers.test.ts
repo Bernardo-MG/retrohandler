@@ -15,7 +15,10 @@ import { LibretroTitleMatcher } from '../../src/main/plugins/libretro/libretro-t
 import { LibretroPlatformResolver } from '../../src/main/plugins/libretro/libretro-platform-resolver';
 import { LibretroCatalogue } from '../../src/main/plugins/libretro/libretro-catalogue';
 import { LibretroIndexParser } from '../../src/main/plugins/libretro/libretro-index-parser';
-import { MetadataService } from '../../src/main/metadata';
+import type { ArtworkProvider } from '../../src/main/metadata';
+import { channels } from '../../src/ipc-channels';
+import type { GameMetadata } from '../../src/shared';
+import { metadataIpc } from '../helpers/metadata-ipc';
 import { registryOf } from '../helpers/registry';
 import { LaunchBoxProvider } from '../../src/main/plugins/launchbox/launchbox-provider';
 import { HttpClient } from '../../src/main/components/http/http-client';
@@ -396,8 +399,8 @@ test('Libretro uses the official GitHub tree fallback when both index endpoints 
   assert.ok(requests[2].startsWith('https://api.github.com/repos/libretro-thumbnails/'));
 });
 
-test('metadata service applies a LaunchBox candidate while retaining artwork and the system override', async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), 'rh-metadata-service-'));
+test('metadata IPC applies a LaunchBox candidate while retaining artwork and the system override', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'rh-metadata-ipc-'));
   const repositories = openTestRepositories(path.join(root, 'library.sqlite'), adapter);
   try {
     repositories.collections.saveScan({
@@ -424,21 +427,28 @@ test('metadata service applies a LaunchBox candidate while retaining artwork and
     await writeFile(filename, sample(17, 'Imported title'));
     await new LaunchBoxCatalogueImporter(repositories.launchBox).importFile(filename);
     const providers = registryOf(new LaunchBoxProvider(repositories.launchBox));
-    const service = new MetadataService(repositories.metadata, providers);
+    const invoke = metadataIpc({
+      metadataProviders: providers,
+      repository: repositories.metadata,
+      artwork: registryOf<ArtworkProvider>()
+    });
     assert.equal(
       (await providers.require('launchbox').search({ query: 'Imported', system: 'NES' }))[0].id,
       '17'
     );
     const target = { source: '/games', relativePath: 'a.nes' };
-    const applied = await service.applyCandidate('launchbox', target, '17');
+    const applied = await invoke<GameMetadata>(channels.applyMetadataCandidate, 'launchbox', target, '17');
     assert.equal(applied.title, 'Imported title');
     assert.equal(applied.provider, 'launchbox');
     assert.equal(applied.providerId, '17');
     assert.equal(applied.artworkId, artworkId);
     assert.equal(applied.systemOverride, 'Super Nintendo');
-    await assert.rejects(service.applyCandidate('launchbox', target, '999'), /not found/);
-    await assert.rejects(service.applyCandidate('launchbox', target, '1e1'), /not found/);
-    await assert.rejects(service.applyCandidate('missing', target, '17'), /Unknown metadata provider/);
+    await assert.rejects(invoke(channels.applyMetadataCandidate, 'launchbox', target, '999'), /not found/);
+    await assert.rejects(invoke(channels.applyMetadataCandidate, 'launchbox', target, '1e1'), /not found/);
+    await assert.rejects(
+      invoke(channels.applyMetadataCandidate, 'missing', target, '17'),
+      /Unknown metadata provider/
+    );
   } finally {
     repositories.database.close();
     await rm(root, { recursive: true, force: true });

@@ -14,14 +14,8 @@ ON CONFLICT (source_root, relative_path) DO UPDATE SET
   system_override = excluded.system_override,
   system_override_id = excluded.system_override_id;
 
--- name: getArtworkId
-SELECT artwork_id AS artworkId
-FROM rom_metadata
-WHERE source_root = ?
-  AND relative_path = ?;
-
--- name: getSystemOverride
-SELECT system_override AS systemOverride, system_override_id AS systemOverrideId
+-- name: getAssignments
+SELECT artwork_id AS artworkId, system_override AS systemOverride, system_override_id AS systemOverrideId
 FROM rom_metadata
 WHERE source_root = ?
   AND relative_path = ?;

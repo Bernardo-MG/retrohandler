@@ -1,0 +1,84 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { channels } from '../../src/ipc-channels';
+import type { ArtworkProvider, MetadataProvider } from '../../src/main/metadata';
+import type { GameMetadata, GameMetadataInput } from '../../src/shared';
+import { registryOf } from '../helpers/registry';
+import { metadataIpc } from '../helpers/metadata-ipc';
+
+const target = { source: '/roms', relativePath: 'game.nes' };
+const fields: GameMetadataInput = {
+  title: 'Game',
+  description: '',
+  released: '',
+  developer: '',
+  publisher: '',
+  genre: '',
+  provider: 'manual',
+  providerId: null,
+  providerSlug: null
+};
+
+test('metadata IPC distinguishes omitted artwork from explicit clearing and validates input', async () => {
+  const received: GameMetadataInput[] = [];
+  const invoke = metadataIpc({
+    metadataProviders: registryOf<MetadataProvider>(),
+    artwork: registryOf<ArtworkProvider>(),
+    repository: {
+      saveMetadata: (source, relativePath, input) => {
+        received.push(input);
+        return { source, relativePath, ...input, artworkId: input.artworkId ?? null };
+      }
+    }
+  });
+  const result = await invoke<GameMetadata>(channels.metadataSave, target, fields);
+  assert.equal(result.title, 'Game');
+  await invoke(channels.metadataSave, target, { ...fields, artworkId: null });
+  await invoke(channels.metadataSave, target, { ...fields, artworkId: 'image.png' });
+  assert.equal(Object.hasOwn(received[0], 'artworkId'), false);
+  assert.equal(received[1].artworkId, null);
+  assert.equal(received[2].artworkId, 'image.png');
+  for (const invalid of [
+    null,
+    { ...fields, title: 1 },
+    { ...fields, providerId: 1 },
+    { ...fields, provider: '../invalid' },
+    { ...fields, artworkId: 1 },
+    { ...fields, systemOverride: '' }
+  ]) {
+    await assert.rejects(invoke(channels.metadataSave, target, invalid), /Invalid/);
+  }
+  for (const invalid of [null, { source: '', relativePath: 'game.nes' }]) {
+    await assert.rejects(invoke(channels.metadataSave, invalid, fields), /Invalid metadata target/);
+  }
+  assert.equal(received.length, 3);
+});
+
+test('artwork IPC resolves the selected provider and forwards arbitrary regions', async () => {
+  const artwork: ArtworkProvider = {
+    id: 'art',
+    name: 'Artwork',
+    findCover: async (query) => {
+      assert.deepEqual(query, { system: 'NES', names: ['Game'] });
+      return 'cover.png';
+    },
+    searchCovers: async (query) => {
+      assert.deepEqual(query, { system: 'NES', query: 'Game', region: 'Custom Territory' });
+      return [{ title: 'Game', artworkId: 'cover.png' }];
+    }
+  };
+  const invoke = metadataIpc({
+    metadataProviders: registryOf<MetadataProvider>(),
+    artwork: registryOf(artwork),
+    repository: { saveMetadata: () => assert.fail('Unexpected metadata save') }
+  });
+  assert.equal(await invoke(channels.findArtwork, 'art', 'NES', ['Game']), 'cover.png');
+  assert.deepEqual(await invoke(channels.searchCovers, 'art', 'NES', 'Game', 'Custom Territory'), [
+    { title: 'Game', artworkId: 'cover.png' }
+  ]);
+  await assert.rejects(invoke(channels.findArtwork, 'missing', 'NES', ['Game']), /Unknown artwork provider/);
+  await assert.rejects(invoke(channels.findArtwork, 'art', 'NES', [1]), /Invalid artwork search/);
+  await assert.rejects(invoke(channels.searchCovers, 'art', 'NES', 'Game', 1), /Invalid cover search/);
+  await assert.rejects(invoke(channels.searchMetadata, 'missing', 'Game', 'NES'), /Unknown metadata provider/);
+  await assert.rejects(invoke(channels.searchMetadata, 'missing', 1, 'NES'), /Invalid metadata search/);
+});

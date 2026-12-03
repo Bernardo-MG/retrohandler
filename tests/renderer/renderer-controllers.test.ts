@@ -468,7 +468,7 @@ test('metadata workflows preserve chosen artwork, clear provider identity on man
       searchCovers: async () => [{ title: 'Cover', artworkId: 'cover' }],
       metadataSave: async (target, form) => {
         saves.push(form);
-        return { ...target, ...form };
+        return { ...target, ...form, artworkId: form.artworkId ?? null };
       },
       onMetadataCatalogueProgress: () => () => {}
     },

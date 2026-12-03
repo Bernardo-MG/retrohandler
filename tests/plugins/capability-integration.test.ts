@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Registry } from '../../src/main/components/registry';
-import { MetadataService } from '../../src/main/metadata/metadata-service';
+import { channels } from '../../src/ipc-channels';
+import type { GameMetadata, MetadataCandidate } from '../../src/shared';
+import { metadataIpc } from '../helpers/metadata-ipc';
 import type { MetadataProvider } from '../../src/main/metadata/metadata-provider';
 import type { ArtworkProvider } from '../../src/main/metadata/artwork-provider';
 import type { MetadataRepository } from '../../src/main/contracts/persistence';
@@ -46,24 +48,42 @@ test('independent providers can use the same opaque candidate ID without mixing 
   metadata.register(metadataProvider('first'));
   metadata.register(metadataProvider('second'));
   const repository: MetadataRepository = {
-    getArtworkId: () => artworkId,
-    saveMetadata: (source, relativePath, input) => ({ source, relativePath, ...input })
+    saveMetadata: (source, relativePath, input) => {
+      assert.equal(input.artworkId, undefined);
+      assert.equal(input.systemOverride, undefined);
+      return { source, relativePath, ...input, artworkId, systemOverride: 'SNES' };
+    }
   };
-  const service = new MetadataService(repository, metadata);
+  const invoke = metadataIpc({
+    metadataProviders: metadata,
+    repository,
+    artwork: new Registry<ArtworkProvider>()
+  });
   for (const id of ['first', 'second']) {
-    const [candidate] = await metadata.require(id).search(search);
+    const [candidate] = await invoke<MetadataCandidate[]>(
+      channels.searchMetadata,
+      id,
+      search.query,
+      search.system
+    );
     assert.equal(candidate.id, candidateId);
     assert.equal(candidate.title, id);
-    const saved = await service.applyCandidate(id, target, candidate.id);
+    const saved = await invoke<GameMetadata>(channels.applyMetadataCandidate, id, target, candidate.id);
     assert.equal(saved.title, id);
     assert.equal(saved.provider, id);
     assert.equal(saved.providerId, candidateId);
     assert.equal(saved.artworkId, artworkId);
-    assert.equal(Object.hasOwn(saved, 'systemOverride'), false);
+    assert.equal(saved.systemOverride, 'SNES');
   }
-  await assert.rejects(service.applyCandidate('missing', target, candidateId), /Unknown metadata provider/);
-  await assert.rejects(service.applyCandidate('first', target, ''), /Invalid metadata candidate/);
-  await assert.rejects(service.applyCandidate('first', target, 'missing'), /not found/);
+  await assert.rejects(
+    invoke(channels.applyMetadataCandidate, 'missing', target, candidateId),
+    /Unknown metadata provider/
+  );
+  await assert.rejects(
+    invoke(channels.applyMetadataCandidate, 'first', target, ''),
+    /Invalid metadata candidate/
+  );
+  await assert.rejects(invoke(channels.applyMetadataCandidate, 'first', target, 'missing'), /not found/);
 });
 
 test('discovery and execution preserve independent capability registries', async () => {

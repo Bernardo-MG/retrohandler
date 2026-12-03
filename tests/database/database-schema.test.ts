@@ -227,8 +227,8 @@ test('reopening the initial schema preserves records without executing schema DD
       assert.equal(store.roms.queryLibrary(query()).total, 2);
       assert.equal(store.collections.listCollections()[0].label, 'My collection');
       assert.equal(store.identification.matchFingerprint(HASHES).title, 'Matched');
-      assert.equal(store.metadata.getArtworkId(SOURCE, 'a.nes'), ARTWORK);
       const game = store.roms.queryLibrary(query()).items.find((entry) => entry.relativePath === 'a.nes');
+      assert.equal(game?.metadata?.artworkId, ARTWORK);
       assert.equal(game?.identificationStatus, 'verified');
       assert.equal(game?.metadata?.description, 'Keep this');
       assert.equal(game?.metadata?.providerId, '1');
@@ -326,7 +326,8 @@ test('browse and bulk system assignment use identical bound filters', () =>
       );
       assert.equal(store.roms.queryLibrary(query()).total, 2);
       assert.equal(store.roms.listSystems(SOURCE).find((row) => row.system === 'Game Boy')?.count, 1);
-      assert.equal(store.metadata.getArtworkId(SOURCE, 'a.nes'), ARTWORK);
+      const game = store.roms.queryLibrary(query()).items.find((entry) => entry.relativePath === 'a.nes');
+      assert.equal(game?.metadata?.artworkId, ARTWORK);
     });
   }));
 
@@ -386,7 +387,7 @@ test('metadata edits, fingerprint cache, catalogue cancellation and cascade dele
       assert.equal(store.launchBox.getLaunchBoxGame(1)?.title, 'Example');
       store.collections.removeCollection(SOURCE);
       assert.equal(store.roms.queryLibrary(query()).total, 0);
-      assert.equal(store.metadata.getArtworkId(SOURCE, 'a.nes'), null);
+      assert.equal(store.metadata.getReferencedArtworkIds().size, 0);
       assert.equal(
         store.identification.cachedFingerprint(SOURCE, 'a.nes', HASHES.size, HASHES.modifiedMs),
         null

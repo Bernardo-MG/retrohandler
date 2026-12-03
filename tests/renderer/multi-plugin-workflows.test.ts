@@ -44,7 +44,7 @@ function metadataFixture() {
       artwork.push(id);
       return [{ title: id, artworkId: `${id}-cover` }];
     },
-    metadataSave: async (target, form) => ({ ...target, ...form }),
+    metadataSave: async (target, form) => ({ ...target, ...form, artworkId: form.artworkId ?? null }),
     downloadMetadataCatalogue: async () => assert.fail('Unexpected catalogue download'),
     importMetadataCatalogue: async () => assert.fail('Unexpected catalogue import'),
     cancelMetadataCatalogueUpdate: async () => false,

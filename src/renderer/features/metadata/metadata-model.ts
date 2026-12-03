@@ -1,4 +1,4 @@
-import type { GameMetadataInput, LibraryEntry } from '../../../shared';
+import type { GameMetadata, GameMetadataInput, LibraryEntry } from '../../../shared';
 import type { MetadataCatalogueProviderInfo } from '../../../contracts/plugins/metadata-catalogue';
 
 export type MetadataField = keyof Pick<
@@ -15,7 +15,7 @@ export function availableCatalogueOperations(
   return { download: catalogue?.download, import: catalogue?.import };
 }
 
-export function initialMetadata(entry: LibraryEntry): GameMetadataInput {
+export function initialMetadata(entry: LibraryEntry): Omit<GameMetadata, 'source' | 'relativePath'> {
   return (
     entry.metadata ?? {
       title: entry.identifiedTitle || entry.name,

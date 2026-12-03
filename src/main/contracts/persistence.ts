@@ -48,7 +48,6 @@ export interface SystemOverrideRepository {
 
 export interface MetadataRepository {
   saveMetadata(source: string, relativePath: string, metadata: GameMetadataInput): GameMetadata;
-  getArtworkId(source: string, relativePath: string): string | null;
 }
 
 export interface ArtworkReferences {

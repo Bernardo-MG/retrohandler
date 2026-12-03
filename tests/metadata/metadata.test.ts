@@ -100,6 +100,52 @@ test('metadata survives reopen/rescan, and removal cascades', async () => {
   }
 });
 
+test('metadata writes preserve omitted artwork, replace explicit artwork and clear it with null', async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'retrohandler-metadata-'));
+  const store = openTestRepositories(path.join(dir, 'db.sqlite'), adapter);
+  try {
+    store.collections.saveScan(scan(['one']));
+    const { artworkId: _artworkId, ...withoutArtwork } = input;
+    const first = store.metadata.saveMetadata(source, 'one.nes', withoutArtwork);
+    assert.equal(first.artworkId, null);
+    assert.equal(first.systemOverride, null);
+
+    const original = `${'a'.repeat(64)}.png`;
+    const replacement = `${'b'.repeat(64)}.png`;
+    store.metadata.saveMetadata(source, 'one.nes', {
+      ...input,
+      artworkId: original,
+      systemOverride: 'SNES'
+    });
+    const preserved = store.metadata.saveMetadata(source, 'one.nes', {
+      ...withoutArtwork,
+      title: 'Updated title'
+    });
+    assert.equal(preserved.artworkId, original);
+    assert.equal(preserved.systemOverride, 'SNES');
+    assert.equal(store.roms.queryLibrary(query).items[0].metadata?.artworkId, original);
+
+    const replaced = store.metadata.saveMetadata(source, 'one.nes', {
+      ...withoutArtwork,
+      artworkId: replacement
+    });
+    assert.equal(replaced.artworkId, replacement);
+    assert.equal(replaced.systemOverride, 'SNES');
+
+    const cleared = store.metadata.saveMetadata(source, 'one.nes', {
+      ...withoutArtwork,
+      artworkId: null
+    });
+    assert.equal(cleared.artworkId, null);
+    assert.equal(cleared.systemOverride, 'SNES');
+    assert.equal(store.roms.queryLibrary(query).items[0].metadata?.artworkId, null);
+    assert.equal(store.metadata.getReferencedArtworkIds().size, 0);
+  } finally {
+    store.database.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test('manual metadata validates bad input and artwork names', async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'retrohandler-metadata-'));
   try {

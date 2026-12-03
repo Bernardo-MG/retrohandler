@@ -25,12 +25,7 @@ import { registerMetadataIpc } from '../ipc/metadata-ipc';
 import { ImageCache } from '../components/images';
 import { HttpClient } from '../components/http/http-client';
 import { Registry } from '../components/registry';
-import {
-  MetadataService,
-  type ArtworkProvider,
-  type MetadataCatalogueProvider,
-  type MetadataProvider
-} from '../metadata';
+import type { ArtworkProvider, MetadataCatalogueProvider, MetadataProvider } from '../metadata';
 import {
   LaunchBoxCatalogueOperations,
   LaunchBoxCatalogueImporter,
@@ -155,7 +150,6 @@ export function registerDesktopFeatures(core: ReturnType<typeof createCore>): vo
   const metadataProvider = new LaunchBoxProvider(catalogue);
   metadataProviders.register(metadataProvider);
   configurations.register(createLaunchBoxMappingConfiguration(metadataProvider, plugins.launchbox));
-  const metadataService = new MetadataService(metadata, metadataProviders);
   // Downloaded metadata must use the restricted reader without external fallback.
   const catalogueArchives = createRestrictedArchiveReader({
     maxArchiveBytes: MAX_LAUNCHBOX_ARCHIVE_BYTES,
@@ -175,12 +169,14 @@ export function registerDesktopFeatures(core: ReturnType<typeof createCore>): vo
   );
   artworkProviders.register(libretro);
   configurations.register(createLibretroMappingConfiguration(libretro, plugins.libretro));
-  registerMetadataIpc({
-    metadata: metadataService,
-    metadataProviders,
-    repository: metadata,
-    artwork: artworkProviders
-  });
+  registerMetadataIpc(
+    {
+      metadataProviders,
+      repository: metadata,
+      artwork: artworkProviders
+    },
+    ipcMain
+  );
   const exporter = new RetroPieExporter(
     artwork,
     (overrides) => new RetroPieLayout(overrides, systems.catalogue(), plugins.retropie.snapshot())

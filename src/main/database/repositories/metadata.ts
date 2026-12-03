@@ -12,10 +12,6 @@ import { QueryExecutor } from '../sql/query-executor';
 import { buildFilter, type LibraryFilter } from './library-filter';
 import { systemId } from '../system-identity';
 
-type ArtworkRow = {
-  artworkId: string | null;
-};
-
 type BulkTargetRow = {
   source: string;
   relativePath: string;
@@ -43,7 +39,7 @@ export class SqliteMetadataRepository
       !isRegistryId(metadata.provider) ||
       (metadata.providerId !== null && !isProviderRecordId(metadata.providerId)) ||
       (metadata.providerSlug !== null && !/^[a-z0-9-]{1,150}$/.test(metadata.providerSlug)) ||
-      (metadata.artworkId !== null && !isImageId(metadata.artworkId)) ||
+      (metadata.artworkId !== undefined && metadata.artworkId !== null && !isImageId(metadata.artworkId)) ||
       (metadata.systemOverride !== undefined &&
         metadata.systemOverride !== null &&
         (typeof metadata.systemOverride !== 'string' ||
@@ -59,9 +55,11 @@ export class SqliteMetadataRepository
       throw new Error('Game not found in the library.');
     }
     const previous = this.executor.findOne<{
+      artworkId: string | null;
       systemOverride: string | null;
       systemOverrideId: string | null;
-    }>('metadata.getSystemOverride', source, relativePath);
+    }>('metadata.getAssignments', source, relativePath);
+    const artworkId = metadata.artworkId === undefined ? (previous?.artworkId ?? null) : metadata.artworkId;
     const systemOverride =
       metadata.systemOverride === undefined
         ? (previous?.systemOverride ?? null)
@@ -70,7 +68,7 @@ export class SqliteMetadataRepository
       previous && systemOverride === previous.systemOverride
         ? previous.systemOverrideId
         : systemId(systemOverride);
-    const input = { ...metadata, title: metadata.title.trim(), systemOverride };
+    const input = { ...metadata, title: metadata.title.trim(), artworkId, systemOverride };
     this.executor.execute(
       'metadata.saveMetadata',
       source,
@@ -89,11 +87,6 @@ export class SqliteMetadataRepository
       overrideId
     );
     return { source, relativePath, ...input };
-  }
-
-  public getArtworkId(source: string, relativePath: string): string | null {
-    const row = this.executor.findOne<ArtworkRow>('metadata.getArtworkId', source, relativePath);
-    return row?.artworkId ?? null;
   }
 
   /** Update only the system override; preserve other metadata fields. */

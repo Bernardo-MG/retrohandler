@@ -1,4 +1,3 @@
-export { MetadataService } from './metadata-service';
 export type { MetadataProvider, MetadataSearch } from './metadata-provider';
 export type { ArtworkProvider, CoverLookup, CoverSearch } from './artwork-provider';
 export { isProviderRecordId } from './provider-record-id';

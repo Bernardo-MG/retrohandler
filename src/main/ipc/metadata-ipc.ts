@@ -1,4 +1,4 @@
-import { ipcMain } from 'electron';
+import type { IpcMain } from 'electron';
 import { channels } from '../../ipc-channels';
 import type { GameMetadata, GameMetadataInput, MetadataTarget } from '../../shared';
 import { isRegistryId, type RegistryView } from '../components/registry';
@@ -8,13 +8,11 @@ import {
   type CoverLookup,
   type CoverSearch,
   type MetadataProvider,
-  type MetadataSearch,
-  type MetadataService
+  type MetadataSearch
 } from '../metadata';
 import { isRecord, isText, parseRegistryId } from './validation';
 
 type MetadataIpcDependencies = {
-  metadata: Pick<MetadataService, 'applyCandidate'>;
   metadataProviders: RegistryView<MetadataProvider>;
   repository: {
     saveMetadata(source: string, relativePath: string, input: GameMetadataInput): GameMetadata;
@@ -54,10 +52,13 @@ function assertMetadataText(input: Record<string, unknown>): void {
       throw new Error('Invalid metadata fields.');
     }
   }
-  for (const name of ['providerId', 'providerSlug', 'artworkId']) {
+  for (const name of ['providerId', 'providerSlug']) {
     if (input[name] !== null && typeof input[name] !== 'string') {
       throw new Error('Invalid metadata fields.');
     }
+  }
+  if (input.artworkId !== undefined && input.artworkId !== null && typeof input.artworkId !== 'string') {
+    throw new Error('Invalid metadata fields.');
   }
 }
 
@@ -108,12 +109,10 @@ function parseCoverSearch(system: unknown, query: unknown, region: unknown): Cov
   return { system, query, region };
 }
 
-export function registerMetadataIpc({
-  metadata,
-  metadataProviders,
-  repository,
-  artwork
-}: MetadataIpcDependencies): void {
+export function registerMetadataIpc(
+  { metadataProviders, repository, artwork }: MetadataIpcDependencies,
+  ipcMain: Pick<IpcMain, 'handle'>
+): void {
   function artworkProvider(value: unknown): ArtworkProvider {
     const id = parseRegistryId(value);
     return artwork.require(id, `Unknown artwork provider: ${id}.`);
@@ -126,8 +125,24 @@ export function registerMetadataIpc({
   });
   ipcMain.handle(
     channels.applyMetadataCandidate,
-    (_event, providerId: unknown, input: unknown, id: unknown) =>
-      metadata.applyCandidate(parseRegistryId(providerId), parseTarget(input), parseCandidateId(id))
+    async (_event, rawProviderId: unknown, input: unknown, rawId: unknown) => {
+      const providerId = parseRegistryId(rawProviderId);
+      const target = parseTarget(input);
+      const id = parseCandidateId(rawId);
+      const provider = metadataProviders.require(providerId, `Unknown metadata provider: ${providerId}.`);
+      const candidate = await provider.getCandidate(id);
+      if (!candidate) {
+        throw new Error('Metadata candidate was not found.');
+      }
+      // Provider metadata must not replace the user's local artwork or system assignment.
+      return repository.saveMetadata(target.source, target.relativePath, {
+        ...candidate,
+        provider: provider.id,
+        providerId: id,
+        artworkId: undefined,
+        systemOverride: undefined
+      });
+    }
   );
   ipcMain.handle(channels.findArtwork, (_event, providerId: unknown, system: unknown, names: unknown) =>
     artworkProvider(providerId).findCover(parseCoverLookup(system, names))
