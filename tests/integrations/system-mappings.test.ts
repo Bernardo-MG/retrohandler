@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createDefaultSystemCatalogue, SystemCatalogue } from '../../src/main/systems';
-import { RetroPieLayout } from '../../src/main/plugins/retropie/retropie-layout';
-import retroPieMappings from '../../src/main/plugins/retropie/default-mappings.json';
-import { LaunchBoxTitleMatcher } from '../../src/main/plugins/launchbox/launchbox-title-matcher';
-import launchBoxMappings from '../../src/main/plugins/launchbox/default-mappings.json';
-import { LibretroPlatformResolver } from '../../src/main/plugins/libretro/libretro-platform-resolver';
-import libretroMappings from '../../src/main/plugins/libretro/default-mappings.json';
+import { RetroPieLayout } from '../../src/main/plugins/implementations/retropie/retropie-layout';
+import retroPieMappings from '../../src/main/plugins/implementations/retropie/default-mappings.json';
+import { LaunchBoxTitleMatcher } from '../../src/main/plugins/implementations/launchbox/launchbox-title-matcher';
+import launchBoxMappings from '../../src/main/plugins/implementations/launchbox/default-mappings.json';
+import { LibretroPlatformResolver } from '../../src/main/plugins/implementations/libretro/libretro-platform-resolver';
+import libretroMappings from '../../src/main/plugins/implementations/libretro/default-mappings.json';
 import { mappingRows } from '../../src/renderer/features/export/export-model';
 
 const defaults = createDefaultSystemCatalogue();

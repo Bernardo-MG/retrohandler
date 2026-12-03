@@ -4,7 +4,7 @@ import { Registry } from '../../src/main/components/registry';
 import type {
   CatalogueOperationControl,
   MetadataCatalogueProvider
-} from '../../src/main/metadata/metadata-catalogue-provider';
+} from '../../src/main/plugins/capabilities/metadata-catalogue-provider';
 
 function control(signal = new AbortController().signal): CatalogueOperationControl {
   return { signal, reportProgress: () => {} };

@@ -5,11 +5,11 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { Registry } from '../../src/main/components/registry';
 import { createBuiltinConfigurations } from '../../src/main/desktop/builtin-configurations';
-import { createLaunchBoxMappingConfiguration } from '../../src/main/plugins/launchbox';
-import { createLibretroMappingConfiguration } from '../../src/main/plugins/libretro';
-import { createRetroPieMappingConfiguration } from '../../src/main/plugins/retropie';
-import type { PluginConfiguration } from '../../src/main/plugins/plugin-configuration';
-import type { MappingConfigurationSnapshot } from '../../src/contracts/plugins/contracts';
+import { createLaunchBoxMappingConfiguration } from '../../src/main/plugins/implementations/launchbox';
+import { createLibretroMappingConfiguration } from '../../src/main/plugins/implementations/libretro';
+import { createRetroPieMappingConfiguration } from '../../src/main/plugins/implementations/retropie';
+import type { PluginConfiguration } from '../../src/main/plugins/configuration/plugin-configuration';
+import type { MappingConfigurationSnapshot } from '../../src/contracts/plugins/configuration';
 
 test('built-in plugins own their mapping schemas and share their live configuration stores', () => {
   const root = mkdtempSync(path.join(os.tmpdir(), 'rh-plugin-registration-'));

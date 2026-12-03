@@ -25,7 +25,12 @@ import { registerMetadataIpc } from '../ipc/metadata-ipc';
 import { ImageCache } from '../components/images';
 import { HttpClient } from '../components/http/http-client';
 import { Registry } from '../components/registry';
-import type { ArtworkProvider, MetadataCatalogueProvider, MetadataProvider } from '../metadata';
+import type {
+  ArtworkProvider,
+  Exporter,
+  MetadataCatalogueProvider,
+  MetadataProvider
+} from '../plugins/capabilities';
 import {
   LaunchBoxCatalogueImporter,
   LaunchBoxCatalogueUpdater,
@@ -33,19 +38,23 @@ import {
   MAX_LAUNCHBOX_XML_BYTES,
   LaunchBoxProvider,
   createLaunchBoxMappingConfiguration
-} from '../plugins/launchbox';
+} from '../plugins/implementations/launchbox';
 import {
   LibretroClient,
   LibretroProvider,
   LibretroPlatformResolver,
   createLibretroMappingConfiguration
-} from '../plugins/libretro';
+} from '../plugins/implementations/libretro';
 import { registerExportIpc } from '../ipc/export-ipc';
-import { ExportService, type Exporter } from '../export';
-import { RetroPieExporter, RetroPieLayout, createRetroPieMappingConfiguration } from '../plugins/retropie';
+import { ExportService } from '../export';
+import {
+  RetroPieExporter,
+  RetroPieLayout,
+  createRetroPieMappingConfiguration
+} from '../plugins/implementations/retropie';
 import { createBuiltinConfigurations } from './builtin-configurations';
-import type { PluginConfiguration } from '../plugins/plugin-configuration';
-import type { MappingConfigurationSnapshot } from '../../contracts/plugins/contracts';
+import type { PluginConfiguration } from '../plugins/configuration/plugin-configuration';
+import type { MappingConfigurationSnapshot } from '../../contracts/plugins/configuration';
 import { registerPluginConfigurationsIpc } from '../ipc/plugins-ipc';
 import { registerMetadataCatalogueIpc } from '../ipc/metadata-catalogue-ipc';
 import {

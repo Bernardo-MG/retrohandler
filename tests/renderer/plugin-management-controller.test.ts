@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { DesktopApi } from '../../src/desktop-api';
-import type { MappingConfigurationSnapshot, PluginMappings } from '../../src/contracts/plugins/contracts';
+import type { MappingConfigurationSnapshot, PluginMappings } from '../../src/contracts/plugins/configuration';
 import type { RegistryIdentity } from '../../src/contracts/registry-identity';
 import { PluginManagementController } from '../../src/renderer/features/plugins/PluginManagementController';
 import {

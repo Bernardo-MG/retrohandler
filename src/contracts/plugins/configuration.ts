@@ -1,0 +1,23 @@
+import type { RegistryIdentity } from '../registry-identity';
+
+export interface PluginConfigurationSnapshot {
+  pluginId: string;
+  warning: string | null;
+}
+
+/** Mapping-specific editor contract. Other configurations need not contain mappings. */
+export type MappingValueKind = 'string' | 'string-array';
+export type PluginMappings = Readonly<Record<string, string | readonly string[]>>;
+
+export interface MappingConfigurationSnapshot extends PluginConfigurationSnapshot {
+  kind: MappingValueKind;
+  label: string;
+  mappings: PluginMappings;
+}
+
+export interface PluginConfigurationApi {
+  listPluginConfigurations(): Promise<RegistryIdentity[]>;
+  getPluginConfiguration(id: string): Promise<MappingConfigurationSnapshot>;
+  savePluginConfiguration(id: string, mappings: PluginMappings): Promise<MappingConfigurationSnapshot>;
+  resetPluginConfiguration(id: string): Promise<MappingConfigurationSnapshot>;
+}

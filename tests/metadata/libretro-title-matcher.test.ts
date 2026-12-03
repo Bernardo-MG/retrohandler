@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { LibretroTitleMatcher } from '../../src/main/plugins/libretro/libretro-title-matcher';
+import { LibretroTitleMatcher } from '../../src/main/plugins/implementations/libretro/libretro-title-matcher';
 
 const matcher = new LibretroTitleMatcher();
 const files = ['Game (Brazil).png', 'Game (Japan).png', 'Game (Custom Territory).png', 'Game (USA).png'];

@@ -4,10 +4,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { createBuiltinConfigurations } from '../../src/main/desktop/builtin-configurations';
-import { validateLaunchBoxMappings } from '../../src/main/plugins/launchbox';
-import { RetroPieLayout } from '../../src/main/plugins/retropie/retropie-layout';
-import { LibretroPlatformResolver } from '../../src/main/plugins/libretro/libretro-platform-resolver';
-import { LaunchBoxTitleMatcher } from '../../src/main/plugins/launchbox/launchbox-title-matcher';
+import { validateLaunchBoxMappings } from '../../src/main/plugins/implementations/launchbox';
+import { RetroPieLayout } from '../../src/main/plugins/implementations/retropie/retropie-layout';
+import { LibretroPlatformResolver } from '../../src/main/plugins/implementations/libretro/libretro-platform-resolver';
+import { LaunchBoxTitleMatcher } from '../../src/main/plugins/implementations/launchbox/launchbox-title-matcher';
 import { SystemCatalogue } from '../../src/main/systems';
 
 function fixture(run: (root: string) => void): void {

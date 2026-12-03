@@ -1,9 +1,9 @@
 import { ipcMain } from 'electron';
 import { channels } from '../../ipc-channels';
-import type { MappingConfigurationSnapshot } from '../../contracts/plugins/contracts';
+import type { MappingConfigurationSnapshot } from '../../contracts/plugins/configuration';
 import type { RegistryIdentity } from '../../contracts/registry-identity';
 import type { RegistryView } from '../components/registry';
-import type { PluginConfiguration } from '../plugins/plugin-configuration';
+import type { PluginConfiguration } from '../plugins/configuration/plugin-configuration';
 import { parseRegistryId } from './validation';
 
 export function registerPluginConfigurationsIpc(

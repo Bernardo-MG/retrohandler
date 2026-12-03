@@ -5,13 +5,13 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { Registry } from '../../src/main/components/registry';
 import { mappingRecord } from '../../src/main/components/validation/mapping-record';
-import { PluginConfigurationStore } from '../../src/main/plugins/plugin-configuration-store';
-import { MappingConfiguration } from '../../src/main/plugins/mapping-configuration';
-import type { PluginConfiguration } from '../../src/main/plugins/plugin-configuration';
+import { PluginConfigurationStore } from '../../src/main/plugins/configuration/plugin-configuration-store';
+import { MappingConfiguration } from '../../src/main/plugins/configuration/mapping-configuration';
+import type { PluginConfiguration } from '../../src/main/plugins/configuration/plugin-configuration';
 import type {
   MappingConfigurationSnapshot,
   PluginConfigurationSnapshot
-} from '../../src/contracts/plugins/contracts';
+} from '../../src/contracts/plugins/configuration';
 
 type Named = { id: string; name: string };
 

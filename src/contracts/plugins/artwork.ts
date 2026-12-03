@@ -1,3 +1,5 @@
+import type { RegistryIdentity } from '../registry-identity';
+
 export interface CoverChoice {
   title: string;
   artworkId: string;
@@ -13,3 +15,7 @@ export type CoverSearch = {
   query: string;
   region?: string;
 };
+
+export interface ArtworkProviderApi {
+  listArtworkProviders(): Promise<RegistryIdentity[]>;
+}

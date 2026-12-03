@@ -1,4 +1,5 @@
-import type { PluginApi, MappingConfigurationSnapshot } from '../../../contracts/plugins/contracts';
+import type { DesktopApi } from '../../../desktop-api';
+import type { MappingConfigurationSnapshot } from '../../../contracts/plugins/configuration';
 import { ControllerState } from '../../controllers/controller-state';
 import {
   managedPlugins,
@@ -10,7 +11,7 @@ import {
 } from './plugin-management-model';
 
 type PluginsApi = Pick<
-  PluginApi,
+  DesktopApi,
   | 'listMetadataProviders'
   | 'listArtworkProviders'
   | 'listExporters'

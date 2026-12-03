@@ -32,7 +32,7 @@ test('generic capability workflows do not select built-in providers or exporters
     visit(source);
   }
   assert.deepEqual(violations, []);
-  assert.equal(existsSync(path.join(root, 'main/metadata/artwork-service.ts')), false);
+  assert.equal(existsSync(path.join(root, 'main/metadata')), false);
   assert.equal(existsSync(path.join(root, 'main/metadata/metadata-service.ts')), false);
 });
 
@@ -123,7 +123,7 @@ test('capability discovery and configuration access do not use aggregate plugin 
   assert.equal(channels.listExporters, 'plugins:list-exporters');
   assert.equal(channels.listMetadataProviders, 'plugins:list-metadata-providers');
   assert.equal(channels.listArtworkProviders, 'plugins:list-artwork-providers');
-  const source = readFileSync(path.join(root, 'contracts/plugins/contracts.ts'), 'utf8');
+  const source = readFileSync(path.join(root, 'contracts/plugins/configuration.ts'), 'utf8');
   assert.doesNotMatch(source, /\b(?:PluginInfo|PluginCapability|listPlugins)\b/);
 });
 

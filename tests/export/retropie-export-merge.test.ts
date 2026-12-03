@@ -5,10 +5,10 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { ExportService, type ExportLibrary } from '../../src/main/export';
 import { registryOf } from '../helpers/registry';
-import { RetroPieExporter } from '../../src/main/plugins/retropie/retropie-exporter';
+import { RetroPieExporter } from '../../src/main/plugins/implementations/retropie/retropie-exporter';
 import { GameListDocument } from '../../src/main/components/emulationstation/gamelist-document';
 import { GameListMerger } from '../../src/main/components/emulationstation/gamelist-merger';
-import { RetroPieLayout } from '../../src/main/plugins/retropie/retropie-layout';
+import { RetroPieLayout } from '../../src/main/plugins/implementations/retropie/retropie-layout';
 import { createTestImageCache } from '../helpers/image-cache';
 import type { ExportOptions, LibraryEntry } from '../../src/shared';
 

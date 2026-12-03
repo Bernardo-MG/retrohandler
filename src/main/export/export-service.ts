@@ -11,7 +11,7 @@ import { FileDestination } from '../components/file-operations/file-destination'
 import { FileOperationExecutor } from '../components/file-operations/file-operation-executor';
 import { FileWriter } from '../components/filesystem/file-writer';
 import type { RegistryView } from '../components/registry';
-import type { Exporter } from './exporter';
+import type { Exporter } from '../plugins/capabilities/exporter';
 import { PreparedExport } from './prepared-export';
 
 export type ExportLibrary = {

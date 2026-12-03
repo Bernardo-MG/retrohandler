@@ -22,13 +22,19 @@ import type {
 } from './shared';
 import type { GameMetadata, GameMetadataInput } from './contracts/metadata';
 import type { RomTarget } from './contracts/library';
-import type { MetadataCandidate } from './contracts/plugins/metadata';
-import type { CoverChoice } from './contracts/plugins/artwork';
-import type { PluginApi } from './contracts/plugins/contracts';
+import type { MetadataCandidate, MetadataProviderApi } from './contracts/plugins/metadata';
+import type { CoverChoice, ArtworkProviderApi } from './contracts/plugins/artwork';
+import type { PluginConfigurationApi } from './contracts/plugins/configuration';
+import type { ExporterApi } from './contracts/plugins/export';
 import type { MetadataCatalogueApi } from './contracts/plugins/metadata-catalogue';
 
 /** Compose the desktop bridge from application and plugin capabilities. */
-export interface DesktopApi extends PluginApi, MetadataCatalogueApi {
+export interface DesktopApi
+  extends PluginConfigurationApi,
+    MetadataProviderApi,
+    ArtworkProviderApi,
+    ExporterApi,
+    MetadataCatalogueApi {
   getSystemConfiguration(): Promise<SystemConfigurationSnapshot>;
   saveSystemConfiguration(catalogue: SystemCatalogueDefinition): Promise<SystemConfigurationSnapshot>;
   resetSystemConfiguration(): Promise<SystemConfigurationSnapshot>;

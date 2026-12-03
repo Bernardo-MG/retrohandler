@@ -2,7 +2,7 @@ import type { Dialog, IpcMain, IpcMainInvokeEvent } from 'electron';
 import { channels } from '../../ipc-channels';
 import type { RegistryIdentity } from '../../contracts/registry-identity';
 import type { RegistryView } from '../components/registry';
-import type { CatalogueOperationControl, MetadataCatalogueProvider } from '../metadata';
+import type { CatalogueOperationControl, MetadataCatalogueProvider } from '../plugins/capabilities';
 import { throwIfCancelled } from '../utils/cancellation';
 import { RendererJobs, sendProgress } from './renderer-jobs';
 import { isJobId, parseRegistryId } from './validation';

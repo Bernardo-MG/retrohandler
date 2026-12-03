@@ -5,7 +5,7 @@ import type { IpcMain, IpcMainInvokeEvent, OpenDialogReturnValue } from 'electro
 import { channels } from '../../src/ipc-channels';
 import { Registry } from '../../src/main/components/registry';
 import { registerMetadataCatalogueIpc } from '../../src/main/ipc/metadata-catalogue-ipc';
-import type { MetadataCatalogueProvider } from '../../src/main/metadata';
+import type { MetadataCatalogueProvider } from '../../src/main/plugins/capabilities';
 
 class Sender extends EventEmitter {
   readonly messages: unknown[][] = [];

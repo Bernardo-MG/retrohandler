@@ -6,7 +6,7 @@ import ts from 'typescript';
 
 const mainRoot = path.resolve(__dirname, '../../../src/main');
 const exportRoot = path.join(mainRoot, 'export');
-const retropieRoot = path.join(mainRoot, 'plugins', 'retropie');
+const retropieRoot = path.join(mainRoot, 'plugins', 'implementations', 'retropie');
 
 function inside(directory: string, file: string): boolean {
   const relative = path.relative(directory, file);
@@ -68,7 +68,11 @@ test('reusable export components do not depend on application models or packages
       .filter((reference) => {
         if (reference.startsWith('.')) {
           const target = path.resolve(path.dirname(file), reference);
-          return !inside(componentsRoot, target) && !inside(utilsRoot, target);
+          return (
+            !inside(componentsRoot, target) &&
+            !inside(utilsRoot, target) &&
+            target !== path.resolve(mainRoot, '../contracts/registry-identity')
+          );
         }
         return /^electron(?:\/|$)/.test(reference);
       })

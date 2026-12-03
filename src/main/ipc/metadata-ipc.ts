@@ -5,7 +5,8 @@ import type { RomTarget } from '../../contracts/library';
 import type { MetadataSearch } from '../../contracts/plugins/metadata';
 import type { CoverLookup, CoverSearch } from '../../contracts/plugins/artwork';
 import { isRegistryId, type RegistryView } from '../components/registry';
-import { isProviderRecordId, type ArtworkProvider, type MetadataProvider } from '../metadata';
+import { isProviderRecordId } from '../components/validation/provider-record-id';
+import type { ArtworkProvider, MetadataProvider } from '../plugins/capabilities';
 import { isRecord, isText, parseRegistryId } from './validation';
 
 type MetadataIpcDependencies = {

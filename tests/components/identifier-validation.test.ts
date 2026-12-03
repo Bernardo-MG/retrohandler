@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { isRegistryId } from '../../src/main/components/registry';
 import { parseRegistryId } from '../../src/main/ipc/validation';
-import { isProviderRecordId } from '../../src/main/metadata/provider-record-id';
+import { isProviderRecordId } from '../../src/main/components/validation/provider-record-id';
 
 test('registry IDs validate syntax without requiring a registered entry', () => {
   for (const id of ['a', '0', 'custom-provider', 'a'.repeat(64)]) {

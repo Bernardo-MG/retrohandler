@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Registry } from '../../src/main/components/registry';
-import type { MetadataProvider } from '../../src/main/metadata/metadata-provider';
-import type { ArtworkProvider } from '../../src/main/metadata/artwork-provider';
-import type { Exporter } from '../../src/main/export/exporter';
+import type { MetadataProvider } from '../../src/main/plugins/capabilities/metadata-provider';
+import type { ArtworkProvider } from '../../src/main/plugins/capabilities/artwork-provider';
+import type { Exporter } from '../../src/main/plugins/capabilities/exporter';
 
 test('registry lookup, ordering, duplicate rejection and snapshots', () => {
   const registry = new Registry<{ id: string; name: string }>();

@@ -7,7 +7,7 @@ import type {
 } from '../../contracts/persistence';
 import { isImageId } from '../../components/images';
 import { isRegistryId } from '../../components/registry';
-import { isProviderRecordId } from '../../metadata/provider-record-id';
+import { isProviderRecordId } from '../../components/validation/provider-record-id';
 import { DatabaseConnection } from '../database-connection';
 import { QueryExecutor } from '../sql/query-executor';
 import { buildFilter, type LibraryFilter } from './library-filter';

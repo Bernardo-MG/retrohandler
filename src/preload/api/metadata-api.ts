@@ -3,6 +3,8 @@ import type { IpcClient } from '../ipc/ipc-client';
 
 type MetadataApi = Pick<
   DesktopApi,
+  | 'listMetadataProviders'
+  | 'listArtworkProviders'
   | 'searchMetadata'
   | 'applyMetadataCandidate'
   | 'findArtwork'
@@ -17,6 +19,8 @@ type MetadataApi = Pick<
 
 export function createMetadataApi(client: IpcClient): MetadataApi {
   return {
+    listMetadataProviders: () => client.invoke('listMetadataProviders'),
+    listArtworkProviders: () => client.invoke('listArtworkProviders'),
     searchMetadata: (providerId, query, system) => client.invoke('searchMetadata', providerId, query, system),
     applyMetadataCandidate: (providerId, target, id) =>
       client.invoke('applyMetadataCandidate', providerId, target, id),

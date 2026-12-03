@@ -1,4 +1,4 @@
-import type { MappingValueKind, PluginMappings } from '../../../contracts/plugins/contracts';
+import type { MappingValueKind, PluginMappings } from '../../../contracts/plugins/configuration';
 import type { RegistryIdentity } from '../../../contracts/registry-identity';
 
 type PluginCapability = 'metadata' | 'artwork' | 'export';

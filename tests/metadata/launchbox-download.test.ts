@@ -5,17 +5,20 @@ import os from 'node:os';
 import { test } from 'node:test';
 import type { CatalogueProgress } from '../../src/contracts/plugins/metadata-catalogue';
 import { Registry } from '../../src/main/components/registry';
-import type { CatalogueOperationControl, MetadataCatalogueProvider } from '../../src/main/metadata';
+import type {
+  CatalogueOperationControl,
+  MetadataCatalogueProvider
+} from '../../src/main/plugins/capabilities';
 import { createRestrictedArchiveReader } from '../../src/main/components/archives';
 import { createArchiveFixture } from '../helpers/archive-fixtures';
 import { HttpClient } from '../../src/main/components/http/http-client';
-import { LaunchBoxCatalogueImporter } from '../../src/main/plugins/launchbox/launchbox-catalogue-importer';
+import { LaunchBoxCatalogueImporter } from '../../src/main/plugins/implementations/launchbox/launchbox-catalogue-importer';
 import {
   LaunchBoxCatalogueUpdater,
   LAUNCHBOX_ARCHIVE_URL,
   MAX_LAUNCHBOX_ARCHIVE_BYTES
-} from '../../src/main/plugins/launchbox/launchbox-catalogue-updater';
-import { MAX_LAUNCHBOX_XML_BYTES } from '../../src/main/plugins/launchbox/launchbox-xml-reader';
+} from '../../src/main/plugins/implementations/launchbox/launchbox-catalogue-updater';
+import { MAX_LAUNCHBOX_XML_BYTES } from '../../src/main/plugins/implementations/launchbox/launchbox-xml-reader';
 import type { LaunchBoxGame, LaunchBoxImportRepository } from '../../src/main/contracts/persistence';
 
 const sample =

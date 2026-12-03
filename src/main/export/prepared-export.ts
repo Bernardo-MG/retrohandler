@@ -1,13 +1,8 @@
 import type { ExportFile, ExportOptions, ExportPlan } from '../../shared';
 import { sha256 } from '../utils/hashing';
 import type { FileDestination } from '../components/file-operations/file-destination';
+import type { ExportDraft } from '../plugins/capabilities/export-draft';
 import type { FileOperation } from '../components/file-operations/file-operation';
-
-/** The strategy describes references and proposed writes; final sizes and actions come from operations. */
-export type ExportDraft = {
-  plan: Omit<ExportPlan, 'destination' | 'fingerprint'>;
-  operations: FileOperation[];
-};
 
 /** A finalized preview and its corresponding executable operations. */
 export class PreparedExport {

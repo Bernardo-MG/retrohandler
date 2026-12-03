@@ -1,4 +1,4 @@
-import type { PluginApi } from '../../../contracts/plugins/contracts';
+import type { PluginConfigurationApi } from '../../../contracts/plugins/configuration';
 import { ControllerState } from '../../controllers/controller-state';
 
 interface ExportConfigurationState {
@@ -13,7 +13,9 @@ interface ExportConfigurationState {
 export class ExportConfigurationController extends ControllerState<ExportConfigurationState> {
   private generation = 0;
 
-  constructor(private readonly api: Pick<PluginApi, 'listPluginConfigurations' | 'getPluginConfiguration'>) {
+  constructor(
+    private readonly api: Pick<PluginConfigurationApi, 'listPluginConfigurations' | 'getPluginConfiguration'>
+  ) {
     super({ exporterId: '', status: 'idle', mappings: {}, warning: null, error: '' });
   }
 

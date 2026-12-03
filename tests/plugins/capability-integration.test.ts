@@ -5,10 +5,10 @@ import { channels } from '../../src/ipc-channels';
 import type { GameMetadata } from '../../src/contracts/metadata';
 import type { MetadataCandidate } from '../../src/contracts/plugins/metadata';
 import { metadataIpc } from '../helpers/metadata-ipc';
-import type { MetadataProvider } from '../../src/main/metadata/metadata-provider';
-import type { ArtworkProvider } from '../../src/main/metadata/artwork-provider';
+import type { MetadataProvider } from '../../src/main/plugins/capabilities/metadata-provider';
+import type { ArtworkProvider } from '../../src/main/plugins/capabilities/artwork-provider';
 import type { MetadataRepository } from '../../src/main/contracts/persistence';
-import type { PluginConfiguration } from '../../src/main/plugins/plugin-configuration';
+import type { PluginConfiguration } from '../../src/main/plugins/configuration/plugin-configuration';
 
 const target = { source: '/roms', relativePath: 'game.nes' };
 const search = { query: 'Game', system: 'NES' };

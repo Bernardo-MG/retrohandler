@@ -37,6 +37,6 @@ test('metadata and artwork contracts have explicit owners instead of shared re-e
     assert.ok(!ts.isExportDeclaration(statement), 'shared.ts must not re-export relocated contracts');
   }
   assert.doesNotMatch(shared, /\bMetadataTarget\b/);
-  const providers = readFileSync(path.join(root, 'main/metadata/metadata-provider.ts'), 'utf8');
+  const providers = readFileSync(path.join(root, 'main/plugins/capabilities/metadata-provider.ts'), 'utf8');
   assert.doesNotMatch(providers, /\bGameMetadataInput\b/);
 });
