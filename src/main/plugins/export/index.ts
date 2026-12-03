@@ -1,1 +1,2 @@
-export { ExportService, type ExportLibrary } from './export-service';
+export { ExportService } from './export-service';
+export type { ExportLibrary } from './export-input';
