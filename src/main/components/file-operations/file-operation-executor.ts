@@ -1,7 +1,6 @@
 import { readRegular } from '../filesystem/file-reader';
 import type { FileWriter } from '../filesystem/file-writer';
-import { sha256 } from '../../utils/hashing';
-import { sha256OrNull } from './file-operation-hash';
+import { sha256, sha256OrNull } from '../../utils/hashing';
 import type { FileDestination } from './file-destination';
 import type { FileOperation, FileOperationReceipt } from './file-operation';
 

@@ -31,8 +31,11 @@ function imports(file: string): string[] {
 test('export infrastructure does not depend on Electron, IPC or the RetroPie strategy', () => {
   const files = [...sourceFiles(exportRoot), ...sourceFiles(retropieRoot)];
   assert.equal(existsSync(path.join(exportRoot, 'export-service.ts')), false);
+  assert.equal(existsSync(path.join(exportRoot, 'export-execution-guard.ts')), false);
   assert.ok(files.includes(path.join(exportRoot, 'prepared-export.ts')));
-  assert.ok(files.includes(path.join(retropieRoot, 'retropie-exporter.ts')));
+  const exporter = path.join(retropieRoot, 'retropie-exporter.ts');
+  assert.ok(files.includes(exporter));
+  assert.ok(imports(exporter).includes('../../../components/concurrency/exclusive-operation'));
   const violations = files.flatMap((file) =>
     imports(file)
       .filter((reference) => {
@@ -55,7 +58,8 @@ test('export IPC resolves exporters directly and only uses public infrastructure
     (reference) =>
       reference.startsWith('.') && inside(exportRoot, path.resolve(path.dirname(file), reference))
   );
-  assert.deepEqual(references, ['../plugins/export']);
+  assert.deepEqual(references, []);
+  assert.ok(imports(file).includes('../components/concurrency/exclusive-operation'));
   assert.ok(imports(file).includes('../plugins/capabilities'));
   const source = readFileSync(file, 'utf8');
   assert.match(source, /RegistryView<Exporter>/);
@@ -77,6 +81,7 @@ test('reusable export components do not depend on application models or packages
   const utilsRoot = path.join(mainRoot, 'utils');
   const files = sourceFiles(componentsRoot);
   assert.ok(files.includes(path.join(componentsRoot, 'file-operations', 'file-operation-planner.ts')));
+  assert.equal(existsSync(path.join(componentsRoot, 'file-operations', 'file-operation-hash.ts')), false);
   assert.ok(files.includes(path.join(componentsRoot, 'emulationstation', 'gamelist-document.ts')));
   const violations = files.flatMap((file) =>
     imports(file)

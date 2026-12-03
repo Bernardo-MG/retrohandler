@@ -1,8 +1,8 @@
 import type { Dialog, IpcMain } from 'electron';
 import { channels } from '../../ipc-channels';
+import { ExclusiveOperation } from '../components/concurrency/exclusive-operation';
 import type { RegistryView } from '../components/registry';
 import type { Exporter } from '../plugins/capabilities';
-import { ExportExecutionGuard } from '../plugins/export';
 import { parseExportOptions, parsePreviewFingerprint } from './export-validation';
 import { parseRegistryId } from './validation';
 
@@ -11,7 +11,7 @@ export function registerExportIpc(
   ipcMain: Pick<IpcMain, 'handle'>,
   dialog: Pick<Dialog, 'showOpenDialog'>
 ): void {
-  const execution = new ExportExecutionGuard();
+  const execution = new ExclusiveOperation('Another configuration export is running.');
 
   function requireExporter(id: string): Exporter {
     return exporters.require(id, `Unknown exporter: ${id}.`);

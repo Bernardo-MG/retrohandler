@@ -1,7 +1,7 @@
 import type { ExportOptions, ExportPlan, ExportReceipt } from '../../../../contracts/plugins/export';
+import { ExclusiveOperation } from '../../../components/concurrency/exclusive-operation';
 import type { ImageCache } from '../../../components/images';
 import type { Exporter } from '../../capabilities/exporter';
-import { ExportExecutionGuard } from '../../export/export-execution-guard';
 import { prepareExportInput, type ExportLibrary } from '../../export/export-input';
 import { PreparedExport } from '../../export/prepared-export';
 import { RetroPieDefinitionBuilder } from './retropie-definition-builder';
@@ -13,7 +13,7 @@ type LayoutFactory = (overrides: Readonly<Record<string, string>>) => RetroPieLa
 export class RetroPieExporter implements Exporter {
   public readonly id = 'retropie';
   public readonly name = 'RetroPie';
-  private readonly execution = new ExportExecutionGuard();
+  private readonly execution = new ExclusiveOperation('Another configuration export is running.');
 
   constructor(
     private readonly library: ExportLibrary,
