@@ -4,10 +4,10 @@ import type { Exporter } from '../../capabilities/exporter';
 import { prepareExportInput, type ExportLibrary } from '../../export/export-input';
 import type { PreparedExport } from '../../export/prepared-export';
 import { RetroPieExportBuilder } from './retropie-export-builder';
-import { RetroPieLayout } from './retropie-layout';
+import { RetroPiePlatformResolver } from './retropie-platform-resolver';
 import { retroPieIdentity } from './retropie-identity';
 
-type LayoutFactory = (overrides: Readonly<Record<string, string>>) => RetroPieLayout;
+type PlatformResolverFactory = (overrides: Readonly<Record<string, string>>) => RetroPiePlatformResolver;
 
 /** Exports RetroPie configuration files; ROMs remain references only. */
 export class RetroPieExporter implements Exporter {
@@ -17,7 +17,8 @@ export class RetroPieExporter implements Exporter {
   constructor(
     private readonly library: ExportLibrary,
     private readonly artwork: Pick<ImageCache, 'locate' | 'maxImageBytes'>,
-    private readonly createLayout: LayoutFactory = (overrides) => new RetroPieLayout(overrides)
+    private readonly createPlatformResolver: PlatformResolverFactory = (overrides) =>
+      new RetroPiePlatformResolver(overrides)
   ) {}
 
   public async preview(options: ExportOptions): Promise<ExportPlan> {
@@ -31,7 +32,7 @@ export class RetroPieExporter implements Exporter {
 
   private async prepareExport(options: ExportOptions): Promise<PreparedExport> {
     const { entries, destination } = await prepareExportInput(this.library, options);
-    const layout = this.createLayout(options.overrides);
-    return RetroPieExportBuilder.build(this.artwork, this.id, options, destination, layout, entries);
+    const platforms = this.createPlatformResolver(options.overrides);
+    return RetroPieExportBuilder.build(this.artwork, this.id, options, destination, platforms, entries);
   }
 }

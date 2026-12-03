@@ -1,3 +1,4 @@
+import path from 'node:path';
 import type { ExportOptions } from '../../../../contracts/plugins/export';
 import type { LibraryEntry } from '../../../../shared';
 import { FileOperationPlanner } from '../../../components/file-operations/file-operation-planner';
@@ -6,7 +7,9 @@ import type { FileDestination } from '../../../components/file-operations/file-d
 import { isImageId, type ImageCache } from '../../../components/images';
 import { PreparedExport, type ExportEntry } from '../../export/prepared-export';
 import { RetroPieGameList, type RetroPieGame } from './retropie-gamelist';
-import type { RetroPieLayout } from './retropie-layout';
+import { retroPiePaths } from './retropie-paths';
+import type { RetroPiePlatformResolver } from './retropie-platform-resolver';
+import { resolveRetroPieRom } from './retropie-rom';
 
 const MAX_XML_BYTES = 32 * 1024 * 1024;
 
@@ -22,7 +25,7 @@ export class RetroPieExportBuilder {
     private readonly artwork: Pick<ImageCache, 'locate' | 'maxImageBytes'>,
     private readonly destination: FileDestination,
     private readonly includeArtwork: boolean,
-    private readonly layout: RetroPieLayout
+    private readonly platforms: RetroPiePlatformResolver
   ) {
     this.planner = new FileOperationPlanner(destination);
   }
@@ -32,10 +35,10 @@ export class RetroPieExportBuilder {
     exporterId: string,
     options: ExportOptions,
     destination: FileDestination,
-    layout: RetroPieLayout,
+    platforms: RetroPiePlatformResolver,
     entries: readonly LibraryEntry[]
   ): Promise<PreparedExport> {
-    return new RetroPieExportBuilder(artwork, destination, options.includeArtwork, layout).build(
+    return new RetroPieExportBuilder(artwork, destination, options.includeArtwork, platforms).build(
       exporterId,
       options,
       entries
@@ -64,7 +67,7 @@ export class RetroPieExportBuilder {
   }
 
   private async collectGame(entry: LibraryEntry): Promise<void> {
-    const rom = this.layout.resolveRomDestination(entry);
+    const rom = resolveRetroPieRom(entry, this.platforms);
     if ('warning' in rom) {
       this.warnings.push(rom.warning);
       return;
@@ -109,7 +112,10 @@ export class RetroPieExportBuilder {
     if (!this.includeArtwork || !isImageId(artworkId)) {
       return null;
     }
-    const relativeDestination = this.layout.artworkDestination(system, artworkId);
+    const relativeDestination = path.posix.join(
+      retroPiePaths.system(system),
+      retroPiePaths.artwork(artworkId)
+    );
     const destinationKey = this.destination.collisionKey(relativeDestination);
     const cached = await this.artwork.locate(artworkId);
     if (!cached) {
@@ -145,9 +151,9 @@ export class RetroPieExportBuilder {
   }
 
   private async planGameListWrite(system: string, games: readonly RetroPieGame[]): Promise<void> {
-    const relativeDestination = this.layout.gameListDestination(system);
+    const relativeDestination = path.posix.join(retroPiePaths.system(system), retroPiePaths.gamelist);
     try {
-      const gameList = new RetroPieGameList(this.layout, system);
+      const gameList = new RetroPieGameList(system);
       const operation = await this.planner.planGeneratedFile({
         relativeDestination,
         maxBytes: MAX_XML_BYTES,

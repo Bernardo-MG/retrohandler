@@ -42,7 +42,7 @@ import {
   LibretroPlatformResolver
 } from '../plugins/implementations/libretro';
 import { registerExportIpc } from '../ipc/export-ipc';
-import { RetroPieExporter, RetroPieLayout } from '../plugins/implementations/retropie';
+import { RetroPieExporter, RetroPiePlatformResolver } from '../plugins/implementations/retropie';
 import { createBuiltinConfigurations } from './builtin-configurations';
 import type { PluginConfiguration } from '../plugins/configuration/plugin-configuration';
 import type { MappingConfigurationSnapshot } from '../../contracts/plugins/configuration';
@@ -178,7 +178,8 @@ export function registerDesktopFeatures(core: ReturnType<typeof createCore>): vo
   const exporter = new RetroPieExporter(
     roms,
     artwork,
-    (overrides) => new RetroPieLayout(overrides, systems.catalogue(), plugins.retropie.snapshot().mappings)
+    (overrides) =>
+      new RetroPiePlatformResolver(overrides, systems.catalogue(), plugins.retropie.snapshot().mappings)
   );
   exporters.register(exporter);
   registerExportIpc(exporters, ipcMain, dialog);

@@ -9,9 +9,8 @@ import type { ExportLibrary } from '../../src/main/plugins/export';
 import { RetroPieExporter } from '../../src/main/plugins/implementations/retropie/retropie-exporter';
 import { createTestImageCache } from '../helpers/image-cache';
 import { RetroPieGameList } from '../../src/main/plugins/implementations/retropie/retropie-gamelist';
-import { RetroPieLayout } from '../../src/main/plugins/implementations/retropie/retropie-layout';
 
-const gamelist = new RetroPieGameList(new RetroPieLayout({}), 'nes');
+const gamelist = new RetroPieGameList('nes');
 
 const entry = (
   source: string,
@@ -74,6 +73,7 @@ test('gamelist contains escaped metadata and relative image paths', () => {
   assert.match(xml, /<name>Hello &amp; &lt;World&gt;<\/name>/);
   assert.match(xml, /<desc>Line &lt;1&gt; &amp; next<\/desc>/);
   assert.match(xml, /<releasedate>19920304T000000<\/releasedate>/);
+  assert.match(xml, /<path>\.\/foo.zip<\/path>/);
   assert.match(xml, /<image>\.\/images\/a.png<\/image>/);
 });
 

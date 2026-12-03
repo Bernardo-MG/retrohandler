@@ -11,7 +11,10 @@ import { FileDestination } from '../../src/main/components/file-operations/file-
 import { FileOperationPlanner } from '../../src/main/components/file-operations/file-operation-planner';
 import { PreparedExport, type ExportEntry } from '../../src/main/plugins/export/prepared-export';
 import { RetroPieExportBuilder } from '../../src/main/plugins/implementations/retropie/retropie-export-builder';
-import { RetroPieLayout } from '../../src/main/plugins/implementations/retropie/retropie-layout';
+import { RetroPiePlatformResolver } from '../../src/main/plugins/implementations/retropie/retropie-platform-resolver';
+import { resolveRetroPieRom } from '../../src/main/plugins/implementations/retropie/retropie-rom';
+import { retroPiePaths } from '../../src/main/plugins/implementations/retropie/retropie-paths';
+import { RetroPieGameList } from '../../src/main/plugins/implementations/retropie/retropie-gamelist';
 import { RetroPieExporter } from '../../src/main/plugins/implementations/retropie/retropie-exporter';
 import { createTestImageCache } from '../helpers/image-cache';
 
@@ -52,13 +55,13 @@ async function fixture(
 
 test('RetroPie system mapping respects own overrides and rejects invalid destinations', () => {
   const entry = { system: 'Nintendo Entertainment System', relativePath: 'Game.zip' };
-  assert.deepEqual(new RetroPieLayout({}).resolveRomDestination(entry), {
+  assert.deepEqual(resolveRetroPieRom(entry, new RetroPiePlatformResolver({})), {
     system: 'nes',
     filename: 'Game.zip',
     relativeDestination: 'roms/nes/Game.zip'
   });
   assert.deepEqual(
-    new RetroPieLayout({ 'Nintendo Entertainment System': 'custom' }).resolveRomDestination(entry),
+    resolveRetroPieRom(entry, new RetroPiePlatformResolver({ 'Nintendo Entertainment System': 'custom' })),
     {
       system: 'custom',
       filename: 'Game.zip',
@@ -66,47 +69,48 @@ test('RetroPie system mapping respects own overrides and rejects invalid destina
     }
   );
   assert.deepEqual(
-    new RetroPieLayout(Object.create({ Unknown: 'nes' })).resolveRomDestination({
-      ...entry,
-      system: 'Unknown'
-    }),
+    resolveRetroPieRom(
+      { ...entry, system: 'Unknown' },
+      new RetroPiePlatformResolver(Object.create({ Unknown: 'nes' }))
+    ),
     { warning: 'Unmapped system: Unknown' }
   );
-  assert.deepEqual(new RetroPieLayout({}).resolveRomDestination({ ...entry, system: 'constructor' }), {
-    warning: 'Unmapped system: constructor'
-  });
   assert.deepEqual(
-    new RetroPieLayout({ 'Nintendo Entertainment System': 'con' }).resolveRomDestination(entry),
+    resolveRetroPieRom({ ...entry, system: 'constructor' }, new RetroPiePlatformResolver({})),
+    { warning: 'Unmapped system: constructor' }
+  );
+  assert.deepEqual(
+    resolveRetroPieRom(entry, new RetroPiePlatformResolver({ 'Nintendo Entertainment System': 'con' })),
     { system: 'con', filename: 'Game.zip', relativeDestination: 'roms/con/Game.zip' }
   );
   for (const invalid of ['', '../escape', 'NES', 'a'.repeat(51)]) {
     assert.deepEqual(
-      new RetroPieLayout({ 'Nintendo Entertainment System': invalid }).resolveRomDestination(entry),
+      resolveRetroPieRom(entry, new RetroPiePlatformResolver({ 'Nintendo Entertainment System': invalid })),
       { warning: 'Unmapped system: Nintendo Entertainment System' }
     );
   }
 });
 
 test('RetroPie ROM layout flattens filenames and reports unsupported formats and names', () => {
-  const layout = new RetroPieLayout({});
+  const platforms = new RetroPiePlatformResolver({});
   const entry = { system: 'Nintendo Entertainment System', relativePath: 'subdir/Game.zip' };
   const expected = { system: 'nes', filename: 'Game.zip', relativeDestination: 'roms/nes/Game.zip' };
-  assert.deepEqual(layout.resolveRomDestination(entry), expected);
-  assert.deepEqual(layout.resolveRomDestination({ ...entry, relativePath: 'subdir\\Game.zip' }), expected);
+  assert.deepEqual(resolveRetroPieRom(entry, platforms), expected);
+  assert.deepEqual(resolveRetroPieRom({ ...entry, relativePath: 'subdir\\Game.zip' }, platforms), expected);
   assert.match(
-    (layout.resolveRomDestination({ ...entry, system: 'Unknown' }) as { warning: string }).warning,
+    (resolveRetroPieRom({ ...entry, system: 'Unknown' }, platforms) as { warning: string }).warning,
     /Unmapped system/
   );
   assert.match(
-    (layout.resolveRomDestination({ ...entry, relativePath: 'Game.7Z' }) as { warning: string }).warning,
+    (resolveRetroPieRom({ ...entry, relativePath: 'Game.7Z' }, platforms) as { warning: string }).warning,
     /compatibility/
   );
   assert.match(
-    (layout.resolveRomDestination({ ...entry, relativePath: 'Game\u0001.zip' }) as { warning: string })
+    (resolveRetroPieRom({ ...entry, relativePath: 'Game\u0001.zip' }, platforms) as { warning: string })
       .warning,
     /Unsupported filename/
   );
-  assert.deepEqual(layout.resolveRomDestination({ ...entry, relativePath: 'Game?.zip' }), {
+  assert.deepEqual(resolveRetroPieRom({ ...entry, relativePath: 'Game?.zip' }, platforms), {
     system: 'nes',
     filename: 'Game?.zip',
     relativeDestination: 'roms/nes/Game?.zip'
@@ -175,7 +179,7 @@ test('a prepared filesystem export supports independent output and binds approva
     await assert.rejects(readFile(path.join(destination, 'Game.zip')));
   }));
 
-test('overlapping destinations are rejected before invoking the target layout', async () =>
+test('overlapping destinations are rejected before creating the platform resolver', async () =>
   fixture(async (root, source) => {
     let called = false;
     const exporter = new RetroPieExporter(
@@ -202,7 +206,7 @@ test('RetroPie builder prepares references separately from executable operations
       'retropie',
       optionsFor(destination),
       new FileDestination(destination),
-      new RetroPieLayout({}),
+      new RetroPiePlatformResolver({}),
       entries
     );
     assert.deepEqual(
@@ -350,19 +354,36 @@ test('library pagination rejects oversized or stalled results', async () =>
   }));
 
 test('RetroPie layout consistently resolves references and target paths for the same system', () => {
-  const layout = new RetroPieLayout({ Custom: 'custom' });
-  assert.deepEqual(layout.resolveRomDestination({ system: 'Custom', relativePath: 'nested/Game.zip' }), {
+  const platforms = new RetroPiePlatformResolver({ Custom: 'custom' });
+  assert.deepEqual(resolveRetroPieRom({ system: 'Custom', relativePath: 'nested/Game.zip' }, platforms), {
     system: 'custom',
     filename: 'Game.zip',
     relativeDestination: 'roms/custom/Game.zip'
   });
-  assert.equal(layout.artworkDestination('custom', 'cover.png'), 'roms/custom/images/cover.png');
-  assert.equal(layout.gameListDestination('custom'), 'roms/custom/gamelist.xml');
-  assert.equal(layout.romReference('Game.zip'), './Game.zip');
-  assert.equal(layout.artworkReference('cover.png'), './images/cover.png');
-  assert.equal(layout.normalizeGameReference('~/RetroPie/roms/custom/Game.zip', 'custom'), 'Game.zip');
-  assert.equal(layout.normalizeGameReference('/home/pi/RetroPie/roms/nes/Game.zip', 'custom'), null);
-  assert.equal(layout.normalizeGameReference('../Game.zip', 'custom'), null);
+  assert.equal(
+    path.posix.join(retroPiePaths.system('custom'), retroPiePaths.artwork('cover.png')),
+    'roms/custom/images/cover.png'
+  );
+  assert.equal(
+    path.posix.join(retroPiePaths.system('custom'), retroPiePaths.gamelist),
+    'roms/custom/gamelist.xml'
+  );
+  assert.equal(
+    RetroPieGameList.normalizeGameReference('~/RetroPie/roms/custom/Game.zip', 'custom'),
+    'Game.zip'
+  );
+  assert.equal(
+    RetroPieGameList.normalizeGameReference('/home/pi/RetroPie/roms/nes/Game.zip', 'custom'),
+    null
+  );
+  assert.equal(RetroPieGameList.normalizeGameReference('../Game.zip', 'custom'), null);
+  assert.equal(RetroPieGameList.normalizeGameReference('./nested/Game.zip', 'custom'), 'nested/Game.zip');
+  assert.equal(
+    RetroPieGameList.normalizeGameReference('/home/pi/RetroPie/roms/custom/Game.zip', 'custom'),
+    'Game.zip'
+  );
+  assert.equal(RetroPieGameList.normalizeGameReference('C:/Game.zip', 'custom'), null);
+  assert.equal(RetroPieGameList.normalizeGameReference('nested\\Game.zip', 'custom'), null);
 });
 
 test('concurrent previews from one RetroPie exporter keep their layout and files independent', async () =>

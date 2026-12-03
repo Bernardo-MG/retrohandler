@@ -7,7 +7,7 @@ import type { ExportLibrary } from '../../src/main/plugins/export';
 import { RetroPieExporter } from '../../src/main/plugins/implementations/retropie/retropie-exporter';
 import { GameListDocument } from '../../src/main/components/emulationstation/gamelist-document';
 import { GameListMerger } from '../../src/main/components/emulationstation/gamelist-merger';
-import { RetroPieLayout } from '../../src/main/plugins/implementations/retropie/retropie-layout';
+import { RetroPieGameList } from '../../src/main/plugins/implementations/retropie/retropie-gamelist';
 import { createTestImageCache } from '../helpers/image-cache';
 import type { LibraryEntry } from '../../src/shared';
 import type { ExportOptions } from '../../src/contracts/plugins/export';
@@ -39,8 +39,7 @@ const library = (items: LibraryEntry[]): ExportLibrary => ({
   queryLibrary: async (q) => ({ items: items.slice(q.offset, q.offset + q.limit), total: items.length })
 });
 const doc = (body: string) => `<?xml version="1.0" encoding="UTF-8"?>\n<gameList>${body}</gameList>\n`;
-const layout = new RetroPieLayout({});
-const merger = new GameListMerger((value) => layout.normalizeGameReference(value, 'nes'));
+const merger = new GameListMerger((value) => RetroPieGameList.normalizeGameReference(value, 'nes'));
 const oldGame = (rom = './Game.zip') =>
   `<game id="42"><path>${rom}</path><name>Old name</name><favorite>true</favorite><playcount>8</playcount><lastplayed>20260101T000000</lastplayed><genre>Old genre</genre><image>./images/old.png</image></game>`;
 const unrelated =
