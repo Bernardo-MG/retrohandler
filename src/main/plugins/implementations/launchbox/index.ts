@@ -1,5 +1,5 @@
 export { LaunchBoxProvider } from './launchbox-provider';
-export { createLaunchBoxConfiguration, validateLaunchBoxMappings } from './launchbox-configuration';
+export { LaunchBoxConfiguration } from './launchbox-configuration';
 export { MAX_LAUNCHBOX_ARCHIVE_BYTES } from './launchbox-catalogue-updater';
 export { MAX_LAUNCHBOX_XML_BYTES } from './launchbox-xml-reader';
 export { LaunchBoxTitleMatcher, type LaunchBoxCandidate } from './launchbox-title-matcher';

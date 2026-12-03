@@ -14,7 +14,7 @@ export class PluginConfigurationStore<T> {
 
   constructor(
     public readonly filePath: string,
-    defaults: unknown,
+    defaults: T,
     private readonly validate: (value: unknown) => T
   ) {
     this.defaults = validate(defaults);

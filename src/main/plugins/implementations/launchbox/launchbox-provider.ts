@@ -14,7 +14,7 @@ import type {
 } from '../../capabilities';
 import { LaunchBoxCatalogueImporter } from './launchbox-catalogue-importer';
 import { LaunchBoxCatalogueUpdater } from './launchbox-catalogue-updater';
-import { launchBoxIdentity } from './launchbox-configuration';
+import { launchBoxIdentity } from './launchbox-identity';
 
 /** Owns LaunchBox metadata retrieval and catalogue management without depending on SQLite. */
 export class LaunchBoxProvider implements MetadataProvider, MetadataCatalogueManager {

@@ -6,7 +6,7 @@ import { prepareExportInput, type ExportLibrary } from '../../export/export-inpu
 import type { PreparedExport } from '../../export/prepared-export';
 import { RetroPieExportBuilder } from './retropie-export-builder';
 import { RetroPieLayout } from './retropie-layout';
-import { retroPieIdentity } from './retropie-configuration';
+import { retroPieIdentity } from './retropie-identity';
 
 type LayoutFactory = (overrides: Readonly<Record<string, string>>) => RetroPieLayout;
 

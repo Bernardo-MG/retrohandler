@@ -4,7 +4,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { createBuiltinConfigurations } from '../../src/main/desktop/builtin-configurations';
-import { validateLaunchBoxMappings } from '../../src/main/plugins/implementations/launchbox';
+import { LaunchBoxConfiguration } from '../../src/main/plugins/implementations/launchbox';
+import { RetroPieConfiguration } from '../../src/main/plugins/implementations/retropie';
+import { LibretroConfiguration } from '../../src/main/plugins/implementations/libretro';
 import { RetroPieLayout } from '../../src/main/plugins/implementations/retropie/retropie-layout';
 import { LibretroPlatformResolver } from '../../src/main/plugins/implementations/libretro/libretro-platform-resolver';
 import { LaunchBoxTitleMatcher } from '../../src/main/plugins/implementations/launchbox/launchbox-title-matcher';
@@ -18,6 +20,20 @@ function fixture(run: (root: string) => void): void {
     rmSync(root, { recursive: true, force: true });
   }
 }
+
+test('built-in configuration components retain their concrete types and typed defaults', () =>
+  fixture((root) => {
+    const configurations = createBuiltinConfigurations(root);
+    assert.ok(configurations.retropie instanceof RetroPieConfiguration);
+    assert.ok(configurations.launchbox instanceof LaunchBoxConfiguration);
+    assert.ok(configurations.libretro instanceof LibretroConfiguration);
+    const folder: string = configurations.retropie.snapshot().mappings.nes;
+    const platforms: readonly string[] = configurations.launchbox.snapshot().mappings.nes;
+    const artwork: string = configurations.libretro.snapshot().mappings.nes;
+    assert.equal(folder, 'nes');
+    assert.deepEqual(platforms, ['Nintendo Entertainment System']);
+    assert.equal(artwork, 'Nintendo - Nintendo Entertainment System');
+  }));
 
 const system = { id: 'custom', name: 'Custom', manufacturer: null, extensions: ['.abc'] };
 test('plugin configurations persist independently and reset to defaults', () =>
@@ -45,7 +61,6 @@ test('plugin-specific validation rejects unsafe mapping keys and values', () =>
     assert.equal(stores.retropie.save({ nes: 'con' }).mappings.nes, 'con');
     assert.throws(() => stores.libretro.save({ nes: '../escape' }));
     assert.throws(() => stores.launchbox.save({ nes: [123] }));
-    assert.throws(() => validateLaunchBoxMappings({ nes: [123] }));
     assert.equal('parse' in stores.launchbox, false);
     assert.ok(Object.isFrozen(stores.launchbox.save({ nes: ['NES'] }).mappings.nes));
     assert.ok(Object.isFrozen(stores.libretro.save({ nes: 'NES' }).mappings));

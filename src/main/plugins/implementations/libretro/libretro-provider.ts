@@ -6,7 +6,7 @@ import { LibretroCatalogue } from './libretro-catalogue';
 import { LibretroClient } from './libretro-client';
 import { LibretroPlatformResolver } from './libretro-platform-resolver';
 import { LibretroTitleMatcher } from './libretro-title-matcher';
-import { libretroIdentity } from './libretro-configuration';
+import { libretroIdentity } from './libretro-identity';
 
 const MAX_PREVIEWS = 8;
 
