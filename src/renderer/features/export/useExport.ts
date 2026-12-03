@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { ExportPreferences } from '../../../shared';
+import type { ExportPreferences } from '../../../contracts/settings';
 import { desktopApi } from '../../api/desktop-api';
 import { useControllerState } from '../../hooks/useControllerState';
 import { useCapabilityPlugins } from '../plugins/useCapabilityPlugins';

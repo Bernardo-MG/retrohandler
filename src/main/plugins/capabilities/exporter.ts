@@ -1,4 +1,5 @@
-import type { ExportOptions, LibraryEntry } from '../../../shared';
+import type { LibraryEntry } from '../../../shared';
+import type { ExportOptions } from '../../../contracts/plugins/export';
 import type { FileDestination } from '../../components/file-operations/file-destination';
 import type { ExportDraft } from './export-draft';
 

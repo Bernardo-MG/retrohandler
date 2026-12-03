@@ -1,4 +1,5 @@
-import type { ExportFile, LibraryEntry } from '../../../../shared';
+import type { LibraryEntry } from '../../../../shared';
+import type { ExportFile } from '../../../../contracts/plugins/export';
 import type { FileOperation } from '../../../components/file-operations/file-operation';
 import { FileOperationPlanner } from '../../../components/file-operations/file-operation-planner';
 import { FileInspector } from '../../../components/filesystem/file-inspector';

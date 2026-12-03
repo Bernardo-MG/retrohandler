@@ -1,4 +1,4 @@
-import { isExportFolderMapping, type ExportOptions } from '../../shared';
+import { isExportFolderMapping, type ExportOptions } from '../../contracts/plugins/export';
 import { isCollectionPath, isRecord } from './validation';
 
 export function parseExportOptions(value: unknown): ExportOptions {

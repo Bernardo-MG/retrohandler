@@ -1,16 +1,15 @@
 import path from 'node:path';
 import { isRegistryId } from '../components/registry';
-import {
-  isExportFolderMapping,
-  type AppSettings,
-  type AppearancePreferences,
-  type ExportPreferences,
-  type LibraryPreferences,
-  type SettingsPatch,
-  type WindowBounds,
-  type WindowPreferences
+import type {
+  AppSettings,
+  AppearancePreferences,
+  LibraryPreferences,
+  SettingsPatch,
+  WindowBounds,
+  WindowPreferences
 } from '../../shared';
-import type { MetadataPreferences } from '../../contracts/settings';
+import { isExportFolderMapping } from '../../contracts/plugins/export';
+import type { ExportPreferences, MetadataPreferences } from '../../contracts/settings';
 
 const SECTIONS = ['library', 'export', 'metadata', 'appearance'] as const;
 const invalid = (): never => {

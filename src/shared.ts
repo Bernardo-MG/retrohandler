@@ -1,6 +1,6 @@
 import type { GameMetadata } from './contracts/metadata';
 import type { RomTarget } from './contracts/library';
-import type { MetadataPreferences } from './contracts/settings';
+import type { ExportPreferences, MetadataPreferences } from './contracts/settings';
 
 export interface SystemDefinition {
   readonly id: string;
@@ -110,35 +110,6 @@ export type BulkSystemSelection =
       filter: Pick<LibraryQuery, 'source' | 'search' | 'system' | 'identification'>;
     };
 
-/** Local export is preview-first; no export writes to source collections. */
-export interface ExportOptions {
-  source: string | null;
-  destination: string;
-  includeArtwork: boolean;
-  overrides: Record<string, string>;
-}
-export interface ExportFile {
-  source: string;
-  relativeDestination: string;
-  size: number;
-  kind: 'rom' | 'artwork' | 'gamelist';
-  action?: 'create' | 'update' | 'reuse';
-}
-export interface ExportPlan {
-  destination: string;
-  files: ExportFile[];
-  systems: string[];
-  warnings: string[];
-  conflicts: string[];
-  bytes: number;
-  fingerprint: string;
-  skippedRoms: number;
-}
-export interface ExportReceipt {
-  copied: number;
-  backups?: string[];
-}
-
 /** Preferences are stored independently of library data. */
 export interface LibraryPreferences {
   selected: string | null;
@@ -149,9 +120,6 @@ export interface LibraryPreferences {
   identification: IdentificationStatus | null;
   view: 'list' | 'grid';
 }
-export type ExportPreferences = Pick<ExportOptions, 'destination' | 'includeArtwork' | 'overrides'> & {
-  exporterId?: string;
-};
 export interface AppearancePreferences {
   theme: 'dark' | 'light' | 'system';
 }
@@ -255,9 +223,4 @@ export interface ScanReceipt {
   source: string;
   gameCount: number;
   warningCount: number;
-}
-
-/** Syntax of system-folder mappings; destination filesystem rules are checked during export. */
-export function isExportFolderMapping(value: unknown): value is string {
-  return typeof value === 'string' && /^[a-z0-9][a-z0-9_-]{0,49}$/.test(value);
 }

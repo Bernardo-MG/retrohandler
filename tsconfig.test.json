@@ -21,7 +21,6 @@
     "src/main/components/**/*.ts",
     "src/main/utils/**/*.ts",
     "src/main/identification/**/*.ts",
-    "src/main/export/**/*.ts",
     "src/main/contracts/**/*.ts",
     "src/main/rom/**/*.ts",
     "src/main/systems/**/*.ts",

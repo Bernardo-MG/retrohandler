@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { ExportPlan, ExportReceipt, SystemCount } from '../../src/shared';
+import type { SystemCount } from '../../src/shared';
+import type { ExportPlan, ExportReceipt } from '../../src/contracts/plugins/export';
 import { ExportController } from '../../src/renderer/features/export/ExportController';
 
 function deferred<T>() {

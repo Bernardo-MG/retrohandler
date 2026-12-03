@@ -3,8 +3,9 @@ import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promis
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import type { ExportOptions, LibraryEntry } from '../../src/shared';
-import { ExportService, type ExportLibrary } from '../../src/main/export';
+import type { LibraryEntry } from '../../src/shared';
+import type { ExportOptions } from '../../src/contracts/plugins/export';
+import { ExportService, type ExportLibrary } from '../../src/main/plugins/export';
 import { registryOf } from '../helpers/registry';
 import { RetroPieExporter } from '../../src/main/plugins/implementations/retropie/retropie-exporter';
 import { createTestImageCache } from '../helpers/image-cache';

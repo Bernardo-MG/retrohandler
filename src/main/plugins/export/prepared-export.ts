@@ -1,8 +1,8 @@
-import type { ExportFile, ExportOptions, ExportPlan } from '../../shared';
-import { sha256 } from '../utils/hashing';
-import type { FileDestination } from '../components/file-operations/file-destination';
-import type { ExportDraft } from '../plugins/capabilities/export-draft';
-import type { FileOperation } from '../components/file-operations/file-operation';
+import type { ExportFile, ExportOptions, ExportPlan } from '../../../contracts/plugins/export';
+import { sha256 } from '../../utils/hashing';
+import type { FileDestination } from '../../components/file-operations/file-destination';
+import type { ExportDraft } from '../capabilities/export-draft';
+import type { FileOperation } from '../../components/file-operations/file-operation';
 
 /** A finalized preview and its corresponding executable operations. */
 export class PreparedExport {

@@ -24,6 +24,11 @@ test('shared.ts does not own or re-export plugin infrastructure', () => {
   );
   const imports = ts.preProcessFile(source, true, true).importedFiles;
   assert.ok(imports.every(({ fileName }) => !fileName.split('/').includes('plugins')));
+  assert.doesNotMatch(
+    source,
+    /\b(?:ExportOptions|ExportFile|ExportPlan|ExportReceipt|isExportFolderMapping)\b/
+  );
+  assert.equal(existsSync(path.join(mainRoot, 'export')), false);
 });
 
 test('plugin contracts are separate from implementation packages', () => {
@@ -171,7 +176,7 @@ test('stream verification uses composition instead of Transform subclasses', () 
 test('plugin capability interfaces do not depend on implementations or export workflows', () => {
   const capabilities = path.join(pluginsRoot, 'capabilities');
   const implementations = path.join(pluginsRoot, 'implementations');
-  const exportRoot = path.join(mainRoot, 'export');
+  const exportRoot = path.join(mainRoot, 'plugins', 'export');
   const violations = sourceFiles(capabilities).flatMap((file) =>
     ts.preProcessFile(readFileSync(file, 'utf8'), true, true).importedFiles
       .filter(({ fileName }) => {

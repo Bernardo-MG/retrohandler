@@ -2,8 +2,6 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type {
   CollectionInfo,
-  ExportOptions,
-  ExportPlan,
   IdentificationReceipt,
   IdentificationUpdate,
   LibraryEntry,
@@ -13,6 +11,7 @@ import type {
   SettingsPatch,
   StorageInfo
 } from '../../src/shared';
+import type { ExportOptions, ExportPlan } from '../../src/contracts/plugins/export';
 import type { GameMetadataInput } from '../../src/contracts/metadata';
 import type { DesktopApi } from '../../src/desktop-api';
 import { defaultSettings } from '../../src/settings/default-settings';

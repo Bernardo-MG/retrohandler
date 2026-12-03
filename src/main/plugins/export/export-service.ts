@@ -1,17 +1,11 @@
 import path from 'node:path';
-import type {
-  ExportOptions,
-  ExportPlan,
-  ExportReceipt,
-  LibraryEntry,
-  LibraryPage,
-  LibraryQuery
-} from '../../shared';
-import { FileDestination } from '../components/file-operations/file-destination';
-import { FileOperationExecutor } from '../components/file-operations/file-operation-executor';
-import { FileWriter } from '../components/filesystem/file-writer';
-import type { RegistryView } from '../components/registry';
-import type { Exporter } from '../plugins/capabilities/exporter';
+import type { LibraryEntry, LibraryPage, LibraryQuery } from '../../../shared';
+import type { ExportOptions, ExportPlan, ExportReceipt } from '../../../contracts/plugins/export';
+import { FileDestination } from '../../components/file-operations/file-destination';
+import { FileOperationExecutor } from '../../components/file-operations/file-operation-executor';
+import { FileWriter } from '../../components/filesystem/file-writer';
+import type { RegistryView } from '../../components/registry';
+import type { Exporter } from '../capabilities/exporter';
 import { PreparedExport } from './prepared-export';
 
 export type ExportLibrary = {

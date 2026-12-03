@@ -46,7 +46,7 @@ import {
   createLibretroMappingConfiguration
 } from '../plugins/implementations/libretro';
 import { registerExportIpc } from '../ipc/export-ipc';
-import { ExportService } from '../export';
+import { ExportService } from '../plugins/export';
 import {
   RetroPieExporter,
   RetroPieLayout,

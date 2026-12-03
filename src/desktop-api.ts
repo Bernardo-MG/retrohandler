@@ -4,9 +4,6 @@ import type {
   CacheCleanupReceipt,
   CollectionInfo,
   DatImportReceipt,
-  ExportOptions,
-  ExportPlan,
-  ExportReceipt,
   IdentificationReceipt,
   IdentificationUpdate,
   LibraryPage,
@@ -44,9 +41,6 @@ export interface DesktopApi
   getStorageInfo(): Promise<StorageInfo>;
   cleanupArtworkCache(): Promise<CacheCleanupReceipt>;
   bulkAssignSystem(selection: BulkSystemSelection, systemOverride: string | null): Promise<number>;
-  chooseExportFolder(): Promise<string | null>;
-  previewExport(exporterId: string, options: ExportOptions): Promise<ExportPlan>;
-  runExport(exporterId: string, options: ExportOptions, fingerprint: string): Promise<ExportReceipt>;
 
   searchMetadata(providerId: string, query: string, system: string): Promise<MetadataCandidate[]>;
   applyMetadataCandidate(providerId: string, target: RomTarget, id: string): Promise<GameMetadata>;

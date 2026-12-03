@@ -1,4 +1,4 @@
-import { isExportFolderMapping } from '../../../../shared';
+import { isExportFolderMapping } from '../../../../contracts/plugins/export';
 import { mappingRecord } from '../../../components/validation/mapping-record';
 import { PluginConfigurationStore } from '../../configuration/plugin-configuration-store';
 import type { MappingConfigurationSnapshot } from '../../../../contracts/plugins/configuration';

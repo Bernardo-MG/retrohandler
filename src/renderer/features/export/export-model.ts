@@ -1,9 +1,6 @@
-import {
-  isExportFolderMapping,
-  type ExportPlan,
-  type ExportPreferences,
-  type SystemConfigurationSnapshot
-} from '../../../shared';
+import type { SystemConfigurationSnapshot } from '../../../shared';
+import { isExportFolderMapping, type ExportPlan } from '../../../contracts/plugins/export';
+import type { ExportPreferences } from '../../../contracts/settings';
 
 export function normalizedOverrides(overrides: ExportPreferences['overrides']): Record<string, string> {
   return Object.fromEntries(Object.entries(overrides).filter(([, value]) => value !== ''));

@@ -4,13 +4,15 @@ import { mkdtemp, mkdir, realpath, readdir, readFile, rm, writeFile } from 'node
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import type { ExportOptions, LibraryEntry } from '../../src/shared';
-import { ExportService, type ExportLibrary, type Exporter } from '../../src/main/export';
+import type { LibraryEntry } from '../../src/shared';
+import type { ExportOptions } from '../../src/contracts/plugins/export';
+import { ExportService, type ExportLibrary } from '../../src/main/plugins/export';
 import { registryOf } from '../helpers/registry';
 import { FileDestination } from '../../src/main/components/file-operations/file-destination';
 import type { FileOperation } from '../../src/main/components/file-operations/file-operation';
 import { FileOperationPlanner } from '../../src/main/components/file-operations/file-operation-planner';
-import { PreparedExport } from '../../src/main/export/prepared-export';
+import type { Exporter } from '../../src/main/plugins/capabilities';
+import { PreparedExport } from '../../src/main/plugins/export/prepared-export';
 import type { ExportDraft } from '../../src/main/plugins/capabilities/export-draft';
 import { RetroPieLayout } from '../../src/main/plugins/implementations/retropie/retropie-layout';
 import { RetroPieExporter } from '../../src/main/plugins/implementations/retropie/retropie-exporter';

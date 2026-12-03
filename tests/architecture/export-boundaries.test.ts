@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import ts from 'typescript';
 
 const mainRoot = path.resolve(__dirname, '../../../src/main');
-const exportRoot = path.join(mainRoot, 'export');
+const exportRoot = path.join(mainRoot, 'plugins', 'export');
 const retropieRoot = path.join(mainRoot, 'plugins', 'implementations', 'retropie');
 
 function inside(directory: string, file: string): boolean {
@@ -54,7 +54,7 @@ test('export IPC depends only on the public export entry point, not concrete str
     (reference) =>
       reference.startsWith('.') && inside(exportRoot, path.resolve(path.dirname(file), reference))
   );
-  assert.deepEqual(references, ['../export']);
+  assert.deepEqual(references, ['../plugins/export']);
 });
 
 test('reusable export components do not depend on application models or packages', () => {

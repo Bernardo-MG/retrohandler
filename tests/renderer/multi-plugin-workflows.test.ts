@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { ExportPlan, LibraryEntry } from '../../src/shared';
+import type { LibraryEntry } from '../../src/shared';
+import type { ExportPlan } from '../../src/contracts/plugins/export';
 import type { DesktopApi } from '../../src/desktop-api';
 import { MetadataController } from '../../src/renderer/features/metadata/MetadataController';
 import { ExportController } from '../../src/renderer/features/export/ExportController';

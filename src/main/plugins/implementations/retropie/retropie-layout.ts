@@ -1,5 +1,6 @@
 import path from 'node:path';
-import { isExportFolderMapping, type LibraryEntry } from '../../../../shared';
+import type { LibraryEntry } from '../../../../shared';
+import { isExportFolderMapping } from '../../../../contracts/plugins/export';
 import { currentSystemCatalogue, type SystemCatalogue } from '../../../systems';
 import { hasInvalidXmlChars } from '../../../components/xml/xml-text';
 import { isFilenameSegment } from '../../../components/filesystem/filename';

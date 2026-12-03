@@ -1,4 +1,5 @@
-import type { AppSettings, ExportPreferences, LibraryPreferences } from '../../../shared';
+import type { AppSettings, LibraryPreferences } from '../../../shared';
+import type { ExportPreferences } from '../../../contracts/settings';
 import type { DesktopApi } from '../../../desktop-api';
 import { ControllerState } from '../../controllers/controller-state';
 

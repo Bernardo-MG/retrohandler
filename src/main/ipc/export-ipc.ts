@@ -1,6 +1,6 @@
 import { dialog, ipcMain } from 'electron';
 import { channels } from '../../ipc-channels';
-import type { ExportService } from '../export';
+import type { ExportService } from '../plugins/export';
 import { parseExportOptions, parsePreviewFingerprint } from './export-validation';
 import { parseRegistryId } from './validation';
 

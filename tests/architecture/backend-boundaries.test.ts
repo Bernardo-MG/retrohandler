@@ -77,7 +77,6 @@ test('backend features and reusable components do not depend on desktop transpor
   const packages = [
     'components',
     'contracts',
-    'export',
     'identification',
     'plugins',
     'rom',
@@ -102,8 +101,8 @@ test('backend features and reusable components do not depend on desktop transpor
 });
 
 test('IPC feature dependencies use public package entry points, not persistence or concrete implementations', () => {
-  const publicPackages = ['export', 'identification', 'plugins/capabilities', 'services/library'].map((name) =>
-    path.join(mainRoot, name)
+  const publicPackages = ['plugins/export', 'identification', 'plugins/capabilities', 'services/library'].map(
+    (name) => path.join(mainRoot, name)
   );
   const database = path.join(mainRoot, 'database');
   const violations = sourceFiles(ipcRoot).flatMap((file) =>

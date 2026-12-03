@@ -1,4 +1,4 @@
-import type { ExportPlan } from '../../../shared';
+import type { ExportPlan } from '../../../contracts/plugins/export';
 import type { FileOperation } from '../../components/file-operations/file-operation';
 
 /** The strategy describes references and proposed writes; final sizes and actions come from operations. */
