@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { LibraryEntry, GameMetadataInput } from '../../src/shared';
+import type { LibraryEntry } from '../../src/shared';
+import type { GameMetadataInput } from '../../src/contracts/metadata';
 import { defaultSettings } from '../../src/settings/default-settings';
 import { MetadataController } from '../../src/renderer/features/metadata/MetadataController';
 import { SettingsController } from '../../src/renderer/features/settings/SettingsController';

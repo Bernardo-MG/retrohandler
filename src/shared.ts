@@ -1,3 +1,7 @@
+import type { GameMetadata } from './contracts/metadata';
+import type { RomTarget } from './contracts/library';
+import type { MetadataPreferences } from './contracts/settings';
+
 export interface SystemDefinition {
   readonly id: string;
   readonly name: string;
@@ -95,43 +99,11 @@ export interface IdentificationReceipt {
   unsupported: number;
   errors: number;
 }
-/** Metadata is optional, explicitly selected, and independent from DAT identification. */
-export interface GameMetadataInput {
-  title: string;
-  description: string;
-  released: string;
-  developer: string;
-  publisher: string;
-  genre: string;
-  provider: string;
-  providerId: string | null;
-  providerSlug: string | null;
-  /** Omit to preserve existing artwork; null clears it. */
-  artworkId?: string | null;
-  /** Optional manual platform override; null restores scanner detection. */
-  systemOverride?: string | null;
-}
-export interface GameMetadata extends GameMetadataInput {
-  artworkId: string | null;
-  source: string;
-  relativePath: string;
-}
-export interface MetadataCandidate {
-  id: string;
-  title: string;
-  released: string;
-  slug: string | null;
-  platform?: string;
-}
-export interface MetadataTarget {
-  source: string;
-  relativePath: string;
-}
 /** Bulk edits operate on explicit games or the whole filtered result, not the current page. */
 export type BulkSystemSelection =
   | {
       scope: 'selected';
-      targets: MetadataTarget[];
+      targets: RomTarget[];
     }
   | {
       scope: 'filtered';
@@ -166,10 +138,6 @@ export interface ExportReceipt {
   copied: number;
   backups?: string[];
 }
-export interface CoverChoice {
-  title: string;
-  artworkId: string;
-}
 
 /** Preferences are stored independently of library data. */
 export interface LibraryPreferences {
@@ -184,10 +152,6 @@ export interface LibraryPreferences {
 export type ExportPreferences = Pick<ExportOptions, 'destination' | 'includeArtwork' | 'overrides'> & {
   exporterId?: string;
 };
-export interface MetadataPreferences {
-  startWith: string;
-  artwork: string;
-}
 export interface AppearancePreferences {
   theme: 'dark' | 'light' | 'system';
 }

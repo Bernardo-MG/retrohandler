@@ -4,7 +4,6 @@ import type {
   CollectionInfo,
   ExportOptions,
   ExportPlan,
-  GameMetadataInput,
   IdentificationReceipt,
   IdentificationUpdate,
   LibraryEntry,
@@ -14,6 +13,7 @@ import type {
   SettingsPatch,
   StorageInfo
 } from '../../src/shared';
+import type { GameMetadataInput } from '../../src/contracts/metadata';
 import type { DesktopApi } from '../../src/desktop-api';
 import { defaultSettings } from '../../src/settings/default-settings';
 import { ScanController } from '../../src/renderer/features/scanner/ScanController';

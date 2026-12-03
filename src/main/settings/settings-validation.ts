@@ -6,11 +6,11 @@ import {
   type AppearancePreferences,
   type ExportPreferences,
   type LibraryPreferences,
-  type MetadataPreferences,
   type SettingsPatch,
   type WindowBounds,
   type WindowPreferences
 } from '../../shared';
+import type { MetadataPreferences } from '../../contracts/settings';
 
 const SECTIONS = ['library', 'export', 'metadata', 'appearance'] as const;
 const invalid = (): never => {

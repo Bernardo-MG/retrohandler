@@ -1,10 +1,4 @@
-import type { GameMetadataInput, MetadataCandidate } from '../../shared';
-
-export type MetadataSearch = { query: string; system: string };
-export type ProviderMetadata = Omit<
-  GameMetadataInput,
-  'artworkId' | 'systemOverride' | 'provider' | 'providerId'
->;
+import type { MetadataCandidate, MetadataSearch, ProviderMetadata } from '../../contracts/plugins/metadata';
 
 export interface MetadataProvider {
   readonly id: string;

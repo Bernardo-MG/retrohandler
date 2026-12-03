@@ -10,6 +10,11 @@ const sharedModules = new Set([
   path.resolve(root, '../shared'),
   path.resolve(root, '../rom/rom-region'),
   path.resolve(root, '../desktop-api'),
+  path.resolve(root, '../contracts/metadata'),
+  path.resolve(root, '../contracts/library'),
+  path.resolve(root, '../contracts/settings'),
+  path.resolve(root, '../contracts/plugins/metadata'),
+  path.resolve(root, '../contracts/plugins/artwork'),
   path.resolve(root, '../contracts/plugins/contracts'),
   path.resolve(root, '../contracts/plugins/metadata-catalogue'),
   path.resolve(root, '../settings/default-settings')

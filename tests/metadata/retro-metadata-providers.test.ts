@@ -17,7 +17,7 @@ import { LibretroCatalogue } from '../../src/main/plugins/libretro/libretro-cata
 import { LibretroIndexParser } from '../../src/main/plugins/libretro/libretro-index-parser';
 import type { ArtworkProvider } from '../../src/main/metadata';
 import { channels } from '../../src/ipc-channels';
-import type { GameMetadata } from '../../src/shared';
+import type { GameMetadata } from '../../src/contracts/metadata';
 import { metadataIpc } from '../helpers/metadata-ipc';
 import { registryOf } from '../helpers/registry';
 import { LaunchBoxProvider } from '../../src/main/plugins/launchbox/launchbox-provider';

@@ -3,19 +3,14 @@ import type {
   BulkSystemSelection,
   CacheCleanupReceipt,
   CollectionInfo,
-  CoverChoice,
   DatImportReceipt,
   ExportOptions,
   ExportPlan,
   ExportReceipt,
-  GameMetadata,
-  GameMetadataInput,
   IdentificationReceipt,
   IdentificationUpdate,
   LibraryPage,
   LibraryQuery,
-  MetadataCandidate,
-  MetadataTarget,
   ScanReceipt,
   ScanUpdate,
   SettingsPatch,
@@ -25,6 +20,10 @@ import type {
   SystemConfigurationSnapshot,
   SystemCount
 } from './shared';
+import type { GameMetadata, GameMetadataInput } from './contracts/metadata';
+import type { RomTarget } from './contracts/library';
+import type { MetadataCandidate } from './contracts/plugins/metadata';
+import type { CoverChoice } from './contracts/plugins/artwork';
 import type { PluginApi } from './contracts/plugins/contracts';
 import type { MetadataCatalogueApi } from './contracts/plugins/metadata-catalogue';
 
@@ -44,10 +43,10 @@ export interface DesktopApi extends PluginApi, MetadataCatalogueApi {
   runExport(exporterId: string, options: ExportOptions, fingerprint: string): Promise<ExportReceipt>;
 
   searchMetadata(providerId: string, query: string, system: string): Promise<MetadataCandidate[]>;
-  applyMetadataCandidate(providerId: string, target: MetadataTarget, id: string): Promise<GameMetadata>;
+  applyMetadataCandidate(providerId: string, target: RomTarget, id: string): Promise<GameMetadata>;
   findArtwork(providerId: string, system: string, names: string[]): Promise<string | null>;
   searchCovers(providerId: string, system: string, query: string, region?: string): Promise<CoverChoice[]>;
-  metadataSave(target: MetadataTarget, data: GameMetadataInput): Promise<GameMetadata>;
+  metadataSave(target: RomTarget, data: GameMetadataInput): Promise<GameMetadata>;
   importDat(): Promise<DatImportReceipt | null>;
   identifyCollection(source: string, jobId: string): Promise<IdentificationReceipt>;
   cancelIdentification(jobId: string): Promise<boolean>;

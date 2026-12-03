@@ -1,6 +1,7 @@
 import { ImageValidationError, type ImageCache } from '../../components/images';
 import { ResponseBodyError } from '../../components/http/response-body-error';
-import type { ArtworkProvider, CoverChoice, CoverLookup, CoverSearch } from '../../metadata/artwork-provider';
+import type { CoverChoice, CoverLookup, CoverSearch } from '../../../contracts/plugins/artwork';
+import type { ArtworkProvider } from '../../metadata/artwork-provider';
 import { LibretroCatalogue } from './libretro-catalogue';
 import { LibretroClient } from './libretro-client';
 import { LibretroPlatformResolver } from './libretro-platform-resolver';

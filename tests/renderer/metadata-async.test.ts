@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { CoverChoice, GameMetadata, LibraryEntry, MetadataCandidate } from '../../src/shared';
+import type { LibraryEntry } from '../../src/shared';
+import type { GameMetadata } from '../../src/contracts/metadata';
+import type { CoverChoice } from '../../src/contracts/plugins/artwork';
+import type { MetadataCandidate } from '../../src/contracts/plugins/metadata';
 import { MetadataController } from '../../src/renderer/features/metadata/MetadataController';
 import {
   availableCatalogueOperations,

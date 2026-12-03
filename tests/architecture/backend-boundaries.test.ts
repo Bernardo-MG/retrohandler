@@ -9,6 +9,7 @@ const contractsRoot = path.join(mainRoot, 'contracts');
 const componentsRoot = path.join(mainRoot, 'components');
 const ipcRoot = path.join(mainRoot, 'ipc');
 const shared = path.resolve(mainRoot, '../shared');
+const sharedContracts = path.resolve(mainRoot, '../contracts');
 
 function inside(directory: string, file: string): boolean {
   const relative = path.relative(directory, file);
@@ -51,7 +52,10 @@ test('persistence and identification contracts have no feature or runtime depend
       const target = path.resolve(path.dirname(file), reference);
       if (
         !reference.startsWith('.') ||
-        (!inside(contractsRoot, target) && !inside(componentsRoot, target) && target !== shared)
+        (!inside(contractsRoot, target) &&
+          !inside(componentsRoot, target) &&
+          !inside(sharedContracts, target) &&
+          target !== shared)
       ) {
         violations.push(referenceName(file, reference));
       }

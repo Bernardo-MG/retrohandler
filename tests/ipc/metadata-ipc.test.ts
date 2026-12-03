@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { channels } from '../../src/ipc-channels';
 import type { ArtworkProvider, MetadataProvider } from '../../src/main/metadata';
-import type { GameMetadata, GameMetadataInput } from '../../src/shared';
+import type { GameMetadata, GameMetadataInput } from '../../src/contracts/metadata';
 import { registryOf } from '../helpers/registry';
 import { metadataIpc } from '../helpers/metadata-ipc';
 

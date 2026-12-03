@@ -1,4 +1,5 @@
-import type { GameMetadata, GameMetadataInput, LibraryEntry } from '../../../shared';
+import type { LibraryEntry } from '../../../shared';
+import type { GameMetadata, GameMetadataInput } from '../../../contracts/metadata';
 import type { MetadataCatalogueProviderInfo } from '../../../contracts/plugins/metadata-catalogue';
 
 export type MetadataField = keyof Pick<

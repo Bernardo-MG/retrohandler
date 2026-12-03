@@ -27,12 +27,21 @@ test('plugin contracts are separate from implementation packages', () => {
   const sourceRoot = path.dirname(mainRoot);
   const contractsRoot = path.join(sourceRoot, 'contracts', 'plugins');
   assert.equal(existsSync(path.join(sourceRoot, 'plugins')), false);
-  for (const name of ['contracts.ts', 'metadata-catalogue.ts']) {
+  for (const name of ['contracts.ts', 'metadata.ts', 'artwork.ts', 'metadata-catalogue.ts']) {
     assert.ok(existsSync(path.join(contractsRoot, name)));
   }
   for (const file of sourceFiles(contractsRoot)) {
     const source = readFileSync(file, 'utf8');
-    assert.deepEqual(ts.preProcessFile(source, true, true).importedFiles, []);
+    const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
+    const imports = tree.statements.filter(ts.isImportDeclaration);
+    if (path.basename(file) === 'metadata.ts') {
+      assert.deepEqual(imports.map((statement) => statement.getText(tree)), [
+        "import type { MetadataFields } from '../metadata';"
+      ]);
+    } else {
+      assert.deepEqual(imports, []);
+    }
+    assert.ok(tree.statements.every((statement) => !ts.isExportDeclaration(statement)));
     assert.doesNotMatch(source, /\b(?:launchbox|libretro|retropie)\b/i);
   }
   const defaults = readFileSync(path.join(pluginsRoot, 'defaults.ts'), 'utf8');

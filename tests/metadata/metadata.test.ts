@@ -6,7 +6,8 @@ import { test } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import type { DatabaseHandle, Statement } from '../../src/main/database/sql/types';
 import { openTestRepositories } from '../helpers/database';
-import type { GameMetadataInput, LibraryQuery } from '../../src/shared';
+import type { LibraryQuery } from '../../src/shared';
+import type { GameMetadataInput } from '../../src/contracts/metadata';
 
 function adapter(file: string): DatabaseHandle {
   const db = new DatabaseSync(file);

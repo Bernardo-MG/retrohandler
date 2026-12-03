@@ -1,0 +1,26 @@
+/** Descriptive fields shared by local metadata and provider results. */
+export interface MetadataFields {
+  title: string;
+  description: string;
+  released: string;
+  developer: string;
+  publisher: string;
+  genre: string;
+}
+
+/** Metadata is optional, explicitly selected, and independent from DAT identification. */
+export interface GameMetadataInput extends MetadataFields {
+  provider: string;
+  providerId: string | null;
+  providerSlug: string | null;
+  /** Omit to preserve existing artwork; null clears it. */
+  artworkId?: string | null;
+  /** Optional manual platform override; null restores scanner detection. */
+  systemOverride?: string | null;
+}
+
+export interface GameMetadata extends GameMetadataInput {
+  artworkId: string | null;
+  source: string;
+  relativePath: string;
+}

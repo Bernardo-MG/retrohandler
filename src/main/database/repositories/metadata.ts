@@ -1,4 +1,5 @@
-import type { BulkSystemSelection, GameMetadata, GameMetadataInput } from '../../../shared';
+import type { BulkSystemSelection } from '../../../shared';
+import type { GameMetadata, GameMetadataInput } from '../../../contracts/metadata';
 import type {
   ArtworkReferences,
   MetadataRepository,

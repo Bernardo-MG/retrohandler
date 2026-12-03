@@ -1,10 +1,8 @@
-import type {
-  GameMetadataInput,
-  LibraryEntry,
-  MetadataCandidate,
-  CoverChoice,
-  MetadataPreferences
-} from '../../../shared';
+import type { LibraryEntry } from '../../../shared';
+import type { GameMetadataInput } from '../../../contracts/metadata';
+import type { MetadataCandidate } from '../../../contracts/plugins/metadata';
+import type { CoverChoice } from '../../../contracts/plugins/artwork';
+import type { MetadataPreferences } from '../../../contracts/settings';
 import type { DesktopApi } from '../../../desktop-api';
 import { detectRomRegion } from '../../../rom/rom-region';
 import { ControllerState } from '../../controllers/controller-state';

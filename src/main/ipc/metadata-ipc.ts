@@ -1,15 +1,11 @@
 import type { IpcMain } from 'electron';
 import { channels } from '../../ipc-channels';
-import type { GameMetadata, GameMetadataInput, MetadataTarget } from '../../shared';
+import type { GameMetadata, GameMetadataInput } from '../../contracts/metadata';
+import type { RomTarget } from '../../contracts/library';
+import type { MetadataSearch } from '../../contracts/plugins/metadata';
+import type { CoverLookup, CoverSearch } from '../../contracts/plugins/artwork';
 import { isRegistryId, type RegistryView } from '../components/registry';
-import {
-  isProviderRecordId,
-  type ArtworkProvider,
-  type CoverLookup,
-  type CoverSearch,
-  type MetadataProvider,
-  type MetadataSearch
-} from '../metadata';
+import { isProviderRecordId, type ArtworkProvider, type MetadataProvider } from '../metadata';
 import { isRecord, isText, parseRegistryId } from './validation';
 
 type MetadataIpcDependencies = {
@@ -24,7 +20,7 @@ function isPathText(value: unknown): value is string {
   return isText(value, 4096) && value.length > 0 && !value.includes('\0');
 }
 
-function parseTarget(value: unknown): MetadataTarget {
+function parseTarget(value: unknown): RomTarget {
   if (!isRecord(value)) {
     throw new Error('Invalid metadata target.');
   }

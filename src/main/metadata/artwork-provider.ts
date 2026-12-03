@@ -1,16 +1,4 @@
-import type { CoverChoice } from '../../shared';
-export type { CoverChoice } from '../../shared';
-
-export type CoverLookup = {
-  system: string;
-  names: readonly string[];
-};
-
-export type CoverSearch = {
-  system: string;
-  query: string;
-  region?: string;
-};
+import type { CoverChoice, CoverLookup, CoverSearch } from '../../contracts/plugins/artwork';
 
 export interface ArtworkProvider {
   readonly id: string;

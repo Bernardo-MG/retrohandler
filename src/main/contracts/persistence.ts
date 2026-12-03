@@ -1,16 +1,15 @@
 import type {
   BulkSystemSelection,
   CollectionInfo,
-  GameMetadata,
-  GameMetadataInput,
   IdentificationResult,
   LibraryEntry,
   LibraryPage,
   LibraryQuery,
-  MetadataCandidate,
   ScanResult,
   SystemCount
 } from '../../shared';
+import type { GameMetadata, GameMetadataInput } from '../../contracts/metadata';
+import type { MetadataCandidate } from '../../contracts/plugins/metadata';
 import type { ParsedDat, FingerprintMatch } from './identification';
 import type { FileFingerprint } from '../components/hashing/content-fingerprint';
 

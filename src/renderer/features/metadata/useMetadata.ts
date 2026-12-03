@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import type { LibraryEntry, MetadataPreferences } from '../../../shared';
+import type { LibraryEntry } from '../../../shared';
+import type { MetadataPreferences } from '../../../contracts/settings';
 import { desktopApi } from '../../api/desktop-api';
 import { useControllerState } from '../../hooks/useControllerState';
 import { useCapabilityPlugins } from '../plugins/useCapabilityPlugins';
