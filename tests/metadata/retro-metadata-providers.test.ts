@@ -18,12 +18,15 @@ import {
   collectBoxartNames,
   parseBoxartIndex
 } from '../../src/main/plugins/implementations/libretro/libretro-index-parser';
-import type { ArtworkProvider } from '../../src/main/plugins/capabilities';
+import type { ArtworkProvider, MetadataCatalogueManager } from '../../src/main/plugins/capabilities';
 import { channels } from '../../src/ipc-channels';
 import type { GameMetadata } from '../../src/contracts/metadata';
 import { metadataIpc } from '../helpers/metadata-ipc';
 import { registryOf } from '../helpers/registry';
 import { LaunchBoxProvider } from '../../src/main/plugins/implementations/launchbox/launchbox-provider';
+import { createRestrictedArchiveReader } from '../../src/main/components/archives';
+import { MAX_LAUNCHBOX_ARCHIVE_BYTES } from '../../src/main/plugins/implementations/launchbox/launchbox-catalogue-updater';
+import { MAX_LAUNCHBOX_XML_BYTES } from '../../src/main/plugins/implementations/launchbox/launchbox-xml-reader';
 import { HttpClient } from '../../src/main/components/http/http-client';
 import { createTestImageCache } from '../helpers/image-cache';
 
@@ -444,8 +447,20 @@ test('metadata IPC applies a LaunchBox candidate while retaining artwork and the
     });
     const filename = path.join(root, 'Metadata.xml');
     await writeFile(filename, sample(17, 'Imported title'));
-    await new LaunchBoxCatalogueImporter(repositories.launchBox).importFile(filename);
-    const providers = registryOf(new LaunchBoxProvider(repositories.launchBox));
+    const provider = new LaunchBoxProvider(
+      repositories.launchBox,
+      createRestrictedArchiveReader({
+        maxArchiveBytes: MAX_LAUNCHBOX_ARCHIVE_BYTES,
+        maxEntryBytes: MAX_LAUNCHBOX_XML_BYTES
+      })
+    );
+    const catalogues = registryOf<MetadataCatalogueManager>(provider);
+    const providers = registryOf(provider);
+    assert.equal(catalogues.require('launchbox'), providers.require('launchbox'));
+    await catalogues.require('launchbox').importFile(filename, {
+      signal: new AbortController().signal,
+      reportProgress: () => {}
+    });
     const invoke = metadataIpc({
       metadataProviders: providers,
       repository: repositories.metadata,

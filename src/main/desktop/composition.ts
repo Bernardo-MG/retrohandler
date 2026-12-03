@@ -32,8 +32,6 @@ import type {
   MetadataProvider
 } from '../plugins/capabilities';
 import {
-  LaunchBoxCatalogueImporter,
-  LaunchBoxCatalogueUpdater,
   MAX_LAUNCHBOX_ARCHIVE_BYTES,
   MAX_LAUNCHBOX_XML_BYTES,
   LaunchBoxProvider,
@@ -156,19 +154,14 @@ export function registerDesktopFeatures(core: ReturnType<typeof createCore>): vo
   const http = new HttpClient();
   const configurations = new Registry<PluginConfiguration<MappingConfigurationSnapshot>>();
   const catalogue = createLaunchBoxRepository(database, () => plugins.launchbox.snapshot());
-  const metadataProvider = new LaunchBoxProvider(catalogue);
-  metadataProviders.register(metadataProvider);
-  configurations.register(createLaunchBoxMappingConfiguration(metadataProvider, plugins.launchbox));
   // Downloaded metadata must use the restricted reader without external fallback.
   const catalogueArchives = createRestrictedArchiveReader({
     maxArchiveBytes: MAX_LAUNCHBOX_ARCHIVE_BYTES,
     maxEntryBytes: MAX_LAUNCHBOX_XML_BYTES
   });
-  const launchBox = new LaunchBoxCatalogueUpdater(
-    new LaunchBoxCatalogueImporter(catalogue),
-    catalogueArchives,
-    http
-  );
+  const launchBox = new LaunchBoxProvider(catalogue, catalogueArchives, http);
+  metadataProviders.register(launchBox);
+  configurations.register(createLaunchBoxMappingConfiguration(launchBox, plugins.launchbox));
   const metadataCatalogues = new Registry<MetadataCatalogueManager>();
   metadataCatalogues.register(launchBox);
   const libretro = new LibretroProvider(artwork, new LibretroClient(http), (system) =>

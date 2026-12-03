@@ -4,16 +4,39 @@ import type {
   ProviderMetadata
 } from '../../../../contracts/plugins/metadata';
 import type { LaunchBoxRepository } from '../../../contracts/persistence';
-import type { MetadataProvider } from '../../capabilities/metadata-provider';
+import type { MetadataCatalogueResult } from '../../../../contracts/plugins/metadata-catalogue';
+import type { ArchiveReader } from '../../../components/archives';
+import { HttpClient } from '../../../components/http/http-client';
+import type {
+  CatalogueOperationControl,
+  MetadataCatalogueManager,
+  MetadataProvider
+} from '../../capabilities';
+import { LaunchBoxCatalogueImporter } from './launchbox-catalogue-importer';
+import { LaunchBoxCatalogueUpdater } from './launchbox-catalogue-updater';
 
-/** Access the imported offline catalogue without depending on SQLite. */
-export class LaunchBoxProvider implements MetadataProvider {
+/** Owns LaunchBox metadata retrieval and catalogue management without depending on SQLite. */
+export class LaunchBoxProvider implements MetadataProvider, MetadataCatalogueManager {
   public readonly id = 'launchbox';
   public readonly name = 'LaunchBox';
+  public readonly fileFormat = { name: 'LaunchBox Metadata XML', extensions: ['xml'] };
+  private readonly updater: LaunchBoxCatalogueUpdater;
 
   constructor(
-    private readonly catalogue: Pick<LaunchBoxRepository, 'searchLaunchBox' | 'getLaunchBoxGame'>
-  ) {}
+    private readonly catalogue: LaunchBoxRepository,
+    archive: ArchiveReader,
+    http = new HttpClient()
+  ) {
+    this.updater = new LaunchBoxCatalogueUpdater(new LaunchBoxCatalogueImporter(catalogue), archive, http);
+  }
+
+  public download(control: CatalogueOperationControl): Promise<MetadataCatalogueResult> {
+    return this.updater.download(control);
+  }
+
+  public importFile(file: string, control: CatalogueOperationControl): Promise<MetadataCatalogueResult> {
+    return this.updater.importFile(file, control);
+  }
 
   public async search(request: MetadataSearch): Promise<MetadataCandidate[]> {
     return this.catalogue.searchLaunchBox(request.query, request.system).map((candidate) => ({
