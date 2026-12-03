@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { detectRomRegion } from '../../../rom/rom-region';
 
 const ROM_EXTENSION = /\.(nes|sfc|smc|gb|gbc|gba|n64|z64|v64|zip|7z|rar|cue|iso|chd)$/i;
 const TRAILING_TAGS = /(?:\s*[([][^)\]]+[)\]])+$/g;
@@ -9,7 +10,7 @@ const MAX_CANDIDATES = 24;
 const MAX_MATCHES = 32;
 
 type TitleMatch = { filename: string; score: number };
-type TitleQuery = { title: string; regionHint?: string };
+type TitleQuery = { title: string; region?: string };
 
 /** Deterministic title matching; no network, artwork or catalogue state. */
 export class LibretroTitleMatcher {
@@ -39,10 +40,10 @@ export class LibretroTitleMatcher {
     if (needle.length < 2) {
       return [];
     }
-    const wantedRegion = this.detectRegion(query.regionHint || query.title);
+    const wantedRegions = this.normalizedRegions(query.region);
     const matches: TitleMatch[] = [];
     for (const filename of files) {
-      const score = this.scoreTitle(filename, needle, wantedRegion);
+      const score = this.scoreTitle(filename, needle, wantedRegions);
       if (score !== null) {
         matches.push({ filename, score });
       }
@@ -83,27 +84,34 @@ export class LibretroTitleMatcher {
       .trim();
   }
 
-  private detectRegion(name: string): string | null {
-    if (/\b(?:Europe|EU)\b/i.test(name)) {
-      return 'europe';
-    }
-    if (/\b(?:USA|US)\b/i.test(name)) {
-      return 'usa';
-    }
-    if (/\b(?:Japan|JP)\b/i.test(name)) {
-      return 'japan';
-    }
-    return null;
+  private normalizedRegions(region?: string): string[] {
+    return (region ?? '')
+      .split(',')
+      .map((value) => value.trim().toLowerCase())
+      .filter(Boolean)
+      .map((value) => {
+        switch (value) {
+          case 'eu':
+            return 'europe';
+          case 'us':
+            return 'usa';
+          case 'jp':
+            return 'japan';
+          default:
+            return value;
+        }
+      });
   }
 
-  private scoreTitle(filename: string, needle: string, wantedRegion: string | null): number | null {
+  private scoreTitle(filename: string, needle: string, wantedRegions: readonly string[]): number | null {
     const title = filename.slice(0, -4);
     const base = this.normalizedTitle(title);
     const score = this.titleScore(base, needle);
     if (score === null) {
       return null;
     }
-    return score + (wantedRegion && this.detectRegion(title) === wantedRegion ? 20 : 0);
+    const regions = this.normalizedRegions(detectRomRegion(title));
+    return score + (wantedRegions.some((region) => regions.includes(region)) ? 20 : 0);
   }
 
   private titleScore(base: string, needle: string): number | null {

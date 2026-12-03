@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { LibretroTitleMatcher } from '../../src/main/plugins/libretro/libretro-title-matcher';
+
+const matcher = new LibretroTitleMatcher();
+const files = ['Game (Brazil).png', 'Game (Japan).png', 'Game (Custom Territory).png', 'Game (USA).png'];
+
+test('Libretro ranks arbitrary region labels without excluding other regions', () => {
+  for (const region of ['Brazil', 'Custom Territory', 'Japan']) {
+    const matches = matcher.match(files, { title: 'Game', region });
+    assert.equal(matches[0], `Game (${region}).png`);
+    assert.equal(matches.length, files.length);
+  }
+  assert.equal(matcher.match(files, { title: 'Game', region: 'bRaZiL' })[0], 'Game (Brazil).png');
+});
+
+test('Libretro normalizes its known aliases and matches combined region tags', () => {
+  const alternatives = ['Alien 3 (USA).png', 'Alien 3 (1993)(LJN)(EU).png'];
+  assert.equal(
+    matcher.match(alternatives, { title: 'Alien 3', region: 'Europe' })[0],
+    'Alien 3 (1993)(LJN)(EU).png'
+  );
+  assert.equal(matcher.match(files, { title: 'Game', region: 'US' })[0], 'Game (USA).png');
+  assert.equal(matcher.match(files, { title: 'Game', region: 'JP' })[0], 'Game (Japan).png');
+  assert.equal(matcher.match(files, { title: 'Game', region: 'Brazil, Europe' })[0], 'Game (Brazil).png');
+  assert.equal(
+    matcher.match(['Game (Brazil, Japan).png', 'Game (USA).png'], { title: 'Game', region: 'JP' })[0],
+    'Game (Brazil, Japan).png'
+  );
+});
+
+test('Libretro keeps title matching independent of unknown or omitted regions', () => {
+  const candidates = [...files, 'Other Game.png', 'Game 2.png'];
+  const neutral = matcher.match(candidates, { title: 'Game' });
+  assert.deepEqual(matcher.match(candidates, { title: 'Game', region: 'Unknown Territory' }), neutral);
+  assert.ok(!neutral.includes('Other Game.png'));
+});

@@ -46,12 +46,7 @@ export interface DesktopApi extends PluginApi, MetadataCatalogueApi {
   searchMetadata(providerId: string, query: string, system: string): Promise<MetadataCandidate[]>;
   applyMetadataCandidate(providerId: string, target: MetadataTarget, id: string): Promise<GameMetadata>;
   findArtwork(providerId: string, system: string, names: string[]): Promise<string | null>;
-  searchCovers(
-    providerId: string,
-    system: string,
-    query: string,
-    regionHint: string
-  ): Promise<CoverChoice[]>;
+  searchCovers(providerId: string, system: string, query: string, region?: string): Promise<CoverChoice[]>;
   metadataSave(target: MetadataTarget, data: GameMetadataInput): Promise<GameMetadata>;
   importDat(): Promise<DatImportReceipt | null>;
   identifyCollection(source: string, jobId: string): Promise<IdentificationReceipt>;

@@ -87,7 +87,7 @@ test('discovery and execution preserve independent capability registries', async
   assert.equal(metadata.get('art-only'), undefined);
   assert.equal(exporters.get('combined'), undefined);
   const service = new ArtworkService(artwork);
-  const query = { ...search, regionHint: 'USA' };
+  const query = { ...search, region: 'usa' as const };
   assert.equal((await service.searchCovers('combined', query))[0].title, 'combined');
   assert.equal((await service.searchCovers('art-only', query))[0].title, 'art-only');
   assert.equal(await service.findCover('art-only', { system: 'NES', names: ['Game'] }), artworkId);

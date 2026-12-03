@@ -96,11 +96,11 @@ function parseCoverLookup(system: unknown, names: unknown): CoverLookup {
   return { system, names };
 }
 
-function parseCoverSearch(system: unknown, query: unknown, regionHint: unknown): CoverSearch {
-  if (!isText(system, 120) || !isText(query, 120) || !isText(regionHint, 200)) {
+function parseCoverSearch(system: unknown, query: unknown, region: unknown): CoverSearch {
+  if (!isText(system, 120) || !isText(query, 120) || (region !== undefined && !isText(region, 200))) {
     throw new Error('Invalid cover search.');
   }
-  return { system, query, regionHint };
+  return { system, query, region };
 }
 
 export function registerMetadataIpc({ metadata, artwork }: MetadataIpcDependencies): void {
@@ -117,8 +117,8 @@ export function registerMetadataIpc({ metadata, artwork }: MetadataIpcDependenci
   );
   ipcMain.handle(
     channels.searchCovers,
-    (_event, providerId: unknown, system: unknown, query: unknown, regionHint: unknown) =>
-      artwork.searchCovers(parseRegistryId(providerId), parseCoverSearch(system, query, regionHint))
+    (_event, providerId: unknown, system: unknown, query: unknown, region: unknown) =>
+      artwork.searchCovers(parseRegistryId(providerId), parseCoverSearch(system, query, region))
   );
   ipcMain.handle(channels.metadataSave, (_event, input: unknown, data: unknown) =>
     metadata.save(parseTarget(input), parseFields(data))

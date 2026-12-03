@@ -6,6 +6,7 @@ import type {
   MetadataPreferences
 } from '../../../shared';
 import type { DesktopApi } from '../../../desktop-api';
+import { detectRomRegion } from '../../../rom/rom-region';
 import { ControllerState } from '../../controllers/controller-state';
 import { cleanTitle, initialMetadata, manualMetadata, type MetadataField } from './metadata-model';
 
@@ -185,7 +186,7 @@ export class MetadataController extends ControllerState<MetadataState> {
         providerId,
         systemOverride.trim() || entry.system,
         coverQuery.trim(),
-        entry.relativePath
+        detectRomRegion(entry.relativePath) ?? detectRomRegion(coverQuery)
       );
       if (isCurrent()) {
         this.update({

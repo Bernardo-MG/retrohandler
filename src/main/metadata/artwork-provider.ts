@@ -9,7 +9,7 @@ export type CoverLookup = {
 export type CoverSearch = {
   system: string;
   query: string;
-  regionHint: string;
+  region?: string;
 };
 
 export interface ArtworkProvider {

@@ -72,6 +72,27 @@ test('same-game row refresh does not invalidate an active search', async () => {
   assert.deepEqual(controller.getSnapshot().results, [candidate]);
 });
 
+test('artwork search sends the region label rather than a ROM path', async () => {
+  const calls: Parameters<MetadataApi['searchCovers']>[] = [];
+  const controller = fixture({
+    searchCovers: async (...args) => {
+      calls.push(args);
+      return [];
+    }
+  });
+  const european = { ...entry, relativePath: 'USA/Game (Europe).nes' };
+  controller.resetForNewGame(european);
+  await controller.artwork(european, 'second');
+  assert.equal(calls[0][3], 'Europe');
+  const custom = { ...entry, relativePath: 'Game (Custom Territory).nes' };
+  controller.resetForNewGame(custom);
+  await controller.artwork(custom, 'second');
+  assert.equal(calls[1][3], 'Custom Territory');
+  controller.resetForNewGame(entry);
+  await controller.artwork(entry, 'second');
+  assert.equal(calls[2][3], undefined);
+});
+
 test('stale artwork results and errors do not appear in the new game editor', async () => {
   const pending = deferred<CoverChoice[]>();
   const failure = deferred<CoverChoice[]>();

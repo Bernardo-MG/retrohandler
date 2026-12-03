@@ -253,7 +253,7 @@ test('Libretro catalogue finds alternate Alien 3 NES naming and ignores unrelate
     'Alien 3 (1993)(LJN)(EU).png\nAlien 3 (USA).png\nAlien 2 (USA).png\nAlien 3D (USA).png\n'
   );
   assert.deepEqual(
-    new LibretroTitleMatcher().match(files, { title: 'Alien 3', regionHint: 'Alien 3 (Europe).zip' }),
+    new LibretroTitleMatcher().match(files, { title: 'Alien 3', region: 'europe' }),
     ['Alien 3 (1993)(LJN)(EU).png', 'Alien 3 (USA).png']
   );
   assert.deepEqual(
@@ -278,7 +278,7 @@ test('Libretro search returns cached image previews and skips unavailable catalo
     const covers = await createProvider(dir, request).searchCovers({
       system: 'NES',
       query: 'Alien 3',
-      regionHint: 'Alien 3 (Europe).zip'
+      region: 'europe'
     });
     assert.equal(covers.length, 1);
     assert.equal(covers[0].title, 'Alien 3 (1993)(LJN)(EU)');
@@ -301,7 +301,7 @@ test('Libretro search returns cached image previews and skips unavailable catalo
 test('Libretro cover search skips invalid images but reports cache storage failures', async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'rh-libretro-cache-'));
   try {
-    const query = { system: 'NES', query: 'Game', regionHint: 'Game (USA)' };
+    const query = { system: 'NES', query: 'Game', region: 'usa' as const };
     const catalogue = 'Game (USA).png\n';
     const invalid: typeof fetch = async (url) =>
       String(url).endsWith('/.index') ? new Response(catalogue) : new Response('invalid image');
