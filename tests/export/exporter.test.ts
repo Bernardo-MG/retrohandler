@@ -158,25 +158,21 @@ test('the export workflow accepts an independent strategy and owns the validated
     await assert.rejects(service.execute('alternate', options, plan.fingerprint), /preview changed/);
     await assert.rejects(service.preview('missing', options), /Unknown exporter/);
     assert.equal(plan.destination, destination);
-    // Check the established fingerprint format independently of PreparedExport.
-    const { files, warnings, conflicts } = plan;
-    const versions = operations.map((job) => [job.relativeDestination, job.previousHash, job.outputHash]);
+    // Check the complete approval payload independently of PreparedExport.
+    const { fingerprint, ...approvedPlan } = plan;
+    const versions = operations.map(({ relativeDestination, previousHash, outputHash, maxBytes }) => ({
+      relativeDestination,
+      previousHash,
+      outputHash,
+      maxBytes
+    }));
     assert.equal(
-      plan.fingerprint,
+      fingerprint,
       createHash('sha256')
-        .update(
-          JSON.stringify({
-            exporterId: 'test-exporter',
-            destination,
-            files,
-            warnings,
-            conflicts,
-            options,
-            versions
-          })
-        )
+        .update(JSON.stringify({ exporterId: 'test-exporter', options, plan: approvedPlan, versions }))
         .digest('hex')
     );
+    assert.equal(plan.bytes, 2);
     assert.equal(operations[0].relativeDestination, 'index.json');
     assert.equal(plan.files[1].size, 2);
     assert.equal(plan.files[1].action, 'create');

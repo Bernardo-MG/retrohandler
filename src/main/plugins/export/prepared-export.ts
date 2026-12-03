@@ -45,8 +45,7 @@ export class PreparedExport {
           action: operation.action
         });
         operations.push(operation);
-        // Preserve the existing artwork byte statistic until the statistics review.
-        if (entry.kind === 'artwork' && operation.action === 'create') {
+        if (operation.action === 'create' || operation.action === 'update') {
           bytes += operation.size;
         }
       } else {
@@ -59,7 +58,7 @@ export class PreparedExport {
         }
       }
     }
-    const plan = {
+    const plan: Omit<ExportPlan, 'fingerprint'> = {
       destination: destination.root,
       files,
       systems: [...draft.systems],
@@ -87,32 +86,19 @@ export class PreparedExport {
     }
   }
 
-  private static operationVersion(operation: FileOperation): [string, string | null, string] {
-    return [operation.relativeDestination, operation.previousHash, operation.outputHash];
-  }
-
-  /** Bind approval to the selected exporter, preview inputs and operation order. */
+  /** Bind approval to the complete preview, selected exporter, inputs and ordered write versions. */
   private static calculateFingerprint(
     exporterId: string,
     plan: Omit<ExportPlan, 'fingerprint'>,
     options: ExportOptions,
     operations: readonly FileOperation[]
   ): string {
-    const { destination, files, warnings, conflicts } = plan;
-    const versions = operations.map(this.operationVersion);
-    return sha256(
-      Buffer.from(
-        JSON.stringify({
-          exporterId,
-          destination,
-          files,
-          warnings,
-          conflicts,
-          options,
-          versions
-        }),
-        'utf8'
-      )
-    );
+    const versions = operations.map(({ relativeDestination, previousHash, outputHash, maxBytes }) => ({
+      relativeDestination,
+      previousHash,
+      outputHash,
+      maxBytes
+    }));
+    return sha256(Buffer.from(JSON.stringify({ exporterId, options, plan, versions }), 'utf8'));
   }
 }

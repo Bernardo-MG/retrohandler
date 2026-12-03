@@ -56,18 +56,16 @@ export function mappingRows(
 
 export function summarizePlan(plan: ExportPlan) {
   const references = plan.files.filter((file) => file.kind === 'rom').length;
-  const created = plan.files.filter((file) => file.action === 'create');
-  const updated = plan.files.filter((file) => file.action === 'update');
-  const reused = plan.files.filter((file) => file.action === 'reuse').length;
   const writtenFiles = plan.files.filter((file) => file.action === 'create' || file.action === 'update');
-  const bytesToWrite = writtenFiles.reduce((sum, file) => sum + file.size, 0);
+  const created = writtenFiles.filter((file) => file.action === 'create').length;
+  const reused = plan.files.filter((file) => file.action === 'reuse').length;
   return {
     references,
-    created: created.length,
-    updated: updated.length,
+    created,
+    updated: writtenFiles.length - created,
     reused,
     writtenFiles,
-    mibToWrite: (bytesToWrite / (1024 * 1024)).toFixed(2),
+    mibToWrite: (plan.bytes / (1024 * 1024)).toFixed(2),
     canGenerate: references > 0 && plan.conflicts.length === 0
   };
 }

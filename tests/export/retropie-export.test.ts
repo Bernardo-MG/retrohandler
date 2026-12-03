@@ -128,10 +128,12 @@ test('preview makes no files; confirmed export writes XML but never copies ROMs'
     assert.equal(plan.warnings.length, 0);
     assert.equal(plan.files.length, 2);
     await assert.rejects(readdir(dst));
-    assert.equal(plan.bytes, 0); // No ROM content is copied in configuration-only mode.
+    assert.equal(plan.bytes, plan.files.find((file) => file.kind === 'gamelist')?.size);
     assert.deepEqual(await service.execute('retropie', options(dst), plan.fingerprint), { copied: 1 });
     await assert.rejects(readFile(path.join(dst, 'roms', 'nes', 'Game.zip')));
-    assert.match(await readFile(path.join(dst, 'roms', 'nes', 'gamelist.xml'), 'utf8'), /\.\/Game.zip/);
+    const xml = await readFile(path.join(dst, 'roms', 'nes', 'gamelist.xml'));
+    assert.equal(plan.bytes, xml.length); // Only configuration bytes, not ROM content.
+    assert.match(xml.toString('utf8'), /\.\/Game.zip/);
     assert.equal((await readFile(path.join(src, 'Game.zip'))).toString(), 'data');
   }));
 

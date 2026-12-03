@@ -20,6 +20,7 @@ export interface ExportPlan {
   systems: string[];
   warnings: string[];
   conflicts: string[];
+  /** Output bytes for creates and updates, excluding ROM references, reused files and backups. */
   bytes: number;
   fingerprint: string;
   skippedRoms: number;
