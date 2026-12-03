@@ -6,14 +6,12 @@ import path from 'node:path';
 import { test } from 'node:test';
 import type { LibraryEntry } from '../../src/shared';
 import type { ExportOptions } from '../../src/contracts/plugins/export';
-import { ExportService, type ExportLibrary } from '../../src/main/plugins/export';
-import { registryOf } from '../helpers/registry';
+import { prepareExportInput, type ExportLibrary } from '../../src/main/plugins/export/export-input';
 import { FileDestination } from '../../src/main/components/file-operations/file-destination';
-import type { FileOperation } from '../../src/main/components/file-operations/file-operation';
 import { FileOperationPlanner } from '../../src/main/components/file-operations/file-operation-planner';
-import type { Exporter } from '../../src/main/plugins/capabilities';
 import { PreparedExport } from '../../src/main/plugins/export/prepared-export';
-import type { ExportDefinition } from '../../src/main/plugins/capabilities/export-definition';
+import type { ExportDefinition } from '../../src/main/plugins/export/export-definition';
+import { RetroPieDefinitionBuilder } from '../../src/main/plugins/implementations/retropie/retropie-definition-builder';
 import { RetroPieLayout } from '../../src/main/plugins/implementations/retropie/retropie-layout';
 import { RetroPieExporter } from '../../src/main/plugins/implementations/retropie/retropie-exporter';
 import { createTestImageCache } from '../helpers/image-cache';
@@ -116,51 +114,36 @@ test('RetroPie ROM layout flattens filenames and reports unsupported formats and
   });
 });
 
-test('the export workflow accepts an independent strategy and owns the validated destination and fingerprint', async () =>
+test('a prepared filesystem export supports independent output and binds approval to its identity', async () =>
   fixture(async (_, source, destination) => {
     const entries = [game(source, 'Game.zip')];
     const options = optionsFor(destination);
-    let operations: FileOperation[] = [];
-    const exporter: Exporter = {
-      id: 'test-exporter',
-      name: 'Test exporter',
-      async prepareDefinition(received, receivedOptions) {
-        assert.deepEqual(received, entries);
-        assert.equal(receivedOptions.destination.root, destination);
-        assert.deepEqual(
-          { includeArtwork: receivedOptions.includeArtwork, overrides: receivedOptions.overrides },
-          { includeArtwork: false, overrides: {} }
-        );
-        const operation = await new FileOperationPlanner(receivedOptions.destination).planGeneratedFile({
-          relativeDestination: 'index.json',
-          maxBytes: 100,
-          generate: () => Buffer.from('{}')
-        });
-        operations = [operation];
-        return {
-          entries: [
-            { source: path.join(source, 'Game.zip'), relativeDestination: 'Game.zip', size: 4, kind: 'rom' },
-            { kind: 'gamelist', operation }
-          ],
-          systems: [],
-          warnings: [],
-          skippedRoms: 0
-        };
-      }
+    const input = await prepareExportInput(libraryFor(entries), options);
+    assert.deepEqual(input.entries, entries);
+    assert.equal(input.destination.root, destination);
+    const operation = await new FileOperationPlanner(input.destination).planGeneratedFile({
+      relativeDestination: 'index.json',
+      maxBytes: 100,
+      generate: () => Buffer.from('{}')
+    });
+    const definition: ExportDefinition = {
+      entries: [
+        { source: path.join(source, 'Game.zip'), relativeDestination: 'Game.zip', size: 4, kind: 'rom' },
+        { kind: 'gamelist', operation }
+      ],
+      systems: [],
+      warnings: [],
+      skippedRoms: 0
     };
-    const service = new ExportService(
-      libraryFor(entries),
-      registryOf(exporter, { ...exporter, id: 'alternate' })
-    );
-    const plan = await service.preview('test-exporter', options);
-    const alternate = await service.preview('alternate', options);
-    assert.notEqual(alternate.fingerprint, plan.fingerprint);
-    await assert.rejects(service.execute('alternate', options, plan.fingerprint), /preview changed/);
-    await assert.rejects(service.preview('missing', options), /Unknown exporter/);
+    const prepared = PreparedExport.fromDefinition('test-exporter', definition, options, input.destination);
+    const alternate = PreparedExport.fromDefinition('alternate', definition, options, input.destination);
+    const plan = prepared.plan;
+    assert.notEqual(alternate.plan.fingerprint, plan.fingerprint);
+    await assert.rejects(alternate.execute(plan.fingerprint), /preview changed/);
     assert.equal(plan.destination, destination);
     // Check the complete approval payload independently of PreparedExport.
     const { fingerprint, ...approvedPlan } = plan;
-    const versions = operations.map(({ relativeDestination, previousHash, outputHash, maxBytes }) => ({
+    const versions = prepared.operations.map(({ relativeDestination, previousHash, outputHash, maxBytes }) => ({
       relativeDestination,
       previousHash,
       outputHash,
@@ -173,44 +156,43 @@ test('the export workflow accepts an independent strategy and owns the validated
         .digest('hex')
     );
     assert.equal(plan.bytes, 2);
-    assert.equal(operations[0].relativeDestination, 'index.json');
+    assert.equal(operation.relativeDestination, 'index.json');
     assert.equal(plan.files[1].size, 2);
     assert.equal(plan.files[1].action, 'create');
     await assert.rejects(readdir(destination));
-    assert.deepEqual(await service.execute('test-exporter', options, plan.fingerprint), { copied: 1 });
+    assert.deepEqual(await prepared.execute(plan.fingerprint), { copied: 1 });
     assert.equal(await readFile(path.join(destination, 'index.json'), 'utf8'), '{}');
     await assert.rejects(readFile(path.join(destination, 'Game.zip')));
   }));
 
-test('overlapping destinations are rejected before invoking the strategy', async () =>
-  fixture(async (_, source) => {
+test('overlapping destinations are rejected before invoking the target layout', async () =>
+  fixture(async (root, source) => {
     let called = false;
-    const exporter: Exporter = {
-      id: 'test-exporter',
-      name: 'Test exporter',
-      async prepareDefinition() {
+    const exporter = new RetroPieExporter(
+      libraryFor([]),
+      createTestImageCache(path.join(root, 'cache')),
+      () => {
         called = true;
         throw new Error('unexpected');
       }
-    };
-    const service = new ExportService(libraryFor([]), registryOf(exporter));
+    );
     await assert.rejects(
-      service.preview('test-exporter', { ...optionsFor(path.join(source, 'export')), source }),
+      exporter.preview({ ...optionsFor(path.join(source, 'export')), source }),
       /overlaps/
     );
     assert.equal(called, false);
   }));
 
-test('RetroPie strategy returns references separately from executable operations', async () =>
+test('RetroPie definition contains references separately from executable operations', async () =>
   fixture(async (root, source, destination) => {
     await writeFile(path.join(source, 'Game.zip'), 'data');
     const entries = [game(source, 'Game.zip')];
-    const exporter = new RetroPieExporter(createTestImageCache(path.join(root, 'cache')));
-    const definition = await exporter.prepareDefinition(entries, {
-      destination: new FileDestination(destination),
-      includeArtwork: false,
-      overrides: {}
-    });
+    const definition = await RetroPieDefinitionBuilder.build(
+      createTestImageCache(path.join(root, 'cache')),
+      { destination: new FileDestination(destination), includeArtwork: false, overrides: {} },
+      new RetroPieLayout({}),
+      entries
+    );
     assert.deepEqual(
       definition.entries.map((file) => file.kind),
       ['rom', 'gamelist']
@@ -223,12 +205,12 @@ test('RetroPie strategy returns references separately from executable operations
     await assert.rejects(readdir(destination));
   }));
 
-test('one export service rejects concurrent execution and releases its lock after success', async () =>
+test('one exporter rejects concurrent execution and releases its lock after success', async () =>
   fixture(async (root, source, destination) => {
     await writeFile(path.join(source, 'Game.zip'), 'data');
     const entries = [game(source, 'Game.zip')];
     const options = optionsFor(destination);
-    const target = new RetroPieExporter(createTestImageCache(path.join(root, 'cache')));
+    const library = libraryFor(entries);
     let block = false;
     let entered!: () => void;
     let release!: () => void;
@@ -238,68 +220,64 @@ test('one export service rejects concurrent execution and releases its lock afte
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
-    const exporter: Exporter = {
-      id: 'test-exporter',
-      name: 'Test exporter',
-      async prepareDefinition(items, opts) {
-        if (block) {
-          entered();
-          await gate;
+    const artwork = createTestImageCache(path.join(root, 'cache'));
+    const exporter = new RetroPieExporter(
+      {
+        async queryLibrary(query) {
+          if (block) {
+            entered();
+            await gate;
+          }
+          return library.queryLibrary(query);
         }
-        return target.prepareDefinition(items, opts);
-      }
-    };
-    const service = new ExportService(libraryFor(entries), registryOf(exporter));
-    const plan = await service.preview('test-exporter', options);
+      },
+      artwork
+    );
+    const plan = await exporter.preview(options);
     block = true;
-    const running = service.execute('test-exporter', options, plan.fingerprint);
+    const running = exporter.execute(options, plan.fingerprint);
     try {
       await started;
       await assert.rejects(
-        service.execute('test-exporter', options, plan.fingerprint),
+        exporter.execute(options, plan.fingerprint),
         /Another configuration export is running/
       );
-      // A separate service can execute a different destination without sharing the lock.
-      const independent = new ExportService(libraryFor(entries), registryOf(target));
+      // A separate exporter can execute a different destination without sharing the instance lock.
+      const independent = new RetroPieExporter(library, artwork);
       const otherOptions = optionsFor(path.join(root, 'other-destination'));
-      const otherPreview = await independent.preview('retropie', otherOptions);
-      assert.deepEqual(await independent.execute('retropie', otherOptions, otherPreview.fingerprint), {
-        copied: 1
-      });
+      const otherPreview = await independent.preview(otherOptions);
+      assert.deepEqual(await independent.execute(otherOptions, otherPreview.fingerprint), { copied: 1 });
     } finally {
       block = false;
       release();
       await running;
     }
     assert.deepEqual(await running, { copied: 1 });
-    const repeat = await service.preview('test-exporter', options);
-    assert.deepEqual(await service.execute('test-exporter', options, repeat.fingerprint), { copied: 0 });
+    const repeat = await exporter.preview(options);
+    assert.deepEqual(await exporter.execute(options, repeat.fingerprint), { copied: 0 });
   }));
 
-test('the export service releases its execution lock after a preparation failure', async () =>
+test('the exporter releases its execution lock after a preparation failure', async () =>
   fixture(async (root, source, destination) => {
     await writeFile(path.join(source, 'Game.zip'), 'data');
-    const target = new RetroPieExporter(createTestImageCache(path.join(root, 'cache')));
+    const library = libraryFor([game(source, 'Game.zip')]);
     let fail = false;
-    const exporter: Exporter = {
-      id: 'test-exporter',
-      name: 'Test exporter',
-      async prepareDefinition(items, options) {
-        if (fail) throw new Error('Preparation failed');
-        return target.prepareDefinition(items, options);
-      }
-    };
-    const service = new ExportService(libraryFor([game(source, 'Game.zip')]), registryOf(exporter));
-    const options = optionsFor(destination);
-    const preview = await service.preview('test-exporter', options);
-    fail = true;
-    await assert.rejects(
-      service.execute('test-exporter', options, preview.fingerprint),
-      /Preparation failed/
+    const exporter = new RetroPieExporter(
+      {
+        async queryLibrary(query) {
+          if (fail) throw new Error('Preparation failed');
+          return library.queryLibrary(query);
+        }
+      },
+      createTestImageCache(path.join(root, 'cache'))
     );
+    const options = optionsFor(destination);
+    const preview = await exporter.preview(options);
+    fail = true;
+    await assert.rejects(exporter.execute(options, preview.fingerprint), /Preparation failed/);
     await assert.rejects(readdir(destination));
     fail = false;
-    assert.deepEqual(await service.execute('test-exporter', options, preview.fingerprint), { copied: 1 });
+    assert.deepEqual(await exporter.execute(options, preview.fingerprint), { copied: 1 });
   }));
 
 test('export finalization derives preview entries and rejects duplicate destinations', async () =>
@@ -395,17 +373,8 @@ test('library pagination uses actual returned counts and never skips short pages
         return { items: entries.slice(query.offset, query.offset + 2), total: entries.length };
       }
     };
-    let received: readonly LibraryEntry[] = [];
-    const exporter: Exporter = {
-      id: 'test-exporter',
-      name: 'Test exporter',
-      async prepareDefinition(items) {
-        received = items;
-        return { entries: [], systems: [], warnings: [], skippedRoms: items.length };
-      }
-    };
-    await new ExportService(library, registryOf(exporter)).preview('test-exporter', optionsFor(destination));
-    assert.deepEqual(received, entries);
+    const input = await prepareExportInput(library, optionsFor(destination));
+    assert.deepEqual(input.entries, entries);
     assert.deepEqual(offsets, [0, 2, 4]);
   }));
 
@@ -414,19 +383,12 @@ test('library pagination rejects oversized or stalled results', async () =>
     const item = game(source, 'Game.zip');
     const oversized: ExportLibrary = { queryLibrary: async () => ({ items: [item], total: 250001 }) };
     const stalled: ExportLibrary = { queryLibrary: async () => ({ items: [], total: 1 }) };
-    const exporter: Exporter = {
-      id: 'test-exporter',
-      name: 'Test exporter',
-      async prepareDefinition() {
-        throw new Error('Strategy must not run');
-      }
-    };
     await assert.rejects(
-      new ExportService(oversized, registryOf(exporter)).preview('test-exporter', optionsFor(destination)),
+      prepareExportInput(oversized, optionsFor(destination)),
       /Library changed during export preview/
     );
     await assert.rejects(
-      new ExportService(stalled, registryOf(exporter)).preview('test-exporter', optionsFor(destination)),
+      prepareExportInput(stalled, optionsFor(destination)),
       /Library changed during export preview/
     );
   }));
@@ -447,42 +409,49 @@ test('RetroPie layout consistently resolves references and target paths for the 
   assert.equal(layout.normalizeGameReference('../Game.zip', 'custom'), null);
 });
 
-test('concurrent definitions from one RetroPie exporter keep their layout and files independent', async () =>
+test('concurrent previews from one RetroPie exporter keep their layout and files independent', async () =>
   fixture(async (root, source, destination) => {
+    const otherSource = path.join(root, 'other-source');
+    await mkdir(otherSource);
     await writeFile(path.join(source, 'First.zip'), 'data');
-    await writeFile(path.join(source, 'Second.zip'), 'data');
-    const exporter = new RetroPieExporter(createTestImageCache(path.join(root, 'cache')));
+    await writeFile(path.join(otherSource, 'Second.zip'), 'data');
+    const entries = [game(source, 'First.zip'), game(otherSource, 'Second.zip')];
+    const exporter = new RetroPieExporter(
+      {
+        async queryLibrary(query) {
+          const selected = entries.filter((entry) => !query.source || entry.source === query.source);
+          return { items: selected.slice(query.offset, query.offset + query.limit), total: selected.length };
+        }
+      },
+      createTestImageCache(path.join(root, 'cache'))
+    );
     const otherDestination = path.join(root, 'other-destination');
     const [first, second] = await Promise.all([
-      exporter.prepareDefinition([game(source, 'First.zip')], {
-        destination: new FileDestination(destination),
-        includeArtwork: false,
+      exporter.preview({
+        ...optionsFor(destination),
+        source,
         overrides: { 'Nintendo Entertainment System': 'first' }
       }),
-      exporter.prepareDefinition([game(source, 'Second.zip')], {
-        destination: new FileDestination(otherDestination),
-        includeArtwork: false,
+      exporter.preview({
+        ...optionsFor(otherDestination),
+        source: otherSource,
         overrides: { 'Nintendo Entertainment System': 'second' }
       })
     ]);
     assert.deepEqual(
-      first.entries.map((entry) =>
-        'operation' in entry ? entry.operation.relativeDestination : entry.relativeDestination
-      ),
+      first.files.map((file) => file.relativeDestination),
       ['roms/first/First.zip', 'roms/first/gamelist.xml']
     );
     assert.deepEqual(
-      second.entries.map((entry) =>
-        'operation' in entry ? entry.operation.relativeDestination : entry.relativeDestination
-      ),
+      second.files.map((file) => file.relativeDestination),
       ['roms/second/Second.zip', 'roms/second/gamelist.xml']
     );
     assert.deepEqual(
-      first.entries.flatMap((entry) => 'operation' in entry ? [entry.operation.relativeDestination] : []),
+      first.files.filter((file) => file.action).map((file) => file.relativeDestination),
       ['roms/first/gamelist.xml']
     );
     assert.deepEqual(
-      second.entries.flatMap((entry) => 'operation' in entry ? [entry.operation.relativeDestination] : []),
+      second.files.filter((file) => file.action).map((file) => file.relativeDestination),
       ['roms/second/gamelist.xml']
     );
     assert.deepEqual(first.warnings, []);

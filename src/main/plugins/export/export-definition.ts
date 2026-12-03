@@ -1,4 +1,11 @@
+import type { ExportOptions } from '../../../contracts/plugins/export';
+import type { FileDestination } from '../../components/file-operations/file-destination';
 import type { FileOperation } from '../../components/file-operations/file-operation';
+
+/** Validated destination and settings for building a filesystem export definition. */
+export type ExportTargetOptions = Readonly<
+  Pick<ExportOptions, 'includeArtwork' | 'overrides'> & { destination: FileDestination }
+>;
 
 /** A reference, a planned write, or a destination that could not be planned. */
 export type ExportDefinitionEntry =

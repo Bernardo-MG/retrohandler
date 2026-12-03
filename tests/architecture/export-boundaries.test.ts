@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import ts from 'typescript';
@@ -30,7 +30,8 @@ function imports(file: string): string[] {
 
 test('export infrastructure does not depend on Electron, IPC or the RetroPie strategy', () => {
   const files = [...sourceFiles(exportRoot), ...sourceFiles(retropieRoot)];
-  assert.ok(files.includes(path.join(exportRoot, 'export-service.ts')));
+  assert.equal(existsSync(path.join(exportRoot, 'export-service.ts')), false);
+  assert.ok(files.includes(path.join(exportRoot, 'prepared-export.ts')));
   assert.ok(files.includes(path.join(retropieRoot, 'retropie-exporter.ts')));
   const violations = files.flatMap((file) =>
     imports(file)
@@ -48,13 +49,27 @@ test('export infrastructure does not depend on Electron, IPC or the RetroPie str
   assert.deepEqual(violations, []);
 });
 
-test('export IPC depends only on the public export entry point, not concrete strategies or internals', () => {
+test('export IPC resolves exporters directly and only uses public infrastructure entry points', () => {
   const file = path.join(mainRoot, 'ipc', 'export-ipc.ts');
   const references = imports(file).filter(
     (reference) =>
       reference.startsWith('.') && inside(exportRoot, path.resolve(path.dirname(file), reference))
   );
   assert.deepEqual(references, ['../plugins/export']);
+  assert.ok(imports(file).includes('../plugins/capabilities'));
+  const source = readFileSync(file, 'utf8');
+  assert.match(source, /RegistryView<Exporter>/);
+  assert.doesNotMatch(source, /ExportService/);
+});
+
+test('export capability exposes preview and execution without filesystem planning types', () => {
+  const file = path.join(mainRoot, 'plugins', 'capabilities', 'exporter.ts');
+  const source = readFileSync(file, 'utf8');
+  assert.match(source, /\bpreview\(/);
+  assert.match(source, /\bexecute\(/);
+  assert.doesNotMatch(source, /ExportDefinition|ExportDraft|FileOperation|FileDestination|ExportTargetOptions/);
+  assert.ok(existsSync(path.join(exportRoot, 'export-definition.ts')));
+  assert.equal(existsSync(path.join(mainRoot, 'plugins', 'capabilities', 'export-definition.ts')), false);
 });
 
 test('reusable export components do not depend on application models or packages', () => {

@@ -1,7 +1,9 @@
-import type { ExportFile, ExportOptions, ExportPlan } from '../../../contracts/plugins/export';
+import type { ExportFile, ExportOptions, ExportPlan, ExportReceipt } from '../../../contracts/plugins/export';
+import { FileOperationExecutor } from '../../components/file-operations/file-operation-executor';
+import { FileWriter } from '../../components/filesystem/file-writer';
 import { sha256 } from '../../utils/hashing';
 import type { FileDestination } from '../../components/file-operations/file-destination';
-import type { ExportDefinition } from '../capabilities/export-definition';
+import type { ExportDefinition } from './export-definition';
 import type { FileOperation } from '../../components/file-operations/file-operation';
 
 /** A finalized preview and its corresponding executable operations. */
@@ -72,6 +74,12 @@ export class PreparedExport {
       { ...plan, fingerprint: this.calculateFingerprint(exporterId, plan, options, operations) },
       operations
     );
+  }
+
+  public async execute(approvedFingerprint: string): Promise<ExportReceipt> {
+    this.assertApprovedForExecution(approvedFingerprint);
+    const executor = new FileOperationExecutor(this.destination, new FileWriter('retrohandler'));
+    return executor.execute(this.operations);
   }
 
   public assertApprovedForExecution(approvedFingerprint: string): void {

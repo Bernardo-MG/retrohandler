@@ -10,7 +10,7 @@ const root = path.resolve(__dirname, '../../../src');
 test('generic capability workflows do not select built-in providers or exporters', () => {
   const files = [
     'main/ipc/metadata-ipc.ts',
-    'main/plugins/export/export-service.ts',
+    'main/ipc/export-ipc.ts',
     'renderer/features/metadata/MetadataController.ts',
     'renderer/features/export/ExportController.ts'
   ];

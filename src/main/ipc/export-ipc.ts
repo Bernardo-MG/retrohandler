@@ -1,10 +1,22 @@
-import { dialog, ipcMain } from 'electron';
+import type { Dialog, IpcMain } from 'electron';
 import { channels } from '../../ipc-channels';
-import type { ExportService } from '../plugins/export';
+import type { RegistryView } from '../components/registry';
+import type { Exporter } from '../plugins/capabilities';
+import { ExportExecutionGuard } from '../plugins/export';
 import { parseExportOptions, parsePreviewFingerprint } from './export-validation';
 import { parseRegistryId } from './validation';
 
-export function registerExportIpc(service: Pick<ExportService, 'preview' | 'execute'>): void {
+export function registerExportIpc(
+  exporters: RegistryView<Exporter>,
+  ipcMain: Pick<IpcMain, 'handle'>,
+  dialog: Pick<Dialog, 'showOpenDialog'>
+): void {
+  const execution = new ExportExecutionGuard();
+
+  function requireExporter(id: string): Exporter {
+    return exporters.require(id, `Unknown exporter: ${id}.`);
+  }
+
   async function chooseDestination(): Promise<string | null> {
     const chosen = await dialog.showOpenDialog({
       title: 'Choose export folder',
@@ -14,11 +26,15 @@ export function registerExportIpc(service: Pick<ExportService, 'preview' | 'exec
   }
 
   ipcMain.handle(channels.chooseExportFolder, chooseDestination);
-  ipcMain.handle(channels.previewExport, (_event, exporterId: unknown, raw: unknown) =>
-    service.preview(parseRegistryId(exporterId), parseExportOptions(raw))
-  );
+  ipcMain.handle(channels.previewExport, (_event, exporterId: unknown, raw: unknown) => {
+    const id = parseRegistryId(exporterId);
+    const options = parseExportOptions(raw);
+    return requireExporter(id).preview(options);
+  });
   ipcMain.handle(channels.runExport, (_event, exporterId: unknown, raw: unknown, fingerprint: unknown) => {
     const approved = parsePreviewFingerprint(fingerprint);
-    return service.execute(parseRegistryId(exporterId), parseExportOptions(raw), approved);
+    const id = parseRegistryId(exporterId);
+    const options = parseExportOptions(raw);
+    return execution.run(() => requireExporter(id).execute(options, approved));
   });
 }

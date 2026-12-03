@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import type { ExportOptions } from '../../src/contracts/plugins/export';
 import { FileDestination } from '../../src/main/components/file-operations/file-destination';
 import type { FileOperation } from '../../src/main/components/file-operations/file-operation';
-import type { ExportDefinition } from '../../src/main/plugins/capabilities/export-definition';
+import type { ExportDefinition } from '../../src/main/plugins/export/export-definition';
 import { PreparedExport } from '../../src/main/plugins/export/prepared-export';
 import { summarizePlan } from '../../src/renderer/features/export/export-model';
 

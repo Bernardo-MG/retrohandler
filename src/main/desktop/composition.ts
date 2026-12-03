@@ -46,7 +46,6 @@ import {
   createLibretroMappingConfiguration
 } from '../plugins/implementations/libretro';
 import { registerExportIpc } from '../ipc/export-ipc';
-import { ExportService } from '../plugins/export';
 import {
   RetroPieExporter,
   RetroPieLayout,
@@ -186,12 +185,13 @@ export function registerDesktopFeatures(core: ReturnType<typeof createCore>): vo
     ipcMain
   );
   const exporter = new RetroPieExporter(
+    roms,
     artwork,
     (overrides) => new RetroPieLayout(overrides, systems.catalogue(), plugins.retropie.snapshot())
   );
   exporters.register(exporter);
   configurations.register(createRetroPieMappingConfiguration(exporter, plugins.retropie));
-  registerExportIpc(new ExportService(roms, exporters));
+  registerExportIpc(exporters, ipcMain, dialog);
   registerExporterDiscoveryIpc(exporters);
   registerMetadataDiscoveryIpc(metadataProviders);
   registerArtworkDiscoveryIpc(artworkProviders);

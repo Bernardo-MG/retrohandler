@@ -53,7 +53,7 @@ async function readSelectedEntries(library: ExportLibrary, source: string | null
   }
 }
 
-/** Validate shared inputs and protect source collections before invoking an exporter. */
+/** Validate shared inputs and protect source collections before building an export definition. */
 export async function prepareExportInput(
   library: ExportLibrary,
   options: ExportOptions

@@ -3,8 +3,11 @@ import { FileOperationPlanner } from '../../../components/file-operations/file-o
 import { FileInspector } from '../../../components/filesystem/file-inspector';
 import type { FileDestination } from '../../../components/file-operations/file-destination';
 import { isImageId, type ImageCache } from '../../../components/images';
-import type { ExportTargetOptions } from '../../capabilities/exporter';
-import type { ExportDefinition, ExportDefinitionEntry } from '../../capabilities/export-definition';
+import type {
+  ExportDefinition,
+  ExportDefinitionEntry,
+  ExportTargetOptions
+} from '../../export/export-definition';
 import { RetroPieGameList, type RetroPieGame } from './retropie-gamelist';
 import type { RetroPieLayout } from './retropie-layout';
 
