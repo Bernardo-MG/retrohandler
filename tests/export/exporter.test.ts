@@ -138,23 +138,13 @@ test('the export workflow accepts an independent strategy and owns the validated
         });
         operations = [operation];
         return {
-          plan: {
-            files: [
-              {
-                source: path.join(source, 'Game.zip'),
-                relativeDestination: 'Game.zip',
-                size: 4,
-                kind: 'rom'
-              },
-              { source: '', relativeDestination: operation.relativeDestination, size: 0, kind: 'gamelist' }
-            ],
-            systems: [],
-            warnings: [],
-            conflicts: [],
-            bytes: 0,
-            skippedRoms: 0
-          },
-          operations: [operation]
+          entries: [
+            { source: path.join(source, 'Game.zip'), relativeDestination: 'Game.zip', size: 4, kind: 'rom' },
+            { kind: 'gamelist', operation }
+          ],
+          systems: [],
+          warnings: [],
+          skippedRoms: 0
         };
       }
     };
@@ -226,14 +216,14 @@ test('RetroPie strategy returns references separately from executable operations
       overrides: {}
     });
     assert.deepEqual(
-      draft.plan.files.map((file) => file.kind),
+      draft.entries.map((file) => file.kind),
       ['rom', 'gamelist']
     );
     assert.deepEqual(
-      draft.operations.map((operation) => operation.relativeDestination),
+      draft.entries.flatMap((entry) => 'operation' in entry ? [entry.operation.relativeDestination] : []),
       ['roms/nes/gamelist.xml']
     );
-    assert.equal(draft.plan.skippedRoms, 0);
+    assert.equal(draft.skippedRoms, 0);
     await assert.rejects(readdir(destination));
   }));
 
@@ -316,72 +306,69 @@ test('the export service releases its execution lock after a preparation failure
     assert.deepEqual(await service.execute('test-exporter', options, preview.fingerprint), { copied: 1 });
   }));
 
-test('export finalization rejects unlisted, missing, duplicate and ROM write operations', async () =>
+test('export finalization derives preview entries and rejects duplicate destinations', async () =>
   fixture(async (_, source, destination) => {
     const options = optionsFor(destination);
     const scope = new FileDestination(destination);
     const operation = await new FileOperationPlanner(scope).planGeneratedFile({
-      relativeDestination: 'Game.zip',
+      relativeDestination: 'index.json',
       maxBytes: 100,
       generate: () => Buffer.from('new')
     });
-    const draft: ExportDraft = {
-      plan: {
-        files: [
-          { source: path.join(source, 'Game.zip'), relativeDestination: 'Game.zip', size: 4, kind: 'rom' }
-        ],
-        systems: [],
-        warnings: [],
-        conflicts: [],
-        bytes: 0,
-        skippedRoms: 0
-      },
-      operations: [operation]
+    const rom = {
+      source: path.join(source, 'Game.zip'),
+      relativeDestination: 'Game.zip',
+      size: 4,
+      kind: 'rom' as const
     };
+    const draft: ExportDraft = {
+      entries: [rom, { kind: 'gamelist', operation }],
+      systems: [],
+      warnings: [],
+      skippedRoms: 0
+    };
+    const prepared = PreparedExport.fromDraft('test-exporter', draft, options, scope);
+    assert.deepEqual(prepared.operations, [operation]);
+    assert.deepEqual(prepared.plan.files, [
+      rom,
+      { source: '', relativeDestination: 'index.json', size: 3, kind: 'gamelist', action: 'create' }
+    ]);
+    const conflict = {
+      kind: 'gamelist' as const,
+      source: '',
+      relativeDestination: 'blocked.xml',
+      size: 0,
+      conflict: 'Existing destination conflict'
+    };
+    const blocked = PreparedExport.fromDraft('test-exporter', { ...draft, entries: [rom, conflict] }, options, scope);
+    assert.deepEqual(blocked.operations, []);
+    assert.deepEqual(blocked.plan.conflicts, ['blocked.xml: Existing destination conflict']);
     assert.throws(
-      () => PreparedExport.fromDraft('test-exporter', draft, options, scope),
+      () => blocked.assertApprovedForExecution(blocked.plan.fingerprint),
+      /Resolve destination conflicts/
+    );
+    assert.throws(
+      () => PreparedExport.fromDraft('test-exporter', {
+        ...draft, entries: [...draft.entries, { ...rom, relativeDestination: 'game.zip' }]
+      }, options, scope),
+      /Duplicate export destination/
+    );
+    assert.throws(
+      () => PreparedExport.fromDraft('test-exporter', {
+        ...draft, entries: [...draft.entries, { kind: 'gamelist', operation }]
+      }, options, scope),
+      /Duplicate export destination/
+    );
+    // Deliberately malformed third-party drafts must not bypass the runtime checks.
+    const invalidRom = { ...draft, entries: [{ ...rom, operation }] } as unknown as ExportDraft;
+    assert.throws(
+      () => PreparedExport.fromDraft('test-exporter', invalidRom, options, scope),
       /ROM reference cannot be an export operation/
     );
+    const missingWrite = { ...draft, entries: [{ ...rom, kind: 'gamelist' }, conflict] } as unknown as ExportDraft;
     assert.throws(
-      () =>
-        PreparedExport.fromDraft(
-          'test-exporter',
-          { ...draft, plan: { ...draft.plan, files: [] } },
-          options,
-          scope
-        ),
-      /missing from preview/
-    );
-    assert.throws(
-      () =>
-        PreparedExport.fromDraft(
-          'test-exporter',
-          { ...draft, operations: [operation, operation] },
-          options,
-          scope
-        ),
-      /Duplicate export operation/
-    );
-    const file = { source: '', relativeDestination: 'Game.zip', size: 0, kind: 'gamelist' as const };
-    const missing = { ...draft, operations: [], plan: { ...draft.plan, files: [file] } };
-    assert.throws(
-      () => PreparedExport.fromDraft('test-exporter', missing, options, scope),
+      () => PreparedExport.fromDraft('test-exporter', missingWrite, options, scope),
       /Export operation missing/
-    );
-    const conflicted = {
-      ...missing,
-      plan: { ...missing.plan, conflicts: ['Existing destination conflict'] }
-    };
-    assert.deepEqual(PreparedExport.fromDraft('test-exporter', conflicted, options, scope).plan.files, [
-      file
-    ]);
-    const duplicate = {
-      ...draft,
-      plan: { ...draft.plan, files: [file, { ...file, relativeDestination: 'game.zip' }] }
-    };
-    assert.throws(
-      () => PreparedExport.fromDraft('test-exporter', duplicate, options, scope),
-      /Duplicate export destination/
     );
     await assert.rejects(readdir(destination));
   }));
@@ -402,10 +389,7 @@ test('library pagination uses actual returned counts and never skips short pages
       name: 'Test exporter',
       async prepareDraft(items) {
         received = items;
-        return {
-          plan: { files: [], systems: [], warnings: [], conflicts: [], bytes: 0, skippedRoms: items.length },
-          operations: []
-        };
+        return { entries: [], systems: [], warnings: [], skippedRoms: items.length };
       }
     };
     await new ExportService(library, registryOf(exporter)).preview('test-exporter', optionsFor(destination));
@@ -470,23 +454,27 @@ test('concurrent drafts from one RetroPie exporter keep their layout and files i
       })
     ]);
     assert.deepEqual(
-      first.plan.files.map((file) => file.relativeDestination),
+      first.entries.map((entry) =>
+        'operation' in entry ? entry.operation.relativeDestination : entry.relativeDestination
+      ),
       ['roms/first/First.zip', 'roms/first/gamelist.xml']
     );
     assert.deepEqual(
-      second.plan.files.map((file) => file.relativeDestination),
+      second.entries.map((entry) =>
+        'operation' in entry ? entry.operation.relativeDestination : entry.relativeDestination
+      ),
       ['roms/second/Second.zip', 'roms/second/gamelist.xml']
     );
     assert.deepEqual(
-      first.operations.map((operation) => operation.relativeDestination),
+      first.entries.flatMap((entry) => 'operation' in entry ? [entry.operation.relativeDestination] : []),
       ['roms/first/gamelist.xml']
     );
     assert.deepEqual(
-      second.operations.map((operation) => operation.relativeDestination),
+      second.entries.flatMap((entry) => 'operation' in entry ? [entry.operation.relativeDestination] : []),
       ['roms/second/gamelist.xml']
     );
-    assert.deepEqual(first.plan.warnings, []);
-    assert.deepEqual(second.plan.warnings, []);
+    assert.deepEqual(first.warnings, []);
+    assert.deepEqual(second.warnings, []);
     await assert.rejects(readdir(destination));
     await assert.rejects(readdir(otherDestination));
   }));

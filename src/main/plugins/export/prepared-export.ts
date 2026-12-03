@@ -19,12 +19,59 @@ export class PreparedExport {
     options: ExportOptions,
     destination: FileDestination
   ): PreparedExport {
-    const files = this.synchronizePreviewFiles(draft, destination);
-    const plan = { ...draft.plan, files, destination: destination.root };
+    const files: ExportFile[] = [];
+    const operations: FileOperation[] = [];
+    const conflicts: string[] = [];
+    const seenDestinations = new Set<string>();
+    let bytes = 0;
+    for (const entry of draft.entries) {
+      const relativeDestination =
+        'operation' in entry ? entry.operation.relativeDestination : entry.relativeDestination;
+      const key = destination.collisionKey(relativeDestination);
+      if (seenDestinations.has(key)) {
+        throw new Error(`Duplicate export destination: ${relativeDestination}`);
+      }
+      seenDestinations.add(key);
+      if ('operation' in entry) {
+        if ((entry as { kind: string }).kind === 'rom') {
+          throw new Error(`ROM reference cannot be an export operation: ${relativeDestination}`);
+        }
+        const operation = entry.operation;
+        files.push({
+          source: 'sourcePath' in operation.content ? operation.content.sourcePath : '',
+          relativeDestination,
+          size: operation.size,
+          kind: entry.kind,
+          action: operation.action
+        });
+        operations.push(operation);
+        // Preserve the existing artwork byte statistic until the statistics review.
+        if (entry.kind === 'artwork' && operation.action === 'create') {
+          bytes += operation.size;
+        }
+      } else {
+        const { kind, source, size } = entry;
+        files.push({ source, relativeDestination, size, kind });
+        if ('conflict' in entry) {
+          conflicts.push(`${relativeDestination}: ${entry.conflict}`);
+        } else if (kind !== 'rom') {
+          throw new Error(`Export operation missing: ${relativeDestination}`);
+        }
+      }
+    }
+    const plan = {
+      destination: destination.root,
+      files,
+      systems: [...draft.systems],
+      warnings: [...draft.warnings],
+      conflicts,
+      bytes,
+      skippedRoms: draft.skippedRoms
+    };
     return new PreparedExport(
       destination,
-      { ...plan, fingerprint: this.calculateFingerprint(exporterId, plan, options, draft.operations) },
-      draft.operations
+      { ...plan, fingerprint: this.calculateFingerprint(exporterId, plan, options, operations) },
+      operations
     );
   }
 
@@ -38,62 +85,6 @@ export class PreparedExport {
     if (!this.plan.files.some((file) => file.kind === 'rom')) {
       throw new Error('No exportable ROMs in preview.');
     }
-  }
-
-  private static synchronizePreviewFiles(draft: ExportDraft, destination: FileDestination): ExportFile[] {
-    const unmatchedOperations = this.indexOperations(draft.operations);
-    const seenDestinations = new Set<string>();
-    const files: ExportFile[] = [];
-    const hasConflicts = draft.plan.conflicts.length > 0;
-    for (const file of draft.plan.files) {
-      const destinationKey = destination.collisionKey(file.relativeDestination);
-      if (seenDestinations.has(destinationKey)) {
-        throw new Error(`Duplicate export destination: ${file.relativeDestination}`);
-      }
-      seenDestinations.add(destinationKey);
-      const operation = unmatchedOperations.get(file.relativeDestination);
-      files.push(this.synchronizeFile(file, operation, hasConflicts));
-      if (operation) {
-        unmatchedOperations.delete(file.relativeDestination);
-      }
-    }
-    if (unmatchedOperations.size) {
-      throw new Error('Export operation missing from preview.');
-    }
-    return files;
-  }
-
-  private static indexOperations(operations: readonly FileOperation[]): Map<string, FileOperation> {
-    const indexed = new Map<string, FileOperation>();
-    for (const operation of operations) {
-      const { relativeDestination } = operation;
-      if (indexed.has(relativeDestination)) {
-        throw new Error(`Duplicate export operation: ${relativeDestination}`);
-      }
-      indexed.set(relativeDestination, operation);
-    }
-    return indexed;
-  }
-
-  private static synchronizeFile(
-    file: ExportFile,
-    operation: FileOperation | undefined,
-    hasConflicts: boolean
-  ): ExportFile {
-    if (file.kind === 'rom') {
-      if (operation) {
-        throw new Error(`ROM reference cannot be an export operation: ${file.relativeDestination}`);
-      }
-      return file;
-    }
-    if (operation) {
-      return { ...file, size: operation.size, action: operation.action };
-    }
-    if (!hasConflicts) {
-      throw new Error(`Export operation missing: ${file.relativeDestination}`);
-    }
-    // Conflicted destinations have a preview entry but no approved operation.
-    return file;
   }
 
   private static operationVersion(operation: FileOperation): [string, string | null, string] {

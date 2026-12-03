@@ -1,12 +1,10 @@
 import type { LibraryEntry } from '../../../../shared';
-import type { ExportFile } from '../../../../contracts/plugins/export';
-import type { FileOperation } from '../../../components/file-operations/file-operation';
 import { FileOperationPlanner } from '../../../components/file-operations/file-operation-planner';
 import { FileInspector } from '../../../components/filesystem/file-inspector';
 import type { FileDestination } from '../../../components/file-operations/file-destination';
 import { isImageId, type ImageCache } from '../../../components/images';
 import type { ExportTargetOptions } from '../../capabilities/exporter';
-import type { ExportDraft } from '../../capabilities/export-draft';
+import type { ExportDraft, ExportDraftEntry } from '../../capabilities/export-draft';
 import { RetroPieGameList, type RetroPieGame } from './retropie-gamelist';
 import type { RetroPieLayout } from './retropie-layout';
 
@@ -17,10 +15,8 @@ export class RetroPieDraftBuilder {
   private readonly planner: FileOperationPlanner;
   private readonly destination: FileDestination;
   private readonly includeArtwork: boolean;
-  private readonly files: ExportFile[] = [];
+  private readonly entries: ExportDraftEntry[] = [];
   private readonly warnings: string[] = [];
-  private readonly conflicts: string[] = [];
-  private readonly operations: FileOperation[] = [];
   private readonly seenDestinations = new Set<string>();
   private readonly gamesBySystem = new Map<string, RetroPieGame[]>();
 
@@ -48,22 +44,12 @@ export class RetroPieDraftBuilder {
       await this.collectGame(entry);
     }
     // Artwork operations precede gamelists so new image references are published last.
-    await this.planArtworkCopies();
-    const artworkBytes = this.operations.reduce(
-      (total, operation) => total + (operation.action === 'create' ? operation.size : 0),
-      0
-    );
     await this.planGameListWrites();
     return {
-      plan: {
-        files: this.files,
-        systems: [...this.gamesBySystem.keys()].sort(),
-        warnings: this.warnings,
-        conflicts: this.conflicts,
-        bytes: artworkBytes,
-        skippedRoms: entries.length - this.files.filter((file) => file.kind === 'rom').length
-      },
-      operations: this.operations
+      entries: this.entries,
+      systems: [...this.gamesBySystem.keys()].sort(),
+      warnings: this.warnings,
+      skippedRoms: entries.length - this.entries.filter((entry) => entry.kind === 'rom').length
     };
   }
 
@@ -104,7 +90,7 @@ export class RetroPieDraftBuilder {
       return false;
     }
     this.seenDestinations.add(destinationKey);
-    this.files.push({ source: source.path, relativeDestination, size: source.size, kind: 'rom' });
+    this.entries.push({ source: source.path, relativeDestination, size: source.size, kind: 'rom' });
     return true;
   }
 
@@ -121,34 +107,24 @@ export class RetroPieDraftBuilder {
       return null;
     }
     if (!this.seenDestinations.has(destinationKey)) {
-      this.files.push({ source: cached.path, relativeDestination, size: cached.size, kind: 'artwork' });
       this.seenDestinations.add(destinationKey);
+      await this.planArtworkCopy(relativeDestination, cached.path, cached.size);
     }
     return artworkId;
   }
 
-  private async planArtworkCopies(): Promise<void> {
-    // Existing artwork can be reused only when it is byte-identical.
-    for (const file of this.files) {
-      if (file.kind !== 'artwork') {
-        continue;
-      }
-      await this.planArtworkCopy(file);
-    }
-  }
-
-  private async planArtworkCopy(file: ExportFile): Promise<void> {
+  private async planArtworkCopy(relativeDestination: string, source: string, size: number): Promise<void> {
     try {
       const operation = await this.planner.planFileCopy({
-        relativeDestination: file.relativeDestination,
-        sourcePath: file.source,
-        expectedSize: file.size,
+        relativeDestination,
+        sourcePath: source,
+        expectedSize: size,
         maxBytes: this.artwork.maxImageBytes,
         fileLabel: 'artwork'
       });
-      this.operations.push(operation);
+      this.entries.push({ kind: 'artwork', operation });
     } catch (error) {
-      this.conflicts.push(`${file.relativeDestination}: ${String(error)}`);
+      this.entries.push({ kind: 'artwork', source, relativeDestination, size, conflict: String(error) });
     }
   }
 
@@ -160,18 +136,16 @@ export class RetroPieDraftBuilder {
 
   private async planGameListWrite(system: string, games: readonly RetroPieGame[]): Promise<void> {
     const relativeDestination = this.layout.gameListDestination(system);
-    this.files.push({ source: '', relativeDestination, size: 0, kind: 'gamelist' });
     try {
       const gameList = new RetroPieGameList(this.layout, system);
-      this.operations.push(
-        await this.planner.planGeneratedFile({
-          relativeDestination,
-          maxBytes: MAX_XML_BYTES,
-          generate: (previousContent) => gameList.generateOrMerge(games, previousContent)
-        })
-      );
+      const operation = await this.planner.planGeneratedFile({
+        relativeDestination,
+        maxBytes: MAX_XML_BYTES,
+        generate: (previousContent) => gameList.generateOrMerge(games, previousContent)
+      });
+      this.entries.push({ kind: 'gamelist', operation });
     } catch (error) {
-      this.conflicts.push(`${relativeDestination}: ${String(error)}`);
+      this.entries.push({ kind: 'gamelist', source: '', relativeDestination, size: 0, conflict: String(error) });
     }
   }
 }
