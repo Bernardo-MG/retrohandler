@@ -1,7 +1,7 @@
 import type { ExportFile, ExportOptions, ExportPlan } from '../../../contracts/plugins/export';
 import { sha256 } from '../../utils/hashing';
 import type { FileDestination } from '../../components/file-operations/file-destination';
-import type { ExportDraft } from '../capabilities/export-draft';
+import type { ExportDefinition } from '../capabilities/export-definition';
 import type { FileOperation } from '../../components/file-operations/file-operation';
 
 /** A finalized preview and its corresponding executable operations. */
@@ -13,9 +13,9 @@ export class PreparedExport {
   ) {}
 
   /** Keep the preview in sync with the operations that execution will actually use. */
-  public static fromDraft(
+  public static fromDefinition(
     exporterId: string,
-    draft: ExportDraft,
+    definition: ExportDefinition,
     options: ExportOptions,
     destination: FileDestination
   ): PreparedExport {
@@ -24,7 +24,7 @@ export class PreparedExport {
     const conflicts: string[] = [];
     const seenDestinations = new Set<string>();
     let bytes = 0;
-    for (const entry of draft.entries) {
+    for (const entry of definition.entries) {
       const relativeDestination =
         'operation' in entry ? entry.operation.relativeDestination : entry.relativeDestination;
       const key = destination.collisionKey(relativeDestination);
@@ -61,11 +61,11 @@ export class PreparedExport {
     const plan: Omit<ExportPlan, 'fingerprint'> = {
       destination: destination.root,
       files,
-      systems: [...draft.systems],
-      warnings: [...draft.warnings],
+      systems: [...definition.systems],
+      warnings: [...definition.warnings],
       conflicts,
       bytes,
-      skippedRoms: draft.skippedRoms
+      skippedRoms: definition.skippedRoms
     };
     return new PreparedExport(
       destination,

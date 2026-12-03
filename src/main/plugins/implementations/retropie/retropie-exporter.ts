@@ -1,8 +1,8 @@
 import type { LibraryEntry } from '../../../../shared';
 import type { ImageCache } from '../../../components/images';
 import type { Exporter, ExportTargetOptions } from '../../capabilities/exporter';
-import type { ExportDraft } from '../../capabilities/export-draft';
-import { RetroPieDraftBuilder } from './retropie-draft-builder';
+import type { ExportDefinition } from '../../capabilities/export-definition';
+import { RetroPieDefinitionBuilder } from './retropie-definition-builder';
 import { RetroPieLayout } from './retropie-layout';
 
 type LayoutFactory = (overrides: Readonly<Record<string, string>>) => RetroPieLayout;
@@ -17,8 +17,11 @@ export class RetroPieExporter implements Exporter {
     private readonly createLayout: LayoutFactory = (overrides) => new RetroPieLayout(overrides)
   ) {}
 
-  public prepareDraft(entries: readonly LibraryEntry[], options: ExportTargetOptions): Promise<ExportDraft> {
+  public prepareDefinition(
+    entries: readonly LibraryEntry[],
+    options: ExportTargetOptions
+  ): Promise<ExportDefinition> {
     const layout = this.createLayout(options.overrides);
-    return RetroPieDraftBuilder.build(this.artwork, options, layout, entries);
+    return RetroPieDefinitionBuilder.build(this.artwork, options, layout, entries);
   }
 }

@@ -4,18 +4,18 @@ import { FileInspector } from '../../../components/filesystem/file-inspector';
 import type { FileDestination } from '../../../components/file-operations/file-destination';
 import { isImageId, type ImageCache } from '../../../components/images';
 import type { ExportTargetOptions } from '../../capabilities/exporter';
-import type { ExportDraft, ExportDraftEntry } from '../../capabilities/export-draft';
+import type { ExportDefinition, ExportDefinitionEntry } from '../../capabilities/export-definition';
 import { RetroPieGameList, type RetroPieGame } from './retropie-gamelist';
 import type { RetroPieLayout } from './retropie-layout';
 
 const MAX_XML_BYTES = 32 * 1024 * 1024;
 
 /** Per-preview state. Separate previews never share collected files or operations. */
-export class RetroPieDraftBuilder {
+export class RetroPieDefinitionBuilder {
   private readonly planner: FileOperationPlanner;
   private readonly destination: FileDestination;
   private readonly includeArtwork: boolean;
-  private readonly entries: ExportDraftEntry[] = [];
+  private readonly entries: ExportDefinitionEntry[] = [];
   private readonly warnings: string[] = [];
   private readonly seenDestinations = new Set<string>();
   private readonly gamesBySystem = new Map<string, RetroPieGame[]>();
@@ -35,11 +35,11 @@ export class RetroPieDraftBuilder {
     options: ExportTargetOptions,
     layout: RetroPieLayout,
     entries: readonly LibraryEntry[]
-  ): Promise<ExportDraft> {
-    return new RetroPieDraftBuilder(artwork, options, layout).build(entries);
+  ): Promise<ExportDefinition> {
+    return new RetroPieDefinitionBuilder(artwork, options, layout).build(entries);
   }
 
-  private async build(entries: readonly LibraryEntry[]): Promise<ExportDraft> {
+  private async build(entries: readonly LibraryEntry[]): Promise<ExportDefinition> {
     for (const entry of entries) {
       await this.collectGame(entry);
     }

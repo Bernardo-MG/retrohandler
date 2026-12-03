@@ -41,11 +41,11 @@ export class ExportService {
   private async prepareExport(exporterId: string, options: ExportOptions): Promise<PreparedExport> {
     const exporter = this.exporters.require(exporterId, `Unknown exporter: ${exporterId}.`);
     const { entries, destination } = await prepareExportInput(this.library, options);
-    const draft = await exporter.prepareDraft(entries, {
+    const definition = await exporter.prepareDefinition(entries, {
       destination,
       includeArtwork: options.includeArtwork,
       overrides: options.overrides
     });
-    return PreparedExport.fromDraft(exporterId, draft, options, destination);
+    return PreparedExport.fromDefinition(exporterId, definition, options, destination);
   }
 }

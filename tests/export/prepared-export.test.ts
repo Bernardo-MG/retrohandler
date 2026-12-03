@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import type { ExportOptions } from '../../src/contracts/plugins/export';
 import { FileDestination } from '../../src/main/components/file-operations/file-destination';
 import type { FileOperation } from '../../src/main/components/file-operations/file-operation';
-import type { ExportDraft } from '../../src/main/plugins/capabilities/export-draft';
+import type { ExportDefinition } from '../../src/main/plugins/capabilities/export-definition';
 import { PreparedExport } from '../../src/main/plugins/export/prepared-export';
 import { summarizePlan } from '../../src/renderer/features/export/export-model';
 
@@ -48,15 +48,15 @@ function operation(
   };
 }
 
-function prepare(draft: ExportDraft): PreparedExport {
-  return PreparedExport.fromDraft('test-exporter', draft, options, destination);
+function prepare(definition: ExportDefinition): PreparedExport {
+  return PreparedExport.fromDefinition('test-exporter', definition, options, destination);
 }
 
 test('export statistics count created and updated output, not references, reuses or conflicts', () => {
   const created = operation('roms/nes/images/new.png', 'create', MIB);
   const updated = operation('roms/nes/gamelist.xml', 'update', MIB / 2);
   const reused = operation('roms/nes/images/reused.png', 'reuse', 2 * MIB);
-  const draft: ExportDraft = {
+  const definition: ExportDefinition = {
     entries: [
       rom,
       { kind: 'artwork', operation: created },
@@ -74,7 +74,7 @@ test('export statistics count created and updated output, not references, reuses
     warnings: [],
     skippedRoms: 0
   };
-  const prepared = prepare(draft);
+  const prepared = prepare(definition);
   assert.equal(prepared.plan.bytes, 1.5 * MIB);
   assert.deepEqual(prepared.operations, [created, updated, reused]);
   const summary = summarizePlan(prepared.plan);
@@ -88,7 +88,7 @@ test('export statistics count created and updated output, not references, reuses
     updated.relativeDestination
   ]);
   assert.equal(summary.canGenerate, false);
-  const unblocked = prepare({ ...draft, entries: draft.entries.slice(0, -1) });
+  const unblocked = prepare({ ...definition, entries: definition.entries.slice(0, -1) });
   assert.equal(unblocked.plan.bytes, prepared.plan.bytes);
   assert.equal(summarizePlan(unblocked.plan).canGenerate, true);
 });
@@ -96,29 +96,29 @@ test('export statistics count created and updated output, not references, reuses
 test('approval covers the complete preview and ordered operation versions', () => {
   const artwork = operation('roms/nes/images/cover.png', 'create', 4);
   const gamelist = operation('roms/nes/gamelist.xml', 'update', 8);
-  const draft: ExportDraft = {
+  const definition: ExportDefinition = {
     entries: [rom, { kind: 'artwork', operation: artwork }, { kind: 'gamelist', operation: gamelist }],
     systems: ['nes'],
     warnings: [],
     skippedRoms: 0
   };
-  const approved = prepare(draft).plan.fingerprint;
-  assert.equal(prepare(draft).plan.fingerprint, approved);
-  assert.doesNotThrow(() => prepare(draft).assertApprovedForExecution(approved));
+  const approved = prepare(definition).plan.fingerprint;
+  assert.equal(prepare(definition).plan.fingerprint, approved);
+  assert.doesNotThrow(() => prepare(definition).assertApprovedForExecution(approved));
 
-  const variants: [string, ExportDraft][] = [
-    ['systems', { ...draft, systems: ['nes', 'snes'] }],
-    ['skipped ROMs', { ...draft, skippedRoms: 1 }],
-    ['warnings', { ...draft, warnings: ['Skipped artwork'] }],
-    ['operation order', { ...draft, entries: [rom, draft.entries[2], draft.entries[1]] }],
+  const variants: [string, ExportDefinition][] = [
+    ['systems', { ...definition, systems: ['nes', 'snes'] }],
+    ['skipped ROMs', { ...definition, skippedRoms: 1 }],
+    ['warnings', { ...definition, warnings: ['Skipped artwork'] }],
+    ['operation order', { ...definition, entries: [rom, definition.entries[2], definition.entries[1]] }],
     [
       'read limit',
       {
-        ...draft,
+        ...definition,
         entries: [
           rom,
           { kind: 'artwork', operation: { ...artwork, maxBytes: artwork.maxBytes + 1 } },
-          draft.entries[2]
+          definition.entries[2]
         ]
       }
     ]

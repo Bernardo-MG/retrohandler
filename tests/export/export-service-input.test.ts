@@ -14,7 +14,7 @@ function serviceFor(library: ExportLibrary): ExportService {
   exporters.register({
     id: 'test-exporter',
     name: 'Test exporter',
-    async prepareDraft() {
+    async prepareDefinition() {
       assert.fail('Exporter must not run for invalid input');
     }
   });
