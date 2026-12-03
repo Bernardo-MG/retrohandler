@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Registry } from '../../src/main/components/registry';
-import { MetadataCatalogueService } from '../../src/main/metadata/metadata-catalogue-service';
 import type {
   CatalogueOperationControl,
   MetadataCatalogueProvider
@@ -26,77 +25,15 @@ function provider(id: string): MetadataCatalogueProvider {
 
 test('catalogue execution uses its own registry and rejects unknown providers', async () => {
   const registry = new Registry<MetadataCatalogueProvider>();
-  const service = new MetadataCatalogueService(registry);
   const first = provider('first');
   registry.register(first);
   registry.register(provider('second'));
-  assert.equal((await service.download('first', control())).message, 'first downloaded');
-  assert.equal((await service.download('second', control())).message, 'second downloaded');
-  await assert.rejects(service.download('missing', control()), /Unknown metadata catalogue provider/);
-  await assert.rejects(
-    service.importFile('constructor', '/local/Metadata.xml', control()),
-    /Unknown metadata catalogue provider/
-  );
+  assert.equal((await registry.require('first').download(control())).message, 'first downloaded');
+  assert.equal((await registry.require('second').download(control())).message, 'second downloaded');
+  assert.throws(() => registry.require('missing'), /Unknown registry entry/);
+  assert.throws(() => registry.require('constructor'), /Unknown registry entry/);
   assert.throws(() => registry.register(first), /Duplicate registry ID/);
   assert.throws(() => registry.register(provider('../unsafe')), /Invalid registry identity/);
-});
-
-test('download and import share per-provider exclusivity and release ownership after failure', async () => {
-  const registry = new Registry<MetadataCatalogueProvider>();
-  const controller = new AbortController();
-  let runs = 0;
-  registry.register({
-    ...provider('first'),
-    async download({ signal }) {
-      if (++runs === 1) {
-        await new Promise<void>((_resolve, reject) => {
-          signal.addEventListener('abort', () => reject(new Error('Cancelled')), { once: true });
-        });
-      }
-      return { message: 'Done' };
-    }
-  });
-  registry.register(provider('second'));
-  const service = new MetadataCatalogueService(registry);
-  const pending = service.download('first', control(controller.signal));
-  await assert.rejects(service.importFile('first', '/local/Metadata.xml', control()), /already running/);
-  assert.deepEqual(await service.download('second', control()), { message: 'second downloaded' });
-  controller.abort();
-  await assert.rejects(pending, /Cancelled/);
-  await assert.rejects(service.download('first', control(controller.signal)), /cancelled/i);
-  assert.deepEqual(await service.download('first', control()), { message: 'Done' });
-  assert.deepEqual(await service.importFile('first', '/local/Metadata.xml', control()), {
-    message: 'first imported'
-  });
-});
-
-test('catalogue imports require supplied input and reject cancellation before execution', async () => {
-  const registry = new Registry<MetadataCatalogueProvider>();
-  let imports = 0;
-  registry.register({
-    ...provider('first'),
-    async importFile(file, operation) {
-      assert.equal(file, '/local/Metadata.xml');
-      assert.equal(operation.signal.aborted, false);
-      imports++;
-      return { message: 'Imported' };
-    }
-  });
-  const service = new MetadataCatalogueService(registry);
-  for (const file of ['', '  ', 'invalid\0file']) {
-    await assert.rejects(service.importFile('first', file, control()), /valid catalogue input file/);
-  }
-  const controller = new AbortController();
-  controller.abort();
-  await assert.rejects(
-    service.importFile('first', '/local/Metadata.xml', control(controller.signal)),
-    /cancelled/i
-  );
-  assert.equal(imports, 0);
-  assert.deepEqual(await service.importFile('first', '/local/Metadata.xml', control()), {
-    message: 'Imported'
-  });
-  assert.equal(imports, 1);
 });
 
 test('LaunchBox owns catalogue progress, completion text and supported file format', async () => {
@@ -122,7 +59,6 @@ test('LaunchBox owns catalogue progress, completion text and supported file form
       }
     })
   );
-  const service = new MetadataCatalogueService(registry);
   const base = { ...control(signal), reportProgress: (message: string) => progress.push(message) };
   const catalogue = registry.require('launchbox');
   assert.equal(catalogue.id, 'launchbox');
@@ -130,11 +66,11 @@ test('LaunchBox owns catalogue progress, completion text and supported file form
   assert.equal(catalogue.downloadInfo.label, 'Download / Update LaunchBox Database');
   assert.equal(catalogue.importInfo.label, 'Import LaunchBox Metadata.xml… (manual)');
   assert.deepEqual(catalogue.fileFormat, { name: 'LaunchBox Metadata XML', extensions: ['xml'] });
-  assert.deepEqual(await service.download('launchbox', base), {
+  assert.deepEqual(await catalogue.download(base), {
     message: '42 LaunchBox games downloaded and imported.'
   });
   assert.equal(imports, 0);
-  assert.deepEqual(await service.importFile('launchbox', '/local/Metadata.xml', base), {
+  assert.deepEqual(await catalogue.importFile('/local/Metadata.xml', base), {
     message: '42 LaunchBox games imported.'
   });
   assert.equal(imports, 1);

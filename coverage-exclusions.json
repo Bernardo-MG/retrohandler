@@ -12,7 +12,6 @@
   "src/main/ipc/export-ipc.ts": "Requires Electron runtime integration",
   "src/main/ipc/identification-ipc.ts": "Requires Electron runtime integration",
   "src/main/ipc/library-ipc.ts": "Requires Electron runtime integration",
-  "src/main/ipc/metadata-catalogue-ipc.ts": "Requires Electron runtime integration",
   "src/main/ipc/metadata-ipc.ts": "Requires Electron runtime integration",
   "src/main/ipc/plugins-ipc.ts": "Requires Electron runtime integration",
   "src/main/ipc/scan-ipc.ts": "Requires Electron runtime integration",

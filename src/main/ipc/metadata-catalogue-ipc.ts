@@ -1,15 +1,16 @@
-import { dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
+import type { Dialog, IpcMain, IpcMainInvokeEvent } from 'electron';
 import { channels } from '../../ipc-channels';
 import type { MetadataCatalogueProviderInfo } from '../../contracts/plugins/metadata-catalogue';
 import type { RegistryView } from '../components/registry';
-import type { CatalogueOperationControl, MetadataCatalogueProvider, MetadataCatalogueService } from '../metadata';
+import type { CatalogueOperationControl, MetadataCatalogueProvider } from '../metadata';
 import { throwIfCancelled } from '../utils/cancellation';
 import { RendererJobs, sendProgress } from './renderer-jobs';
 import { isJobId, parseRegistryId } from './validation';
 
 export function registerMetadataCatalogueIpc(
   providers: RegistryView<MetadataCatalogueProvider>,
-  service: MetadataCatalogueService
+  ipcMain: Pick<IpcMain, 'handle'>,
+  dialog: Pick<Dialog, 'showOpenDialog'>
 ): void {
   const jobs = new RendererJobs({
     busy: 'A metadata catalogue update is already running.',
@@ -22,7 +23,7 @@ export function registerMetadataCatalogueIpc(
     event: IpcMainInvokeEvent,
     rawId: unknown,
     jobId: unknown,
-    work: (id: string, control: CatalogueOperationControl) => Promise<T>
+    work: (provider: MetadataCatalogueProvider, control: CatalogueOperationControl) => Promise<T>
   ): Promise<T> {
     const id = parseRegistryId(rawId);
     if (!isJobId(jobId)) {
@@ -33,9 +34,11 @@ export function registerMetadataCatalogueIpc(
       if (active.has(id)) {
         throw new Error('A metadata catalogue update is already running.');
       }
+      const provider = providers.require(id, `Unknown metadata catalogue provider: ${id}.`);
       active.add(id);
       try {
-        return await work(id, {
+        throwIfCancelled(signal);
+        return await work(provider, {
           signal,
           reportProgress: (message) =>
             sendProgress(sender, channels.onMetadataCatalogueProgress, { jobId, message })
@@ -55,21 +58,24 @@ export function registerMetadataCatalogueIpc(
     }))
   );
   ipcMain.handle(channels.downloadMetadataCatalogue, (event, id: unknown, jobId: unknown) =>
-    run(event, id, jobId, (provider, control) => service.download(provider, control))
+    run(event, id, jobId, (provider, control) => provider.download(control))
   );
   ipcMain.handle(channels.importMetadataCatalogue, (event, id: unknown, jobId: unknown) =>
     run(event, id, jobId, async (provider, control) => {
-      const { name, extensions } = providers.require(
-        provider,
-        `Unknown metadata catalogue provider: ${provider}.`
-      ).fileFormat;
+      const { name, extensions } = provider.fileFormat;
       const selection = await dialog.showOpenDialog({
         properties: ['openFile'],
         filters: [{ name, extensions: [...extensions] }]
       });
       throwIfCancelled(control.signal);
-      const file = selection.canceled ? undefined : selection.filePaths[0];
-      return file ? service.importFile(provider, file, control) : null;
+      if (selection.canceled || selection.filePaths.length === 0) {
+        return null;
+      }
+      const file = selection.filePaths[0];
+      if (typeof file !== 'string' || !file.trim() || file.includes('\0')) {
+        throw new Error('A valid catalogue input file is required.');
+      }
+      return provider.importFile(file, control);
     })
   );
   ipcMain.handle(channels.cancelMetadataCatalogueUpdate, (event, jobId: unknown) =>

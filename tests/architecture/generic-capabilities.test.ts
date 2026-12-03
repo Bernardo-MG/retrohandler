@@ -71,7 +71,6 @@ test('metadata catalogue operations use explicit transport without concrete inte
     'main/ipc/metadata-ipc.ts',
     'main/ipc/metadata-catalogue-ipc.ts',
     'main/ipc/plugins-ipc.ts',
-    'main/metadata/metadata-catalogue-service.ts',
     'preload/api/metadata-api.ts',
     'preload/api/plugins-api.ts',
     'renderer/features/metadata/MetadataController.ts',
@@ -84,6 +83,7 @@ test('metadata catalogue operations use explicit transport without concrete inte
   );
   assert.deepEqual(violations, []);
   assert.equal(existsSync(path.join(root, 'main/plugins/plugin-action-service.ts')), false);
+  assert.equal(existsSync(path.join(root, 'main/metadata/metadata-catalogue-service.ts')), false);
   assert.equal(Object.hasOwn(channels, 'runPluginAction'), false);
   assert.equal(Object.hasOwn(channels, 'cancelPluginAction'), false);
   assert.equal(Object.hasOwn(channels, 'onPluginActionProgress'), false);

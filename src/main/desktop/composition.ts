@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { dialog, ipcMain } from 'electron';
 import { registerLibraryIpc } from '../ipc/library-ipc';
 import { registerIdentificationIpc } from '../ipc/identification-ipc';
 import { IdentificationService } from '../identification';
@@ -25,7 +26,6 @@ import { ImageCache } from '../components/images';
 import { HttpClient } from '../components/http/http-client';
 import { Registry } from '../components/registry';
 import {
-  MetadataCatalogueService,
   MetadataService,
   type ArtworkProvider,
   type MetadataCatalogueProvider,
@@ -192,6 +192,6 @@ export function registerDesktopFeatures(core: ReturnType<typeof createCore>): vo
   registerMetadataDiscoveryIpc(metadataProviders);
   registerArtworkDiscoveryIpc(artworkProviders);
   registerPluginConfigurationsIpc(configurations);
-  registerMetadataCatalogueIpc(metadataCatalogues, new MetadataCatalogueService(metadataCatalogues));
+  registerMetadataCatalogueIpc(metadataCatalogues, ipcMain, dialog);
   registerImageProtocol(artwork, ARTWORK_PROTOCOL_OPTIONS);
 }
