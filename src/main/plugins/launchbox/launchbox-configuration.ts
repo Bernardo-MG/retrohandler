@@ -15,14 +15,7 @@ export function createLaunchBoxMappingConfiguration(
   plugin: Pick<PluginConfiguration, 'id' | 'name'>,
   store: PluginConfigurationStore<Readonly<Record<string, readonly string[]>>>
 ): PluginConfiguration<MappingConfigurationSnapshot> {
-  return new MappingConfiguration(
-    plugin.id,
-    plugin.name,
-    'string-array',
-    'Platform names',
-    store,
-    validateLaunchBoxMappings
-  );
+  return new MappingConfiguration(plugin.id, plugin.name, 'string-array', 'Platform names', store);
 }
 
 export function validateLaunchBoxMappings(value: unknown): Readonly<Record<string, readonly string[]>> {

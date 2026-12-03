@@ -60,10 +60,10 @@ test('configuration saves and resets use only the selected registered plugin sto
     const second = singleStore(secondFile);
     const configurations = new Registry<PluginConfiguration<MappingConfigurationSnapshot>>();
     configurations.register(
-      new MappingConfiguration('first', 'First', 'string', 'First mapping', first, validateSingleMapping)
+      new MappingConfiguration('first', 'First', 'string', 'First mapping', first)
     );
     configurations.register(
-      new MappingConfiguration('second', 'Second', 'string', 'Second mapping', second, validateSingleMapping)
+      new MappingConfiguration('second', 'Second', 'string', 'Second mapping', second)
     );
     assert.deepEqual(configurations.identities(), [
       { id: 'first', name: 'First' },
@@ -100,7 +100,7 @@ test('configuration access never reads capability registries', () => {
     const configurations = new Registry<PluginConfiguration<MappingConfigurationSnapshot>>();
     const store = singleStore(path.join(directory, 'standalone.json'));
     configurations.register(
-      new MappingConfiguration('standalone', 'Standalone', 'string', 'Folder', store, validateSingleMapping)
+      new MappingConfiguration('standalone', 'Standalone', 'string', 'Folder', store)
     );
     assert.deepEqual(configurations.identities(), [{ id: 'standalone', name: 'Standalone' }]);
     const selected = configurations.require('standalone');
@@ -121,7 +121,7 @@ test('an unreadable configuration remains read-only and its original contents ar
     const store = singleStore(file);
     const configurations = new Registry<PluginConfiguration<MappingConfigurationSnapshot>>();
     configurations.register(
-      new MappingConfiguration('broken', 'Broken', 'string', 'Folder', store, validateSingleMapping)
+      new MappingConfiguration('broken', 'Broken', 'string', 'Folder', store)
     );
     const selected = configurations.require('broken');
     assert.match(selected.snapshot().warning ?? '', /Could not load/);
@@ -178,19 +178,52 @@ test('mapping configuration kinds describe the stored value types, not the numbe
         return Object.freeze([...entry] as string[]);
       });
     const store = new PluginConfigurationStore(file, { nes: ['NES'] }, validate);
-    const mapping = new MappingConfiguration(
-      'aliases',
-      'Aliases',
-      'string-array',
-      'Aliases',
-      store,
-      validate
-    );
+    const mapping = new MappingConfiguration('aliases', 'Aliases', 'string-array', 'Aliases', store);
     assert.equal(mapping.snapshot().kind, 'string-array');
     assert.deepEqual(mapping.save({ nes: ['NES', 'Famicom'] }).mappings.nes, ['NES', 'Famicom']);
     assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), { nes: ['NES', 'Famicom'] });
     assert.throws(() => mapping.save({ nes: 'NES' }), /Expected string array/);
     assert.deepEqual(mapping.reset().mappings.nes, ['NES']);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('configuration writes validate once and leave state unchanged on invalid input', () => {
+  const directory = mkdtempSync(path.join(os.tmpdir(), 'rh-configuration-validation-'));
+  try {
+    const file = path.join(directory, 'mappings.json');
+    let validations = 0;
+    const store = new PluginConfigurationStore(file, { nes: 'default' }, (value) => {
+      validations++;
+      return validateSingleMapping(value);
+    });
+    const mapping = new MappingConfiguration('test', 'Test', 'string', 'Folder', store);
+    validations = 0;
+    assert.equal(mapping.save({ nes: ' changed ' }).mappings.nes, 'changed');
+    assert.equal(validations, 1);
+    const saved = readFileSync(file, 'utf8');
+    assert.throws(() => mapping.save({ nes: ['invalid'] }), /Invalid mapping/);
+    assert.equal(validations, 2);
+    assert.equal(store.snapshot().nes, 'changed');
+    assert.equal(readFileSync(file, 'utf8'), saved);
+    assert.equal(store.save({ nes: 'direct' }).nes, 'direct');
+    assert.equal(validations, 3);
+    assert.equal(mapping.reset().mappings.nes, 'default');
+    assert.equal(validations, 4);
+
+    writeFileSync(file, '{broken');
+    const readOnly = new PluginConfigurationStore(file, { nes: 'default' }, (value) => {
+      validations++;
+      return validateSingleMapping(value);
+    });
+    const blocked = new MappingConfiguration('test', 'Test', 'string', 'Folder', readOnly);
+    const before = validations;
+    assert.throws(() => blocked.save({ nes: 'new' }), /Could not load/);
+    assert.throws(() => blocked.reset(), /Could not load/);
+    assert.throws(() => readOnly.save({ nes: 'new' }), /Could not load/);
+    assert.equal(validations, before);
+    assert.equal(readFileSync(file, 'utf8'), '{broken');
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

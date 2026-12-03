@@ -16,14 +16,7 @@ export function createLibretroMappingConfiguration(
   plugin: Pick<PluginConfiguration, 'id' | 'name'>,
   store: PluginConfigurationStore<Readonly<Record<string, string>>>
 ): PluginConfiguration<MappingConfigurationSnapshot> {
-  return new MappingConfiguration(
-    plugin.id,
-    plugin.name,
-    'string',
-    'Artwork platform',
-    store,
-    validateLibretroMappings
-  );
+  return new MappingConfiguration(plugin.id, plugin.name, 'string', 'Artwork platform', store);
 }
 
 export function validateLibretroMappings(value: unknown): Readonly<Record<string, string>> {

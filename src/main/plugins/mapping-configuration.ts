@@ -15,8 +15,7 @@ export class MappingConfiguration<K extends MappingValueKind>
     public readonly name: string,
     private readonly kind: K,
     private readonly label: string,
-    private readonly store: PluginConfigurationStore<MappingValuesByKind[K]>,
-    private readonly validate: (value: unknown) => MappingValuesByKind[K]
+    private readonly store: PluginConfigurationStore<MappingValuesByKind[K]>
   ) {}
 
   public snapshot(): MappingConfigurationSnapshot {
@@ -24,10 +23,7 @@ export class MappingConfiguration<K extends MappingValueKind>
   }
 
   public save(value: unknown): MappingConfigurationSnapshot {
-    if (this.store.warning) {
-      throw new Error(this.store.warning);
-    }
-    return this.result(this.store.save(this.validate(value)));
+    return this.result(this.store.saveInput(value));
   }
 
   public reset(): MappingConfigurationSnapshot {

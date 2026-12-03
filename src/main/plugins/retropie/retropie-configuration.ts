@@ -16,14 +16,7 @@ export function createRetroPieMappingConfiguration(
   plugin: Pick<PluginConfiguration, 'id' | 'name'>,
   store: PluginConfigurationStore<Readonly<Record<string, string>>>
 ): PluginConfiguration<MappingConfigurationSnapshot> {
-  return new MappingConfiguration(
-    plugin.id,
-    plugin.name,
-    'string',
-    'Export folder',
-    store,
-    validateRetroPieMappings
-  );
+  return new MappingConfiguration(plugin.id, plugin.name, 'string', 'Export folder', store);
 }
 
 export function validateRetroPieMappings(value: unknown): Readonly<Record<string, string>> {
