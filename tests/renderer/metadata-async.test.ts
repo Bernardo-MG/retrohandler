@@ -171,7 +171,7 @@ test('busy edits cannot change the pending save, and stale entry actions do not 
 });
 
 test('catalogue progress and cancellation are scoped to the current job', async () => {
-  const pending = deferred<{ message: string }>();
+  const pending = deferred<{ count: number }>();
   let listener!: Parameters<MetadataApi['onMetadataCatalogueProgress']>[0];
   let job = '';
   let cancelled = '';
@@ -198,10 +198,17 @@ test('catalogue progress and cancellation are scoped to the current job', async 
   const running = controller.downloadCatalogue();
   assert.equal(controller.getSnapshot().catalogueUpdating, true);
   assert.equal(controller.getSnapshot().busy, true);
-  listener({ jobId: 'old', message: 'Old progress' });
+  listener({ jobId: 'old', progress: { phase: 'import', processed: 99, total: null, unit: 'records' } });
   assert.equal(controller.getSnapshot().catalogueProgress, '');
-  listener({ jobId: job, message: 'Working' });
-  assert.equal(controller.getSnapshot().catalogueProgress, 'Working');
+  listener({
+    jobId: job,
+    progress: { phase: 'download', processed: 1048576, total: 2097152, unit: 'bytes' }
+  });
+  assert.equal(controller.getSnapshot().catalogueProgress, 'Downloading 1.0 / 2.0 MiB');
+  listener({ jobId: job, progress: { phase: 'extract', processed: 524288, total: null, unit: 'bytes' } });
+  assert.equal(controller.getSnapshot().catalogueProgress, 'Extracting 0.5 MiB');
+  listener({ jobId: job, progress: { phase: 'import', processed: 42, total: 50, unit: 'records' } });
+  assert.equal(controller.getSnapshot().catalogueProgress, 'Importing 42 / 50 games…');
   await controller.importCatalogue('second');
   assert.equal(calls, 1);
   controller.selectMetadataProvider('second');
@@ -209,12 +216,12 @@ test('catalogue progress and cancellation are scoped to the current job', async 
   await controller.cancelCatalogueUpdate();
   assert.equal(cancelled, job);
   assert.match(controller.getSnapshot().error, /Cancel failed/);
-  pending.resolve({ message: 'Done' });
+  pending.resolve({ count: 42 });
   await running;
-  assert.equal(controller.getSnapshot().catalogueMessage, 'Done');
+  assert.equal(controller.getSnapshot().catalogueMessage, '42 games downloaded and imported.');
   assert.equal(controller.getSnapshot().catalogueUpdating, false);
   assert.equal(controller.getSnapshot().busy, false);
-  listener({ jobId: job, message: 'Late progress' });
+  listener({ jobId: job, progress: { phase: 'import', processed: 43, total: null, unit: 'records' } });
   assert.equal(controller.getSnapshot().catalogueProgress, '');
   controller.selectMetadataProvider('second');
   assert.equal(controller.getSnapshot().catalogueMessage, '');
@@ -227,19 +234,19 @@ test('catalogue operations dispatch explicit commands for the selected metadata 
     downloadMetadataCatalogue: async (providerId, jobId) => {
       assert.match(jobId, /^catalogue_/);
       calls.push([providerId, 'download']);
-      return { message: 'download complete' };
+      return { count: 42 };
     },
     importMetadataCatalogue: async (providerId, jobId) => {
       assert.match(jobId, /^catalogue_/);
       calls.push([providerId, 'import']);
-      return { message: 'import complete' };
+      return { count: 0 };
     }
   });
   await controller.downloadCatalogue();
-  assert.equal(controller.getSnapshot().catalogueMessage, 'download complete');
+  assert.equal(controller.getSnapshot().catalogueMessage, '42 games downloaded and imported.');
   controller.selectMetadataProvider('second');
   await controller.importCatalogue();
-  assert.equal(controller.getSnapshot().catalogueMessage, 'import complete');
+  assert.equal(controller.getSnapshot().catalogueMessage, '0 games imported.');
   await controller.downloadCatalogue('');
   assert.match(controller.getSnapshot().error, /Choose a metadata provider/);
   assert.deepEqual(calls, [

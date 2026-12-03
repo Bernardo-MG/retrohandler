@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import type { CatalogueProgress } from '../../src/contracts/plugins/metadata-catalogue';
 import { Registry } from '../../src/main/components/registry';
 import type {
   CatalogueOperationControl,
@@ -16,8 +17,8 @@ function provider(id: string): MetadataCatalogueProvider {
     id,
     name: id,
     fileFormat: { name: 'XML', extensions: ['xml'] },
-    download: async () => ({ message: `${id} downloaded` }),
-    importFile: async () => ({ message: `${id} imported` })
+    download: async () => ({ count: id === 'first' ? 1 : 2 }),
+    importFile: async () => ({ count: 3 })
   };
 }
 
@@ -26,16 +27,16 @@ test('catalogue execution uses its own registry and rejects unknown providers', 
   const first = provider('first');
   registry.register(first);
   registry.register(provider('second'));
-  assert.equal((await registry.require('first').download(control())).message, 'first downloaded');
-  assert.equal((await registry.require('second').download(control())).message, 'second downloaded');
+  assert.equal((await registry.require('first').download(control())).count, 1);
+  assert.equal((await registry.require('second').download(control())).count, 2);
   assert.throws(() => registry.require('missing'), /Unknown registry entry/);
   assert.throws(() => registry.require('constructor'), /Unknown registry entry/);
   assert.throws(() => registry.register(first), /Duplicate registry ID/);
   assert.throws(() => registry.register(provider('../unsafe')), /Invalid registry identity/);
 });
 
-test('LaunchBox owns catalogue progress, completion text and supported file format', async () => {
-  const progress: string[] = [];
+test('LaunchBox reports structured catalogue progress, counts and supported file format', async () => {
+  const progress: CatalogueProgress[] = [];
   const signal = new AbortController().signal;
   let imports = 0;
   const registry = new Registry<MetadataCatalogueProvider>();
@@ -57,23 +58,23 @@ test('LaunchBox owns catalogue progress, completion text and supported file form
       }
     })
   );
-  const base = { ...control(signal), reportProgress: (message: string) => progress.push(message) };
+  const base = { ...control(signal), reportProgress: (update: CatalogueProgress) => progress.push(update) };
   const catalogue = registry.require('launchbox');
   assert.equal(catalogue.id, 'launchbox');
   assert.equal(catalogue.name, 'LaunchBox');
   assert.deepEqual(catalogue.fileFormat, { name: 'LaunchBox Metadata XML', extensions: ['xml'] });
   assert.deepEqual(await catalogue.download(base), {
-    message: '42 LaunchBox games downloaded and imported.'
+    count: 42
   });
   assert.equal(imports, 0);
   assert.deepEqual(await catalogue.importFile('/local/Metadata.xml', base), {
-    message: '42 LaunchBox games imported.'
+    count: 42
   });
   assert.equal(imports, 1);
   assert.deepEqual(progress, [
-    'Downloading 0.0 MiB',
-    'Downloading 1.0 MiB / 2.0 MiB',
-    'Extracting 0.5 MiB',
-    'Importing 42 games…'
+    { phase: 'download', processed: 0, total: null, unit: 'bytes' },
+    { phase: 'download', processed: 1048576, total: 2097152, unit: 'bytes' },
+    { phase: 'extract', processed: 524288, total: null, unit: 'bytes' },
+    { phase: 'import', processed: 42, total: null, unit: 'records' }
   ]);
 });

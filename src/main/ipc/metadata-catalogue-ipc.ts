@@ -40,8 +40,8 @@ export function registerMetadataCatalogueIpc(
         throwIfCancelled(signal);
         return await work(provider, {
           signal,
-          reportProgress: (message) =>
-            sendProgress(sender, channels.onMetadataCatalogueProgress, { jobId, message })
+          reportProgress: (progress) =>
+            sendProgress(sender, channels.onMetadataCatalogueProgress, { jobId, progress })
         });
       } finally {
         active.delete(id);

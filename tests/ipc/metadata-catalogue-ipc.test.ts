@@ -28,8 +28,8 @@ function provider(id: string): MetadataCatalogueProvider {
     id,
     name: id,
     fileFormat: { name: 'XML', extensions: ['xml'] },
-    download: async () => ({ message: `${id} downloaded` }),
-    importFile: async () => ({ message: `${id} imported` })
+    download: async () => ({ count: id === 'first' ? 1 : 2 }),
+    importFile: async () => ({ count: 3 })
   };
 }
 
@@ -77,7 +77,7 @@ test('catalogue discovery and import formats come directly from the selected pro
   list[0].name = 'Changed';
   assert.equal(first.name, 'first');
   assert.deepEqual(await f.invoke(sender, channels.importMetadataCatalogue, 'first', 'a'), {
-    message: 'first imported'
+    count: 3
   });
   assert.deepEqual(f.dialogCalls, [
     [{ properties: ['openFile'], filters: [{ name: 'XML', extensions: ['xml'] }] }]
@@ -98,7 +98,7 @@ test('provider reservation spans file selection and is released on cancellation'
       ...provider('first'),
       importFile: async () => {
         imports++;
-        return { message: 'Imported' };
+        return { count: 3 };
       }
     },
     provider('second')
@@ -108,7 +108,7 @@ test('provider reservation spans file selection and is released on cancellation'
   const pending = f.invoke(a, channels.importMetadataCatalogue, 'first', 'a');
   await assert.rejects(f.invoke(b, channels.downloadMetadataCatalogue, 'first', 'b'), /already running/);
   assert.deepEqual(await f.invoke(b, channels.downloadMetadataCatalogue, 'second', 'b'), {
-    message: 'second downloaded'
+    count: 2
   });
   assert.equal(await f.invoke(b, channels.cancelMetadataCatalogueUpdate, 'a'), false);
   assert.equal(await f.invoke(a, channels.cancelMetadataCatalogueUpdate, 'a'), true);
@@ -116,7 +116,7 @@ test('provider reservation spans file selection and is released on cancellation'
   await assert.rejects(pending, { name: 'AbortError' });
   assert.equal(imports, 0);
   assert.deepEqual(await f.invoke(b, channels.downloadMetadataCatalogue, 'first', 'b'), {
-    message: 'first downloaded'
+    count: 1
   });
 });
 
@@ -128,20 +128,25 @@ test('catalogue execution forwards progress and cancellation, and releases a fai
     ...provider('first'),
     async download({ signal, reportProgress }) {
       if (++runs === 1) {
-        reportProgress('Working');
+        reportProgress({ phase: 'download', processed: 1024, total: 2048, unit: 'bytes' });
         await new Promise<void>((_resolve, reject) => {
           signal.addEventListener('abort', () => reject(new Error('Cancelled')), { once: true });
         });
       }
-      return { message: 'Done' };
+      return { count: 42 };
     }
   });
   const pending = f.invoke(a, channels.downloadMetadataCatalogue, 'first', 'a');
-  assert.deepEqual(a.messages, [[channels.onMetadataCatalogueProgress, { jobId: 'a', message: 'Working' }]]);
+  assert.deepEqual(a.messages, [
+    [
+      channels.onMetadataCatalogueProgress,
+      { jobId: 'a', progress: { phase: 'download', processed: 1024, total: 2048, unit: 'bytes' } }
+    ]
+  ]);
   await assert.rejects(f.invoke(b, channels.importMetadataCatalogue, 'first', 'b'), /already running/);
   assert.equal(await f.invoke(a, channels.cancelMetadataCatalogueUpdate, 'a'), true);
   await assert.rejects(pending, /Cancelled/);
-  assert.deepEqual(await f.invoke(b, channels.downloadMetadataCatalogue, 'first', 'b'), { message: 'Done' });
+  assert.deepEqual(await f.invoke(b, channels.downloadMetadataCatalogue, 'first', 'b'), { count: 42 });
 });
 
 test('catalogue import validates selected paths and ignores dismissed dialogs', async () => {
@@ -153,7 +158,7 @@ test('catalogue import validates selected paths and ignores dismissed dialogs', 
       assert.equal(file, '/games.xml');
       assert.equal(signal.aborted, false);
       imports++;
-      return { message: 'Imported' };
+      return { count: 3 };
     }
   });
   for (const file of ['', '  ', 'invalid\0file']) {
@@ -185,7 +190,7 @@ test('catalogue import validates selected paths and ignores dismissed dialogs', 
   );
   f.setChooser(async () => ({ canceled: false, filePaths: ['/games.xml'] }));
   assert.deepEqual(await f.invoke(sender, channels.importMetadataCatalogue, 'first', 'a'), {
-    message: 'Imported'
+    count: 3
   });
   assert.equal(imports, 1);
 });

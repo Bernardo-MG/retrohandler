@@ -1,6 +1,7 @@
 import type { LibraryEntry } from '../../../shared';
 import type { GameMetadataInput } from '../../../contracts/metadata';
 import type { MetadataCandidate } from '../../../contracts/plugins/metadata';
+import type { CatalogueProgress } from '../../../contracts/plugins/metadata-catalogue';
 import type { CoverChoice } from '../../../contracts/plugins/artwork';
 import type { MetadataPreferences } from '../../../contracts/settings';
 import type { DesktopApi } from '../../../desktop-api';
@@ -84,10 +85,22 @@ export class MetadataController extends ControllerState<MetadataState> {
     });
   }
 
+  private formatCatalogueProgress(progress: CatalogueProgress): string {
+    if (progress.phase === 'import') {
+      const processed = progress.processed.toLocaleString();
+      const total = progress.total === null ? '' : ` / ${progress.total.toLocaleString()}`;
+      return `Importing ${processed}${total} games…`;
+    }
+    const phase = progress.phase === 'download' ? 'Downloading' : 'Extracting';
+    const size = (progress.processed / 1048576).toFixed(1);
+    const total = progress.total === null ? '' : ` / ${(progress.total / 1048576).toFixed(1)}`;
+    return `${phase} ${size}${total} MiB`;
+  }
+
   public connect(): () => void {
-    return this.api.onMetadataCatalogueProgress(({ jobId, message }) => {
+    return this.api.onMetadataCatalogueProgress(({ jobId, progress }) => {
       if (jobId === this.activeCatalogueJobId) {
-        this.update({ catalogueProgress: message });
+        this.update({ catalogueProgress: this.formatCatalogueProgress(progress) });
       }
     });
   }
@@ -229,7 +242,8 @@ export class MetadataController extends ControllerState<MetadataState> {
             ? await this.api.downloadMetadataCatalogue(providerId, jobId)
             : await this.api.importMetadataCatalogue(providerId, jobId);
         if (result) {
-          this.update({ catalogueMessage: result.message });
+          const action = operation === 'download' ? 'downloaded and imported' : 'imported';
+          this.update({ catalogueMessage: `${result.count.toLocaleString()} games ${action}.` });
         }
       } finally {
         this.activeCatalogueJobId = null;

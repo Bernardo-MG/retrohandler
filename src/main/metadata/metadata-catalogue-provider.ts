@@ -1,8 +1,8 @@
-import type { MetadataCatalogueResult } from '../../contracts/plugins/metadata-catalogue';
+import type { CatalogueProgress, MetadataCatalogueResult } from '../../contracts/plugins/metadata-catalogue';
 
 export interface CatalogueOperationControl {
   signal: AbortSignal;
-  reportProgress(message: string): void;
+  reportProgress(progress: CatalogueProgress): void;
 }
 
 export interface CatalogueFileFormat {
