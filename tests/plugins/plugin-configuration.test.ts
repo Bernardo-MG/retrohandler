@@ -42,7 +42,6 @@ test('plugin-specific validation rejects unsafe mapping keys and values', () =>
     assert.throws(() => stores.retropie.save({ nes: '../escape' }));
     assert.equal(stores.retropie.save({ nes: 'con' }).nes, 'con');
     assert.throws(() => stores.libretro.save({ nes: '../escape' }));
-    // @ts-expect-error -- Deliberately bypass the typed API to verify runtime validation.
     assert.throws(() => stores.launchbox.save({ nes: [123] }));
     assert.throws(() => validateLaunchBoxMappings({ nes: [123] }));
     assert.equal('parse' in stores.launchbox, false);

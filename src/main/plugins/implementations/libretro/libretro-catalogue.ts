@@ -1,5 +1,5 @@
 import type { LibretroClient } from './libretro-client';
-import { LibretroIndexParser } from './libretro-index-parser';
+import { collectBoxartNames, parseBoxartIndex } from './libretro-index-parser';
 
 const INDEX_TTL_MS = 60 * 60 * 1000;
 const INDEX_PATHS = ['.index', ''] as const;
@@ -8,7 +8,6 @@ type CachedIndex = { expires: number; files: readonly string[] };
 
 /** Each provider owns its catalogue cache; injected clients never share global state. */
 export class LibretroCatalogue {
-  private readonly parser = new LibretroIndexParser();
   private readonly cache = new Map<string, CachedIndex>();
 
   constructor(
@@ -30,7 +29,7 @@ export class LibretroCatalogue {
     const errors: string[] = [];
     for (const relative of INDEX_PATHS) {
       try {
-        const files = this.parser.parse(await this.client.readIndex(platform, relative));
+        const files = parseBoxartIndex(await this.client.readIndex(platform, relative));
         if (files.length) {
           return files;
         }
@@ -40,7 +39,7 @@ export class LibretroCatalogue {
       }
     }
     try {
-      const files = this.parser.collectBoxartNames(await this.client.readGithubFiles(platform));
+      const files = collectBoxartNames(await this.client.readGithubFiles(platform));
       if (files.length) {
         return files;
       }

@@ -3,15 +3,13 @@ import { stat } from 'node:fs/promises';
 import type { LaunchBoxGame } from '../../../contracts/persistence';
 import { XmlRecordBuffer } from '../../../components/xml/xml-record-buffer';
 import { throwIfCancelled } from '../../../utils/cancellation';
-import { LaunchBoxGameParser } from './launchbox-game-parser';
+import { parseLaunchBoxGame } from './launchbox-game-parser';
 
 export const MAX_LAUNCHBOX_XML_BYTES = 750 * 1024 * 1024;
 const MAX_GAME_BYTES = 256 * 1024;
 
 /** Opens a bounded stream of records. This reader never touches the repository. */
 export class LaunchBoxXmlReader {
-  private readonly parser = new LaunchBoxGameParser();
-
   public async open(file: string, signal?: AbortSignal): Promise<AsyncIterable<LaunchBoxGame>> {
     const info = await stat(file);
     if (!info.isFile() || info.size > MAX_LAUNCHBOX_XML_BYTES) {
@@ -33,7 +31,7 @@ export class LaunchBoxXmlReader {
         throw new Error('LaunchBox XML is too large or unavailable.');
       }
       for (const node of records.consume(chunk)) {
-        const game = this.parser.parse(node);
+        const game = parseLaunchBoxGame(node);
         if (game) {
           yield game;
         }

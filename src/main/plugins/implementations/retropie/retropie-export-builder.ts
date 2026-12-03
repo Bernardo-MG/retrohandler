@@ -1,7 +1,7 @@
 import type { ExportOptions } from '../../../../contracts/plugins/export';
 import type { LibraryEntry } from '../../../../shared';
 import { FileOperationPlanner } from '../../../components/file-operations/file-operation-planner';
-import { FileInspector } from '../../../components/filesystem/file-inspector';
+import { inspectContainedFile } from '../../../components/filesystem/file-inspector';
 import type { FileDestination } from '../../../components/file-operations/file-destination';
 import { isImageId, type ImageCache } from '../../../components/images';
 import { PreparedExport, type ExportEntry } from '../../export/prepared-export';
@@ -80,7 +80,7 @@ export class RetroPieExportBuilder {
 
   /** ROMs are references only: validate their sources, but never plan a copy. */
   private async collectRomReference(entry: LibraryEntry, relativeDestination: string): Promise<boolean> {
-    const source = await FileInspector.inspectContainedFile(entry.source, entry.relativePath);
+    const source = await inspectContainedFile(entry.source, entry.relativePath);
     if ('reason' in source) {
       const message = {
         'unsafe-path': 'Unsafe source',

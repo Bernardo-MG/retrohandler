@@ -15,7 +15,8 @@ import {
   createLaunchBoxRepository
 } from '../../src/main/database';
 import type { DatabaseHandle, Statement } from '../../src/main/database/sql/types';
-import type { GameMetadataInput, LibraryQuery, ScanResult } from '../../src/shared';
+import type { GameMetadataInput } from '../../src/contracts/metadata';
+import type { LibraryQuery, ScanResult } from '../../src/shared';
 
 function adapt(db: DatabaseSync, onPrepare: (sql: string) => void = () => {}): DatabaseHandle {
   return {
@@ -173,11 +174,17 @@ test('domain repositories share committed data and artwork references reflect re
     assert.equal(collections.listCollections()[0].gameCount, 2);
     assert.equal(roms.queryLibrary(query).total, 2);
     assert.equal(identification.entriesForIdentification(source).length, 2);
-    assert.equal(metadataRepository.getArtworkId(source, 'one.nes'), null);
+    assert.equal(
+      roms.queryLibrary(query).items.find((entry) => entry.relativePath === 'one.nes')?.metadata,
+      null
+    );
     assert.deepEqual(metadataRepository.getReferencedArtworkIds(), new Set());
     metadataRepository.saveMetadata(source, 'one.nes', metadata);
     metadataRepository.saveMetadata(source, 'two.nes', metadata);
-    assert.equal(metadataRepository.getArtworkId(source, 'one.nes'), artworkId);
+    assert.equal(
+      roms.queryLibrary(query).items.find((entry) => entry.relativePath === 'one.nes')?.metadata?.artworkId,
+      artworkId
+    );
     assert.deepEqual(metadataRepository.getReferencedArtworkIds(), new Set([artworkId]));
     metadataRepository.bulkAssignSystem({ scope: 'filtered', filter: query }, 'SNES');
     assert.equal(roms.queryLibrary({ ...query, system: 'SNES' }).total, 2);

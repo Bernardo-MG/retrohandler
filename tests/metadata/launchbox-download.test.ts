@@ -7,7 +7,7 @@ import type { CatalogueProgress } from '../../src/contracts/plugins/metadata-cat
 import { Registry } from '../../src/main/components/registry';
 import type {
   CatalogueOperationControl,
-  MetadataCatalogueProvider
+  MetadataCatalogueManager
 } from '../../src/main/plugins/capabilities';
 import { createRestrictedArchiveReader } from '../../src/main/components/archives';
 import { createArchiveFixture } from '../helpers/archive-fixtures';
@@ -70,7 +70,7 @@ test('downloads fixed official URL, extracts the archive and commits the parsed 
     assert.equal(String(url), LAUNCHBOX_ARCHIVE_URL);
     return response(createArchiveFixture(sample, 'Metadata.xml'));
   });
-  const registry = new Registry<MetadataCatalogueProvider>();
+  const registry = new Registry<MetadataCatalogueManager>();
   registry.register(updater);
   assert.deepEqual(registry.identities(), [{ id: 'launchbox', name: 'LaunchBox' }]);
   const provider = registry.require('launchbox');

@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { withTemporaryDirectory } from '../../src/main/components/filesystem/temporary-directory';
-import { FileInspector } from '../../src/main/components/filesystem/file-inspector';
+import { inspectContainedFile } from '../../src/main/components/filesystem/file-inspector';
 import {
   readRegular,
   statIfExists,
@@ -150,18 +150,18 @@ test('contained file inspection rejects missing files, directories and escaping 
     await mkdir(directory);
     const filename = path.join(directory, 'game.zip');
     await writeFile(filename, 'data');
-    assert.deepEqual(await FileInspector.inspectContainedFile(directory, 'game.zip'), {
+    assert.deepEqual(await inspectContainedFile(directory, 'game.zip'), {
       path: filename,
       size: 4
     });
-    assert.deepEqual(await FileInspector.inspectContainedFile(directory, '../outside'), {
+    assert.deepEqual(await inspectContainedFile(directory, '../outside'), {
       reason: 'unsafe-path'
     });
-    assert.deepEqual(await FileInspector.inspectContainedFile(directory, 'missing'), {
+    assert.deepEqual(await inspectContainedFile(directory, 'missing'), {
       reason: 'unavailable-file'
     });
     await mkdir(path.join(directory, 'nested'));
-    assert.deepEqual(await FileInspector.inspectContainedFile(directory, 'nested'), {
+    assert.deepEqual(await inspectContainedFile(directory, 'nested'), {
       reason: 'unavailable-file'
     });
     const outside = path.join(root, 'outside');
@@ -173,7 +173,7 @@ test('contained file inspection rejects missing files, directories and escaping 
       process.platform === 'win32' ? 'junction' : 'dir'
     );
     const redirected = path.join('redirect', 'game.zip');
-    assert.deepEqual(await FileInspector.inspectContainedFile(directory, redirected), {
+    assert.deepEqual(await inspectContainedFile(directory, redirected), {
       reason: 'outside-root'
     });
   }));

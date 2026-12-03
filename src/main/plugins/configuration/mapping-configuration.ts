@@ -26,7 +26,7 @@ export class MappingConfiguration<K extends MappingValueKind>
   }
 
   public save(value: unknown): MappingConfigurationSnapshot {
-    return this.result(this.store.saveInput(value));
+    return this.result(this.store.save(value));
   }
 
   public reset(): MappingConfigurationSnapshot {

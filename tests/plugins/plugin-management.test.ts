@@ -201,8 +201,13 @@ test('configuration writes validate once and leave state unchanged on invalid in
     assert.equal(readFileSync(file, 'utf8'), saved);
     assert.equal(store.save({ nes: 'direct' }).nes, 'direct');
     assert.equal(validations, 3);
-    assert.equal(mapping.reset().mappings.nes, 'default');
+    const direct = readFileSync(file, 'utf8');
+    assert.throws(() => store.save({ nes: ['invalid'] }), /Invalid mapping/);
     assert.equal(validations, 4);
+    assert.equal(store.snapshot().nes, 'direct');
+    assert.equal(readFileSync(file, 'utf8'), direct);
+    assert.equal(mapping.reset().mappings.nes, 'default');
+    assert.equal(validations, 5);
 
     writeFileSync(file, '{broken');
     const readOnly = new PluginConfigurationStore(file, { nes: 'default' }, (value) => {

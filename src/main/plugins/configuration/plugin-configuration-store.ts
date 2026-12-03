@@ -31,12 +31,8 @@ export class PluginConfigurationStore<T> {
     return this.current;
   }
 
-  public save(value: T): T {
-    return this.saveInput(value);
-  }
-
   /** Validate untrusted configuration input before writing typed state. */
-  public saveInput(value: unknown): T {
+  public save(value: unknown): T {
     if (this.warning) {
       throw new Error(this.warning);
     }

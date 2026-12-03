@@ -7,14 +7,17 @@ import { DatabaseSync } from 'node:sqlite';
 import type { DatabaseHandle, Statement } from '../../src/main/database/sql/types';
 import { openTestRepositories } from '../helpers/database';
 import { LaunchBoxCatalogueImporter } from '../../src/main/plugins/implementations/launchbox/launchbox-catalogue-importer';
-import { LaunchBoxGameParser } from '../../src/main/plugins/implementations/launchbox/launchbox-game-parser';
+import { parseLaunchBoxGame } from '../../src/main/plugins/implementations/launchbox/launchbox-game-parser';
 import { decodeLenientXmlText } from '../../src/main/components/xml/lenient-xml-text';
 import { LibretroProvider } from '../../src/main/plugins/implementations/libretro/libretro-provider';
 import { LibretroClient } from '../../src/main/plugins/implementations/libretro/libretro-client';
 import { LibretroTitleMatcher } from '../../src/main/plugins/implementations/libretro/libretro-title-matcher';
 import { LibretroPlatformResolver } from '../../src/main/plugins/implementations/libretro/libretro-platform-resolver';
 import { LibretroCatalogue } from '../../src/main/plugins/implementations/libretro/libretro-catalogue';
-import { LibretroIndexParser } from '../../src/main/plugins/implementations/libretro/libretro-index-parser';
+import {
+  collectBoxartNames,
+  parseBoxartIndex
+} from '../../src/main/plugins/implementations/libretro/libretro-index-parser';
 import type { ArtworkProvider } from '../../src/main/plugins/capabilities';
 import { channels } from '../../src/ipc-channels';
 import type { GameMetadata } from '../../src/contracts/metadata';
@@ -58,12 +61,11 @@ const png = Buffer.from(
 
 test('LaunchBox parses escaped game text and rejects missing platform', () => {
   assert.equal(decodeLenientXmlText('A &amp; B &#65; &lt;Test&gt;'), 'A & B A <Test>');
-  const parser = new LaunchBoxGameParser();
-  const value = parser.parse(sample(17, 'Sonic &amp; Knuckles'));
+  const value = parseLaunchBoxGame(sample(17, 'Sonic &amp; Knuckles'));
   assert.equal(value?.title, 'Sonic & Knuckles');
   assert.equal(value?.released, '1992-03-01');
   assert.equal(value?.description, 'Good & old');
-  assert.equal(parser.parse('<Game><DatabaseID>2</DatabaseID><Name>Empty</Name></Game>'), null);
+  assert.equal(parseLaunchBoxGame('<Game><DatabaseID>2</DatabaseID><Name>Empty</Name></Game>'), null);
 });
 
 test('LaunchBox import is searchable offline, persists and protects existing metadata', async () => {
@@ -251,8 +253,7 @@ test('Libretro retries region-qualified filename variants after exact 404', asyn
 
 // Patch 008.5: catalogue-based manual cover choice, without inventing filenames.
 test('Libretro catalogue finds alternate Alien 3 NES naming and ignores unrelated sequels', async () => {
-  const parser = new LibretroIndexParser();
-  const files = parser.parse(
+  const files = parseBoxartIndex(
     'Alien 3 (1993)(LJN)(EU).png\nAlien 3 (USA).png\nAlien 2 (USA).png\nAlien 3D (USA).png\n'
   );
   assert.deepEqual(new LibretroTitleMatcher().match(files, { title: 'Alien 3', region: 'europe' }), [
@@ -260,9 +261,27 @@ test('Libretro catalogue finds alternate Alien 3 NES naming and ignores unrelate
     'Alien 3 (USA).png'
   ]);
   assert.deepEqual(
-    parser.parse('<a href="Alien%203%20%28Europe%29.png">art</a><a href="../bad.png">bad</a>'),
+    parseBoxartIndex('<a href="Alien%203%20%28Europe%29.png">art</a><a href="../bad.png">bad</a>'),
     ['Alien 3 (Europe).png']
   );
+});
+
+test('Libretro boxart collection deduplicates names and rejects unsafe or oversized entries', () => {
+  const raw = ['Game.png', 'Game.png', 'Game.PNG', '../bad.png', 'folder\\bad.png', 'Game%20Name.png'];
+  assert.deepEqual(collectBoxartNames(raw), ['Game.png', 'Game.PNG']);
+  assert.deepEqual(
+    collectBoxartNames(['Game%20Name.png', 'Game Name.png', 'folder%2Fbad.png', '%ZZ.png'], true),
+    ['Game Name.png']
+  );
+  assert.deepEqual(collectBoxartNames(['x'.repeat(221) + '.png', 'Game.jpg']), []);
+  function* names(): Generator<string> {
+    for (let index = 0; index < 80001; index++) {
+      yield `${index}.png`;
+    }
+  }
+  const bounded = collectBoxartNames(names());
+  assert.equal(bounded.length, 80000);
+  assert.equal(bounded.at(-1), '79999.png');
 });
 
 test('Libretro search returns cached image previews and skips unavailable catalogue entries', async () => {

@@ -207,7 +207,7 @@ test('export preview counts only files being written and blocks conflicts or emp
     destination: 'D:/retropie',
     systems: ['nes'],
     skippedRoms: 1,
-    bytes: 0,
+    bytes: 1048576,
     fingerprint: 'fingerprint',
     warnings: [],
     conflicts: [],
