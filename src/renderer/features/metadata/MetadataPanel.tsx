@@ -65,7 +65,7 @@ export function MetadataPanelView({ model }: { model: MetadataViewModel }) {
               {entry.system} · {entry.relativePath}
             </small>
           </div>
-          <button className="secondary" onClick={onClose}>
+          <button className="secondary" onClick={onClose} disabled={busy}>
             Close
           </button>
         </div>

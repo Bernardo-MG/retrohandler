@@ -9,8 +9,6 @@ import type { RomTarget } from './rom/rom-source';
 
 /** Coordinates DAT importing and fingerprint matching independently of Electron. */
 export class IdentificationService {
-  private readonly activeSources = new Set<string>();
-
   constructor(
     private readonly repository: IdentificationRepository,
     private readonly fingerprints: RomFingerprintReader,
@@ -27,18 +25,6 @@ export class IdentificationService {
     options: IdentificationOptions = {}
   ): Promise<IdentificationReceipt> {
     throwIfCancelled(options.signal, 'Identification cancelled.');
-    if (this.activeSources.has(source)) {
-      throw new Error('Identification is already running for this collection.');
-    }
-    this.activeSources.add(source);
-    try {
-      return await this.runJob(source, options);
-    } finally {
-      this.activeSources.delete(source);
-    }
-  }
-
-  private async runJob(source: string, options: IdentificationOptions): Promise<IdentificationReceipt> {
     const entries = this.repository.entriesForIdentification(source);
     const job = new IdentificationJob(entries.length, options);
     for (const entry of entries) {

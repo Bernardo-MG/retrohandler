@@ -14,13 +14,24 @@ export function useApp(initial: SettingsSnapshot) {
   const preferences = usePreferences(initial.settings, library.preferences, library.ready, setError);
   const scanner = useScan(scanCompleted, setError);
   const identification = useIdentification(library.preferences.selected, library.refresh, setError);
+  const workspaceBlocked =
+    !library.ready ||
+    scanner.busy ||
+    identification.identifying ||
+    identification.importing ||
+    library.mutating ||
+    showSettings ||
+    showExport ||
+    !!library.details;
 
   async function scanCompleted(receipt: ScanReceipt) {
     await library.reloadCollections();
     library.selectCollection(receipt.source);
   }
   function openSettings() {
-    setShowSettings(true);
+    if (!workspaceBlocked) {
+      setShowSettings(true);
+    }
   }
   function closeSettings() {
     setShowSettings(false);
@@ -32,7 +43,9 @@ export function useApp(initial: SettingsSnapshot) {
     closeSettings();
   }
   function openExport() {
-    setShowExport(true);
+    if (!workspaceBlocked) {
+      setShowExport(true);
+    }
   }
   function closeExport() {
     setShowExport(false);
@@ -46,6 +59,7 @@ export function useApp(initial: SettingsSnapshot) {
     preferences,
     scanner,
     identification,
+    workspaceBlocked,
     error,
     dismissError,
     settingsButton,

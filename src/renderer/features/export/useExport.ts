@@ -68,7 +68,11 @@ export function useExport({ source, onClose, preferences, onPreferencesChange }:
 
   return {
     source,
-    onClose,
+    onClose: () => {
+      if (!controller.getSnapshot().busy) {
+        onClose();
+      }
+    },
     exporters,
     exporterId,
     discovery,

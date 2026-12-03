@@ -4,6 +4,8 @@ import { desktopApi } from '../../api/desktop-api';
 import { useControllerState } from '../../hooks/useControllerState';
 import { useCapabilityPlugins } from '../plugins/useCapabilityPlugins';
 import { SettingsController } from './SettingsController';
+import { useSystemManagement } from '../systems/useSystemManagement';
+import { usePluginManagement } from '../plugins/usePluginManagement';
 
 export interface SettingsPanelProps {
   settings: AppSettings;
@@ -15,6 +17,9 @@ export interface SettingsPanelProps {
 export function useSettings({ settings, collections, onClose, onSaved }: SettingsPanelProps) {
   const [controller, state] = useControllerState(() => new SettingsController(desktopApi(), settings));
   const panel = useRef<HTMLElement>(null);
+  const systems = useSystemManagement();
+  const plugins = usePluginManagement();
+  const busy = state.busy || systems.busy || plugins.busy;
   const metadataDiscovery = useCapabilityPlugins(desktopApi().listMetadataProviders);
   const artworkDiscovery = useCapabilityPlugins(desktopApi().listArtworkProviders);
 
@@ -28,10 +33,16 @@ export function useSettings({ settings, collections, onClose, onSaved }: Setting
     [controller]
   );
 
-  function keyDown(event: KeyboardEvent<HTMLElement>) {
-    if (event.key === 'Escape' && !controller.getSnapshot().busy) {
-      event.preventDefault();
+  function close() {
+    if (!busy && !controller.getSnapshot().busy) {
       onClose();
+    }
+  }
+
+  function keyDown(event: KeyboardEvent<HTMLElement>) {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      close();
       return;
     }
     if (event.key !== 'Tab' || !panel.current) {
@@ -61,10 +72,13 @@ export function useSettings({ settings, collections, onClose, onSaved }: Setting
   }
   return {
     ...state,
+    busy,
+    systems,
+    plugins,
     metadataProviders: metadataDiscovery.plugins,
     artworkProviders: artworkDiscovery.plugins,
     collections,
-    onClose,
+    onClose: close,
     panel,
     keyDown,
     mappings: Object.entries(state.draft.export.overrides).sort(([a], [b]) => a.localeCompare(b)),

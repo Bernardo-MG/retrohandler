@@ -8,6 +8,6 @@ export interface MetadataProvider {
   readonly id: string;
   readonly name: string;
 
-  search(request: MetadataSearch): Promise<MetadataCandidate[]>;
-  getCandidate(id: string): Promise<ProviderMetadata | null>;
+  search(request: MetadataSearch): MetadataCandidate[] | Promise<MetadataCandidate[]>;
+  getCandidate(id: string): ProviderMetadata | null | Promise<ProviderMetadata | null>;
 }

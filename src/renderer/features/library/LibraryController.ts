@@ -36,6 +36,7 @@ interface LibraryState {
   offset: number;
   revision: number;
   loading: boolean;
+  mutating: boolean;
   details: LibraryEntry | null;
   debouncedSearch: string;
 }
@@ -59,6 +60,7 @@ export class LibraryController extends ControllerState<LibraryState> {
       offset: 0,
       revision: 0,
       loading: true,
+      mutating: false,
       details: null,
       debouncedSearch: initial.search
     });
@@ -116,7 +118,8 @@ export class LibraryController extends ControllerState<LibraryState> {
       }
       const { preferences } = this.getSnapshot();
       if (preferences.system && !systems.some((row) => row.system === preferences.system)) {
-        this.update({ systems, preferences: { ...preferences, system: null }, offset: 0, details: null });
+        // A background refresh must not close an open metadata editor.
+        this.update({ systems, preferences: { ...preferences, system: null }, offset: 0 });
       } else {
         this.update({ systems });
       }
@@ -216,35 +219,49 @@ export class LibraryController extends ControllerState<LibraryState> {
       debouncedSearch === this.getSnapshot().preferences.search &&
       debouncedSearch !== this.getSnapshot().debouncedSearch
     ) {
-      this.update({ debouncedSearch, details: null });
+      this.update({ debouncedSearch });
     }
   }
 
-  public readonly assignCollectionSystem = async (
-    source: string,
-    systemOverride: string | null
-  ): Promise<number> => {
-    const updated = await this.api.bulkAssignSystem(collectionSystemSelection(source), systemOverride);
-    await this.reloadCollections();
-    return updated;
-  };
+  public readonly assignCollectionSystem = (source: string, systemOverride: string | null): Promise<number> =>
+    this.mutate(async () => {
+      const updated = await this.api.bulkAssignSystem(collectionSystemSelection(source), systemOverride);
+      await this.reloadCollections();
+      return updated;
+    });
   public readonly rename = async (source: string, label: string): Promise<void> => {
     try {
-      await this.api.renameCollection(source, label);
-      await this.reloadCollections();
+      await this.mutate(async () => {
+        await this.api.renameCollection(source, label);
+        await this.reloadCollections();
+      });
     } catch (reason) {
       this.reportError(String(reason));
     }
   };
   public readonly remove = async (source: string): Promise<void> => {
     try {
-      await this.api.removeCollection(source);
-      if (this.getSnapshot().preferences.selected === source) {
-        this.selectCollection(null);
-      }
-      await this.reloadCollections();
+      await this.mutate(async () => {
+        await this.api.removeCollection(source);
+        if (this.getSnapshot().preferences.selected === source) {
+          this.selectCollection(null);
+        }
+        await this.reloadCollections();
+      });
     } catch (reason) {
       this.reportError(String(reason));
     }
   };
+
+  private async mutate<T>(operation: () => Promise<T>): Promise<T> {
+    if (this.getSnapshot().mutating) {
+      throw new Error('A collection change is already running.');
+    }
+    this.update({ mutating: true });
+    try {
+      return await operation();
+    } finally {
+      this.update({ mutating: false });
+    }
+  }
 }

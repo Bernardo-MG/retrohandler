@@ -23,6 +23,8 @@ export function SettingsPanelView({ model }: { model: SettingsViewModel }) {
     notice,
     error,
     busy,
+    systems,
+    plugins,
     confirmReset,
     panel,
     mappings,
@@ -66,8 +68,8 @@ export function SettingsPanelView({ model }: { model: SettingsViewModel }) {
           </button>
         </div>
         <fieldset disabled={busy} className="settings-fields">
-          <SystemManagement />
-          <PluginManagement />
+          <SystemManagement model={systems} />
+          <PluginManagement model={plugins} />
           <section className="settings-section">
             <h3>Appearance</h3>
             <label>

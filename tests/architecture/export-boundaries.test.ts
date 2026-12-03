@@ -35,7 +35,8 @@ test('export infrastructure does not depend on Electron, IPC or the RetroPie str
   assert.ok(files.includes(path.join(exportRoot, 'prepared-export.ts')));
   const exporter = path.join(retropieRoot, 'retropie-exporter.ts');
   assert.ok(files.includes(exporter));
-  assert.ok(imports(exporter).includes('../../../components/concurrency/exclusive-operation'));
+  assert.equal(existsSync(path.join(mainRoot, 'components', 'concurrency', 'exclusive-operation.ts')), false);
+  assert.doesNotMatch(readFileSync(exporter, 'utf8'), /ExclusiveOperation|Mutex/);
   const violations = files.flatMap((file) =>
     imports(file)
       .filter((reference) => {
@@ -59,7 +60,6 @@ test('export IPC resolves exporters directly and only uses public infrastructure
       reference.startsWith('.') && inside(exportRoot, path.resolve(path.dirname(file), reference))
   );
   assert.deepEqual(references, []);
-  assert.ok(imports(file).includes('../components/concurrency/exclusive-operation'));
   assert.ok(imports(file).includes('../plugins/capabilities'));
   const source = readFileSync(file, 'utf8');
   assert.match(source, /RegistryView<Exporter>/);

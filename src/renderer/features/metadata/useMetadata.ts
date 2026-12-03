@@ -51,20 +51,24 @@ export function useMetadata({ entry, onClose, onSaved, preferences }: MetadataPa
   useEffect(
     function handleEscape() {
       function onKeyDown(event: KeyboardEvent) {
-        if (event.key === 'Escape') {
+        if (event.key === 'Escape' && !controller.getSnapshot().busy) {
           onClose();
         }
       }
       document.addEventListener('keydown', onKeyDown);
       return () => document.removeEventListener('keydown', onKeyDown);
     },
-    [onClose]
+    [controller, onClose]
   );
 
   return {
     ...state,
     entry,
-    onClose,
+    onClose: () => {
+      if (!controller.getSnapshot().busy) {
+        onClose();
+      }
+    },
     preferences,
     metadataProviders,
     artworkProviders,

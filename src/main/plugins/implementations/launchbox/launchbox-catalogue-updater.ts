@@ -6,7 +6,6 @@ import {
   selectEntryByBasename,
   type ArchiveReader
 } from '../../../components/archives';
-import { ExclusiveOperation } from '../../../components/concurrency/exclusive-operation';
 import { withTemporaryDirectory } from '../../../components/filesystem/temporary-directory';
 import type { HttpClient } from '../../../components/http/http-client';
 import { ResponseBodyError } from '../../../components/http/response-body-error';
@@ -20,22 +19,23 @@ export const MAX_LAUNCHBOX_ARCHIVE_BYTES = 512 * 1024 * 1024;
 const MAX_REDIRECTS = 5;
 const METADATA_FILENAME = 'Metadata.xml';
 
-/** One shared updater owns the exclusive catalogue update lifecycle. */
+/** Downloads and imports a catalogue; the caller owns the operation lifecycle. */
 export class LaunchBoxCatalogueUpdater {
-  private readonly catalogueUpdate = new ExclusiveOperation('A LaunchBox import is already running.');
-
   constructor(
     private readonly importer: LaunchBoxCatalogueImporter,
     private readonly archive: ArchiveReader,
     private readonly http: HttpClient
   ) {}
 
-  public importFile(file: string, control: CatalogueOperationControl): Promise<MetadataCatalogueResult> {
-    return this.catalogueUpdate.run(async () => ({ count: await this.importCatalogue(file, control) }));
+  public async importFile(
+    file: string,
+    control: CatalogueOperationControl
+  ): Promise<MetadataCatalogueResult> {
+    return { count: await this.importCatalogue(file, control) };
   }
 
-  public download(control: CatalogueOperationControl): Promise<MetadataCatalogueResult> {
-    return this.catalogueUpdate.run(async () => ({ count: await this.downloadAndImport(control) }));
+  public async download(control: CatalogueOperationControl): Promise<MetadataCatalogueResult> {
+    return { count: await this.downloadAndImport(control) };
   }
 
   private importCatalogue(file: string, control: CatalogueOperationControl): Promise<number> {

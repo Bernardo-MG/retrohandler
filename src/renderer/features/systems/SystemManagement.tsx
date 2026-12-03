@@ -1,9 +1,9 @@
 import React from 'react';
 import type { SystemDefinition } from '../../../shared';
-import { useSystemManagement, useSystemFields, useSystemListField } from './useSystemManagement';
+import { type useSystemManagement, useSystemFields, useSystemListField } from './useSystemManagement';
 
 /** Catalogue changes are saved separately from application preferences. */
-export function SystemManagement() {
+export function SystemManagement({ model }: { model: ReturnType<typeof useSystemManagement> }) {
   const {
     draft,
     selected,
@@ -22,7 +22,7 @@ export function SystemManagement() {
     cancelReset,
     save,
     reset
-  } = useSystemManagement();
+  } = model;
   return (
     <section className="settings-section">
       <h3>Systems</h3>

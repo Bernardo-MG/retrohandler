@@ -1,10 +1,9 @@
 import React from 'react';
 import { capabilityLabel } from './plugin-management-model';
-import { usePluginManagement } from './usePluginManagement';
+import type { usePluginManagement } from './usePluginManagement';
 
 /** Plugin configurations are saved independently of application preferences. */
-export function PluginManagement() {
-  const model = usePluginManagement();
+export function PluginManagement({ model }: { model: ReturnType<typeof usePluginManagement> }) {
   const { plugins, plugin, selected, saved, rows, busy, error, notice, dirty, confirmReset } = model;
   return (
     <section className="settings-section">

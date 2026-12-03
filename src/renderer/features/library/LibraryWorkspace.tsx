@@ -19,16 +19,18 @@ const IDENTIFICATION_STATUSES: readonly IdentificationStatus[] = [
 
 export function LibraryWorkspace({
   library,
-  metadataPreferences
+  metadataPreferences,
+  blocked
 }: {
   library: LibraryViewModel;
   metadataPreferences: MetadataPreferences;
+  blocked: boolean;
 }) {
   const { preferences, selectedInfo, page, systems, offset, loading, details } = library;
   const { search, system, sort, descending, identification, view } = preferences;
   const Games = view === 'list' ? LibraryTable : LibraryGallery;
   return (
-    <section className="library">
+    <section className="library" inert={blocked}>
       <div className="library-header">
         <h2>
           {selectedInfo?.label ?? 'All collections'} <span>{page.total.toLocaleString()}</span>

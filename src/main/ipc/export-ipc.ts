@@ -1,6 +1,5 @@
 import type { Dialog, IpcMain } from 'electron';
 import { channels } from '../../ipc-channels';
-import { ExclusiveOperation } from '../components/concurrency/exclusive-operation';
 import type { RegistryView } from '../components/registry';
 import type { Exporter } from '../plugins/capabilities';
 import { parseExportOptions, parsePreviewFingerprint } from './export-validation';
@@ -11,7 +10,8 @@ export function registerExportIpc(
   ipcMain: Pick<IpcMain, 'handle'>,
   dialog: Pick<Dialog, 'showOpenDialog'>
 ): void {
-  const execution = new ExclusiveOperation('Another configuration export is running.');
+  // The renderer prevents overlapping exports; IPC also protects shared destination writes.
+  let exporting = false;
 
   function requireExporter(id: string): Exporter {
     return exporters.require(id, `Unknown exporter: ${id}.`);
@@ -31,10 +31,21 @@ export function registerExportIpc(
     const options = parseExportOptions(raw);
     return requireExporter(id).preview(options);
   });
-  ipcMain.handle(channels.runExport, (_event, exporterId: unknown, raw: unknown, fingerprint: unknown) => {
-    const approved = parsePreviewFingerprint(fingerprint);
-    const id = parseRegistryId(exporterId);
-    const options = parseExportOptions(raw);
-    return execution.run(() => requireExporter(id).execute(options, approved));
-  });
+  ipcMain.handle(
+    channels.runExport,
+    async (_event, exporterId: unknown, raw: unknown, fingerprint: unknown) => {
+      const approved = parsePreviewFingerprint(fingerprint);
+      const id = parseRegistryId(exporterId);
+      const options = parseExportOptions(raw);
+      if (exporting) {
+        throw new Error('Another configuration export is running.');
+      }
+      exporting = true;
+      try {
+        return await requireExporter(id).execute(options, approved);
+      } finally {
+        exporting = false;
+      }
+    }
+  );
 }

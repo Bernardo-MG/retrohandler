@@ -112,7 +112,9 @@ export function createCore(root: string) {
     registerLibraryIpc({ scanner, collections, roms, systemOverrides: metadata });
     registerIdentificationIpc(
       createIdentificationService(createIdentificationRepository(database)),
-      collections
+      collections,
+      ipcMain,
+      dialog
     );
     registerSettingsIpc(settings, databasePath, artwork, metadata);
     return {

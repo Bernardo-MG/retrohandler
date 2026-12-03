@@ -1,4 +1,4 @@
-import { dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
+import type { Dialog, IpcMain, IpcMainInvokeEvent } from 'electron';
 import { channels } from '../../ipc-channels';
 import type { IdentificationService } from '../identification';
 import type { CollectionInfo } from '../../shared';
@@ -7,22 +7,33 @@ import { isCollectionPath, isJobId } from './validation';
 
 export function registerIdentificationIpc(
   identification: Pick<IdentificationService, 'importDat' | 'identifyCollection'>,
-  collections: { listCollections(): CollectionInfo[] }
+  collections: { listCollections(): CollectionInfo[] },
+  ipcMain: Pick<IpcMain, 'handle'>,
+  dialog: Pick<Dialog, 'showOpenDialog'>
 ): void {
   const jobs = new RendererJobs({
     busy: 'Identification is already running.',
     destroyed: 'Identification sender is no longer available.'
   });
+  let busy = false;
 
   async function importDat() {
-    const selection = await dialog.showOpenDialog({
-      properties: ['openFile'],
-      filters: [{ name: 'Logiqx DAT XML', extensions: ['dat', 'xml'] }]
-    });
-    if (selection.canceled || !selection.filePaths[0]) {
-      return null;
+    if (busy) {
+      throw new Error('Identification or DAT import is already running.');
     }
-    return identification.importDat(selection.filePaths[0]);
+    busy = true;
+    try {
+      const selection = await dialog.showOpenDialog({
+        properties: ['openFile'],
+        filters: [{ name: 'Logiqx DAT XML', extensions: ['dat', 'xml'] }]
+      });
+      if (selection.canceled || !selection.filePaths[0]) {
+        return null;
+      }
+      return await identification.importDat(selection.filePaths[0]);
+    } finally {
+      busy = false;
+    }
   }
 
   async function run(event: IpcMainInvokeEvent, source: unknown, jobId: unknown) {
@@ -32,13 +43,22 @@ export function registerIdentificationIpc(
     if (!collections.listCollections().some((collection) => collection.rootPath === source)) {
       throw new Error('Collection not found.');
     }
+    if (busy) {
+      throw new Error('Identification or DAT import is already running.');
+    }
     const sender = event.sender;
-    return jobs.run(sender, jobId, (signal) =>
-      identification.identifyCollection(source, {
-        signal,
-        onProgress: (progress) => sendProgress(sender, channels.onIdentificationProgress, { jobId, progress })
-      })
-    );
+    busy = true;
+    try {
+      return await jobs.run(sender, jobId, (signal) =>
+        identification.identifyCollection(source, {
+          signal,
+          onProgress: (progress) =>
+            sendProgress(sender, channels.onIdentificationProgress, { jobId, progress })
+        })
+      );
+    } finally {
+      busy = false;
+    }
   }
 
   function cancel(event: IpcMainInvokeEvent, jobId: unknown): boolean {

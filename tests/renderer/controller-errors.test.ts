@@ -82,7 +82,7 @@ describe('LibraryController', () => {
     assert.equal(errors.length, 2);
   });
 
-  it('clears a system filter when that system is no longer available', async () => {
+  it('clears an unavailable system filter without closing the metadata editor', async () => {
     const initial = { ...defaultSettings().library, selected: collection.rootPath, system: 'NES' };
     const controller = new LibraryController(
       { ...api, listSystems: async () => [{ system: 'SNES', count: 1 }] },
@@ -96,7 +96,7 @@ describe('LibraryController', () => {
 
     assert.equal(controller.getSnapshot().preferences.system, null);
     assert.equal(controller.getSnapshot().offset, 0);
-    assert.equal(controller.getSnapshot().details, null);
+    assert.equal(controller.getSnapshot().details, entry);
   });
 });
 

@@ -17,6 +17,7 @@ export function useLibrary(initial: LibraryPreferences, reportError: (message: s
     systems,
     offset,
     loading,
+    mutating,
     details,
     debouncedSearch,
     revision
@@ -72,6 +73,7 @@ export function useLibrary(initial: LibraryPreferences, reportError: (message: s
     systems,
     offset,
     loading,
+    mutating,
     details: latestDetails(page, details),
     selectedInfo: selectedCollection(collections, selected),
     statistics: libraryStatistics(collections, systems, selected),

@@ -9,7 +9,6 @@ interface ScanState {
 }
 
 export class ScanController extends ControllerState<ScanState> {
-  private choosing = false;
   private activeJob: string | null = null;
 
   constructor(
@@ -31,10 +30,10 @@ export class ScanController extends ControllerState<ScanState> {
     onCompleted: (receipt: ScanReceipt) => Promise<void>,
     reportError: (message: string) => void
   ): Promise<void> {
-    if (this.choosing || this.activeJob) {
+    if (this.getSnapshot().busy) {
       return;
     }
-    this.choosing = true;
+    this.update({ busy: true, progress: null });
     reportError('');
     try {
       const folder = await this.api.chooseRomFolder();
@@ -43,7 +42,6 @@ export class ScanController extends ControllerState<ScanState> {
       }
       const jobId = this.createJobId();
       this.activeJob = jobId;
-      this.update({ busy: true, progress: null });
       const receipt = await this.api.scanIndexedFolder(folder, jobId);
       await onCompleted(receipt);
       if (receipt.warningCount) {
@@ -54,7 +52,6 @@ export class ScanController extends ControllerState<ScanState> {
         reportError(String(reason));
       }
     } finally {
-      this.choosing = false;
       this.activeJob = null;
       this.update({ busy: false, progress: null });
     }

@@ -94,6 +94,8 @@ test('downloads fixed official URL, extracts the archive and commits the parsed 
   });
   assert.deepEqual(result, { count: 1 });
   assert.equal(db.games()[0]?.title, 'Retro Test');
+  assert.equal(launchBox.getCandidate('31')?.title, 'Retro Test');
+  assert.ok(Array.isArray(launchBox.search({ query: 'Retro Test', system: 'NES' })));
   assert.equal((await metadata.require('launchbox').getCandidate('31'))?.title, 'Retro Test');
   assert.ok(events.some((event) => event.phase === 'download' && event.unit === 'bytes'));
   assert.ok(events.some((event) => event.phase === 'extract' && event.unit === 'bytes'));
@@ -189,17 +191,14 @@ test('LaunchBox accepts a bounded official HTTPS redirect', async () => {
   ]);
 });
 
-test('manual and downloaded catalogue updates share an exclusive lock and release it after failure', async () => {
+test('a failed download does not prevent subsequent manual catalogue imports', async () => {
   const db = fakeStore();
-  const root = await mkdtemp(path.join(os.tmpdir(), 'retrohandler-update-lock-'));
+  const root = await mkdtemp(path.join(os.tmpdir(), 'retrohandler-update-retry-'));
   try {
     const filename = path.join(root, 'Metadata.xml');
     await writeFile(filename, sample);
     const launchBox = createProvider(db.store, async () => new Response(null, { status: 503 }));
-    const first = launchBox.download(control());
-    await assert.rejects(launchBox.importFile(filename, control()), /already running/);
-    await assert.rejects(launchBox.download(control()), /already running/);
-    await assert.rejects(first, /HTTP 503/);
+    await assert.rejects(launchBox.download(control()), /HTTP 503/);
     const progress: CatalogueProgress[] = [];
     assert.deepEqual(
       await launchBox.importFile(filename, { ...control(), reportProgress: (update) => progress.push(update) }),

@@ -123,6 +123,27 @@ test('scan owns its job, filters progress, prevents overlap, and releases subscr
   assert.equal(notifications, before);
 });
 
+test('scan exposes its busy state before the native folder chooser resolves', async () => {
+  const choice = deferred<string | null>();
+  let choices = 0;
+  const controller = new ScanController({
+    chooseRomFolder: () => {
+      choices++;
+      return choice.promise;
+    },
+    scanIndexedFolder: async () => assert.fail('Unexpected scan'),
+    cancelScan: async () => true,
+    onScanProgress: () => () => {}
+  });
+  const run = controller.scan(async () => {}, (message) => assert.equal(message, ''));
+  assert.equal(controller.getSnapshot().busy, true);
+  await controller.scan(async () => {}, (message) => assert.equal(message, ''));
+  assert.equal(choices, 1);
+  choice.resolve(null);
+  await run;
+  assert.equal(controller.getSnapshot().busy, false);
+});
+
 test('cancelled folder choice or failed scan does not call completion and releases busy state', async () => {
   let folder: string | null = null;
   let calls = 0;
@@ -180,6 +201,7 @@ test('identification excludes concurrent imports, routes progress and refreshes 
   );
   const stop = controller.connect();
   const importing = controller.importDat(() => {});
+  assert.equal(controller.getSnapshot().importing, true);
   await controller.identify(
     '/roms',
     () => {},
@@ -188,6 +210,7 @@ test('identification excludes concurrent imports, routes progress and refreshes 
   assert.equal(calls, 0);
   catalogue.resolve({ name: 'DAT', count: 4 });
   await importing;
+  assert.equal(controller.getSnapshot().importing, false);
   assert.match(controller.getSnapshot().message, /Imported 4 DAT entries/);
   const running = controller.identify(
     '/roms',
@@ -329,6 +352,43 @@ test('library filters, selection and bulk assignment operate on current snapshot
   ]);
   await controller.remove('/roms');
   assert.equal(controller.getSnapshot().preferences.selected, null);
+});
+
+test('collection changes expose a busy state until the refreshed library is available', async () => {
+  const removed = deferred<void>();
+  const refreshed = deferred<CollectionInfo[]>();
+  let assignments = 0;
+  const controller = new LibraryController(
+    libraryApi({
+      removeCollection: () => removed.promise,
+      listCollections: () => refreshed.promise,
+      bulkAssignSystem: async () => ++assignments
+    }),
+    defaultSettings().library,
+    assert.fail
+  );
+  const removal = controller.remove('/roms');
+  assert.equal(controller.getSnapshot().mutating, true);
+  await assert.rejects(controller.assignCollectionSystem('/roms', 'NES'), /already running/);
+  assert.equal(assignments, 0);
+  removed.resolve();
+  await Promise.resolve();
+  assert.equal(controller.getSnapshot().mutating, true);
+  refreshed.resolve([]);
+  await removal;
+  assert.equal(controller.getSnapshot().mutating, false);
+  assert.equal(await controller.assignCollectionSystem('/roms', 'NES'), 1);
+  assert.equal(controller.getSnapshot().mutating, false);
+});
+
+test('a delayed search update does not close an open metadata editor', () => {
+  const controller = new LibraryController(libraryApi(), defaultSettings().library, assert.fail);
+  controller.filterSearch('Game');
+  const entry = game();
+  controller.setDetails(entry);
+  controller.setDebouncedSearch('Game');
+  assert.equal(controller.getSnapshot().debouncedSearch, 'Game');
+  assert.equal(controller.getSnapshot().details, entry);
 });
 
 test('collection actions require confirmation and use independent editable snapshots', async () => {

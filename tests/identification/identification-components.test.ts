@@ -135,40 +135,22 @@ test('identification keeps the existing cache and progress behavior', async () =
     assert.ok(commits[0].every((result) => result.fingerprint?.sha1 === 's'));
   }));
 
-test('a collection lock rejects overlapping jobs and is released on completion', async () =>
+test('identification keeps results local to each independent collection', async () =>
   temporary(async (root) => {
-    await writeFile(path.join(root, 'game.zip'), 'archive');
-    const { store, commits } = repository([entry(root, 'game.zip')]);
-    let enter!: () => void;
-    let release!: () => void;
-    const entered = new Promise<void>((resolve) => {
-      enter = resolve;
-    });
-    const pending = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    const archive: ArchiveReader = {
-      async list() {
-        enter();
-        await pending;
-        return [];
-      },
-      open: async () => Readable.from([])
-    };
-    const service = identificationService(store, archive);
-    const first = service.identifyCollection(root);
-    await entered;
-    try {
-      await assert.rejects(service.identifyCollection(root), /already running/);
-    } finally {
-      release();
-    }
-    assert.equal((await first).unsupported, 1);
-    assert.equal((await service.identifyCollection(root)).unsupported, 1);
-    assert.equal(commits.length, 2);
+    const other = path.join(root, 'other');
+    const { mkdir } = await import('node:fs/promises');
+    await mkdir(other);
+    await writeFile(path.join(root, 'first.nes'), data);
+    await writeFile(path.join(other, 'second.nes'), data);
+    const { store, commits } = repository([entry(root, 'first.nes'), entry(other, 'second.nes')]);
+    const service = identificationService(store, emptyArchive);
+    const receipts = await Promise.all([service.identifyCollection(root), service.identifyCollection(other)]);
+    assert.deepEqual(receipts.map((receipt) => receipt.verified), [1, 1]);
+    assert.deepEqual(commits.flat().map((result) => result.relativePath).sort(), ['first.nes', 'second.nes']);
+    assert.ok(commits.every((results) => results.length === 1));
   }));
 
-test('cancellation at final progress saves nothing and releases the collection lock', async () =>
+test('cancellation at final progress saves nothing and permits retry', async () =>
   temporary(async (root) => {
     await writeFile(path.join(root, 'game.nes'), data);
     const { store, commits } = repository([entry(root, 'game.nes')]);

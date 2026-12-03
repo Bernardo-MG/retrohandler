@@ -24,6 +24,7 @@ export function AppView({ model }: { model: AppViewModel }) {
     scanner,
     identification,
     preferences,
+    workspaceBlocked,
     error,
     dismissError,
     showExport,
@@ -41,6 +42,8 @@ export function AppView({ model }: { model: AppViewModel }) {
         {identification.identifying && (
           <IdentificationStatus progress={identification.progress} cancel={identification.cancel} />
         )}
+        {identification.importing && <p role="status">Importing DAT catalogue…</p>}
+        {library.mutating && <p role="status">Updating collection…</p>}
         {identification.message && (
           <div className="identity-message" role="status">
             {identification.message}
@@ -57,9 +60,13 @@ export function AppView({ model }: { model: AppViewModel }) {
         )}
         <LibrarySummary library={library} />
         {library.collections.length ? (
-          <LibraryWorkspace library={library} metadataPreferences={preferences.settings.metadata} />
+          <LibraryWorkspace
+            library={library}
+            metadataPreferences={preferences.settings.metadata}
+            blocked={workspaceBlocked}
+          />
         ) : (
-          <EmptyLibrary scan={scanner.scan} disabled={!library.ready || scanner.busy || showSettings} />
+          <EmptyLibrary scan={scanner.scan} disabled={workspaceBlocked} />
         )}
         {showExport && (
           <ExportPanel
@@ -86,9 +93,9 @@ export function AppView({ model }: { model: AppViewModel }) {
 }
 
 function Sidebar({ model }: { model: AppViewModel }) {
-  const { library, scanner, identification, settingsButton, showSettings, showExport, openSettings } = model;
+  const { library, workspaceBlocked, settingsButton, openSettings } = model;
   return (
-    <aside className="sidebar">
+    <aside className="sidebar" inert={workspaceBlocked}>
       <div className="brand">
         <div className="brand-icon">
           <Gamepad2 size={22} />
@@ -108,14 +115,7 @@ function Sidebar({ model }: { model: AppViewModel }) {
       <button
         ref={settingsButton}
         className="nav-item settings-nav"
-        disabled={
-          !library.ready ||
-          scanner.busy ||
-          identification.identifying ||
-          showExport ||
-          !!library.details ||
-          showSettings
-        }
+        disabled={workspaceBlocked}
         onClick={openSettings}
       >
         <Settings2 size={18} /> Application settings
@@ -126,7 +126,7 @@ function Sidebar({ model }: { model: AppViewModel }) {
       <CollectionPanel
         collections={library.collections}
         selected={library.preferences.selected}
-        busy={scanner.busy}
+        busy={workspaceBlocked}
         select={library.selectCollection}
         rename={library.rename}
         remove={library.remove}
@@ -140,7 +140,7 @@ function Sidebar({ model }: { model: AppViewModel }) {
 }
 
 function WorkspaceHeader({ model }: { model: AppViewModel }) {
-  const { library, scanner, identification, showSettings, openExport } = model;
+  const { library, scanner, identification, workspaceBlocked, openExport } = model;
   return (
     <header>
       <div>
@@ -151,28 +151,21 @@ function WorkspaceHeader({ model }: { model: AppViewModel }) {
       <div className="identity-actions">
         <button
           className="secondary"
-          disabled={
-            !library.ready ||
-            scanner.busy ||
-            identification.identifying ||
-            !library.collections.length ||
-            showSettings ||
-            !!library.details
-          }
+          disabled={workspaceBlocked || !library.collections.length}
           onClick={openExport}
         >
           Export configuration
         </button>
         <button
           className="secondary"
-          disabled={scanner.busy || identification.identifying}
+          disabled={workspaceBlocked}
           onClick={identification.importDat}
         >
           Import DAT XML
         </button>
         <button
           className="secondary"
-          disabled={scanner.busy || identification.identifying || !library.preferences.selected}
+          disabled={workspaceBlocked || !library.preferences.selected}
           onClick={identification.identify}
         >
           Identify collection
@@ -181,7 +174,7 @@ function WorkspaceHeader({ model }: { model: AppViewModel }) {
       <button
         className="primary"
         onClick={scanner.scan}
-        disabled={!library.ready || scanner.busy || identification.identifying || showSettings}
+        disabled={workspaceBlocked}
       >
         {scanner.busy ? <RefreshCw className="spin" size={17} /> : <FolderOpen size={17} />}{' '}
         {scanner.busy ? 'Scanning…' : 'Scan ROM folder'}

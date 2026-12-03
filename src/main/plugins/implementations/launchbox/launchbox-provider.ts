@@ -39,14 +39,14 @@ export class LaunchBoxProvider implements MetadataProvider, MetadataCatalogueMan
     return this.updater.importFile(file, control);
   }
 
-  public async search(request: MetadataSearch): Promise<MetadataCandidate[]> {
+  public search(request: MetadataSearch): MetadataCandidate[] {
     return this.catalogue.searchLaunchBox(request.query, request.system).map((candidate) => ({
       ...candidate,
       id: String(candidate.id)
     }));
   }
 
-  public async getCandidate(id: string): Promise<ProviderMetadata | null> {
+  public getCandidate(id: string): ProviderMetadata | null {
     const numericId = Number(id);
     if (!/^[1-9][0-9]*$/.test(id) || !Number.isSafeInteger(numericId)) {
       return null;

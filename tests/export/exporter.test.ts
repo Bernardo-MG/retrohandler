@@ -217,59 +217,32 @@ test('RetroPie builder prepares references separately from executable operations
     await assert.rejects(readdir(destination));
   }));
 
-test('one exporter rejects concurrent execution and releases its lock after success', async () =>
+test('one exporter can prepare and execute independent destinations without a component lock', async () =>
   fixture(async (root, source, destination) => {
     await writeFile(path.join(source, 'Game.zip'), 'data');
-    const entries = [game(source, 'Game.zip')];
-    const options = optionsFor(destination);
-    const library = libraryFor(entries);
-    let block = false;
-    let entered!: () => void;
-    let release!: () => void;
-    const started = new Promise<void>((resolve) => {
-      entered = resolve;
-    });
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    const artwork = createTestImageCache(path.join(root, 'cache'));
     const exporter = new RetroPieExporter(
-      {
-        async queryLibrary(query) {
-          if (block) {
-            entered();
-            await gate;
-          }
-          return library.queryLibrary(query);
-        }
-      },
-      artwork
+      libraryFor([game(source, 'Game.zip')]),
+      createTestImageCache(path.join(root, 'cache'))
     );
-    const plan = await exporter.preview(options);
-    block = true;
-    const running = exporter.execute(options, plan.fingerprint);
-    try {
-      await started;
-      await assert.rejects(
+    const options = optionsFor(destination);
+    const otherOptions = optionsFor(path.join(root, 'other-destination'));
+    const [plan, otherPlan] = await Promise.all([
+      exporter.preview(options),
+      exporter.preview(otherOptions)
+    ]);
+    // Application-level scheduling belongs to the caller. The destinations do not overlap.
+    assert.deepEqual(
+      await Promise.all([
         exporter.execute(options, plan.fingerprint),
-        /Another configuration export is running/
-      );
-      // A separate exporter can execute a different destination without sharing the instance lock.
-      const independent = new RetroPieExporter(library, artwork);
-      const otherOptions = optionsFor(path.join(root, 'other-destination'));
-      const otherPreview = await independent.preview(otherOptions);
-      assert.deepEqual(await independent.execute(otherOptions, otherPreview.fingerprint), { copied: 1 });
-    } finally {
-      block = false;
-      release();
-      await running;
-    }
-    assert.deepEqual(await running, { copied: 1 });
+        exporter.execute(otherOptions, otherPlan.fingerprint)
+      ]),
+      [{ copied: 1 }, { copied: 1 }]
+    );
     const repeat = await exporter.preview(options);
     assert.deepEqual(await exporter.execute(options, repeat.fingerprint), { copied: 0 });
   }));
 
-test('the exporter releases its execution lock after a preparation failure', async () =>
+test('the exporter can retry after a preparation failure', async () =>
   fixture(async (root, source, destination) => {
     await writeFile(path.join(source, 'Game.zip'), 'data');
     const library = libraryFor([game(source, 'Game.zip')]);
