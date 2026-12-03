@@ -1,1 +1,1 @@
-export { FileSystemLibraryService, type LibraryService } from './library-service';
+export { FileSystemLibraryService } from './library-service';

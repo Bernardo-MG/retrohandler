@@ -15,7 +15,7 @@ import type { Exporter } from './exporter';
 import { PreparedExport } from './prepared-export';
 
 export type ExportLibrary = {
-  queryLibrary(query: LibraryQuery): Promise<LibraryPage>;
+  queryLibrary(query: LibraryQuery): LibraryPage | Promise<LibraryPage>;
 };
 
 const PAGE_SIZE = 200;

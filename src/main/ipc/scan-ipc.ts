@@ -1,11 +1,11 @@
 import { dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { channels } from '../../ipc-channels';
 import type { ScanReceipt } from '../../shared';
-import type { LibraryService } from '../services/library';
+import type { FileSystemLibraryService } from '../services/library';
 import { RendererJobs, sendProgress } from './renderer-jobs';
 import { isCollectionPath, isJobId } from './validation';
 
-export function registerScanIpc(library: Pick<LibraryService, 'scanFolder'>): void {
+export function registerScanIpc(scanner: Pick<FileSystemLibraryService, 'scanFolder'>): void {
   const jobs = new RendererJobs({
     busy: 'A scan is already running.',
     destroyed: 'Scan sender is no longer available.'
@@ -29,7 +29,7 @@ export function registerScanIpc(library: Pick<LibraryService, 'scanFolder'>): vo
     }
     const sender = event.sender;
     const result = await jobs.run(sender, jobId, (signal) =>
-      library.scanFolder(folder, {
+      scanner.scanFolder(folder, {
         signal,
         onProgress: (progress) => sendProgress(sender, channels.onScanProgress, { jobId, progress })
       })

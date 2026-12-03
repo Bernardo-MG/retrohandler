@@ -1,13 +1,13 @@
 import { dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { channels } from '../../ipc-channels';
 import type { IdentificationService } from '../identification';
-import type { LibraryService } from '../services/library';
+import type { CollectionInfo } from '../../shared';
 import { RendererJobs, sendProgress } from './renderer-jobs';
 import { isCollectionPath, isJobId } from './validation';
 
 export function registerIdentificationIpc(
   identification: Pick<IdentificationService, 'importDat' | 'identifyCollection'>,
-  library: Pick<LibraryService, 'listCollections'>
+  collections: { listCollections(): CollectionInfo[] }
 ): void {
   const jobs = new RendererJobs({
     busy: 'Identification is already running.',
@@ -29,8 +29,7 @@ export function registerIdentificationIpc(
     if (!isCollectionPath(source) || !isJobId(jobId)) {
       throw new Error('Invalid identification request.');
     }
-    const collections = await library.listCollections();
-    if (!collections.some((collection) => collection.rootPath === source)) {
+    if (!collections.listCollections().some((collection) => collection.rootPath === source)) {
       throw new Error('Collection not found.');
     }
     const sender = event.sender;

@@ -97,12 +97,10 @@ export function createCore(root: string) {
     setRuntimeSystemCatalogue(() => systems.catalogue());
     const collections = createCollectionRepository(database);
     const metadata = createMetadataRepository(database);
-    const library = new FileSystemLibraryService(
-      { collections, roms: createRomRepository(database), systemOverrides: metadata },
-      {
-        scan: (folder, options) => RomScanner.forCatalogue(systems.catalogue()).scan(folder, options)
-      }
-    );
+    const roms = createRomRepository(database);
+    const scanner = new FileSystemLibraryService(collections, {
+      scan: (folder, options) => RomScanner.forCatalogue(systems.catalogue()).scan(folder, options)
+    });
     const settings = new SettingsStore(path.join(root, 'settings.json'));
     registerSystemsIpc(systems);
     const artwork = new ImageCache(path.join(root, 'artwork'), {
@@ -110,12 +108,16 @@ export function createCore(root: string) {
       retentionMs: 7 * 24 * 60 * 60 * 1000,
       temporaryRetentionMs: 24 * 60 * 60 * 1000
     });
-    registerLibraryIpc(library);
-    registerIdentificationIpc(createIdentificationService(createIdentificationRepository(database)), library);
+    registerLibraryIpc({ scanner, collections, roms, systemOverrides: metadata });
+    registerIdentificationIpc(
+      createIdentificationService(createIdentificationRepository(database)),
+      collections
+    );
     registerSettingsIpc(settings, databasePath, artwork, metadata);
     return {
       database,
-      library,
+      collections,
+      roms,
       metadata,
       settings,
       artwork,
@@ -134,7 +136,7 @@ export function createCore(root: string) {
 export function registerDesktopFeatures(core: ReturnType<typeof createCore>): void {
   const {
     database,
-    library,
+    roms,
     metadata,
     artwork,
     systems,
@@ -180,7 +182,7 @@ export function registerDesktopFeatures(core: ReturnType<typeof createCore>): vo
   );
   exporters.register(exporter);
   configurations.register(createRetroPieMappingConfiguration(exporter, plugins.retropie));
-  registerExportIpc(new ExportService(library, exporters));
+  registerExportIpc(new ExportService(roms, exporters));
   registerExporterDiscoveryIpc(exporters);
   registerMetadataDiscoveryIpc(metadataProviders);
   registerArtworkDiscoveryIpc(artworkProviders);

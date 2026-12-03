@@ -24,7 +24,7 @@ test('completed scan is persisted', async () => {
   const root = await fixture();
   try {
     const store = new RecordingStore();
-    const library = new FileSystemLibraryService({ collections: store });
+    const library = new FileSystemLibraryService(store);
     const result = await library.scanFolder(root);
     assert.equal(result.games.length, 1);
     assert.deepEqual(store.scans, [result]);
@@ -37,7 +37,7 @@ test('cancellation does not replace a saved collection', async () => {
   const root = await fixture();
   try {
     const store = new RecordingStore();
-    const library = new FileSystemLibraryService({ collections: store });
+    const library = new FileSystemLibraryService(store);
     const previous = await library.scanFolder(root);
     const controller = new AbortController();
     controller.abort();
@@ -52,7 +52,7 @@ test('invalid scan path does not overwrite persisted library', async () => {
   const root = await fixture();
   try {
     const store = new RecordingStore();
-    const library = new FileSystemLibraryService({ collections: store });
+    const library = new FileSystemLibraryService(store);
     const previous = await library.scanFolder(root);
     await assert.rejects(library.scanFolder(path.join(root, 'missing')));
     assert.deepEqual(store.scans, [previous]);
@@ -61,11 +61,15 @@ test('invalid scan path does not overwrite persisted library', async () => {
   }
 });
 
-test('scans return results without a persistence store', async () => {
+test('a persistence failure is reported rather than returning an unindexed scan', async () => {
   const root = await fixture();
   try {
-    const library = new FileSystemLibraryService();
-    assert.equal((await library.scanFolder(root)).games.length, 1);
+    const library = new FileSystemLibraryService({
+      saveScan: () => {
+        throw new Error('Storage unavailable');
+      }
+    });
+    await assert.rejects(library.scanFolder(root), /Storage unavailable/);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -80,7 +84,7 @@ test('library service does not persist a scan cancelled by an injected scanner',
       return { source: '/games', games: [], ignored: 0, scannedAt: new Date().toISOString() };
     }
   };
-  const library = new FileSystemLibraryService({ collections: store }, scanner);
+  const library = new FileSystemLibraryService(store, scanner);
   await assert.rejects(library.scanFolder('/games', { signal: controller.signal }), { name: 'AbortError' });
   assert.equal(store.scans.length, 0);
 });
