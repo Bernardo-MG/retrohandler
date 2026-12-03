@@ -10,8 +10,13 @@ type MappingValuesByKind = {
   'string-array': Readonly<Record<string, readonly string[]>>;
 };
 
+type TypedMappingSnapshot<K extends MappingValueKind> = MappingConfigurationSnapshot & {
+  kind: K;
+  mappings: MappingValuesByKind[K];
+};
+
 export class MappingConfiguration<K extends MappingValueKind>
-  implements PluginConfiguration<MappingConfigurationSnapshot>
+  implements PluginConfiguration<TypedMappingSnapshot<K>>
 {
   constructor(
     public readonly id: string,
@@ -21,19 +26,19 @@ export class MappingConfiguration<K extends MappingValueKind>
     private readonly store: PluginConfigurationStore<MappingValuesByKind[K]>
   ) {}
 
-  public snapshot(): MappingConfigurationSnapshot {
+  public snapshot(): TypedMappingSnapshot<K> {
     return this.result(this.store.snapshot());
   }
 
-  public save(value: unknown): MappingConfigurationSnapshot {
+  public save(value: unknown): TypedMappingSnapshot<K> {
     return this.result(this.store.save(value));
   }
 
-  public reset(): MappingConfigurationSnapshot {
+  public reset(): TypedMappingSnapshot<K> {
     return this.result(this.store.reset());
   }
 
-  private result(mappings: MappingValuesByKind[K]): MappingConfigurationSnapshot {
+  private result(mappings: MappingValuesByKind[K]): TypedMappingSnapshot<K> {
     return {
       pluginId: this.id,
       kind: this.kind,

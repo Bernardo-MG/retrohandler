@@ -4,33 +4,27 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { Registry } from '../../src/main/components/registry';
+import { createRestrictedArchiveReader } from '../../src/main/components/archives';
+import { LaunchBoxProvider } from '../../src/main/plugins/implementations/launchbox';
+import { LibretroProvider } from '../../src/main/plugins/implementations/libretro';
+import { RetroPieExporter } from '../../src/main/plugins/implementations/retropie';
+import { createTestImageCache } from '../helpers/image-cache';
 import { createBuiltinConfigurations } from '../../src/main/desktop/builtin-configurations';
-import { createLaunchBoxMappingConfiguration } from '../../src/main/plugins/implementations/launchbox';
-import { createLibretroMappingConfiguration } from '../../src/main/plugins/implementations/libretro';
-import { createRetroPieMappingConfiguration } from '../../src/main/plugins/implementations/retropie';
 import type { PluginConfiguration } from '../../src/main/plugins/configuration/plugin-configuration';
 import type { MappingConfigurationSnapshot } from '../../src/contracts/plugins/configuration';
 
-test('built-in plugins own their mapping schemas and share their live configuration stores', () => {
+test('built-in configurations are registered directly and expose live typed mappings', () => {
   const root = mkdtempSync(path.join(os.tmpdir(), 'rh-plugin-registration-'));
   try {
-    const stores = createBuiltinConfigurations(root);
+    const plugins = createBuiltinConfigurations(root);
+    const { launchbox, libretro, retropie } = plugins;
     const configurations = new Registry<PluginConfiguration<MappingConfigurationSnapshot>>();
-    const launchbox = createLaunchBoxMappingConfiguration(
-      { id: 'launchbox', name: 'LaunchBox' },
-      stores.launchbox
-    );
-    const libretro = createLibretroMappingConfiguration(
-      { id: 'libretro', name: 'Libretro' },
-      stores.libretro
-    );
-    const retropie = createRetroPieMappingConfiguration(
-      { id: 'retropie', name: 'RetroPie' },
-      stores.retropie
-    );
-    for (const configuration of [launchbox, libretro, retropie]) {
+    for (const configuration of Object.values(plugins)) {
       configurations.register(configuration);
     }
+    assert.equal(configurations.require('launchbox'), launchbox);
+    assert.equal(configurations.require('libretro'), libretro);
+    assert.equal(configurations.require('retropie'), retropie);
     assert.deepEqual(configurations.identities(), [
       { id: 'launchbox', name: 'LaunchBox' },
       { id: 'libretro', name: 'Libretro' },
@@ -45,15 +39,48 @@ test('built-in plugins own their mapping schemas and share their live configurat
     assert.throws(() => launchbox.save({ nes: 'invalid' }), /Invalid LaunchBox/);
     assert.throws(() => libretro.save({ nes: '../escape' }), /Invalid Libretro/);
     assert.throws(() => retropie.save({ nes: '../escape' }), /Invalid RetroPie/);
-    launchbox.save({ nes: ['Custom platform'] });
-    libretro.save({ nes: 'Custom Art' });
-    retropie.save({ nes: 'custom-folder' });
-    assert.deepEqual(stores.launchbox.snapshot().nes, ['Custom platform']);
-    assert.equal(stores.libretro.snapshot().nes, 'Custom Art');
-    assert.equal(stores.retropie.snapshot().nes, 'custom-folder');
+    configurations.require('launchbox').save({ nes: ['Custom platform'] });
+    configurations.require('libretro').save({ nes: 'Custom Art' });
+    configurations.require('retropie').save({ nes: 'custom-folder' });
+    assert.deepEqual(plugins.launchbox.snapshot().mappings.nes, ['Custom platform']);
+    assert.equal(plugins.libretro.snapshot().mappings.nes, 'Custom Art');
+    assert.equal(plugins.retropie.snapshot().mappings.nes, 'custom-folder');
     retropie.reset();
-    assert.equal(stores.retropie.snapshot().nes, 'nes');
-    assert.equal(stores.libretro.snapshot().nes, 'Custom Art');
+    assert.equal(plugins.retropie.snapshot().mappings.nes, 'nes');
+    assert.equal(plugins.libretro.snapshot().mappings.nes, 'Custom Art');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('configuration identities match the actual built-in capabilities', () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'rh-plugin-identities-'));
+  try {
+    const configurations = createBuiltinConfigurations(root);
+    const unused = (): never => assert.fail('Identity discovery must not access the library or catalogue');
+    const artwork = createTestImageCache(path.join(root, 'artwork'));
+    const launchbox = new LaunchBoxProvider(
+      {
+        beginLaunchBoxImport: unused,
+        addLaunchBoxGame: unused,
+        finishLaunchBoxImport: unused,
+        abortLaunchBoxImport: unused,
+        searchLaunchBox: unused,
+        getLaunchBoxGame: unused
+      },
+      createRestrictedArchiveReader({ maxArchiveBytes: 1024, maxEntryBytes: 1024 })
+    );
+    const libretro = new LibretroProvider(artwork);
+    const retropie = new RetroPieExporter({ queryLibrary: unused }, artwork);
+    for (const [configuration, capability] of [
+      [configurations.launchbox, launchbox],
+      [configurations.libretro, libretro],
+      [configurations.retropie, retropie]
+    ] as const) {
+      assert.equal(configuration.id, capability.id);
+      assert.equal(configuration.name, capability.name);
+      assert.equal(configuration.snapshot().pluginId, capability.id);
+    }
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

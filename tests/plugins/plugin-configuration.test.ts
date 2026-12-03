@@ -24,15 +24,17 @@ test('plugin configurations persist independently and reset to defaults', () =>
   fixture((root) => {
     const stores = createBuiltinConfigurations(root);
     stores.retropie.save({ nes: 'custom' });
-    assert.equal(createBuiltinConfigurations(root).retropie.snapshot().nes, 'custom');
-    assert.equal(stores.libretro.snapshot().nes, 'Nintendo - Nintendo Entertainment System');
+    assert.equal(createBuiltinConfigurations(root).retropie.snapshot().mappings.nes, 'custom');
+    assert.equal(stores.libretro.snapshot().mappings.nes, 'Nintendo - Nintendo Entertainment System');
     assert.throws(() => stores.retropie.save({ nes: '../escape' }), /Invalid RetroPie/);
-    assert.equal(stores.retropie.snapshot().nes, 'custom');
-    assert.equal(stores.retropie.reset().nes, 'nes');
+    assert.equal(stores.retropie.snapshot().mappings.nes, 'custom');
+    assert.equal(stores.retropie.reset().mappings.nes, 'nes');
     stores.launchbox.save({ custom: ['Custom platform'] });
-    assert.deepEqual(createBuiltinConfigurations(root).launchbox.snapshot().custom, ['Custom platform']);
+    assert.deepEqual(createBuiltinConfigurations(root).launchbox.snapshot().mappings.custom, [
+      'Custom platform'
+    ]);
     stores.libretro.save({ custom: 'Custom Platform' });
-    assert.equal(createBuiltinConfigurations(root).libretro.snapshot().custom, 'Custom Platform');
+    assert.equal(createBuiltinConfigurations(root).libretro.snapshot().mappings.custom, 'Custom Platform');
   }));
 
 test('plugin-specific validation rejects unsafe mapping keys and values', () =>
@@ -40,21 +42,21 @@ test('plugin-specific validation rejects unsafe mapping keys and values', () =>
     const stores = createBuiltinConfigurations(root);
     assert.throws(() => stores.retropie.save(JSON.parse('{"__proto__":"nes"}')));
     assert.throws(() => stores.retropie.save({ nes: '../escape' }));
-    assert.equal(stores.retropie.save({ nes: 'con' }).nes, 'con');
+    assert.equal(stores.retropie.save({ nes: 'con' }).mappings.nes, 'con');
     assert.throws(() => stores.libretro.save({ nes: '../escape' }));
     assert.throws(() => stores.launchbox.save({ nes: [123] }));
     assert.throws(() => validateLaunchBoxMappings({ nes: [123] }));
     assert.equal('parse' in stores.launchbox, false);
-    assert.ok(Object.isFrozen(stores.launchbox.save({ nes: ['NES'] }).nes));
-    assert.ok(Object.isFrozen(stores.libretro.save({ nes: 'NES' })));
+    assert.ok(Object.isFrozen(stores.launchbox.save({ nes: ['NES'] }).mappings.nes));
+    assert.ok(Object.isFrozen(stores.libretro.save({ nes: 'NES' }).mappings));
   }));
 
 test('fresh installations load defaults without creating files or changing the system catalogue', () =>
   fixture((root) => {
     const stores = createBuiltinConfigurations(root);
-    assert.equal(stores.retropie.snapshot().nes, 'nes');
-    assert.equal(stores.libretro.snapshot().nes, 'Nintendo - Nintendo Entertainment System');
-    assert.deepEqual(stores.launchbox.snapshot().nes, ['Nintendo Entertainment System']);
+    assert.equal(stores.retropie.snapshot().mappings.nes, 'nes');
+    assert.equal(stores.libretro.snapshot().mappings.nes, 'Nintendo - Nintendo Entertainment System');
+    assert.deepEqual(stores.launchbox.snapshot().mappings.nes, ['Nintendo Entertainment System']);
     assert.equal(existsSync(path.join(root, 'plugins')), false);
     const file = path.join(root, 'systems.json');
     const clean = JSON.stringify({ systems: [system] });
@@ -68,12 +70,13 @@ test('malformed plugin files are preserved and read-only', () =>
   fixture((root) => {
     const store = createBuiltinConfigurations(root).retropie;
     store.reset();
-    writeFileSync(store.filePath, '{invalid');
+    const file = path.join(root, 'plugins', 'retropie.json');
+    writeFileSync(file, '{invalid');
     const invalid = createBuiltinConfigurations(root).retropie;
-    assert.ok(invalid.warning);
-    assert.equal(invalid.snapshot().nes, 'nes');
+    assert.ok(invalid.snapshot().warning);
+    assert.equal(invalid.snapshot().mappings.nes, 'nes');
     assert.throws(() => invalid.reset());
-    assert.equal(readFileSync(store.filePath, 'utf8'), '{invalid');
+    assert.equal(readFileSync(file, 'utf8'), '{invalid');
   }));
 
 test('persisted mappings are used by integrations and unresolved system IDs remain inactive', () =>
@@ -84,7 +87,7 @@ test('persisted mappings are used by integrations and unresolved system IDs rema
     stores.launchbox.save({ custom: ['Custom Metadata'] });
     const loaded = createBuiltinConfigurations(root);
     const catalogue = new SystemCatalogue({ systems: [system] });
-    const layout = new RetroPieLayout({}, catalogue, loaded.retropie.snapshot());
+    const layout = new RetroPieLayout({}, catalogue, loaded.retropie.snapshot().mappings);
     assert.deepEqual(layout.resolveRomDestination({ system: 'Custom', relativePath: 'Game.abc' }), {
       system: 'custom-folder',
       filename: 'Game.abc',
@@ -93,13 +96,13 @@ test('persisted mappings are used by integrations and unresolved system IDs rema
     assert.deepEqual(layout.resolveRomDestination({ system: 'missing', relativePath: 'Game.abc' }), {
       warning: 'Unmapped system: missing'
     });
-    const mappings = loaded.libretro.snapshot();
+    const mappings = loaded.libretro.snapshot().mappings;
     assert.equal(LibretroPlatformResolver.resolve('Custom', catalogue, mappings), 'Custom Art');
     assert.equal(LibretroPlatformResolver.resolve('Missing Art', catalogue, mappings), null);
     const matcher = new LaunchBoxTitleMatcher(
       { title: 'Game', platform: 'Custom' },
       catalogue,
-      loaded.launchbox.snapshot()
+      loaded.launchbox.snapshot().mappings
     );
     assert.equal(
       matcher.rank([

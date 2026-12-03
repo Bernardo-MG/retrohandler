@@ -6,13 +6,14 @@ import { prepareExportInput, type ExportLibrary } from '../../export/export-inpu
 import type { PreparedExport } from '../../export/prepared-export';
 import { RetroPieExportBuilder } from './retropie-export-builder';
 import { RetroPieLayout } from './retropie-layout';
+import { retroPieIdentity } from './retropie-configuration';
 
 type LayoutFactory = (overrides: Readonly<Record<string, string>>) => RetroPieLayout;
 
 /** Exports RetroPie configuration files; ROMs remain references only. */
 export class RetroPieExporter implements Exporter {
-  public readonly id = 'retropie';
-  public readonly name = 'RetroPie';
+  public readonly id = retroPieIdentity.id;
+  public readonly name = retroPieIdentity.name;
   private readonly execution = new ExclusiveOperation('Another configuration export is running.');
 
   constructor(

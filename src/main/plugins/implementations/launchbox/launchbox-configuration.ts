@@ -1,21 +1,18 @@
 import { mappingRecord } from '../../../components/validation/mapping-record';
 import { PluginConfigurationStore } from '../../configuration/plugin-configuration-store';
-import type { MappingConfigurationSnapshot } from '../../../../contracts/plugins/configuration';
 import { MappingConfiguration } from '../../configuration/mapping-configuration';
-import type { PluginConfiguration } from '../../configuration/plugin-configuration';
 import defaults from './default-mappings.json';
 
-export function createLaunchBoxConfiguration(
-  file: string
-): PluginConfigurationStore<Readonly<Record<string, readonly string[]>>> {
-  return new PluginConfigurationStore(file, defaults, validateLaunchBoxMappings);
-}
+export const launchBoxIdentity = { id: 'launchbox', name: 'LaunchBox' } as const;
 
-export function createLaunchBoxMappingConfiguration(
-  plugin: Pick<PluginConfiguration, 'id' | 'name'>,
-  store: PluginConfigurationStore<Readonly<Record<string, readonly string[]>>>
-): PluginConfiguration<MappingConfigurationSnapshot> {
-  return new MappingConfiguration(plugin.id, plugin.name, 'string-array', 'Platform names', store);
+export function createLaunchBoxConfiguration(file: string): MappingConfiguration<'string-array'> {
+  return new MappingConfiguration(
+    launchBoxIdentity.id,
+    launchBoxIdentity.name,
+    'string-array',
+    'Platform names',
+    new PluginConfigurationStore(file, defaults, validateLaunchBoxMappings)
+  );
 }
 
 export function validateLaunchBoxMappings(value: unknown): Readonly<Record<string, readonly string[]>> {

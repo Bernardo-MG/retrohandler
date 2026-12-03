@@ -14,11 +14,12 @@ import type {
 } from '../../capabilities';
 import { LaunchBoxCatalogueImporter } from './launchbox-catalogue-importer';
 import { LaunchBoxCatalogueUpdater } from './launchbox-catalogue-updater';
+import { launchBoxIdentity } from './launchbox-configuration';
 
 /** Owns LaunchBox metadata retrieval and catalogue management without depending on SQLite. */
 export class LaunchBoxProvider implements MetadataProvider, MetadataCatalogueManager {
-  public readonly id = 'launchbox';
-  public readonly name = 'LaunchBox';
+  public readonly id = launchBoxIdentity.id;
+  public readonly name = launchBoxIdentity.name;
   public readonly fileFormat = { name: 'LaunchBox Metadata XML', extensions: ['xml'] };
   private readonly updater: LaunchBoxCatalogueUpdater;
 
