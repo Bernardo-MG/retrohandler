@@ -11,26 +11,21 @@ import { withTemporaryDirectory } from '../../components/filesystem/temporary-di
 import { HttpClient } from '../../components/http/http-client';
 import { ResponseBodyError } from '../../components/http/response-body-error';
 import { throwIfCancelled } from '../../utils/cancellation';
-import { LaunchBoxCatalogueImporter, type ImportOptions } from './launchbox-catalogue-importer';
+import type { MetadataCatalogueResult } from '../../../contracts/plugins/metadata-catalogue';
+import type { CatalogueOperationControl, MetadataCatalogueProvider } from '../../metadata';
+import { LaunchBoxCatalogueImporter } from './launchbox-catalogue-importer';
 
 export const LAUNCHBOX_ARCHIVE_URL = 'https://gamesdb.launchbox-app.com/Metadata.zip';
 export const MAX_LAUNCHBOX_ARCHIVE_BYTES = 512 * 1024 * 1024;
 const MAX_REDIRECTS = 5;
 const METADATA_FILENAME = 'Metadata.xml';
 
-export type LaunchBoxUpdate = {
-  phase: 'download' | 'extract' | 'import';
-  processed: number;
-  total: number | null;
-};
-
-export type UpdateOptions = {
-  signal?: AbortSignal;
-  onProgress?: (update: LaunchBoxUpdate) => void;
-};
-
 /** One shared updater owns the exclusive catalogue update lifecycle. */
-export class LaunchBoxCatalogueUpdater {
+export class LaunchBoxCatalogueUpdater implements MetadataCatalogueProvider {
+  public readonly id = 'launchbox';
+  public readonly name = 'LaunchBox';
+  public readonly fileFormat = { name: 'LaunchBox Metadata XML', extensions: ['xml'] };
+
   private readonly catalogueUpdate = new ExclusiveOperation('A LaunchBox import is already running.');
 
   constructor(
@@ -39,15 +34,24 @@ export class LaunchBoxCatalogueUpdater {
     private readonly http = new HttpClient()
   ) {}
 
-  public importFile(file: string, options: ImportOptions = {}): Promise<number> {
-    return this.catalogueUpdate.run(() => this.importer.importFile(file, options));
+  public importFile(file: string, control: CatalogueOperationControl): Promise<MetadataCatalogueResult> {
+    return this.catalogueUpdate.run(async () => ({ count: await this.importCatalogue(file, control) }));
   }
 
-  public download(options: UpdateOptions = {}): Promise<number> {
-    return this.catalogueUpdate.run(() => this.downloadAndImport(options));
+  public download(control: CatalogueOperationControl): Promise<MetadataCatalogueResult> {
+    return this.catalogueUpdate.run(async () => ({ count: await this.downloadAndImport(control) }));
   }
 
-  private async downloadAndImport(options: UpdateOptions): Promise<number> {
+  private importCatalogue(file: string, control: CatalogueOperationControl): Promise<number> {
+    throwIfCancelled(control.signal, 'LaunchBox import cancelled.');
+    return this.importer.importFile(file, {
+      signal: control.signal,
+      onProgress: (processed) =>
+        control.reportProgress({ phase: 'import', processed, total: null, unit: 'records' })
+    });
+  }
+
+  private async downloadAndImport(options: CatalogueOperationControl): Promise<number> {
     throwIfCancelled(options.signal, 'LaunchBox update cancelled.');
     return withTemporaryDirectory('retrohandler-launchbox-', async (folder) => {
       const archiveFile = path.join(folder, path.posix.basename(new URL(LAUNCHBOX_ARCHIVE_URL).pathname));
@@ -55,14 +59,11 @@ export class LaunchBoxCatalogueUpdater {
       await this.downloadArchive(archiveFile, options);
       await this.extractArchive(archiveFile, xml, options);
       throwIfCancelled(options.signal, 'LaunchBox update cancelled.');
-      return await this.importer.importFile(xml, {
-        signal: options.signal,
-        onProgress: (count) => options.onProgress?.({ phase: 'import', processed: count, total: null })
-      });
+      return await this.importCatalogue(xml, options);
     });
   }
 
-  private async downloadArchive(destination: string, options: UpdateOptions): Promise<void> {
+  private async downloadArchive(destination: string, options: CatalogueOperationControl): Promise<void> {
     const response = await this.requestArchive(options.signal);
     if (!response.ok || !response.body) {
       await response.body?.cancel().catch(() => undefined);
@@ -73,7 +74,8 @@ export class LaunchBoxCatalogueUpdater {
       bytes = await this.http.download(response, destination, {
         maxBytes: MAX_LAUNCHBOX_ARCHIVE_BYTES,
         signal: options.signal,
-        onProgress: (processed, total) => options.onProgress?.({ phase: 'download', processed, total })
+        onProgress: (processed, total) =>
+          options.reportProgress({ phase: 'download', processed, total, unit: 'bytes' })
       });
     } catch (error) {
       if (error instanceof ResponseBodyError && error.reason === 'too-large') {
@@ -87,7 +89,7 @@ export class LaunchBoxCatalogueUpdater {
     }
   }
 
-  private async extractArchive(filename: string, xml: string, options: UpdateOptions): Promise<void> {
+  private async extractArchive(filename: string, xml: string, options: CatalogueOperationControl): Promise<void> {
     throwIfCancelled(options.signal, 'LaunchBox update cancelled.');
     const source = await ArchiveSource.resolve(this.archive, filename, options.signal);
     const entries = await source.list(options.signal);
@@ -100,7 +102,8 @@ export class LaunchBoxCatalogueUpdater {
     }
     await extractArchiveEntry(source, selected.entry, xml, {
       signal: options.signal,
-      onProgress: (processed, total) => options.onProgress?.({ phase: 'extract', processed, total })
+      onProgress: (processed, total) =>
+        options.reportProgress({ phase: 'extract', processed, total, unit: 'bytes' })
     });
   }
 

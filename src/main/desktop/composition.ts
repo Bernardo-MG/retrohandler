@@ -27,7 +27,6 @@ import { HttpClient } from '../components/http/http-client';
 import { Registry } from '../components/registry';
 import type { ArtworkProvider, MetadataCatalogueProvider, MetadataProvider } from '../metadata';
 import {
-  LaunchBoxCatalogueOperations,
   LaunchBoxCatalogueImporter,
   LaunchBoxCatalogueUpdater,
   MAX_LAUNCHBOX_ARCHIVE_BYTES,
@@ -161,9 +160,7 @@ export function registerDesktopFeatures(core: ReturnType<typeof createCore>): vo
     http
   );
   const metadataCatalogues = new Registry<MetadataCatalogueProvider>();
-  metadataCatalogues.register(
-    new LaunchBoxCatalogueOperations(metadataProvider.id, metadataProvider.name, launchBox)
-  );
+  metadataCatalogues.register(launchBox);
   const libretro = new LibretroProvider(artwork, new LibretroClient(http), (system) =>
     LibretroPlatformResolver.resolve(system, systems.catalogue(), plugins.libretro.snapshot())
   );

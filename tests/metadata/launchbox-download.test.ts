@@ -3,6 +3,9 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { test } from 'node:test';
+import type { CatalogueProgress } from '../../src/contracts/plugins/metadata-catalogue';
+import { Registry } from '../../src/main/components/registry';
+import type { CatalogueOperationControl, MetadataCatalogueProvider } from '../../src/main/metadata';
 import { createRestrictedArchiveReader } from '../../src/main/components/archives';
 import { createArchiveFixture } from '../helpers/archive-fixtures';
 import { HttpClient } from '../../src/main/components/http/http-client';
@@ -51,35 +54,48 @@ function createUpdater(store: LaunchBoxImportRepository, request: typeof fetch):
     new HttpClient(request)
   );
 }
+function control(): CatalogueOperationControl {
+  return { signal: new AbortController().signal, reportProgress: () => {} };
+}
 const response = (bytes: Buffer) =>
   new Response(new Uint8Array(bytes), { status: 200, headers: { 'Content-Length': String(bytes.length) } });
 
 test('downloads fixed official URL, extracts the archive and commits the parsed catalogue', async () => {
   const db = fakeStore();
-  const events: string[] = [];
+  const events: CatalogueProgress[] = [];
   const updater = createUpdater(db.store, async (url) => {
     assert.equal(String(url), LAUNCHBOX_ARCHIVE_URL);
     return response(createArchiveFixture(sample, 'Metadata.xml'));
   });
-  const count = await updater.download({
-    onProgress: (update) => events.push(update.phase)
+  const registry = new Registry<MetadataCatalogueProvider>();
+  registry.register(updater);
+  assert.deepEqual(registry.identities(), [{ id: 'launchbox', name: 'LaunchBox' }]);
+  const provider = registry.require('launchbox');
+  assert.deepEqual(provider.fileFormat, { name: 'LaunchBox Metadata XML', extensions: ['xml'] });
+  const result = await provider.download({
+    ...control(),
+    reportProgress: (update) => events.push(update)
   });
-  assert.equal(count, 1);
+  assert.deepEqual(result, { count: 1 });
   assert.equal(db.games()[0]?.title, 'Retro Test');
-  assert.ok(events.includes('download') && events.includes('extract') && events.includes('import'));
+  assert.ok(events.some((event) => event.phase === 'download' && event.unit === 'bytes'));
+  assert.ok(events.some((event) => event.phase === 'extract' && event.unit === 'bytes'));
+  assert.deepEqual(events.filter((event) => event.phase === 'import'), [
+    { phase: 'import', processed: 1, total: null, unit: 'records' }
+  ]);
 });
 
 test('Archive extraction rejects corrupted contents and keeps existing catalogue untouched', async () => {
   const db = fakeStore();
   const bytes = createArchiveFixture(sample, 'Metadata.xml', { centralChecksum: 12345 });
-  await assert.rejects(createUpdater(db.store, async () => response(bytes)).download(), /integrity/);
+  await assert.rejects(createUpdater(db.store, async () => response(bytes)).download(control()), /integrity/);
   assert.equal(db.games()[0]?.title, 'Original');
 });
 
 test('missing Metadata.xml is rejected without replacing the catalogue', async () => {
   const db = fakeStore();
   await assert.rejects(
-    createUpdater(db.store, async () => response(createArchiveFixture(sample, 'Other.xml'))).download(),
+    createUpdater(db.store, async () => response(createArchiveFixture(sample, 'Other.xml'))).download(control()),
     /Metadata.xml/
   );
   assert.equal(db.games()[0]?.title, 'Original');
@@ -91,7 +107,7 @@ test('aborted download preserves old metadata', async () => {
   await assert.rejects(
     createUpdater(db.store, async () => response(createArchiveFixture(sample, 'Metadata.xml'))).download({
       signal: controller.signal,
-      onProgress: (update) => {
+      reportProgress: (update) => {
         if (update.phase === 'download') controller.abort();
       }
     })
@@ -105,7 +121,7 @@ test('aborted XML import rolls back staging without discarding the old catalogue
   await assert.rejects(
     createUpdater(db.store, async () => response(createArchiveFixture(sample, 'Metadata.xml'))).download({
       signal: controller.signal,
-      onProgress: (update) => {
+      reportProgress: (update) => {
         if (update.phase === 'import') controller.abort();
       }
     })
@@ -119,7 +135,7 @@ test('LaunchBox accepts a single Metadata.xml inside an archive directory', asyn
   const updater = createUpdater(db.store, async () =>
     response(createArchiveFixture(sample, 'folder/Metadata.xml'))
   );
-  assert.equal(await updater.download(), 1);
+  assert.deepEqual(await updater.download(control()), { count: 1 });
   assert.equal(db.games()[0]?.title, 'Retro Test');
 });
 
@@ -131,7 +147,7 @@ test('LaunchBox rejects unsafe redirects before requesting the redirected URL', 
     assert.equal(options?.redirect, 'manual');
     return new Response(null, { status: 302, headers: { location: 'http://127.0.0.1/Metadata.zip' } });
   });
-  await assert.rejects(updater.download(), /Unsafe LaunchBox download redirect/);
+  await assert.rejects(updater.download(control()), /Unsafe LaunchBox download redirect/);
   assert.deepEqual(requests, [LAUNCHBOX_ARCHIVE_URL]);
   assert.equal(db.games()[0]?.title, 'Original');
 });
@@ -146,7 +162,7 @@ test('LaunchBox accepts a bounded official HTTPS redirect', async () => {
     }
     return response(createArchiveFixture(sample, 'Metadata.xml'));
   });
-  assert.equal(await updater.download(), 1);
+  assert.deepEqual(await updater.download(control()), { count: 1 });
   assert.deepEqual(requests, [
     LAUNCHBOX_ARCHIVE_URL,
     'https://gamesdb.launchbox-app.com/archives/Metadata.zip'
@@ -160,12 +176,17 @@ test('manual and downloaded catalogue updates share an exclusive lock and releas
     const filename = path.join(root, 'Metadata.xml');
     await writeFile(filename, sample);
     const updater = createUpdater(db.store, async () => new Response(null, { status: 503 }));
-    const first = updater.download();
-    await assert.rejects(updater.importFile(filename), /already running/);
-    await assert.rejects(updater.download(), /already running/);
+    const first = updater.download(control());
+    await assert.rejects(updater.importFile(filename, control()), /already running/);
+    await assert.rejects(updater.download(control()), /already running/);
     await assert.rejects(first, /HTTP 503/);
-    assert.equal(await updater.importFile(filename), 1);
-    assert.equal(await updater.importFile(filename), 1);
+    const progress: CatalogueProgress[] = [];
+    assert.deepEqual(
+      await updater.importFile(filename, { ...control(), reportProgress: (update) => progress.push(update) }),
+      { count: 1 }
+    );
+    assert.deepEqual(progress, [{ phase: 'import', processed: 1, total: null, unit: 'records' }]);
+    assert.deepEqual(await updater.importFile(filename, control()), { count: 1 });
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -189,6 +210,6 @@ test('LaunchBox rejects entity declarations split across stream chunks and rolls
 test('LaunchBox rejects inconsistent archive entry names without replacing the catalogue', async () => {
   const db = fakeStore();
   const bytes = createArchiveFixture(sample, 'Metadata.xml', { localName: 'Xetadata.xml' });
-  await assert.rejects(createUpdater(db.store, async () => response(bytes)).download(), /header mismatch/);
+  await assert.rejects(createUpdater(db.store, async () => response(bytes)).download(control()), /header mismatch/);
   assert.equal(db.games()[0]?.title, 'Original');
 });

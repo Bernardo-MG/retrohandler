@@ -1,4 +1,3 @@
-export { LaunchBoxCatalogueOperations } from './launchbox-catalogue-operations';
 export { LaunchBoxProvider } from './launchbox-provider';
 export {
   createLaunchBoxConfiguration,
