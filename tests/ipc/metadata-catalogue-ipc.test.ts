@@ -5,7 +5,7 @@ import type { IpcMain, IpcMainInvokeEvent, OpenDialogReturnValue } from 'electro
 import { channels } from '../../src/ipc-channels';
 import { Registry } from '../../src/main/components/registry';
 import { registerMetadataCatalogueIpc } from '../../src/main/ipc/metadata-catalogue-ipc';
-import type { MetadataCatalogueProvider } from '../../src/main/plugins/capabilities';
+import type { MetadataCatalogueManager } from '../../src/main/plugins/capabilities';
 
 class Sender extends EventEmitter {
   readonly messages: unknown[][] = [];
@@ -23,7 +23,7 @@ class Sender extends EventEmitter {
   }
 }
 
-function provider(id: string): MetadataCatalogueProvider {
+function provider(id: string): MetadataCatalogueManager {
   return {
     id,
     name: id,
@@ -33,8 +33,8 @@ function provider(id: string): MetadataCatalogueProvider {
   };
 }
 
-function fixture(...entries: MetadataCatalogueProvider[]) {
-  const registry = new Registry<MetadataCatalogueProvider>();
+function fixture(...entries: MetadataCatalogueManager[]) {
+  const registry = new Registry<MetadataCatalogueManager>();
   entries.forEach((entry) => registry.register(entry));
   const handlers = new Map<string, Parameters<IpcMain['handle']>[1]>();
   let choose = async (): Promise<OpenDialogReturnValue> => ({ canceled: false, filePaths: ['/games.xml'] });

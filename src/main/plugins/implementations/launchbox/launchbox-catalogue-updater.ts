@@ -12,7 +12,7 @@ import { HttpClient } from '../../../components/http/http-client';
 import { ResponseBodyError } from '../../../components/http/response-body-error';
 import { throwIfCancelled } from '../../../utils/cancellation';
 import type { MetadataCatalogueResult } from '../../../../contracts/plugins/metadata-catalogue';
-import type { CatalogueOperationControl, MetadataCatalogueProvider } from '../../capabilities';
+import type { CatalogueOperationControl, MetadataCatalogueManager } from '../../capabilities';
 import { LaunchBoxCatalogueImporter } from './launchbox-catalogue-importer';
 
 export const LAUNCHBOX_ARCHIVE_URL = 'https://gamesdb.launchbox-app.com/Metadata.zip';
@@ -21,7 +21,7 @@ const MAX_REDIRECTS = 5;
 const METADATA_FILENAME = 'Metadata.xml';
 
 /** One shared updater owns the exclusive catalogue update lifecycle. */
-export class LaunchBoxCatalogueUpdater implements MetadataCatalogueProvider {
+export class LaunchBoxCatalogueUpdater implements MetadataCatalogueManager {
   public readonly id = 'launchbox';
   public readonly name = 'LaunchBox';
   public readonly fileFormat = { name: 'LaunchBox Metadata XML', extensions: ['xml'] };

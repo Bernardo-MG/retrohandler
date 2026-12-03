@@ -28,7 +28,7 @@ import { Registry } from '../components/registry';
 import type {
   ArtworkProvider,
   Exporter,
-  MetadataCatalogueProvider,
+  MetadataCatalogueManager,
   MetadataProvider
 } from '../plugins/capabilities';
 import {
@@ -169,7 +169,7 @@ export function registerDesktopFeatures(core: ReturnType<typeof createCore>): vo
     catalogueArchives,
     http
   );
-  const metadataCatalogues = new Registry<MetadataCatalogueProvider>();
+  const metadataCatalogues = new Registry<MetadataCatalogueManager>();
   metadataCatalogues.register(launchBox);
   const libretro = new LibretroProvider(artwork, new LibretroClient(http), (system) =>
     LibretroPlatformResolver.resolve(system, systems.catalogue(), plugins.libretro.snapshot())

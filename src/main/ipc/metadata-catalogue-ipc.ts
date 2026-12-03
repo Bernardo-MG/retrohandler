@@ -2,13 +2,13 @@ import type { Dialog, IpcMain, IpcMainInvokeEvent } from 'electron';
 import { channels } from '../../ipc-channels';
 import type { RegistryIdentity } from '../../contracts/registry-identity';
 import type { RegistryView } from '../components/registry';
-import type { CatalogueOperationControl, MetadataCatalogueProvider } from '../plugins/capabilities';
+import type { CatalogueOperationControl, MetadataCatalogueManager } from '../plugins/capabilities';
 import { throwIfCancelled } from '../utils/cancellation';
 import { RendererJobs, sendProgress } from './renderer-jobs';
 import { isJobId, parseRegistryId } from './validation';
 
 export function registerMetadataCatalogueIpc(
-  providers: RegistryView<MetadataCatalogueProvider>,
+  providers: RegistryView<MetadataCatalogueManager>,
   ipcMain: Pick<IpcMain, 'handle'>,
   dialog: Pick<Dialog, 'showOpenDialog'>
 ): void {
@@ -23,7 +23,7 @@ export function registerMetadataCatalogueIpc(
     event: IpcMainInvokeEvent,
     rawId: unknown,
     jobId: unknown,
-    work: (provider: MetadataCatalogueProvider, control: CatalogueOperationControl) => Promise<T>
+    work: (provider: MetadataCatalogueManager, control: CatalogueOperationControl) => Promise<T>
   ): Promise<T> {
     const id = parseRegistryId(rawId);
     if (!isJobId(jobId)) {

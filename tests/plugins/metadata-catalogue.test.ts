@@ -3,14 +3,14 @@ import { test } from 'node:test';
 import { Registry } from '../../src/main/components/registry';
 import type {
   CatalogueOperationControl,
-  MetadataCatalogueProvider
-} from '../../src/main/plugins/capabilities/metadata-catalogue-provider';
+  MetadataCatalogueManager
+} from '../../src/main/plugins/capabilities/metadata-catalogue-manager';
 
 function control(signal = new AbortController().signal): CatalogueOperationControl {
   return { signal, reportProgress: () => {} };
 }
 
-function provider(id: string): MetadataCatalogueProvider {
+function provider(id: string): MetadataCatalogueManager {
   return {
     id,
     name: id,
@@ -21,7 +21,7 @@ function provider(id: string): MetadataCatalogueProvider {
 }
 
 test('catalogue execution uses its own registry and rejects unknown providers', async () => {
-  const registry = new Registry<MetadataCatalogueProvider>();
+  const registry = new Registry<MetadataCatalogueManager>();
   const first = provider('first');
   registry.register(first);
   registry.register(provider('second'));

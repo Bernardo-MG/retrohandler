@@ -14,7 +14,7 @@ export interface CatalogueFileFormat {
 }
 
 /** Independent capability for providers that maintain a local metadata catalogue. */
-export interface MetadataCatalogueProvider {
+export interface MetadataCatalogueManager {
   readonly id: string;
   readonly name: string;
   readonly fileFormat: CatalogueFileFormat;
