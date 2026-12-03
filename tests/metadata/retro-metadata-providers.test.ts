@@ -423,11 +423,12 @@ test('metadata service applies a LaunchBox candidate while retaining artwork and
     const filename = path.join(root, 'Metadata.xml');
     await writeFile(filename, sample(17, 'Imported title'));
     await new LaunchBoxCatalogueImporter(repositories.launchBox).importFile(filename);
-    const service = new MetadataService(
-      repositories.metadata,
-      registryOf(new LaunchBoxProvider(repositories.launchBox))
+    const providers = registryOf(new LaunchBoxProvider(repositories.launchBox));
+    const service = new MetadataService(repositories.metadata, providers);
+    assert.equal(
+      (await providers.require('launchbox').search({ query: 'Imported', system: 'NES' }))[0].id,
+      '17'
     );
-    assert.equal((await service.search('launchbox', { query: 'Imported', system: 'NES' }))[0].id, '17');
     const target = { source: '/games', relativePath: 'a.nes' };
     const applied = await service.applyCandidate('launchbox', target, '17');
     assert.equal(applied.title, 'Imported title');
@@ -437,10 +438,7 @@ test('metadata service applies a LaunchBox candidate while retaining artwork and
     assert.equal(applied.systemOverride, 'Super Nintendo');
     await assert.rejects(service.applyCandidate('launchbox', target, '999'), /not found/);
     await assert.rejects(service.applyCandidate('launchbox', target, '1e1'), /not found/);
-    await assert.rejects(
-      service.search('missing', { query: 'Imported', system: 'NES' }),
-      /Unknown metadata provider/
-    );
+    await assert.rejects(service.applyCandidate('missing', target, '17'), /Unknown metadata provider/);
   } finally {
     repositories.database.close();
     await rm(root, { recursive: true, force: true });

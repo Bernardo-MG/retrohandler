@@ -1,19 +1,24 @@
 import { ipcMain } from 'electron';
 import { channels } from '../../ipc-channels';
-import type { GameMetadataInput, MetadataTarget } from '../../shared';
+import type { GameMetadata, GameMetadataInput, MetadataTarget } from '../../shared';
 import { isRegistryId, type RegistryView } from '../components/registry';
 import {
   isProviderRecordId,
   type ArtworkProvider,
   type CoverLookup,
   type CoverSearch,
+  type MetadataProvider,
   type MetadataSearch,
   type MetadataService
 } from '../metadata';
 import { isRecord, isText, parseRegistryId } from './validation';
 
 type MetadataIpcDependencies = {
-  metadata: Pick<MetadataService, 'search' | 'applyCandidate' | 'save'>;
+  metadata: Pick<MetadataService, 'applyCandidate'>;
+  metadataProviders: RegistryView<MetadataProvider>;
+  repository: {
+    saveMetadata(source: string, relativePath: string, input: GameMetadataInput): GameMetadata;
+  };
   artwork: RegistryView<ArtworkProvider>;
 };
 
@@ -103,15 +108,22 @@ function parseCoverSearch(system: unknown, query: unknown, region: unknown): Cov
   return { system, query, region };
 }
 
-export function registerMetadataIpc({ metadata, artwork }: MetadataIpcDependencies): void {
+export function registerMetadataIpc({
+  metadata,
+  metadataProviders,
+  repository,
+  artwork
+}: MetadataIpcDependencies): void {
   function artworkProvider(value: unknown): ArtworkProvider {
     const id = parseRegistryId(value);
     return artwork.require(id, `Unknown artwork provider: ${id}.`);
   }
 
-  ipcMain.handle(channels.searchMetadata, (_event, providerId: unknown, query: unknown, system: unknown) =>
-    metadata.search(parseRegistryId(providerId), parseMetadataSearch(query, system))
-  );
+  ipcMain.handle(channels.searchMetadata, (_event, providerId: unknown, query: unknown, system: unknown) => {
+    const id = parseRegistryId(providerId);
+    const request = parseMetadataSearch(query, system);
+    return metadataProviders.require(id, `Unknown metadata provider: ${id}.`).search(request);
+  });
   ipcMain.handle(
     channels.applyMetadataCandidate,
     (_event, providerId: unknown, input: unknown, id: unknown) =>
@@ -125,7 +137,8 @@ export function registerMetadataIpc({ metadata, artwork }: MetadataIpcDependenci
     (_event, providerId: unknown, system: unknown, query: unknown, region: unknown) =>
       artworkProvider(providerId).searchCovers(parseCoverSearch(system, query, region))
   );
-  ipcMain.handle(channels.metadataSave, (_event, input: unknown, data: unknown) =>
-    metadata.save(parseTarget(input), parseFields(data))
-  );
+  ipcMain.handle(channels.metadataSave, (_event, input: unknown, data: unknown) => {
+    const target = parseTarget(input);
+    return repository.saveMetadata(target.source, target.relativePath, parseFields(data));
+  });
 }

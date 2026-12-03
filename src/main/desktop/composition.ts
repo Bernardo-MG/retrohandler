@@ -177,6 +177,8 @@ export function registerDesktopFeatures(core: ReturnType<typeof createCore>): vo
   configurations.register(createLibretroMappingConfiguration(libretro, plugins.libretro));
   registerMetadataIpc({
     metadata: metadataService,
+    metadataProviders,
+    repository: metadata,
     artwork: artworkProviders
   });
   const exporter = new RetroPieExporter(

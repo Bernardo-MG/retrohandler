@@ -51,7 +51,7 @@ test('independent providers can use the same opaque candidate ID without mixing 
   };
   const service = new MetadataService(repository, metadata);
   for (const id of ['first', 'second']) {
-    const [candidate] = await service.search(id, search);
+    const [candidate] = await metadata.require(id).search(search);
     assert.equal(candidate.id, candidateId);
     assert.equal(candidate.title, id);
     const saved = await service.applyCandidate(id, target, candidate.id);
@@ -61,7 +61,7 @@ test('independent providers can use the same opaque candidate ID without mixing 
     assert.equal(saved.artworkId, artworkId);
     assert.equal(Object.hasOwn(saved, 'systemOverride'), false);
   }
-  await assert.rejects(service.search('missing', search), /Unknown metadata provider/);
+  await assert.rejects(service.applyCandidate('missing', target, candidateId), /Unknown metadata provider/);
   await assert.rejects(service.applyCandidate('first', target, ''), /Invalid metadata candidate/);
   await assert.rejects(service.applyCandidate('first', target, 'missing'), /not found/);
 });
