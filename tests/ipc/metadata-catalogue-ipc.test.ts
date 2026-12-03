@@ -27,8 +27,6 @@ function provider(id: string): MetadataCatalogueProvider {
   return {
     id,
     name: id,
-    downloadInfo: { label: 'Download', description: 'Download catalogue' },
-    importInfo: { label: 'Import', description: 'Import catalogue' },
     fileFormat: { name: 'XML', extensions: ['xml'] },
     download: async () => ({ message: `${id} downloaded` }),
     importFile: async () => ({ message: `${id} imported` })
@@ -71,18 +69,13 @@ test('catalogue discovery and import formats come directly from the selected pro
   const list = (await f.invoke(sender, channels.listMetadataCatalogueProviders)) as {
     id: string;
     name: string;
-    download: { label: string; description: string };
-    import: { label: string; description: string };
   }[];
-  assert.deepEqual(list.map(({ id }) => id), ['first', 'second']);
-  assert.deepEqual(list[0], {
-    id: 'first',
-    name: 'first',
-    download: first.downloadInfo,
-    import: first.importInfo
-  });
-  list[0].download.label = 'Changed';
-  assert.equal(first.downloadInfo.label, 'Download');
+  assert.deepEqual(list, [
+    { id: 'first', name: 'first' },
+    { id: 'second', name: 'second' }
+  ]);
+  list[0].name = 'Changed';
+  assert.equal(first.name, 'first');
   assert.deepEqual(await f.invoke(sender, channels.importMetadataCatalogue, 'first', 'a'), {
     message: 'first imported'
   });

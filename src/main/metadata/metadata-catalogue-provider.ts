@@ -1,7 +1,4 @@
-import type {
-  CatalogueOperationInfo,
-  MetadataCatalogueResult
-} from '../../contracts/plugins/metadata-catalogue';
+import type { MetadataCatalogueResult } from '../../contracts/plugins/metadata-catalogue';
 
 export interface CatalogueOperationControl {
   signal: AbortSignal;
@@ -17,8 +14,6 @@ export interface CatalogueFileFormat {
 export interface MetadataCatalogueProvider {
   readonly id: string;
   readonly name: string;
-  readonly downloadInfo: Readonly<CatalogueOperationInfo>;
-  readonly importInfo: Readonly<CatalogueOperationInfo>;
   readonly fileFormat: CatalogueFileFormat;
   download(control: CatalogueOperationControl): Promise<MetadataCatalogueResult>;
   importFile(file: string, control: CatalogueOperationControl): Promise<MetadataCatalogueResult>;

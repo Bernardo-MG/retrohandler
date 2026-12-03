@@ -1,6 +1,6 @@
 import type { LibraryEntry } from '../../../shared';
 import type { GameMetadata, GameMetadataInput } from '../../../contracts/metadata';
-import type { MetadataCatalogueProviderInfo } from '../../../contracts/plugins/metadata-catalogue';
+import type { RegistryIdentity } from '../../../contracts/registry-identity';
 
 export type MetadataField = keyof Pick<
   GameMetadataInput,
@@ -8,12 +8,11 @@ export type MetadataField = keyof Pick<
 >;
 
 /** Match catalogue maintenance to the selected metadata provider in the editor only. */
-export function availableCatalogueOperations(
-  catalogues: readonly MetadataCatalogueProviderInfo[],
+export function findCatalogueProvider(
+  catalogues: readonly RegistryIdentity[],
   providerId: string
-) {
-  const catalogue = catalogues.find((entry) => entry.id === providerId);
-  return { download: catalogue?.download, import: catalogue?.import };
+): RegistryIdentity | undefined {
+  return catalogues.find((entry) => entry.id === providerId);
 }
 
 export function initialMetadata(entry: LibraryEntry): Omit<GameMetadata, 'source' | 'relativePath'> {

@@ -1,22 +1,7 @@
-export interface ExporterInfo {
-  id: string;
-  name: string;
+import type { RegistryIdentity } from '../registry-identity';
+
+export interface ExporterInfo extends RegistryIdentity {
   configurable: boolean;
-}
-
-export interface MetadataProviderInfo {
-  id: string;
-  name: string;
-}
-
-export interface ArtworkProviderInfo {
-  id: string;
-  name: string;
-}
-
-export interface PluginConfigurationInfo {
-  id: string;
-  name: string;
 }
 
 export interface PluginConfigurationSnapshot {
@@ -35,10 +20,10 @@ export interface MappingConfigurationSnapshot extends PluginConfigurationSnapsho
 }
 
 export interface PluginApi {
-  listPluginConfigurations(): Promise<PluginConfigurationInfo[]>;
+  listPluginConfigurations(): Promise<RegistryIdentity[]>;
   listExporters(): Promise<ExporterInfo[]>;
-  listMetadataProviders(): Promise<MetadataProviderInfo[]>;
-  listArtworkProviders(): Promise<ArtworkProviderInfo[]>;
+  listMetadataProviders(): Promise<RegistryIdentity[]>;
+  listArtworkProviders(): Promise<RegistryIdentity[]>;
   getPluginConfiguration(id: string): Promise<MappingConfigurationSnapshot>;
   savePluginConfiguration(id: string, mappings: PluginMappings): Promise<MappingConfigurationSnapshot>;
   resetPluginConfiguration(id: string): Promise<MappingConfigurationSnapshot>;

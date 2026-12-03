@@ -15,8 +15,6 @@ function provider(id: string): MetadataCatalogueProvider {
   return {
     id,
     name: id,
-    downloadInfo: { label: 'Download', description: 'Download catalogue' },
-    importInfo: { label: 'Import', description: 'Import catalogue' },
     fileFormat: { name: 'XML', extensions: ['xml'] },
     download: async () => ({ message: `${id} downloaded` }),
     importFile: async () => ({ message: `${id} imported` })
@@ -63,8 +61,6 @@ test('LaunchBox owns catalogue progress, completion text and supported file form
   const catalogue = registry.require('launchbox');
   assert.equal(catalogue.id, 'launchbox');
   assert.equal(catalogue.name, 'LaunchBox');
-  assert.equal(catalogue.downloadInfo.label, 'Download / Update LaunchBox Database');
-  assert.equal(catalogue.importInfo.label, 'Import LaunchBox Metadata.xml… (manual)');
   assert.deepEqual(catalogue.fileFormat, { name: 'LaunchBox Metadata XML', extensions: ['xml'] });
   assert.deepEqual(await catalogue.download(base), {
     message: '42 LaunchBox games downloaded and imported.'

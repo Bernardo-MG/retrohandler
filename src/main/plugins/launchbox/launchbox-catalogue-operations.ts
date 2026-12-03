@@ -3,14 +3,6 @@ import type { CatalogueOperationControl, MetadataCatalogueProvider } from '../..
 import type { LaunchBoxCatalogueUpdater, LaunchBoxUpdate } from './launchbox-catalogue-updater';
 
 export class LaunchBoxCatalogueOperations implements MetadataCatalogueProvider {
-  public readonly downloadInfo = {
-    label: 'Download / Update LaunchBox Database',
-    description: 'Download the official database and search locally without an API key.'
-  };
-  public readonly importInfo = {
-    label: 'Import LaunchBox Metadata.xml… (manual)',
-    description: 'Import a local, extracted metadata XML file.'
-  };
   public readonly fileFormat = { name: 'LaunchBox Metadata XML', extensions: ['xml'] };
 
   constructor(

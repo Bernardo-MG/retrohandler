@@ -5,10 +5,7 @@ import type { GameMetadata } from '../../src/contracts/metadata';
 import type { CoverChoice } from '../../src/contracts/plugins/artwork';
 import type { MetadataCandidate } from '../../src/contracts/plugins/metadata';
 import { MetadataController } from '../../src/renderer/features/metadata/MetadataController';
-import {
-  availableCatalogueOperations,
-  initialMetadata
-} from '../../src/renderer/features/metadata/metadata-model';
+import { findCatalogueProvider, initialMetadata } from '../../src/renderer/features/metadata/metadata-model';
 
 const entry: LibraryEntry = {
   id: 'rom',
@@ -261,11 +258,8 @@ test('a dismissed import picker does not report a completed catalogue update', a
 });
 
 test('the metadata editor only offers catalogue operations for the selected provider ID', () => {
-  const download = { label: 'Update game index', description: 'Fetch records' };
-  const importFile = { label: 'Read local data', description: 'Choose a file' };
-  const catalogue = { id: 'first', name: 'First', download, import: importFile };
-  const unavailable = { download: undefined, import: undefined };
-  assert.deepEqual(availableCatalogueOperations([], 'first'), unavailable);
-  assert.deepEqual(availableCatalogueOperations([catalogue], 'other'), unavailable);
-  assert.deepEqual(availableCatalogueOperations([catalogue], 'first'), { download, import: importFile });
+  const catalogue = { id: 'first', name: 'First' };
+  assert.equal(findCatalogueProvider([], 'first'), undefined);
+  assert.equal(findCatalogueProvider([catalogue], 'other'), undefined);
+  assert.equal(findCatalogueProvider([catalogue], 'first'), catalogue);
 });

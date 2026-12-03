@@ -1,6 +1,7 @@
 import { ipcMain } from 'electron';
 import { channels } from '../../ipc-channels';
-import type { ArtworkProviderInfo, ExporterInfo, MetadataProviderInfo } from '../../contracts/plugins/contracts';
+import type { ExporterInfo } from '../../contracts/plugins/contracts';
+import type { RegistryIdentity } from '../../contracts/registry-identity';
 import type { RegistryView } from '../components/registry';
 import type { Exporter } from '../export';
 import type { ArtworkProvider, MetadataProvider } from '../metadata';
@@ -20,9 +21,9 @@ export function registerExporterDiscoveryIpc(
 }
 
 export function registerMetadataDiscoveryIpc(providers: RegistryView<MetadataProvider>): void {
-  ipcMain.handle(channels.listMetadataProviders, (): MetadataProviderInfo[] => providers.identities());
+  ipcMain.handle(channels.listMetadataProviders, (): RegistryIdentity[] => providers.identities());
 }
 
 export function registerArtworkDiscoveryIpc(providers: RegistryView<ArtworkProvider>): void {
-  ipcMain.handle(channels.listArtworkProviders, (): ArtworkProviderInfo[] => providers.identities());
+  ipcMain.handle(channels.listArtworkProviders, (): RegistryIdentity[] => providers.identities());
 }

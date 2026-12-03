@@ -1,6 +1,6 @@
 import type { Dialog, IpcMain, IpcMainInvokeEvent } from 'electron';
 import { channels } from '../../ipc-channels';
-import type { MetadataCatalogueProviderInfo } from '../../contracts/plugins/metadata-catalogue';
+import type { RegistryIdentity } from '../../contracts/registry-identity';
 import type { RegistryView } from '../components/registry';
 import type { CatalogueOperationControl, MetadataCatalogueProvider } from '../metadata';
 import { throwIfCancelled } from '../utils/cancellation';
@@ -49,14 +49,7 @@ export function registerMetadataCatalogueIpc(
     });
   }
 
-  ipcMain.handle(channels.listMetadataCatalogueProviders, (): MetadataCatalogueProviderInfo[] =>
-    providers.list().map(({ id, name, downloadInfo, importInfo }) => ({
-      id,
-      name,
-      download: { ...downloadInfo },
-      import: { ...importInfo }
-    }))
-  );
+  ipcMain.handle(channels.listMetadataCatalogueProviders, (): RegistryIdentity[] => providers.identities());
   ipcMain.handle(channels.downloadMetadataCatalogue, (event, id: unknown, jobId: unknown) =>
     run(event, id, jobId, (provider, control) => provider.download(control))
   );

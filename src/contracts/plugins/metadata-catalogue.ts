@@ -1,14 +1,4 @@
-export interface CatalogueOperationInfo {
-  label: string;
-  description: string;
-}
-
-export interface MetadataCatalogueProviderInfo {
-  id: string;
-  name: string;
-  download: CatalogueOperationInfo;
-  import: CatalogueOperationInfo;
-}
+import type { RegistryIdentity } from '../registry-identity';
 
 export interface MetadataCatalogueProgress {
   jobId: string;
@@ -20,7 +10,7 @@ export interface MetadataCatalogueResult {
 }
 
 export interface MetadataCatalogueApi {
-  listMetadataCatalogueProviders(): Promise<MetadataCatalogueProviderInfo[]>;
+  listMetadataCatalogueProviders(): Promise<RegistryIdentity[]>;
   downloadMetadataCatalogue(providerId: string, jobId: string): Promise<MetadataCatalogueResult>;
   importMetadataCatalogue(providerId: string, jobId: string): Promise<MetadataCatalogueResult | null>;
   cancelMetadataCatalogueUpdate(jobId: string): Promise<boolean>;

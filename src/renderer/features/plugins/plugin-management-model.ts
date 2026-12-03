@@ -1,11 +1,5 @@
-import type {
-  ArtworkProviderInfo,
-  ExporterInfo,
-  MetadataProviderInfo,
-  PluginConfigurationInfo,
-  MappingValueKind,
-  PluginMappings
-} from '../../../contracts/plugins/contracts';
+import type { ExporterInfo, MappingValueKind, PluginMappings } from '../../../contracts/plugins/contracts';
+import type { RegistryIdentity } from '../../../contracts/registry-identity';
 
 type PluginCapability = 'metadata' | 'artwork' | 'export';
 
@@ -18,14 +12,14 @@ export interface ManagedPluginInfo {
 }
 
 export function managedPlugins(
-  metadata: readonly MetadataProviderInfo[],
-  artwork: readonly ArtworkProviderInfo[],
+  metadata: readonly RegistryIdentity[],
+  artwork: readonly RegistryIdentity[],
   exporters: readonly ExporterInfo[],
-  configurations: readonly PluginConfigurationInfo[]
+  configurations: readonly RegistryIdentity[]
 ): ManagedPluginInfo[] {
   const configurableIds = new Set(configurations.map(({ id }) => id));
   const plugins = new Map<string, ManagedPluginInfo>();
-  function include(entries: readonly PluginConfigurationInfo[], capability: PluginCapability): void {
+  function include(entries: readonly RegistryIdentity[], capability: PluginCapability): void {
     for (const { id, name } of entries) {
       const existing = plugins.get(id);
       if (existing) {

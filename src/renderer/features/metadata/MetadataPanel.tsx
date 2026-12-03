@@ -30,8 +30,7 @@ export function MetadataPanelView({ model }: { model: MetadataViewModel }) {
     catalogueMessage,
     coverQuery,
     covers,
-    catalogueDownload,
-    catalogueImport,
+    catalogue,
     catalogueUpdating,
     catalogueProgress,
     busy,
@@ -146,19 +145,15 @@ export function MetadataPanelView({ model }: { model: MetadataViewModel }) {
               ))}
             </select>
           </label>
-          {catalogueDownload && (
+          {catalogue && (
             <>
-              <p>{catalogueDownload.description}</p>
+              <p>Download or update the local metadata catalogue.</p>
               <button className="secondary" disabled={busy} onClick={() => void downloadCatalogue()}>
-                {catalogueDownload.label}
+                Download / Update {catalogue.name} catalogue
               </button>
-            </>
-          )}
-          {catalogueImport && (
-            <>
-              <p>{catalogueImport.description}</p>
+              <p>Import metadata from a local catalogue file.</p>
               <button className="secondary" disabled={busy} onClick={() => void importCatalogue()}>
-                {catalogueImport.label}
+                Import {catalogue.name} catalogue
               </button>
             </>
           )}

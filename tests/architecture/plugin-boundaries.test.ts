@@ -38,6 +38,10 @@ test('plugin contracts are separate from implementation packages', () => {
       assert.deepEqual(imports.map((statement) => statement.getText(tree)), [
         "import type { MetadataFields } from '../metadata';"
       ]);
+    } else if (['contracts.ts', 'metadata-catalogue.ts'].includes(path.basename(file))) {
+      assert.deepEqual(imports.map((statement) => statement.getText(tree)), [
+        "import type { RegistryIdentity } from '../registry-identity';"
+      ]);
     } else {
       assert.deepEqual(imports, []);
     }

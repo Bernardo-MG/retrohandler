@@ -5,7 +5,7 @@ import { desktopApi } from '../../api/desktop-api';
 import { useControllerState } from '../../hooks/useControllerState';
 import { useCapabilityPlugins } from '../plugins/useCapabilityPlugins';
 import { MetadataController } from './MetadataController';
-import { availableCatalogueOperations } from './metadata-model';
+import { findCatalogueProvider } from './metadata-model';
 
 export interface MetadataPanelProps {
   entry: LibraryEntry;
@@ -32,10 +32,7 @@ export function useMetadata({ entry, onClose, onSaved, preferences }: MetadataPa
     metadataProviders.find((plugin) => plugin.id === state.metadataProviderId)?.id ??
     metadataProviders[0]?.id ??
     '';
-  const { download: catalogueDownload, import: catalogueImport } = availableCatalogueOperations(
-    catalogueDiscovery.plugins,
-    metadataProviderId
-  );
+  const catalogue = findCatalogueProvider(catalogueDiscovery.plugins, metadataProviderId);
   const artworkProviderId =
     artworkProviders.find((plugin) => plugin.id === state.artworkProviderId)?.id ??
     artworkProviders[0]?.id ??
@@ -74,8 +71,7 @@ export function useMetadata({ entry, onClose, onSaved, preferences }: MetadataPa
     discovery,
     selectMetadataProvider: controller.selectMetadataProvider,
     selectArtworkProvider: controller.selectArtworkProvider,
-    catalogueDownload,
-    catalogueImport,
+    catalogue,
     toggleArtworkSearch: controller.toggleArtworkSearch,
     set: controller.set,
     setSystemOverride: controller.setSystemOverride,
@@ -83,10 +79,8 @@ export function useMetadata({ entry, onClose, onSaved, preferences }: MetadataPa
     setCoverQuery: controller.setCoverQuery,
     search: () => controller.search(entry, metadataProviderId),
     apply: (id: string) => controller.apply(entry, id, onSaved, metadataProviderId),
-    downloadCatalogue: () =>
-      catalogueDownload ? controller.downloadCatalogue(metadataProviderId) : Promise.resolve(),
-    importCatalogue: () =>
-      catalogueImport ? controller.importCatalogue(metadataProviderId) : Promise.resolve(),
+    downloadCatalogue: () => (catalogue ? controller.downloadCatalogue(catalogue.id) : Promise.resolve()),
+    importCatalogue: () => (catalogue ? controller.importCatalogue(catalogue.id) : Promise.resolve()),
     cancelCatalogueUpdate: controller.cancelCatalogueUpdate,
     artwork: () => controller.artwork(entry, artworkProviderId),
     selectCover: controller.selectCover,

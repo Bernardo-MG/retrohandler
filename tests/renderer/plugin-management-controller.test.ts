@@ -1,11 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { DesktopApi } from '../../src/desktop-api';
-import type {
-  MappingConfigurationSnapshot,
-  MetadataProviderInfo,
-  PluginMappings
-} from '../../src/contracts/plugins/contracts';
+import type { MappingConfigurationSnapshot, PluginMappings } from '../../src/contracts/plugins/contracts';
+import type { RegistryIdentity } from '../../src/contracts/registry-identity';
 import { PluginManagementController } from '../../src/renderer/features/plugins/PluginManagementController';
 import {
   capabilityLabel,
@@ -25,7 +22,7 @@ type PluginsApi = Pick<
   | 'resetPluginConfiguration'
 >;
 
-const metadataProviders: MetadataProviderInfo[] = [{ id: 'first', name: 'First' }];
+const metadataProviders: RegistryIdentity[] = [{ id: 'first', name: 'First' }];
 const artworkProviders = [{ id: 'third', name: 'Third' }];
 const exporters = [{ id: 'second', name: 'Second', configurable: true }];
 const configurations = [
@@ -250,9 +247,9 @@ test('discovery handles missing plugins, lookup errors and aborted requests', as
 });
 
 test('a stale discovery result cannot replace a newer request', async () => {
-  let resolve!: (value: MetadataProviderInfo[]) => void;
+  let resolve!: (value: RegistryIdentity[]) => void;
   let calls = 0;
-  const pending = new Promise<MetadataProviderInfo[]>((done) => {
+  const pending = new Promise<RegistryIdentity[]>((done) => {
     resolve = done;
   });
   const controller = new PluginManagementController(
