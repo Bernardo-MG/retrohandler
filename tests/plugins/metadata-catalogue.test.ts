@@ -24,24 +24,14 @@ function provider(id: string): MetadataCatalogueProvider {
   };
 }
 
-test('catalogue discovery uses its own registry and returns only presentation information', async () => {
+test('catalogue execution uses its own registry and rejects unknown providers', async () => {
   const registry = new Registry<MetadataCatalogueProvider>();
   const service = new MetadataCatalogueService(registry);
-  assert.deepEqual(service.list(), []);
   const first = provider('first');
   registry.register(first);
   registry.register(provider('second'));
-  assert.deepEqual(service.list(), [
-    { id: 'first', name: 'first', download: first.downloadInfo, import: first.importInfo },
-    { id: 'second', name: 'second', download: first.downloadInfo, import: first.importInfo }
-  ]);
-  service.list()[0].download.label = 'Changed';
-  service.fileFormat('first').extensions.push('exe');
-  assert.equal(service.list()[0].download.label, 'Download');
-  assert.deepEqual(service.fileFormat('first'), { name: 'XML', extensions: ['xml'] });
   assert.equal((await service.download('first', control())).message, 'first downloaded');
   assert.equal((await service.download('second', control())).message, 'second downloaded');
-  assert.throws(() => service.fileFormat('missing'), /Unknown metadata catalogue provider/);
   await assert.rejects(service.download('missing', control()), /Unknown metadata catalogue provider/);
   await assert.rejects(
     service.importFile('constructor', '/local/Metadata.xml', control()),
@@ -134,11 +124,12 @@ test('LaunchBox owns catalogue progress, completion text and supported file form
   );
   const service = new MetadataCatalogueService(registry);
   const base = { ...control(signal), reportProgress: (message: string) => progress.push(message) };
-  assert.equal(service.list()[0].id, 'launchbox');
-  assert.equal(service.list()[0].name, 'LaunchBox');
-  assert.equal(service.list()[0].download.label, 'Download / Update LaunchBox Database');
-  assert.equal(service.list()[0].import.label, 'Import LaunchBox Metadata.xml… (manual)');
-  assert.deepEqual(service.fileFormat('launchbox'), { name: 'LaunchBox Metadata XML', extensions: ['xml'] });
+  const catalogue = registry.require('launchbox');
+  assert.equal(catalogue.id, 'launchbox');
+  assert.equal(catalogue.name, 'LaunchBox');
+  assert.equal(catalogue.downloadInfo.label, 'Download / Update LaunchBox Database');
+  assert.equal(catalogue.importInfo.label, 'Import LaunchBox Metadata.xml… (manual)');
+  assert.deepEqual(catalogue.fileFormat, { name: 'LaunchBox Metadata XML', extensions: ['xml'] });
   assert.deepEqual(await service.download('launchbox', base), {
     message: '42 LaunchBox games downloaded and imported.'
   });

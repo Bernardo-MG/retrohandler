@@ -25,7 +25,6 @@ import { ImageCache } from '../components/images';
 import { HttpClient } from '../components/http/http-client';
 import { Registry } from '../components/registry';
 import {
-  ArtworkService,
   MetadataCatalogueService,
   MetadataService,
   type ArtworkProvider,
@@ -178,7 +177,7 @@ export function registerDesktopFeatures(core: ReturnType<typeof createCore>): vo
   configurations.register(createLibretroMappingConfiguration(libretro, plugins.libretro));
   registerMetadataIpc({
     metadata: metadataService,
-    artwork: new ArtworkService(artworkProviders)
+    artwork: artworkProviders
   });
   const exporter = new RetroPieExporter(
     artwork,
@@ -191,6 +190,6 @@ export function registerDesktopFeatures(core: ReturnType<typeof createCore>): vo
   registerMetadataDiscoveryIpc(metadataProviders);
   registerArtworkDiscoveryIpc(artworkProviders);
   registerPluginConfigurationsIpc(configurations);
-  registerMetadataCatalogueIpc(new MetadataCatalogueService(metadataCatalogues));
+  registerMetadataCatalogueIpc(metadataCatalogues, new MetadataCatalogueService(metadataCatalogues));
   registerImageProtocol(artwork, ARTWORK_PROTOCOL_OPTIONS);
 }

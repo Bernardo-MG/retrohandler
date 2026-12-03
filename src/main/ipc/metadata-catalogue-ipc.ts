@@ -1,11 +1,16 @@
 import { dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { channels } from '../../ipc-channels';
-import type { CatalogueOperationControl, MetadataCatalogueService } from '../metadata';
+import type { MetadataCatalogueProviderInfo } from '../../contracts/plugins/metadata-catalogue';
+import type { RegistryView } from '../components/registry';
+import type { CatalogueOperationControl, MetadataCatalogueProvider, MetadataCatalogueService } from '../metadata';
 import { throwIfCancelled } from '../utils/cancellation';
 import { RendererJobs, sendProgress } from './renderer-jobs';
 import { isJobId, parseRegistryId } from './validation';
 
-export function registerMetadataCatalogueIpc(service: MetadataCatalogueService): void {
+export function registerMetadataCatalogueIpc(
+  providers: RegistryView<MetadataCatalogueProvider>,
+  service: MetadataCatalogueService
+): void {
   const jobs = new RendererJobs({
     busy: 'A metadata catalogue update is already running.',
     destroyed: 'Metadata catalogue sender is no longer available.'
@@ -41,14 +46,27 @@ export function registerMetadataCatalogueIpc(service: MetadataCatalogueService):
     });
   }
 
-  ipcMain.handle(channels.listMetadataCatalogueProviders, () => service.list());
+  ipcMain.handle(channels.listMetadataCatalogueProviders, (): MetadataCatalogueProviderInfo[] =>
+    providers.list().map(({ id, name, downloadInfo, importInfo }) => ({
+      id,
+      name,
+      download: { ...downloadInfo },
+      import: { ...importInfo }
+    }))
+  );
   ipcMain.handle(channels.downloadMetadataCatalogue, (event, id: unknown, jobId: unknown) =>
     run(event, id, jobId, (provider, control) => service.download(provider, control))
   );
   ipcMain.handle(channels.importMetadataCatalogue, (event, id: unknown, jobId: unknown) =>
     run(event, id, jobId, async (provider, control) => {
-      const format = service.fileFormat(provider);
-      const selection = await dialog.showOpenDialog({ properties: ['openFile'], filters: [format] });
+      const { name, extensions } = providers.require(
+        provider,
+        `Unknown metadata catalogue provider: ${provider}.`
+      ).fileFormat;
+      const selection = await dialog.showOpenDialog({
+        properties: ['openFile'],
+        filters: [{ name, extensions: [...extensions] }]
+      });
       throwIfCancelled(control.signal);
       const file = selection.canceled ? undefined : selection.filePaths[0];
       return file ? service.importFile(provider, file, control) : null;

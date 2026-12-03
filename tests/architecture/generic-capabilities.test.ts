@@ -10,7 +10,7 @@ const root = path.resolve(__dirname, '../../../src');
 test('generic capability workflows do not select built-in providers or exporters', () => {
   const files = [
     'main/metadata/metadata-service.ts',
-    'main/metadata/artwork-service.ts',
+    'main/ipc/metadata-ipc.ts',
     'main/export/export-service.ts',
     'renderer/features/metadata/MetadataController.ts',
     'renderer/features/export/ExportController.ts'
@@ -33,6 +33,7 @@ test('generic capability workflows do not select built-in providers or exporters
     visit(source);
   }
   assert.deepEqual(violations, []);
+  assert.equal(existsSync(path.join(root, 'main/metadata/artwork-service.ts')), false);
 });
 
 test('export mappings use plugin configuration rather than a built-in transport endpoint', () => {

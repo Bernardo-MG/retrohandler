@@ -1,10 +1,10 @@
 import { ipcMain } from 'electron';
 import { channels } from '../../ipc-channels';
 import type { GameMetadataInput, MetadataTarget } from '../../shared';
-import { isRegistryId } from '../components/registry';
+import { isRegistryId, type RegistryView } from '../components/registry';
 import {
   isProviderRecordId,
-  type ArtworkService,
+  type ArtworkProvider,
   type CoverLookup,
   type CoverSearch,
   type MetadataSearch,
@@ -14,7 +14,7 @@ import { isRecord, isText, parseRegistryId } from './validation';
 
 type MetadataIpcDependencies = {
   metadata: Pick<MetadataService, 'search' | 'applyCandidate' | 'save'>;
-  artwork: Pick<ArtworkService, 'findCover' | 'searchCovers'>;
+  artwork: RegistryView<ArtworkProvider>;
 };
 
 function isPathText(value: unknown): value is string {
@@ -104,6 +104,11 @@ function parseCoverSearch(system: unknown, query: unknown, region: unknown): Cov
 }
 
 export function registerMetadataIpc({ metadata, artwork }: MetadataIpcDependencies): void {
+  function artworkProvider(value: unknown): ArtworkProvider {
+    const id = parseRegistryId(value);
+    return artwork.require(id, `Unknown artwork provider: ${id}.`);
+  }
+
   ipcMain.handle(channels.searchMetadata, (_event, providerId: unknown, query: unknown, system: unknown) =>
     metadata.search(parseRegistryId(providerId), parseMetadataSearch(query, system))
   );
@@ -113,12 +118,12 @@ export function registerMetadataIpc({ metadata, artwork }: MetadataIpcDependenci
       metadata.applyCandidate(parseRegistryId(providerId), parseTarget(input), parseCandidateId(id))
   );
   ipcMain.handle(channels.findArtwork, (_event, providerId: unknown, system: unknown, names: unknown) =>
-    artwork.findCover(parseRegistryId(providerId), parseCoverLookup(system, names))
+    artworkProvider(providerId).findCover(parseCoverLookup(system, names))
   );
   ipcMain.handle(
     channels.searchCovers,
     (_event, providerId: unknown, system: unknown, query: unknown, region: unknown) =>
-      artwork.searchCovers(parseRegistryId(providerId), parseCoverSearch(system, query, region))
+      artworkProvider(providerId).searchCovers(parseCoverSearch(system, query, region))
   );
   ipcMain.handle(channels.metadataSave, (_event, input: unknown, data: unknown) =>
     metadata.save(parseTarget(input), parseFields(data))
