@@ -1,9 +1,5 @@
 import type { RegistryIdentity } from '../registry-identity';
 
-export interface ExporterInfo extends RegistryIdentity {
-  configurable: boolean;
-}
-
 export interface PluginConfigurationSnapshot {
   pluginId: string;
   warning: string | null;
@@ -21,7 +17,7 @@ export interface MappingConfigurationSnapshot extends PluginConfigurationSnapsho
 
 export interface PluginApi {
   listPluginConfigurations(): Promise<RegistryIdentity[]>;
-  listExporters(): Promise<ExporterInfo[]>;
+  listExporters(): Promise<RegistryIdentity[]>;
   listMetadataProviders(): Promise<RegistryIdentity[]>;
   listArtworkProviders(): Promise<RegistryIdentity[]>;
   getPluginConfiguration(id: string): Promise<MappingConfigurationSnapshot>;

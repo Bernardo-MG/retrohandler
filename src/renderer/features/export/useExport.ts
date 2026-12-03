@@ -25,16 +25,15 @@ export function useExport({ source, onClose, preferences, onPreferencesChange }:
   const { destination, includeArtwork, overrides, systems, plan, completed, busy, error, done } = state;
   const exporter = exporters.find((plugin) => plugin.id === state.exporterId) ?? exporters[0];
   const exporterId = exporter?.id ?? '';
-  const configurable = exporter?.configurable ?? false;
   const [configurationController, configuration] = useControllerState(
     () => new ExportConfigurationController(desktopApi())
   );
   const [configurationAttempt, setConfigurationAttempt] = useState(0);
   useEffect(() => {
     const request = new AbortController();
-    void configurationController.load(exporterId, configurable, request.signal);
+    void configurationController.load(exporterId, request.signal);
     return () => request.abort();
-  }, [configurationController, exporterId, configurable, configurationAttempt]);
+  }, [configurationController, exporterId, configurationAttempt]);
   const configurationMatches = configuration.exporterId === exporterId;
   const configurationReady =
     !!exporterId &&

@@ -13,11 +13,13 @@ interface ExportConfigurationState {
 export class ExportConfigurationController extends ControllerState<ExportConfigurationState> {
   private generation = 0;
 
-  constructor(private readonly api: Pick<PluginApi, 'getPluginConfiguration'>) {
+  constructor(
+    private readonly api: Pick<PluginApi, 'listPluginConfigurations' | 'getPluginConfiguration'>
+  ) {
     super({ exporterId: '', status: 'idle', mappings: {}, warning: null, error: '' });
   }
 
-  public async load(exporterId: string, configurable: boolean, signal: AbortSignal): Promise<void> {
+  public async load(exporterId: string, signal: AbortSignal): Promise<void> {
     if (signal.aborted) {
       return;
     }
@@ -25,15 +27,23 @@ export class ExportConfigurationController extends ControllerState<ExportConfigu
     const active = () => generation === this.generation && !signal.aborted;
     this.update({
       exporterId,
-      status: !exporterId ? 'idle' : configurable ? 'loading' : 'ready',
+      status: !exporterId ? 'idle' : 'loading',
       mappings: {},
       warning: null,
       error: ''
     });
-    if (!exporterId || !configurable) {
+    if (!exporterId) {
       return;
     }
     try {
+      const configurations = await this.api.listPluginConfigurations();
+      if (!active()) {
+        return;
+      }
+      if (!configurations.some(({ id }) => id === exporterId)) {
+        this.update({ status: 'ready' });
+        return;
+      }
       const snapshot = await this.api.getPluginConfiguration(exporterId);
       if (!active()) {
         return;

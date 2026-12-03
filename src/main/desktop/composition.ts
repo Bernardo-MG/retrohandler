@@ -181,7 +181,7 @@ export function registerDesktopFeatures(core: ReturnType<typeof createCore>): vo
   exporters.register(exporter);
   configurations.register(createRetroPieMappingConfiguration(exporter, plugins.retropie));
   registerExportIpc(new ExportService(library, exporters));
-  registerExporterDiscoveryIpc(exporters, configurations);
+  registerExporterDiscoveryIpc(exporters);
   registerMetadataDiscoveryIpc(metadataProviders);
   registerArtworkDiscoveryIpc(artworkProviders);
   registerPluginConfigurationsIpc(configurations);
