@@ -3,8 +3,8 @@ import { ExclusiveOperation } from '../../../components/concurrency/exclusive-op
 import type { ImageCache } from '../../../components/images';
 import type { Exporter } from '../../capabilities/exporter';
 import { prepareExportInput, type ExportLibrary } from '../../export/export-input';
-import { PreparedExport } from '../../export/prepared-export';
-import { RetroPieDefinitionBuilder } from './retropie-definition-builder';
+import type { PreparedExport } from '../../export/prepared-export';
+import { RetroPieExportBuilder } from './retropie-export-builder';
 import { RetroPieLayout } from './retropie-layout';
 
 type LayoutFactory = (overrides: Readonly<Record<string, string>>) => RetroPieLayout;
@@ -32,12 +32,6 @@ export class RetroPieExporter implements Exporter {
   private async prepareExport(options: ExportOptions): Promise<PreparedExport> {
     const { entries, destination } = await prepareExportInput(this.library, options);
     const layout = this.createLayout(options.overrides);
-    const definition = await RetroPieDefinitionBuilder.build(
-      this.artwork,
-      { destination, includeArtwork: options.includeArtwork, overrides: options.overrides },
-      layout,
-      entries
-    );
-    return PreparedExport.fromDefinition(this.id, definition, options, destination);
+    return RetroPieExportBuilder.build(this.artwork, this.id, options, destination, layout, entries);
   }
 }

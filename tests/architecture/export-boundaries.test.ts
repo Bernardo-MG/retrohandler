@@ -71,8 +71,11 @@ test('export capability exposes preview and execution without filesystem plannin
   const source = readFileSync(file, 'utf8');
   assert.match(source, /\bpreview\(/);
   assert.match(source, /\bexecute\(/);
-  assert.doesNotMatch(source, /ExportDefinition|ExportDraft|FileOperation|FileDestination|ExportTargetOptions/);
-  assert.ok(existsSync(path.join(exportRoot, 'export-definition.ts')));
+  assert.doesNotMatch(
+    source,
+    /ExportDefinition|ExportDraft|ExportEntry|FileOperation|FileDestination|ExportTargetOptions/
+  );
+  assert.equal(existsSync(path.join(exportRoot, 'export-definition.ts')), false);
   assert.equal(existsSync(path.join(mainRoot, 'plugins', 'capabilities', 'export-definition.ts')), false);
 });
 

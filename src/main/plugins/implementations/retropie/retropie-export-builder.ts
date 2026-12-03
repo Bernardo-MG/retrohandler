@@ -1,59 +1,66 @@
+import type { ExportOptions } from '../../../../contracts/plugins/export';
 import type { LibraryEntry } from '../../../../shared';
 import { FileOperationPlanner } from '../../../components/file-operations/file-operation-planner';
 import { FileInspector } from '../../../components/filesystem/file-inspector';
 import type { FileDestination } from '../../../components/file-operations/file-destination';
 import { isImageId, type ImageCache } from '../../../components/images';
-import type {
-  ExportDefinition,
-  ExportDefinitionEntry,
-  ExportTargetOptions
-} from '../../export/export-definition';
+import { PreparedExport, type ExportEntry } from '../../export/prepared-export';
 import { RetroPieGameList, type RetroPieGame } from './retropie-gamelist';
 import type { RetroPieLayout } from './retropie-layout';
 
 const MAX_XML_BYTES = 32 * 1024 * 1024;
 
 /** Per-preview state. Separate previews never share collected files or operations. */
-export class RetroPieDefinitionBuilder {
+export class RetroPieExportBuilder {
   private readonly planner: FileOperationPlanner;
-  private readonly destination: FileDestination;
-  private readonly includeArtwork: boolean;
-  private readonly entries: ExportDefinitionEntry[] = [];
+  private readonly entries: ExportEntry[] = [];
   private readonly warnings: string[] = [];
   private readonly seenDestinations = new Set<string>();
   private readonly gamesBySystem = new Map<string, RetroPieGame[]>();
 
   private constructor(
     private readonly artwork: Pick<ImageCache, 'locate' | 'maxImageBytes'>,
-    options: ExportTargetOptions,
+    private readonly destination: FileDestination,
+    private readonly includeArtwork: boolean,
     private readonly layout: RetroPieLayout
   ) {
-    this.destination = options.destination;
-    this.planner = new FileOperationPlanner(this.destination);
-    this.includeArtwork = options.includeArtwork;
+    this.planner = new FileOperationPlanner(destination);
   }
 
   public static build(
     artwork: Pick<ImageCache, 'locate' | 'maxImageBytes'>,
-    options: ExportTargetOptions,
+    exporterId: string,
+    options: ExportOptions,
+    destination: FileDestination,
     layout: RetroPieLayout,
     entries: readonly LibraryEntry[]
-  ): Promise<ExportDefinition> {
-    return new RetroPieDefinitionBuilder(artwork, options, layout).build(entries);
+  ): Promise<PreparedExport> {
+    return new RetroPieExportBuilder(artwork, destination, options.includeArtwork, layout).build(
+      exporterId,
+      options,
+      entries
+    );
   }
 
-  private async build(entries: readonly LibraryEntry[]): Promise<ExportDefinition> {
+  private async build(
+    exporterId: string,
+    options: ExportOptions,
+    entries: readonly LibraryEntry[]
+  ): Promise<PreparedExport> {
     for (const entry of entries) {
       await this.collectGame(entry);
     }
     // Artwork operations precede gamelists so new image references are published last.
     await this.planGameListWrites();
-    return {
-      entries: this.entries,
-      systems: [...this.gamesBySystem.keys()].sort(),
-      warnings: this.warnings,
-      skippedRoms: entries.length - this.entries.filter((entry) => entry.kind === 'rom').length
-    };
+    return PreparedExport.fromEntries(
+      exporterId,
+      options,
+      this.destination,
+      this.entries,
+      [...this.gamesBySystem.keys()].sort(),
+      this.warnings,
+      entries.length
+    );
   }
 
   private async collectGame(entry: LibraryEntry): Promise<void> {

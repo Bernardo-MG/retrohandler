@@ -9,9 +9,8 @@ import type { ExportOptions } from '../../src/contracts/plugins/export';
 import { prepareExportInput, type ExportLibrary } from '../../src/main/plugins/export/export-input';
 import { FileDestination } from '../../src/main/components/file-operations/file-destination';
 import { FileOperationPlanner } from '../../src/main/components/file-operations/file-operation-planner';
-import { PreparedExport } from '../../src/main/plugins/export/prepared-export';
-import type { ExportDefinition } from '../../src/main/plugins/export/export-definition';
-import { RetroPieDefinitionBuilder } from '../../src/main/plugins/implementations/retropie/retropie-definition-builder';
+import { PreparedExport, type ExportEntry } from '../../src/main/plugins/export/prepared-export';
+import { RetroPieExportBuilder } from '../../src/main/plugins/implementations/retropie/retropie-export-builder';
 import { RetroPieLayout } from '../../src/main/plugins/implementations/retropie/retropie-layout';
 import { RetroPieExporter } from '../../src/main/plugins/implementations/retropie/retropie-exporter';
 import { createTestImageCache } from '../helpers/image-cache';
@@ -126,17 +125,28 @@ test('a prepared filesystem export supports independent output and binds approva
       maxBytes: 100,
       generate: () => Buffer.from('{}')
     });
-    const definition: ExportDefinition = {
-      entries: [
-        { source: path.join(source, 'Game.zip'), relativeDestination: 'Game.zip', size: 4, kind: 'rom' },
-        { kind: 'gamelist', operation }
-      ],
-      systems: [],
-      warnings: [],
-      skippedRoms: 0
-    };
-    const prepared = PreparedExport.fromDefinition('test-exporter', definition, options, input.destination);
-    const alternate = PreparedExport.fromDefinition('alternate', definition, options, input.destination);
+    const exportEntries: ExportEntry[] = [
+      { source: path.join(source, 'Game.zip'), relativeDestination: 'Game.zip', size: 4, kind: 'rom' },
+      { kind: 'gamelist', operation }
+    ];
+    const prepared = PreparedExport.fromEntries(
+      'test-exporter',
+      options,
+      input.destination,
+      exportEntries,
+      [],
+      [],
+      1
+    );
+    const alternate = PreparedExport.fromEntries(
+      'alternate',
+      options,
+      input.destination,
+      exportEntries,
+      [],
+      [],
+      1
+    );
     const plan = prepared.plan;
     assert.notEqual(alternate.plan.fingerprint, plan.fingerprint);
     await assert.rejects(alternate.execute(plan.fingerprint), /preview changed/);
@@ -183,25 +193,27 @@ test('overlapping destinations are rejected before invoking the target layout', 
     assert.equal(called, false);
   }));
 
-test('RetroPie definition contains references separately from executable operations', async () =>
+test('RetroPie builder prepares references separately from executable operations', async () =>
   fixture(async (root, source, destination) => {
     await writeFile(path.join(source, 'Game.zip'), 'data');
     const entries = [game(source, 'Game.zip')];
-    const definition = await RetroPieDefinitionBuilder.build(
+    const prepared = await RetroPieExportBuilder.build(
       createTestImageCache(path.join(root, 'cache')),
-      { destination: new FileDestination(destination), includeArtwork: false, overrides: {} },
+      'retropie',
+      optionsFor(destination),
+      new FileDestination(destination),
       new RetroPieLayout({}),
       entries
     );
     assert.deepEqual(
-      definition.entries.map((file) => file.kind),
+      prepared.plan.files.map((file) => file.kind),
       ['rom', 'gamelist']
     );
     assert.deepEqual(
-      definition.entries.flatMap((entry) => 'operation' in entry ? [entry.operation.relativeDestination] : []),
+      prepared.operations.map((operation) => operation.relativeDestination),
       ['roms/nes/gamelist.xml']
     );
-    assert.equal(definition.skippedRoms, 0);
+    assert.equal(prepared.plan.skippedRoms, 0);
     await assert.rejects(readdir(destination));
   }));
 
@@ -295,13 +307,10 @@ test('export finalization derives preview entries and rejects duplicate destinat
       size: 4,
       kind: 'rom' as const
     };
-    const definition: ExportDefinition = {
-      entries: [rom, { kind: 'gamelist', operation }],
-      systems: [],
-      warnings: [],
-      skippedRoms: 0
-    };
-    const prepared = PreparedExport.fromDefinition('test-exporter', definition, options, scope);
+    const entries: ExportEntry[] = [rom, { kind: 'gamelist', operation }];
+    const prepare = (items: readonly ExportEntry[]) =>
+      PreparedExport.fromEntries('test-exporter', options, scope, items, [], [], 1);
+    const prepared = prepare(entries);
     assert.deepEqual(prepared.operations, [operation]);
     assert.deepEqual(prepared.plan.files, [
       rom,
@@ -314,12 +323,7 @@ test('export finalization derives preview entries and rejects duplicate destinat
       size: 0,
       conflict: 'Existing destination conflict'
     };
-    const blocked = PreparedExport.fromDefinition(
-      'test-exporter',
-      { ...definition, entries: [rom, conflict] },
-      options,
-      scope
-    );
+    const blocked = prepare([rom, conflict]);
     assert.deepEqual(blocked.operations, []);
     assert.deepEqual(blocked.plan.conflicts, ['blocked.xml: Existing destination conflict']);
     assert.throws(
@@ -327,39 +331,18 @@ test('export finalization derives preview entries and rejects duplicate destinat
       /Resolve destination conflicts/
     );
     assert.throws(
-      () =>
-        PreparedExport.fromDefinition(
-          'test-exporter',
-          { ...definition, entries: [...definition.entries, { ...rom, relativeDestination: 'game.zip' }] },
-          options,
-          scope
-        ),
+      () => prepare([...entries, { ...rom, relativeDestination: 'game.zip' }]),
       /Duplicate export destination/
     );
     assert.throws(
-      () =>
-        PreparedExport.fromDefinition(
-          'test-exporter',
-          { ...definition, entries: [...definition.entries, { kind: 'gamelist', operation }] },
-          options,
-          scope
-        ),
+      () => prepare([...entries, { kind: 'gamelist', operation }]),
       /Duplicate export destination/
     );
-    // Deliberately malformed third-party definitions must not bypass the runtime checks.
-    const invalidRom = { ...definition, entries: [{ ...rom, operation }] } as unknown as ExportDefinition;
-    assert.throws(
-      () => PreparedExport.fromDefinition('test-exporter', invalidRom, options, scope),
-      /ROM reference cannot be an export operation/
-    );
-    const missingWrite = {
-      ...definition,
-      entries: [{ ...rom, kind: 'gamelist' }, conflict]
-    } as unknown as ExportDefinition;
-    assert.throws(
-      () => PreparedExport.fromDefinition('test-exporter', missingWrite, options, scope),
-      /Export operation missing/
-    );
+    // Malformed entries must not bypass runtime checks.
+    const invalidRom = { ...rom, operation } as unknown as ExportEntry;
+    assert.throws(() => prepare([invalidRom]), /ROM reference cannot be an export operation/);
+    const missingWrite = { ...rom, kind: 'gamelist' } as unknown as ExportEntry;
+    assert.throws(() => prepare([missingWrite, conflict]), /Export operation missing/);
     await assert.rejects(readdir(destination));
   }));
 

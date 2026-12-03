@@ -3,8 +3,13 @@ import { FileOperationExecutor } from '../../components/file-operations/file-ope
 import { FileWriter } from '../../components/filesystem/file-writer';
 import { sha256 } from '../../utils/hashing';
 import type { FileDestination } from '../../components/file-operations/file-destination';
-import type { ExportDefinition } from './export-definition';
 import type { FileOperation } from '../../components/file-operations/file-operation';
+
+/** A reference, a planned write, or a destination that could not be planned. */
+export type ExportEntry =
+  | { kind: 'rom'; source: string; relativeDestination: string; size: number }
+  | { kind: 'artwork' | 'gamelist'; operation: FileOperation }
+  | { kind: 'artwork' | 'gamelist'; source: string; relativeDestination: string; size: number; conflict: string };
 
 /** A finalized preview and its corresponding executable operations. */
 export class PreparedExport {
@@ -15,18 +20,22 @@ export class PreparedExport {
   ) {}
 
   /** Keep the preview in sync with the operations that execution will actually use. */
-  public static fromDefinition(
+  public static fromEntries(
     exporterId: string,
-    definition: ExportDefinition,
     options: ExportOptions,
-    destination: FileDestination
+    destination: FileDestination,
+    entries: readonly ExportEntry[],
+    systems: readonly string[],
+    warnings: readonly string[],
+    totalRoms: number
   ): PreparedExport {
     const files: ExportFile[] = [];
     const operations: FileOperation[] = [];
     const conflicts: string[] = [];
     const seenDestinations = new Set<string>();
     let bytes = 0;
-    for (const entry of definition.entries) {
+    let references = 0;
+    for (const entry of entries) {
       const relativeDestination =
         'operation' in entry ? entry.operation.relativeDestination : entry.relativeDestination;
       const key = destination.collisionKey(relativeDestination);
@@ -57,17 +66,19 @@ export class PreparedExport {
           conflicts.push(`${relativeDestination}: ${entry.conflict}`);
         } else if (kind !== 'rom') {
           throw new Error(`Export operation missing: ${relativeDestination}`);
+        } else {
+          references++;
         }
       }
     }
     const plan: Omit<ExportPlan, 'fingerprint'> = {
       destination: destination.root,
       files,
-      systems: [...definition.systems],
-      warnings: [...definition.warnings],
+      systems: [...systems],
+      warnings: [...warnings],
       conflicts,
       bytes,
-      skippedRoms: definition.skippedRoms
+      skippedRoms: totalRoms - references
     };
     return new PreparedExport(
       destination,
