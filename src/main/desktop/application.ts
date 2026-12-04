@@ -1,6 +1,6 @@
 import { app, BrowserWindow, nativeTheme } from 'electron';
 import { ARTWORK_PROTOCOL_OPTIONS, createCore, registerDesktopFeatures } from './composition';
-import { createWindow } from './window/window-manager';
+import { WindowManager } from './window/window-manager';
 import { preparePackageSmoke } from './verification/package-smoke';
 import { registerImageScheme } from './protocols/image-protocol';
 
@@ -9,12 +9,9 @@ function startDesktop(): void {
   try {
     nativeTheme.themeSource = core.settings.snapshot().settings.appearance.theme;
     registerDesktopFeatures(core);
-    createWindow(core.settings);
-    app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0) {
-        createWindow(core.settings);
-      }
-    });
+    const windows = new WindowManager(core.settings);
+    windows.open();
+    app.on('activate', () => windows.openIfAbsent());
     app.once('before-quit', () => core.database.close());
   } catch (error) {
     core.database.close();

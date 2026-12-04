@@ -214,3 +214,14 @@ test('scanner consumers use the public scanner API rather than implementation mo
     );
   assert.deepEqual(violations, []);
 });
+
+test('desktop window preferences belong to the composed window manager', () => {
+  const desktop = path.join(mainRoot, 'desktop');
+  assert.equal(existsSync(path.join(desktop, 'window/window-preferences.ts')), false);
+  const application = readFileSync(path.join(desktop, 'application.ts'), 'utf8');
+  assert.match(application, /new WindowManager\(core\.settings\)/);
+  const manager = readFileSync(path.join(desktop, 'window/window-manager.ts'), 'utf8');
+  assert.match(manager, /export class WindowManager/);
+  assert.match(manager, /this\.settings\.snapshot\(\)/);
+  assert.match(manager, /this\.settings\.saveWindow\(/);
+});
