@@ -9,7 +9,6 @@ import { PreparedExport, type ExportEntry } from '../../export/prepared-export';
 import { RetroPieGameList, type RetroPieGame } from './retropie-gamelist';
 import { retroPiePaths } from './retropie-paths';
 import type { RetroPiePlatformResolver } from './retropie-platform-resolver';
-import { resolveRetroPieRom } from './retropie-rom';
 
 const MAX_XML_BYTES = 32 * 1024 * 1024;
 
@@ -21,43 +20,32 @@ export class RetroPieExportBuilder {
   private readonly seenDestinations = new Set<string>();
   private readonly gamesBySystem = new Map<string, RetroPieGame[]>();
 
-  private constructor(
+  private built = false;
+
+  constructor(
     private readonly artwork: Pick<ImageCache, 'locate' | 'maxImageBytes'>,
     private readonly destination: FileDestination,
-    private readonly includeArtwork: boolean,
-    private readonly platforms: RetroPiePlatformResolver
+    private readonly platforms: RetroPiePlatformResolver,
+    private readonly options: ExportOptions
   ) {
     this.planner = new FileOperationPlanner(destination);
   }
 
-  public static build(
-    artwork: Pick<ImageCache, 'locate' | 'maxImageBytes'>,
-    exporterId: string,
-    options: ExportOptions,
-    destination: FileDestination,
-    platforms: RetroPiePlatformResolver,
-    entries: readonly LibraryEntry[]
-  ): Promise<PreparedExport> {
-    return new RetroPieExportBuilder(artwork, destination, options.includeArtwork, platforms).build(
-      exporterId,
-      options,
-      entries
-    );
-  }
-
-  private async build(
-    exporterId: string,
-    options: ExportOptions,
-    entries: readonly LibraryEntry[]
-  ): Promise<PreparedExport> {
+  public async build(exporterId: string, entries: readonly LibraryEntry[]): Promise<PreparedExport> {
+    if (this.built) {
+      throw new Error('RetroPie export builder has already been used.');
+    }
+    this.built = true;
     for (const entry of entries) {
       await this.collectGame(entry);
     }
     // Artwork operations precede gamelists so new image references are published last.
-    await this.planGameListWrites();
+    for (const [system, games] of this.gamesBySystem) {
+      await this.planGameListWrite(system, games);
+    }
     return PreparedExport.fromEntries(
       exporterId,
-      options,
+      this.options,
       this.destination,
       this.entries,
       [...this.gamesBySystem.keys()].sort(),
@@ -67,7 +55,7 @@ export class RetroPieExportBuilder {
   }
 
   private async collectGame(entry: LibraryEntry): Promise<void> {
-    const rom = resolveRetroPieRom(entry, this.platforms);
+    const rom = this.platforms.resolveRom(entry);
     if ('warning' in rom) {
       this.warnings.push(rom.warning);
       return;
@@ -109,7 +97,7 @@ export class RetroPieExportBuilder {
 
   private async collectArtwork(entry: LibraryEntry, system: string): Promise<string | null> {
     const artworkId = entry.metadata?.artworkId;
-    if (!this.includeArtwork || !isImageId(artworkId)) {
+    if (!this.options.includeArtwork || !isImageId(artworkId)) {
       return null;
     }
     const relativeDestination = path.posix.join(
@@ -141,12 +129,6 @@ export class RetroPieExportBuilder {
       this.entries.push({ kind: 'artwork', operation });
     } catch (error) {
       this.entries.push({ kind: 'artwork', source, relativeDestination, size, conflict: String(error) });
-    }
-  }
-
-  private async planGameListWrites(): Promise<void> {
-    for (const [system, games] of this.gamesBySystem) {
-      await this.planGameListWrite(system, games);
     }
   }
 

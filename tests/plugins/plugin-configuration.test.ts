@@ -8,7 +8,6 @@ import { LaunchBoxConfiguration } from '../../src/main/plugins/implementations/l
 import { RetroPieConfiguration } from '../../src/main/plugins/implementations/retropie';
 import { LibretroConfiguration } from '../../src/main/plugins/implementations/libretro';
 import { RetroPiePlatformResolver } from '../../src/main/plugins/implementations/retropie/retropie-platform-resolver';
-import { resolveRetroPieRom } from '../../src/main/plugins/implementations/retropie/retropie-rom';
 import { LibretroPlatformResolver } from '../../src/main/plugins/implementations/libretro/libretro-platform-resolver';
 import { LaunchBoxTitleMatcher } from '../../src/main/plugins/implementations/launchbox/launchbox-title-matcher';
 import { SystemCatalogue } from '../../src/main/systems';
@@ -104,12 +103,12 @@ test('persisted mappings are used by integrations and unresolved system IDs rema
     const loaded = createBuiltinConfigurations(root);
     const catalogue = new SystemCatalogue({ systems: [system] });
     const platforms = new RetroPiePlatformResolver({}, catalogue, loaded.retropie.snapshot().mappings);
-    assert.deepEqual(resolveRetroPieRom({ system: 'Custom', relativePath: 'Game.abc' }, platforms), {
+    assert.deepEqual(platforms.resolveRom({ system: 'Custom', relativePath: 'Game.abc' }), {
       system: 'custom-folder',
       filename: 'Game.abc',
       relativeDestination: 'roms/custom-folder/Game.abc'
     });
-    assert.deepEqual(resolveRetroPieRom({ system: 'missing', relativePath: 'Game.abc' }, platforms), {
+    assert.deepEqual(platforms.resolveRom({ system: 'missing', relativePath: 'Game.abc' }), {
       warning: 'Unmapped system: missing'
     });
     const mappings = loaded.libretro.snapshot().mappings;

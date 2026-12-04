@@ -33,6 +33,7 @@ export class RetroPieExporter implements Exporter {
   private async prepareExport(options: ExportOptions): Promise<PreparedExport> {
     const { entries, destination } = await this.input.prepare(options);
     const platforms = this.createPlatformResolver(options.overrides);
-    return RetroPieExportBuilder.build(this.artwork, this.id, options, destination, platforms, entries);
+    const builder = new RetroPieExportBuilder(this.artwork, destination, platforms, options);
+    return builder.build(this.id, entries);
   }
 }

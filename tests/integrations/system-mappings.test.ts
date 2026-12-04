@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createDefaultSystemCatalogue, SystemCatalogue } from '../../src/main/systems';
 import { RetroPiePlatformResolver } from '../../src/main/plugins/implementations/retropie/retropie-platform-resolver';
-import { resolveRetroPieRom } from '../../src/main/plugins/implementations/retropie/retropie-rom';
 import retroPieMappings from '../../src/main/plugins/implementations/retropie/default-mappings.json';
 import { LaunchBoxTitleMatcher } from '../../src/main/plugins/implementations/launchbox/launchbox-title-matcher';
 import launchBoxMappings from '../../src/main/plugins/implementations/launchbox/default-mappings.json';
@@ -35,15 +34,15 @@ test('all bundled integration mappings refer to existing system IDs', () => {
 test('RetroPie layout and renderer use the same explicit mappings by stable ID', () => {
   const platforms = new RetroPiePlatformResolver({}, renamed);
   const entry = { system: 'Renamed console', relativePath: 'Game.sfc' };
-  assert.deepEqual(resolveRetroPieRom(entry, platforms), {
+  assert.deepEqual(platforms.resolveRom(entry), {
     system: 'snes',
     filename: 'Game.sfc',
     relativeDestination: 'roms/snes/Game.sfc'
   });
   const custom = { ...entry, system: 'Custom system' };
-  assert.deepEqual(resolveRetroPieRom(custom, platforms), { warning: 'Unmapped system: Custom system' });
+  assert.deepEqual(platforms.resolveRom(custom), { warning: 'Unmapped system: Custom system' });
   const configured = new RetroPiePlatformResolver({}, renamed, { custom: 'new-folder' });
-  assert.deepEqual(resolveRetroPieRom(custom, configured), {
+  assert.deepEqual(configured.resolveRom(custom), {
     system: 'new-folder',
     filename: 'Game.sfc',
     relativeDestination: 'roms/new-folder/Game.sfc'

@@ -114,3 +114,14 @@ test('export input preparation is composed rather than coupled to the exporter r
   assert.doesNotMatch(exporter, /ExportLibrary|prepareExportInput/);
   assert.match(composition, /new ExportInputPreparer\(roms\)/);
 });
+
+test('RetroPie owns ROM resolution and per-export preparation in its components', () => {
+  assert.equal(existsSync(path.join(retropieRoot, 'retropie-rom.ts')), false);
+  const resolver = readFileSync(path.join(retropieRoot, 'retropie-platform-resolver.ts'), 'utf8');
+  const builder = readFileSync(path.join(retropieRoot, 'retropie-export-builder.ts'), 'utf8');
+  const exporter = readFileSync(path.join(retropieRoot, 'retropie-exporter.ts'), 'utf8');
+  assert.match(resolver, /class RetroPiePlatformResolver/);
+  assert.match(resolver, /public resolveRom\(/);
+  assert.doesNotMatch(builder, /static build\(/);
+  assert.match(exporter, /new RetroPieExportBuilder\(/);
+});
