@@ -4,9 +4,10 @@ import { mkdtemp, mkdir, realpath, rm, writeFile, symlink } from 'node:fs/promis
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, test } from 'node:test';
+import { createDefaultSystemCatalogue } from '../../src/main/systems';
 import { RomScanner } from '../../src/main/scanner';
 import { inferPlatform } from '../../src/main/scanner/platforms';
-import { isScannableRom } from '../../src/main/rom/rom-formats';
+import { RomFormats } from '../../src/main/rom/rom-formats';
 import { titleFromName } from '../../src/main/scanner/naming';
 
 const scanner = new RomScanner();
@@ -24,8 +25,10 @@ test('platform inference uses configured extension hints, not folder names', () 
   assert.equal(inferPlatform(path.join('snes', 'anything.gb')), 'Game Boy');
   assert.equal(inferPlatform('example.gba'), 'Game Boy Advance');
   assert.equal(inferPlatform('example.zip'), 'Needs identification');
-  assert.equal(isScannableRom('.ZIP'), true);
-  assert.equal(isScannableRom('.txt'), false);
+  const catalogue = createDefaultSystemCatalogue();
+  const formats = new RomFormats(() => catalogue);
+  assert.equal(formats.isScannableRom('.ZIP'), true);
+  assert.equal(formats.isScannableRom('.txt'), false);
 });
 
 test('provisional titles remove bracketed tags', () => {

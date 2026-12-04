@@ -5,6 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { test } from 'node:test';
+import { RomFormats } from '../../src/main/rom/rom-formats';
+import { createDefaultSystemCatalogue } from '../../src/main/systems';
 import type { ArchiveReader, ArchiveEntry } from '../../src/main/components/archives';
 import { selectRomEntry } from '../../src/main/identification/rom/archive-rom-selection';
 import type { IdentificationRepository } from '../../src/main/contracts/persistence';
@@ -12,16 +14,19 @@ import { identificationService } from '../helpers/identification';
 import type { IdentificationResult, LibraryEntry } from '../../src/shared';
 
 const data = Buffer.from('synthetic archive ROM');
+const catalogue = createDefaultSystemCatalogue();
+const formats = new RomFormats(() => catalogue);
+
 const romEntry: ArchiveEntry = { name: 'Game (USA).nes', size: data.length, directory: false };
 function mockArchive(entries: ArchiveEntry[], stream = data): ArchiveReader {
   return { list: async () => entries, open: async () => Readable.from([stream]) };
 }
 
 test('single-ROM selection is case-insensitive; multi-ROM and non-ROM archives are not misidentified', () => {
-  assert.equal(selectRomEntry([{ ...romEntry, name: 'Game.GBA' }])?.name, 'Game.GBA');
-  assert.equal(selectRomEntry([romEntry, { ...romEntry, name: 'Other.nes' }]), null);
-  assert.equal(selectRomEntry([{ ...romEntry, name: 'readme.txt' }]), null);
-  assert.throws(() => selectRomEntry([{ ...romEntry, size: 2 ** 31 }]), /size limit/);
+  assert.equal(selectRomEntry([{ ...romEntry, name: 'Game.GBA' }], formats)?.name, 'Game.GBA');
+  assert.equal(selectRomEntry([romEntry, { ...romEntry, name: 'Other.nes' }], formats), null);
+  assert.equal(selectRomEntry([{ ...romEntry, name: 'readme.txt' }], formats), null);
+  assert.throws(() => selectRomEntry([{ ...romEntry, size: 2 ** 31 }], formats), /size limit/);
 });
 
 test('ZIP, RAR and 7z use uncompressed ROM hashes for DAT matching', async () => {

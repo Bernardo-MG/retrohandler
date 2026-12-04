@@ -58,7 +58,8 @@ import { SettingsStore } from '../settings/settings-store';
 import { registerSettingsIpc } from '../settings/settings-ipc';
 import { SystemConfigurationStore } from '../systems/system-configuration-store';
 import { registerSystemsIpc } from '../ipc/systems-ipc';
-import { setRuntimeSystemCatalogue } from '../systems';
+import { RomFormats } from '../rom/rom-formats';
+import type { SystemCatalogue } from '../systems';
 import { RomScanner } from '../scanner';
 
 export const ARTWORK_PROTOCOL_OPTIONS: Readonly<ImageProtocolOptions> = {
@@ -67,15 +68,19 @@ export const ARTWORK_PROTOCOL_OPTIONS: Readonly<ImageProtocolOptions> = {
   maxAgeSeconds: 86400
 };
 
-function createIdentificationService(repository: IdentificationRepository): IdentificationService {
+function createIdentificationService(
+  repository: IdentificationRepository,
+  catalogue: () => SystemCatalogue
+): IdentificationService {
+  const formats = new RomFormats(catalogue);
   const reader = new FingerprintReader();
   const archives = createArchiveReader({
     maxArchiveBytes: Number.MAX_SAFE_INTEGER,
     maxEntryBytes: MAX_ROM_BYTES
   });
   const fingerprints = new RomFingerprintReader([
-    new DirectRomFingerprint(repository, reader),
-    new ArchivedRomFingerprint(archives, reader)
+    new DirectRomFingerprint(repository, reader, formats),
+    new ArchivedRomFingerprint(archives, reader, formats)
   ]);
   return new IdentificationService(repository, fingerprints, new DatReader());
 }
@@ -96,9 +101,9 @@ export function createCore(root: string) {
       }
     }
     const systems = new SystemConfigurationStore(path.join(root, 'systems.json'));
-    setRuntimeSystemCatalogue(() => systems.catalogue());
-    const collections = createCollectionRepository(database);
-    const metadata = createMetadataRepository(database);
+    const catalogue = () => systems.catalogue();
+    const collections = createCollectionRepository(database, catalogue);
+    const metadata = createMetadataRepository(database, catalogue);
     const roms = createRomRepository(database);
     const scanner = new FileSystemLibraryService(collections, {
       scan: (folder, options) => RomScanner.forCatalogue(systems.catalogue()).scan(folder, options)
@@ -112,7 +117,7 @@ export function createCore(root: string) {
     });
     registerLibraryIpc({ scanner, collections, roms, systemOverrides: metadata });
     registerIdentificationIpc(
-      createIdentificationService(createIdentificationRepository(database)),
+      createIdentificationService(createIdentificationRepository(database), catalogue),
       collections,
       ipcMain,
       dialog
@@ -154,7 +159,11 @@ export function registerDesktopFeatures(core: ReturnType<typeof createCore>): vo
   for (const configuration of Object.values(plugins)) {
     configurations.register(configuration);
   }
-  const catalogue = createLaunchBoxRepository(database, () => plugins.launchbox.snapshot().mappings);
+  const catalogue = createLaunchBoxRepository(
+    database,
+    () => systems.catalogue(),
+    () => plugins.launchbox.snapshot().mappings
+  );
   // Downloaded metadata must use the restricted reader without external fallback.
   const catalogueArchives = createRestrictedArchiveReader({
     maxArchiveBytes: MAX_LAUNCHBOX_ARCHIVE_BYTES,

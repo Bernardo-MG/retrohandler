@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
+import { createDefaultSystemCatalogue, SystemCatalogue } from '../../src/main/systems';
 import { QueryExecutor } from '../../src/main/database/sql/query-executor';
 import { QueryRegistry } from '../../src/main/database/sql/query-registry';
 import { DatabaseConnection } from '../../src/main/database/database-connection';
@@ -130,9 +131,11 @@ test('executor returns transaction results and rolls back batch and single state
 test('domain repositories share committed data and artwork references reflect removals immediately', () => {
   const database = DatabaseConnection.open(':memory:', () => adapt(new DatabaseSync(':memory:')));
   try {
-    const collections = createCollectionRepository(database);
+    const defaults = createDefaultSystemCatalogue();
+    const systems = () => defaults;
+    const collections = createCollectionRepository(database, systems);
     const roms = createRomRepository(database);
-    const metadataRepository = createMetadataRepository(database);
+    const metadataRepository = createMetadataRepository(database, systems);
     const identification = createIdentificationRepository(database);
     const source = '/roms';
     const scan: ScanResult = {
@@ -199,7 +202,8 @@ test('domain repositories share committed data and artwork references reflect re
 test('LaunchBox repository stages, publishes and aborts catalogue updates independently', () => {
   const database = DatabaseConnection.open(':memory:', () => adapt(new DatabaseSync(':memory:')));
   try {
-    const catalogue = createLaunchBoxRepository(database);
+    const defaults = createDefaultSystemCatalogue();
+    const catalogue = createLaunchBoxRepository(database, () => defaults);
     const game = {
       id: 1,
       title: 'Original',
@@ -220,6 +224,72 @@ test('LaunchBox repository stages, publishes and aborts catalogue updates indepe
     catalogue.abortLaunchBoxImport();
     assert.equal(catalogue.getLaunchBoxGame(2), null);
     assert.equal(catalogue.searchLaunchBox('Original', 'NES')[0].id, 1);
+  } finally {
+    database.close();
+  }
+});
+
+test('repositories resolve system IDs and rank metadata using their own current catalogue', () => {
+  const native = new DatabaseSync(':memory:');
+  const database = DatabaseConnection.open(':memory:', () => adapt(native));
+  try {
+    const defaults = createDefaultSystemCatalogue();
+    let current = defaults;
+    const systems = () => current;
+    const collections = createCollectionRepository(database, systems);
+    const metadata = createMetadataRepository(database, systems);
+    const mappings = () => ({ custom: ['Mapped platform'] });
+    const launchBox = createLaunchBoxRepository(database, systems, mappings);
+    const isolated = createLaunchBoxRepository(database, () => defaults, mappings);
+    const source = '/roms';
+    const scan: ScanResult = {
+      source,
+      scannedAt: '2026-11-25T00:00:00Z',
+      ignored: 0,
+      games: [
+        {
+          id: 'game',
+          name: 'Game',
+          system: 'Custom system',
+          relativePath: 'Game.custom',
+          extension: '.custom',
+          bytes: 1
+        }
+      ]
+    };
+    const selection = { scope: 'selected' as const, targets: [{ source, relativePath: 'Game.custom' }] };
+    const storedSystem = () => native.prepare('SELECT system_id FROM rom_files').get()?.system_id;
+    const storedOverride = () =>
+      native.prepare('SELECT system_override_id FROM rom_metadata').get()?.system_override_id;
+    const game = {
+      id: 1,
+      title: 'Game',
+      platform: 'Other platform',
+      released: '',
+      description: '',
+      developer: '',
+      publisher: '',
+      genre: ''
+    };
+    launchBox.beginLaunchBoxImport();
+    launchBox.addLaunchBoxGame(game);
+    launchBox.addLaunchBoxGame({ ...game, id: 2, platform: 'Mapped platform' });
+    assert.equal(launchBox.finishLaunchBoxImport(), 2);
+    collections.saveScan(scan);
+    metadata.bulkAssignSystem(selection, 'Custom system');
+    assert.equal(storedSystem(), null);
+    assert.equal(storedOverride(), null);
+    assert.equal(launchBox.searchLaunchBox('Game', 'Custom system')[0].id, 1);
+
+    current = new SystemCatalogue({
+      systems: [{ id: 'custom', name: 'Custom system', manufacturer: null, extensions: ['.custom'] }]
+    });
+    collections.saveScan(scan);
+    metadata.bulkAssignSystem(selection, 'Custom system');
+    assert.equal(storedSystem(), 'custom');
+    assert.equal(storedOverride(), 'custom');
+    assert.equal(launchBox.searchLaunchBox('Game', 'Custom system')[0].id, 2);
+    assert.equal(isolated.searchLaunchBox('Game', 'Custom system')[0].id, 1);
   } finally {
     database.close();
   }

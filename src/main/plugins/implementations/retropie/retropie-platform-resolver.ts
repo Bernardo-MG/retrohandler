@@ -1,12 +1,12 @@
 import { isExportFolderMapping } from '../../../../contracts/plugins/export';
-import { currentSystemCatalogue, type SystemCatalogue } from '../../../systems';
+import { createDefaultSystemCatalogue, type SystemCatalogue } from '../../../systems';
 import defaultMappings from './default-mappings.json';
 
 /** Resolve configured system IDs and per-export overrides to RetroPie folders. */
 export class RetroPiePlatformResolver {
   constructor(
     private readonly overrides: Readonly<Record<string, string>>,
-    private readonly catalogue: SystemCatalogue = currentSystemCatalogue(),
+    private readonly catalogue: SystemCatalogue = createDefaultSystemCatalogue(),
     private readonly mappings: Readonly<Partial<Record<string, string>>> = defaultMappings
   ) {}
 

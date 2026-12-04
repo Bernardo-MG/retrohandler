@@ -1,47 +1,33 @@
 import { isArchiveExtension } from '../components/archives';
-import { currentSystemCatalogue, type SystemCatalogue } from '../systems';
+import type { SystemCatalogue } from '../systems';
 
 // Container/disc formats need dedicated fingerprint readers, not raw ROM hashing.
 const INVENTORY_ONLY = new Set(['.cue', '.gdi', '.chd', '.iso', '.cso', '.pbp', '.cdi', '.bin', '.wad']);
 
-/** ROM eligibility is separate from system inference and archive format recognition. */
+/** ROM eligibility follows the injected catalogue; the extension cache belongs to this instance. */
 export class RomFormats {
-  private readonly scanning: ReadonlySet<string>;
+  private current?: SystemCatalogue;
+  private scanning: ReadonlySet<string> = new Set();
 
-  constructor(catalogue: SystemCatalogue) {
-    this.scanning = new Set(catalogue.list().flatMap((system) => system.extensions));
-  }
+  constructor(private readonly catalogue: () => SystemCatalogue) {}
 
   public isDirectRom(extension: string): boolean {
     const normalized = extension.toLowerCase();
-    return !isRomArchive(normalized) && !INVENTORY_ONLY.has(normalized) && this.scanning.has(normalized);
+    return (
+      !isArchiveExtension(normalized) && !INVENTORY_ONLY.has(normalized) && this.extensions().has(normalized)
+    );
   }
 
   public isScannableRom(extension: string): boolean {
-    return isRomArchive(extension) || this.scanning.has(extension.toLowerCase());
+    return isArchiveExtension(extension) || this.extensions().has(extension.toLowerCase());
   }
-}
 
-let cachedCatalogue: SystemCatalogue | undefined;
-let cachedFormats: RomFormats;
-
-function currentFormats(): RomFormats {
-  const catalogue = currentSystemCatalogue();
-  if (catalogue !== cachedCatalogue) {
-    cachedFormats = new RomFormats(catalogue);
-    cachedCatalogue = catalogue;
+  private extensions(): ReadonlySet<string> {
+    const catalogue = this.catalogue();
+    if (catalogue !== this.current) {
+      this.scanning = new Set(catalogue.list().flatMap((system) => system.extensions));
+      this.current = catalogue;
+    }
+    return this.scanning;
   }
-  return cachedFormats;
-}
-
-export function isRomArchive(extension: string): boolean {
-  return isArchiveExtension(extension);
-}
-
-export function isDirectRom(extension: string): boolean {
-  return currentFormats().isDirectRom(extension);
-}
-
-export function isScannableRom(extension: string): boolean {
-  return currentFormats().isScannableRom(extension);
 }

@@ -13,7 +13,7 @@ export class RomClassifier {
   private readonly resolver: SystemResolver;
 
   constructor(catalogue: SystemCatalogue = createDefaultSystemCatalogue()) {
-    this.formats = new RomFormats(catalogue);
+    this.formats = new RomFormats(() => catalogue);
     this.resolver = new SystemResolver(catalogue);
   }
 

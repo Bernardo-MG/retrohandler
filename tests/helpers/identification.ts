@@ -1,3 +1,5 @@
+import { RomFormats } from '../../src/main/rom/rom-formats';
+import { createDefaultSystemCatalogue } from '../../src/main/systems';
 import { createArchiveReader, type ArchiveReader } from '../../src/main/components/archives';
 import { FingerprintReader } from '../../src/main/components/hashing/fingerprint-reader';
 import type { IdentificationRepository } from '../../src/main/contracts/persistence';
@@ -16,9 +18,11 @@ export function identificationService(
   })
 ): IdentificationService {
   const reader = new FingerprintReader();
+  const catalogue = createDefaultSystemCatalogue();
+  const formats = new RomFormats(() => catalogue);
   const fingerprints = new RomFingerprintReader([
-    new DirectRomFingerprint(repository, reader),
-    new ArchivedRomFingerprint(archive, reader)
+    new DirectRomFingerprint(repository, reader, formats),
+    new ArchivedRomFingerprint(archive, reader, formats)
   ]);
   return new IdentificationService(repository, fingerprints, new DatReader());
 }

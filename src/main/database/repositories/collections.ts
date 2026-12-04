@@ -1,6 +1,7 @@
 import path from 'node:path';
 import type { CollectionInfo, ScanResult, ScanWarning } from '../../../shared';
 import type { CollectionRepository } from '../../contracts/persistence';
+import type { SystemCatalogue } from '../../systems';
 import { DatabaseConnection } from '../database-connection';
 import { QueryExecutor } from '../sql/query-executor';
 import { systemId } from '../system-identity';
@@ -20,9 +21,13 @@ type RomRow = {
 };
 
 export class SqliteCollectionRepository implements CollectionRepository {
-  constructor(private readonly executor: QueryExecutor) {}
+  constructor(
+    private readonly executor: QueryExecutor,
+    private readonly catalogue: () => SystemCatalogue
+  ) {}
 
   public saveScan(result: ScanResult): void {
+    const catalogue = this.catalogue();
     this.executor.transaction(() => {
       this.executor.execute(
         'collections.upsertCollection',
@@ -37,7 +42,7 @@ export class SqliteCollectionRepository implements CollectionRepository {
           .map((row) => [row.relative_path, row])
       );
       for (const game of result.games) {
-        const id = systemId(game.system);
+        const id = systemId(game.system, catalogue);
         const previous = old.get(game.relativePath);
         old.delete(game.relativePath);
         if (
@@ -103,6 +108,9 @@ export class SqliteCollectionRepository implements CollectionRepository {
   }
 }
 
-export function createCollectionRepository(database: DatabaseConnection): CollectionRepository {
-  return new SqliteCollectionRepository(DatabaseConnection.executorFor(database));
+export function createCollectionRepository(
+  database: DatabaseConnection,
+  catalogue: () => SystemCatalogue
+): CollectionRepository {
+  return new SqliteCollectionRepository(DatabaseConnection.executorFor(database), catalogue);
 }

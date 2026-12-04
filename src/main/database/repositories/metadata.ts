@@ -8,6 +8,7 @@ import type {
 import { isImageId } from '../../components/images';
 import { isRegistryId } from '../../components/registry';
 import { isProviderRecordId } from '../../components/validation/provider-record-id';
+import type { SystemCatalogue } from '../../systems';
 import { DatabaseConnection } from '../database-connection';
 import { QueryExecutor } from '../sql/query-executor';
 import { buildFilter, type LibraryFilter } from './library-filter';
@@ -27,7 +28,10 @@ function buildBulkTargetsQuery(executor: QueryExecutor, filter: LibraryFilter) {
 export class SqliteMetadataRepository
   implements MetadataRepository, SystemOverrideRepository, ArtworkReferences
 {
-  constructor(private readonly executor: QueryExecutor) {}
+  constructor(
+    private readonly executor: QueryExecutor,
+    private readonly catalogue: () => SystemCatalogue
+  ) {}
 
   public saveMetadata(source: string, relativePath: string, metadata: GameMetadataInput): GameMetadata {
     if (
@@ -68,7 +72,7 @@ export class SqliteMetadataRepository
     const overrideId =
       previous && systemOverride === previous.systemOverride
         ? previous.systemOverrideId
-        : systemId(systemOverride);
+        : systemId(systemOverride, this.catalogue());
     const input = { ...metadata, title: metadata.title.trim(), artworkId, systemOverride };
     this.executor.execute(
       'metadata.saveMetadata',
@@ -99,7 +103,7 @@ export class SqliteMetadataRepository
       throw new Error('Invalid system assignment.');
     }
     const systemOverride = value?.trim() ?? null;
-    const overrideId = systemId(systemOverride);
+    const overrideId = systemId(systemOverride, this.catalogue());
     return this.executor.transaction(() => {
       let targets: BulkTargetRow[];
       if (selection.scope === 'selected') {
@@ -190,7 +194,8 @@ export class SqliteMetadataRepository
 }
 
 export function createMetadataRepository(
-  database: DatabaseConnection
+  database: DatabaseConnection,
+  catalogue: () => SystemCatalogue
 ): MetadataRepository & SystemOverrideRepository & ArtworkReferences {
-  return new SqliteMetadataRepository(DatabaseConnection.executorFor(database));
+  return new SqliteMetadataRepository(DatabaseConnection.executorFor(database), catalogue);
 }

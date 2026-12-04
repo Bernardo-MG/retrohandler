@@ -1,8 +1,8 @@
-import { ArchiveSource, type ArchiveReader } from '../../components/archives';
+import { ArchiveSource, isArchiveExtension, type ArchiveReader } from '../../components/archives';
 import type { FileFingerprint } from '../../components/hashing/content-fingerprint';
 import type { FingerprintReader } from '../../components/hashing/fingerprint-reader';
 import { throwIfCancelled } from '../../utils/cancellation';
-import { isDirectRom, isRomArchive } from '../../rom/rom-formats';
+import type { RomFormats } from '../../rom/rom-formats';
 import { selectRomEntry } from './archive-rom-selection';
 import type { RomFingerprintStrategy } from './rom-fingerprint-reader';
 import type { RomSource } from './rom-source';
@@ -12,18 +12,18 @@ export class ArchivedRomFingerprint implements RomFingerprintStrategy {
   constructor(
     private readonly archive: ArchiveReader,
     private readonly reader: FingerprintReader,
-    private readonly supportsDirect = isDirectRom
+    private readonly formats: RomFormats
   ) {}
 
   public supports(extension: string): boolean {
-    return isRomArchive(extension);
+    return isArchiveExtension(extension);
   }
 
   public async fingerprint(file: RomSource, signal?: AbortSignal): Promise<FileFingerprint | null> {
     const source = new ArchiveSource(this.archive, file.identity);
     const entries = await source.list(signal);
     throwIfCancelled(signal);
-    const entry = selectRomEntry(entries, this.supportsDirect);
+    const entry = selectRomEntry(entries, this.formats);
     if (!entry) {
       return null;
     }

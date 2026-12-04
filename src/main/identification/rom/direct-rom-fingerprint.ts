@@ -1,7 +1,7 @@
 import type { FileFingerprint } from '../../components/hashing/content-fingerprint';
 import type { FingerprintReader } from '../../components/hashing/fingerprint-reader';
 import type { IdentificationRepository } from '../../contracts/persistence';
-import { isDirectRom } from '../../rom/rom-formats';
+import type { RomFormats } from '../../rom/rom-formats';
 import type { RomFingerprintStrategy } from './rom-fingerprint-reader';
 import type { RomSource } from './rom-source';
 
@@ -10,11 +10,11 @@ export class DirectRomFingerprint implements RomFingerprintStrategy {
   constructor(
     private readonly cache: Pick<IdentificationRepository, 'cachedFingerprint'>,
     private readonly reader: FingerprintReader,
-    private readonly supportsDirect = isDirectRom
+    private readonly formats: RomFormats
   ) {}
 
   public supports(extension: string): boolean {
-    return this.supportsDirect(extension);
+    return this.formats.isDirectRom(extension);
   }
 
   public async fingerprint(file: RomSource, signal?: AbortSignal): Promise<FileFingerprint> {

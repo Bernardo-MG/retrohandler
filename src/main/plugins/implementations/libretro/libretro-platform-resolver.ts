@@ -1,4 +1,4 @@
-import { currentSystemCatalogue, type SystemCatalogue } from '../../../systems';
+import { createDefaultSystemCatalogue, type SystemCatalogue } from '../../../systems';
 import defaultMappings from './default-mappings.json';
 import { isSafeUrlPathSegment } from '../../../components/http/url-path-segment';
 
@@ -9,7 +9,7 @@ export class LibretroPlatformResolver {
 
   public static resolve(
     system: string,
-    catalogue: SystemCatalogue = currentSystemCatalogue(),
+    catalogue: SystemCatalogue = createDefaultSystemCatalogue(),
     mappings: Readonly<Partial<Record<string, string>>> = defaultMappings
   ): string | null {
     const mappedPlatform = (id: string) => (Object.hasOwn(mappings, id) ? mappings[id] : undefined);

@@ -1,5 +1,5 @@
 import type { LaunchBoxGame, LaunchBoxMatch } from '../../../contracts/persistence';
-import { currentSystemCatalogue, type SystemCatalogue } from '../../../systems';
+import { createDefaultSystemCatalogue, type SystemCatalogue } from '../../../systems';
 import defaultMappings from './default-mappings.json';
 import { normalizeLaunchBoxName } from './launchbox-name';
 
@@ -12,7 +12,7 @@ export class LaunchBoxTitleMatcher {
 
   constructor(
     query: { title: string; platform: string },
-    catalogue: SystemCatalogue = currentSystemCatalogue(),
+    catalogue: SystemCatalogue = createDefaultSystemCatalogue(),
     mappings: Readonly<Partial<Record<string, readonly string[]>>> = defaultMappings
   ) {
     this.normalizedTitle = normalizeLaunchBoxName(query.title);

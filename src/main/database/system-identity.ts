@@ -1,4 +1,4 @@
-import { currentSystemCatalogue } from '../systems';
+import type { SystemCatalogue } from '../systems';
 
 function key(label: string): string {
   return label
@@ -8,7 +8,7 @@ function key(label: string): string {
 }
 
 /** Resolve legacy labels without changing custom or ambiguous assignments. */
-export function systemId(label: string | null): string | null {
+export function systemId(label: string | null, catalogue: SystemCatalogue): string | null {
   if (label === null) {
     return null;
   }
@@ -16,7 +16,7 @@ export function systemId(label: string | null): string | null {
   if (!normalized) {
     return null;
   }
-  const matches = currentSystemCatalogue()
+  const matches = catalogue
     .list()
     .filter((system) => [system.id, system.name].some((alias) => key(alias) === normalized));
   return matches.length === 1 ? matches[0].id : null;

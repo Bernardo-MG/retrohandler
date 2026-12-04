@@ -4,6 +4,7 @@ import {
   normalizeLaunchBoxName,
   type LaunchBoxCandidate
 } from '../../plugins/implementations/launchbox';
+import type { SystemCatalogue } from '../../systems';
 import { DatabaseConnection } from '../database-connection';
 import { QueryExecutor } from '../sql/query-executor';
 
@@ -12,6 +13,7 @@ type MappingSource = () => Readonly<Record<string, readonly string[]>>;
 export class SqliteLaunchBoxRepository implements LaunchBoxRepository {
   constructor(
     private readonly executor: QueryExecutor,
+    private readonly catalogue: () => SystemCatalogue,
     private readonly mappings?: MappingSource
   ) {}
 
@@ -51,7 +53,11 @@ export class SqliteLaunchBoxRepository implements LaunchBoxRepository {
   }
 
   public searchLaunchBox(term: string, platform: string): LaunchBoxMatch[] {
-    const matcher = new LaunchBoxTitleMatcher({ title: term, platform }, undefined, this.mappings?.());
+    const matcher = new LaunchBoxTitleMatcher(
+      { title: term, platform },
+      this.catalogue(),
+      this.mappings?.()
+    );
     const normalized = matcher.normalizedTitle;
     if (!normalized || normalized.length > 160) {
       throw new Error('Invalid LaunchBox search.');
@@ -73,7 +79,8 @@ export class SqliteLaunchBoxRepository implements LaunchBoxRepository {
 
 export function createLaunchBoxRepository(
   database: DatabaseConnection,
+  catalogue: () => SystemCatalogue,
   mappings?: MappingSource
 ): LaunchBoxRepository {
-  return new SqliteLaunchBoxRepository(DatabaseConnection.executorFor(database), mappings);
+  return new SqliteLaunchBoxRepository(DatabaseConnection.executorFor(database), catalogue, mappings);
 }
