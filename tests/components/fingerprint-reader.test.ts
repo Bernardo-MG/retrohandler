@@ -49,3 +49,11 @@ test('reader.readStream verifies stream byte count and content fingerprints', as
   await assert.rejects(reader.readStream(Readable.from([data]), data.length - 1), /advertised size/);
   await assert.rejects(reader.readStream(Readable.from([data]), data.length + 1), /Truncated/);
 });
+
+test('empty and binary streams preserve unsigned, zero-padded CRC32 fingerprints', async () => {
+  const empty = await reader.readStream(Readable.from([]), 0);
+  assert.equal(empty.crc32, '00000000');
+  const bytes = Buffer.from([0, 255, 128, 1]);
+  const hashes = await reader.readStream(Readable.from([bytes.subarray(0, 1), bytes.subarray(1)]), 4);
+  assert.equal(hashes.crc32, 'd358432c');
+});
