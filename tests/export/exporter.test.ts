@@ -6,7 +6,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import type { LibraryEntry } from '../../src/shared';
 import type { ExportOptions } from '../../src/contracts/plugins/export';
-import { prepareExportInput, type ExportLibrary } from '../../src/main/plugins/export/export-input';
+import { ExportInputPreparer, type ExportLibrary } from '../../src/main/plugins/export';
 import { FileDestination } from '../../src/main/components/file-operations/file-destination';
 import { FileOperationPlanner } from '../../src/main/components/file-operations/file-operation-planner';
 import { PreparedExport, type ExportEntry } from '../../src/main/plugins/export/prepared-export';
@@ -121,7 +121,7 @@ test('a prepared filesystem export supports independent output and binds approva
   fixture(async (_, source, destination) => {
     const entries = [game(source, 'Game.zip')];
     const options = optionsFor(destination);
-    const input = await prepareExportInput(libraryFor(entries), options);
+    const input = await new ExportInputPreparer(libraryFor(entries)).prepare(options);
     assert.deepEqual(input.entries, entries);
     assert.equal(input.destination.root, destination);
     const operation = await new FileOperationPlanner(input.destination).planGeneratedFile({
@@ -183,7 +183,7 @@ test('overlapping destinations are rejected before creating the platform resolve
   fixture(async (root, source) => {
     let called = false;
     const exporter = new RetroPieExporter(
-      libraryFor([]),
+      new ExportInputPreparer(libraryFor([])),
       createTestImageCache(path.join(root, 'cache')),
       () => {
         called = true;
@@ -225,7 +225,7 @@ test('one exporter can prepare and execute independent destinations without a co
   fixture(async (root, source, destination) => {
     await writeFile(path.join(source, 'Game.zip'), 'data');
     const exporter = new RetroPieExporter(
-      libraryFor([game(source, 'Game.zip')]),
+      new ExportInputPreparer(libraryFor([game(source, 'Game.zip')])),
       createTestImageCache(path.join(root, 'cache'))
     );
     const options = optionsFor(destination);
@@ -252,12 +252,12 @@ test('the exporter can retry after a preparation failure', async () =>
     const library = libraryFor([game(source, 'Game.zip')]);
     let fail = false;
     const exporter = new RetroPieExporter(
-      {
+      new ExportInputPreparer({
         async queryLibrary(query) {
           if (fail) throw new Error('Preparation failed');
           return library.queryLibrary(query);
         }
-      },
+      }),
       createTestImageCache(path.join(root, 'cache'))
     );
     const options = optionsFor(destination);
@@ -333,7 +333,7 @@ test('library pagination uses actual returned counts and never skips short pages
         return { items: entries.slice(query.offset, query.offset + 2), total: entries.length };
       }
     };
-    const input = await prepareExportInput(library, optionsFor(destination));
+    const input = await new ExportInputPreparer(library).prepare(optionsFor(destination));
     assert.deepEqual(input.entries, entries);
     assert.deepEqual(offsets, [0, 2, 4]);
   }));
@@ -344,11 +344,11 @@ test('library pagination rejects oversized or stalled results', async () =>
     const oversized: ExportLibrary = { queryLibrary: async () => ({ items: [item], total: 250001 }) };
     const stalled: ExportLibrary = { queryLibrary: async () => ({ items: [], total: 1 }) };
     await assert.rejects(
-      prepareExportInput(oversized, optionsFor(destination)),
+      new ExportInputPreparer(oversized).prepare(optionsFor(destination)),
       /Library changed during export preview/
     );
     await assert.rejects(
-      prepareExportInput(stalled, optionsFor(destination)),
+      new ExportInputPreparer(stalled).prepare(optionsFor(destination)),
       /Library changed during export preview/
     );
   }));
@@ -394,12 +394,12 @@ test('concurrent previews from one RetroPie exporter keep their layout and files
     await writeFile(path.join(otherSource, 'Second.zip'), 'data');
     const entries = [game(source, 'First.zip'), game(otherSource, 'Second.zip')];
     const exporter = new RetroPieExporter(
-      {
+      new ExportInputPreparer({
         async queryLibrary(query) {
           const selected = entries.filter((entry) => !query.source || entry.source === query.source);
           return { items: selected.slice(query.offset, query.offset + query.limit), total: selected.length };
         }
-      },
+      }),
       createTestImageCache(path.join(root, 'cache'))
     );
     const otherDestination = path.join(root, 'other-destination');

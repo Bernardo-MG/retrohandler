@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, readFile, readdir, realpath, rm, symlink, writeFile } f
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import type { ExportLibrary } from '../../src/main/plugins/export';
+import { ExportInputPreparer, type ExportLibrary } from '../../src/main/plugins/export';
 import { RetroPieExporter } from '../../src/main/plugins/implementations/retropie/retropie-exporter';
 import { GameListDocument } from '../../src/main/components/emulationstation/gamelist-document';
 import { GameListMerger } from '../../src/main/components/emulationstation/gamelist-merger';
@@ -97,7 +97,7 @@ test('merges matching metadata, preserves unrelated records and old statistics, 
     await writeFile(path.join(f.system, 'Game.zip'), 'existing ROM');
     await writeFile(path.join(f.source, 'New.zip'), 'data');
     const lib = library([f.entry, game(f.source, 'New.zip')]);
-    const exporter = new RetroPieExporter(lib, createTestImageCache(f.cache));
+    const exporter = new RetroPieExporter(new ExportInputPreparer(lib), createTestImageCache(f.cache));
     const plan = await exporter.preview(f.options);
     assert.deepEqual(plan.conflicts, []);
     assert.equal(plan.files.find((x) => x.kind === 'gamelist')?.action, 'update');
@@ -138,7 +138,10 @@ test('existing scraped title and missing metadata survive when local metadata is
   fixture(async (f) => {
     f.entry.metadata = null;
     await writeFile(f.xml, doc(oldGame()));
-    const exporter = new RetroPieExporter(library([f.entry]), createTestImageCache(f.cache));
+    const exporter = new RetroPieExporter(
+      new ExportInputPreparer(library([f.entry])),
+      createTestImageCache(f.cache)
+    );
     const plan = await exporter.preview(f.options);
     assert.equal(plan.files.find((x) => x.kind === 'gamelist')?.action, 'reuse');
     assert.deepEqual(await exporter.execute(f.options, plan.fingerprint), { copied: 0 });
@@ -183,7 +186,7 @@ test('malformed, unsupported and ambiguous existing XML block writes', async () 
     for (const xml of bad) {
       await writeFile(f.xml, xml);
       const lib = library([f.entry]);
-      const exporter = new RetroPieExporter(lib, createTestImageCache(f.cache));
+      const exporter = new RetroPieExporter(new ExportInputPreparer(lib), createTestImageCache(f.cache));
       const plan = await exporter.preview(f.options);
       assert.equal(plan.conflicts.length, 1, xml);
       await assert.rejects(exporter.execute(f.options, plan.fingerprint), /conflicts/);
@@ -196,7 +199,7 @@ test('same-size changes to existing XML invalidate a preview without writing bac
   fixture(async (f) => {
     await writeFile(f.xml, doc(oldGame()));
     const lib = library([f.entry]);
-    const exporter = new RetroPieExporter(lib, createTestImageCache(f.cache));
+    const exporter = new RetroPieExporter(new ExportInputPreparer(lib), createTestImageCache(f.cache));
     const plan = await exporter.preview(f.options);
     const changed = doc(oldGame().replace('Old name', 'New name'));
     await writeFile(f.xml, changed);
@@ -208,7 +211,7 @@ test('same-size changes to existing XML invalidate a preview without writing bac
 test('same-size changes to library metadata invalidate the preview', async () =>
   fixture(async (f) => {
     const lib = library([f.entry]);
-    const exporter = new RetroPieExporter(lib, createTestImageCache(f.cache));
+    const exporter = new RetroPieExporter(new ExportInputPreparer(lib), createTestImageCache(f.cache));
     const plan = await exporter.preview(f.options);
     f.entry.metadata!.title = 'Alt & <Title>';
     await assert.rejects(exporter.execute(f.options, plan.fingerprint), /preview changed/);
@@ -222,7 +225,7 @@ test('artwork is copied once and subsequent identical images are reused', async 
     f.entry.metadata!.artworkId = id;
     f.options.includeArtwork = true;
     const lib = library([f.entry]);
-    const exporter = new RetroPieExporter(lib, createTestImageCache(f.cache));
+    const exporter = new RetroPieExporter(new ExportInputPreparer(lib), createTestImageCache(f.cache));
     const plan = await exporter.preview(f.options);
     assert.equal(plan.files.find((x) => x.kind === 'artwork')?.action, 'create');
     assert.deepEqual(await exporter.execute(f.options, plan.fingerprint), { copied: 2 });
@@ -251,7 +254,7 @@ test('same-length changes to cached artwork invalidate preview', async () =>
     f.entry.metadata!.artworkId = id;
     f.options.includeArtwork = true;
     const lib = library([f.entry]);
-    const exporter = new RetroPieExporter(lib, createTestImageCache(f.cache));
+    const exporter = new RetroPieExporter(new ExportInputPreparer(lib), createTestImageCache(f.cache));
     const plan = await exporter.preview(f.options);
     const different = Buffer.from(image);
     different[different.length - 1] = 4;
@@ -273,7 +276,7 @@ test(
       await writeFile(external, doc(oldGame()));
       await symlink(external, f.xml);
       const lib = library([f.entry]);
-      const exporter = new RetroPieExporter(lib, createTestImageCache(f.cache));
+      const exporter = new RetroPieExporter(new ExportInputPreparer(lib), createTestImageCache(f.cache));
       const linked = await exporter.preview(f.options);
       assert.equal(linked.conflicts.length, 1);
       await assert.rejects(exporter.execute(f.options, linked.fingerprint), /conflicts/);
@@ -293,7 +296,10 @@ test('skipped ROMs are counted, rather than treating omitted artwork as a skippe
     f.entry.metadata!.artworkId = 'a'.repeat(64) + '.png';
     f.options.includeArtwork = true;
     const missing = game(f.source, 'Missing.zip');
-    const exporter = new RetroPieExporter(library([f.entry, missing]), createTestImageCache(f.cache));
+    const exporter = new RetroPieExporter(
+      new ExportInputPreparer(library([f.entry, missing])),
+      createTestImageCache(f.cache)
+    );
     const plan = await exporter.preview(f.options);
     assert.equal(plan.skippedRoms, 1);
     assert.equal(plan.warnings.length, 2);

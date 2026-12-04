@@ -41,6 +41,7 @@ import {
   LibretroProvider,
   LibretroPlatformResolver
 } from '../plugins/implementations/libretro';
+import { ExportInputPreparer } from '../plugins/export';
 import { registerExportIpc } from '../ipc/export-ipc';
 import { RetroPieExporter, RetroPiePlatformResolver } from '../plugins/implementations/retropie';
 import { createBuiltinConfigurations } from './builtin-configurations';
@@ -176,7 +177,7 @@ export function registerDesktopFeatures(core: ReturnType<typeof createCore>): vo
     ipcMain
   );
   const exporter = new RetroPieExporter(
-    roms,
+    new ExportInputPreparer(roms),
     artwork,
     (overrides) =>
       new RetroPiePlatformResolver(overrides, systems.catalogue(), plugins.retropie.snapshot().mappings)

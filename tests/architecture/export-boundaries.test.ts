@@ -103,3 +103,14 @@ test('reusable export components do not depend on application models or packages
   );
   assert.deepEqual(violations, []);
 });
+
+test('export input preparation is composed rather than coupled to the exporter repository', () => {
+  assert.equal(existsSync(path.join(exportRoot, 'export-input.ts')), false);
+  const input = readFileSync(path.join(exportRoot, 'export-input-preparer.ts'), 'utf8');
+  const exporter = readFileSync(path.join(retropieRoot, 'retropie-exporter.ts'), 'utf8');
+  const composition = readFileSync(path.join(mainRoot, 'desktop', 'composition.ts'), 'utf8');
+  assert.match(input, /class ExportInputPreparer/);
+  assert.match(exporter, /private readonly input: ExportInputPreparer/);
+  assert.doesNotMatch(exporter, /ExportLibrary|prepareExportInput/);
+  assert.match(composition, /new ExportInputPreparer\(roms\)/);
+});

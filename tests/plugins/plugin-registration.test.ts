@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
+import { ExportInputPreparer } from '../../src/main/plugins/export';
 import { Registry } from '../../src/main/components/registry';
 import { createRestrictedArchiveReader } from '../../src/main/components/archives';
 import { LaunchBoxProvider } from '../../src/main/plugins/implementations/launchbox';
@@ -71,7 +72,7 @@ test('configuration identities match the actual built-in capabilities', () => {
       createRestrictedArchiveReader({ maxArchiveBytes: 1024, maxEntryBytes: 1024 })
     );
     const libretro = new LibretroProvider(artwork);
-    const retropie = new RetroPieExporter({ queryLibrary: unused }, artwork);
+    const retropie = new RetroPieExporter(new ExportInputPreparer({ queryLibrary: unused }), artwork);
     for (const [configuration, capability] of [
       [configurations.launchbox, launchbox],
       [configurations.libretro, libretro],

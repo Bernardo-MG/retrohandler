@@ -5,7 +5,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import type { LibraryEntry } from '../../src/shared';
 import type { ExportOptions } from '../../src/contracts/plugins/export';
-import type { ExportLibrary } from '../../src/main/plugins/export';
+import { ExportInputPreparer, type ExportLibrary } from '../../src/main/plugins/export';
 import { RetroPieExporter } from '../../src/main/plugins/implementations/retropie/retropie-exporter';
 import { createTestImageCache } from '../helpers/image-cache';
 import { RetroPieGameList } from '../../src/main/plugins/implementations/retropie/retropie-gamelist';
@@ -118,7 +118,10 @@ test('preview makes no files; confirmed export writes XML but never copies ROMs'
   fixture(async (_, src, dst) => {
     await writeFile(path.join(src, 'Game.zip'), 'data');
     const lib = library([entry(src, 'Game.zip')]);
-    const exporter = new RetroPieExporter(lib, createTestImageCache(path.join(src, 'artwork')));
+    const exporter = new RetroPieExporter(
+      new ExportInputPreparer(lib),
+      createTestImageCache(path.join(src, 'artwork'))
+    );
     const plan = await exporter.preview(options(dst));
     assert.equal(plan.conflicts.length, 0);
     assert.equal(plan.warnings.length, 0);
@@ -139,7 +142,10 @@ test('existing destination ROM is preserved and referenced without overwrite', a
     await mkdir(path.join(dst, 'roms', 'nes'), { recursive: true });
     await writeFile(path.join(dst, 'roms', 'nes', 'A.zip'), 'keep');
     const lib = library([entry(src, 'A.zip')]);
-    const exporter = new RetroPieExporter(lib, createTestImageCache(path.join(src, 'artwork')));
+    const exporter = new RetroPieExporter(
+      new ExportInputPreparer(lib),
+      createTestImageCache(path.join(src, 'artwork'))
+    );
     const plan = await exporter.preview(options(dst));
     assert.deepEqual(plan.conflicts, []);
     assert.deepEqual(await exporter.execute(options(dst), plan.fingerprint), { copied: 1 });
@@ -154,7 +160,7 @@ test('duplicate names from different collections are reported as warnings', asyn
     await writeFile(path.join(src, 'Same.zip'), 'aaaa');
     await writeFile(path.join(other, 'Same.zip'), 'bbbb');
     const exporter = new RetroPieExporter(
-      library([entry(src, 'Same.zip'), entry(other, 'Same.zip')]),
+      new ExportInputPreparer(library([entry(src, 'Same.zip'), entry(other, 'Same.zip')])),
       createTestImageCache(path.join(root, 'art'))
     );
     const plan = await exporter.preview(options(dst));
@@ -166,7 +172,10 @@ test('unknown platform can be configured, and overlapping destination rejected',
   fixture(async (_, src, dst) => {
     await writeFile(path.join(src, 'Mystery.zip'), 'data');
     const lib = library([entry(src, 'Mystery.zip', 'Needs identification')]);
-    const exporter = new RetroPieExporter(lib, createTestImageCache(path.join(src, 'art')));
+    const exporter = new RetroPieExporter(
+      new ExportInputPreparer(lib),
+      createTestImageCache(path.join(src, 'art'))
+    );
     const plan = await exporter.preview(options(dst));
     assert.ok(plan.warnings.some((x) => x.includes('Unmapped')));
     const mapped = await exporter.preview({
@@ -181,7 +190,10 @@ test('an export cannot run with an outdated preview', async () =>
   fixture(async (_, src, dst) => {
     await writeFile(path.join(src, 'Game.zip'), 'data');
     const lib = library([entry(src, 'Game.zip')]);
-    const exporter = new RetroPieExporter(lib, createTestImageCache(path.join(src, 'art')));
+    const exporter = new RetroPieExporter(
+      new ExportInputPreparer(lib),
+      createTestImageCache(path.join(src, 'art'))
+    );
     const plan = await exporter.preview(options(dst));
     await assert.rejects(
       exporter.execute({ ...options(dst), includeArtwork: true }, plan.fingerprint),
@@ -197,7 +209,10 @@ test('preview paginates large libraries instead of exporting only the visible pa
       await writeFile(path.join(src, name), 'data');
       items.push(entry(src, name));
     }
-    const exporter = new RetroPieExporter(library(items), createTestImageCache(path.join(src, 'artwork')));
+    const exporter = new RetroPieExporter(
+      new ExportInputPreparer(library(items)),
+      createTestImageCache(path.join(src, 'artwork'))
+    );
     const plan = await exporter.preview(options(dst));
     assert.equal(plan.files.filter((file) => file.kind === 'rom').length, 205);
     assert.equal(plan.warnings.length, 0);
@@ -207,7 +222,7 @@ test('unsafe relative paths cannot escape the ROM source directory', async () =>
   fixture(async (root, src, dst) => {
     await writeFile(path.join(root, 'outside.zip'), 'data');
     const exporter = new RetroPieExporter(
-      library([entry(src, '../outside.zip')]),
+      new ExportInputPreparer(library([entry(src, '../outside.zip')])),
       createTestImageCache(path.join(src, 'artwork'))
     );
     const plan = await exporter.preview(options(dst));
@@ -221,7 +236,10 @@ test('export uses effective per-ROM metadata system rather than scanner system',
     const game = entry(src, 'Unidentified.zip', 'Needs identification');
     game.system = 'Super Nintendo'; // Effective system returned by the SQLite library browser.
     game.metadata = { ...game.metadata!, systemOverride: 'Super Nintendo' };
-    const exporter = new RetroPieExporter(library([game]), createTestImageCache(path.join(src, 'artwork')));
+    const exporter = new RetroPieExporter(
+      new ExportInputPreparer(library([game])),
+      createTestImageCache(path.join(src, 'artwork'))
+    );
     const plan = await exporter.preview(options(dst));
     assert.equal(plan.warnings.length, 0);
     assert.ok(plan.files.some((f) => f.relativeDestination === 'roms/snes/Unidentified.zip'));
@@ -235,7 +253,10 @@ test('export skips unmapped games and writes gamelist only for approved ROMs', a
     await writeFile(path.join(src, 'Ready.zip'), 'ready');
     await writeFile(path.join(src, 'Unmapped.zip'), 'unknown');
     const lib = library([entry(src, 'Ready.zip'), entry(src, 'Unmapped.zip', 'Needs identification')]);
-    const exporter = new RetroPieExporter(lib, createTestImageCache(path.join(src, 'artwork')));
+    const exporter = new RetroPieExporter(
+      new ExportInputPreparer(lib),
+      createTestImageCache(path.join(src, 'artwork'))
+    );
     const plan = await exporter.preview(options(dst));
     assert.equal(plan.files.filter((f) => f.kind === 'rom').length, 1);
     assert.ok(plan.warnings.some((w) => w.includes('Unmapped system')));
@@ -254,7 +275,10 @@ test('skipped duplicate names are excluded from gamelist', async () =>
     await writeFile(path.join(src, 'Same.zip'), 'first');
     await writeFile(path.join(other, 'Same.zip'), 'second');
     const lib = library([entry(src, 'Same.zip'), entry(other, 'Same.zip')]);
-    const exporter = new RetroPieExporter(lib, createTestImageCache(path.join(root, 'artwork')));
+    const exporter = new RetroPieExporter(
+      new ExportInputPreparer(lib),
+      createTestImageCache(path.join(root, 'artwork'))
+    );
     const plan = await exporter.preview(options(dst));
     assert.ok(plan.warnings.some((w) => w.includes('Filename collision')));
     await exporter.execute(options(dst), plan.fingerprint);
@@ -266,7 +290,10 @@ test('when all systems are unmapped there is nothing to export', async () =>
   fixture(async (_, src, dst) => {
     await writeFile(path.join(src, 'Unmapped.zip'), 'data');
     const lib = library([entry(src, 'Unmapped.zip', 'Needs identification')]);
-    const exporter = new RetroPieExporter(lib, createTestImageCache(path.join(src, 'artwork')));
+    const exporter = new RetroPieExporter(
+      new ExportInputPreparer(lib),
+      createTestImageCache(path.join(src, 'artwork'))
+    );
     const plan = await exporter.preview(options(dst));
     assert.equal(plan.files.length, 0);
     await assert.rejects(exporter.execute(options(dst), plan.fingerprint), /No exportable ROMs/);
@@ -276,7 +303,7 @@ test('export preview rejects reserved destination names without rejecting the ma
   fixture(async (root, src, dst) => {
     await writeFile(path.join(src, 'Game.zip'), 'data');
     const exporter = new RetroPieExporter(
-      library([entry(src, 'Game.zip')]),
+      new ExportInputPreparer(library([entry(src, 'Game.zip')])),
       createTestImageCache(path.join(root, 'artwork'))
     );
     const plan = await exporter.preview({
