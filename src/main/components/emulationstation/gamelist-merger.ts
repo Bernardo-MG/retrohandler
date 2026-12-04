@@ -60,9 +60,7 @@ export class GameListMerger {
       const reference = this.pathOf(record);
       const normalizedPath = this.resolvePath(reference);
       if (normalizedPath === null) {
-        unresolvedBasenames.add(
-          portablePathKey(path.posix.basename(reference.trim().replace(/\\/g, '/')))
-        );
+        unresolvedBasenames.add(portablePathKey(path.posix.basename(reference.trim().replace(/\\/g, '/'))));
         continue;
       }
       const key = portablePathKey(normalizedPath);

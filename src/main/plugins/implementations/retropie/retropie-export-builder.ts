@@ -161,7 +161,13 @@ export class RetroPieExportBuilder {
       });
       this.entries.push({ kind: 'gamelist', operation });
     } catch (error) {
-      this.entries.push({ kind: 'gamelist', source: '', relativeDestination, size: 0, conflict: String(error) });
+      this.entries.push({
+        kind: 'gamelist',
+        source: '',
+        relativeDestination,
+        size: 0,
+        conflict: String(error)
+      });
     }
   }
 }

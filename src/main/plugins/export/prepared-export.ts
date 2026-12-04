@@ -9,7 +9,13 @@ import type { FileOperation } from '../../components/file-operations/file-operat
 export type ExportEntry =
   | { kind: 'rom'; source: string; relativeDestination: string; size: number }
   | { kind: 'artwork' | 'gamelist'; operation: FileOperation }
-  | { kind: 'artwork' | 'gamelist'; source: string; relativeDestination: string; size: number; conflict: string };
+  | {
+      kind: 'artwork' | 'gamelist';
+      source: string;
+      relativeDestination: string;
+      size: number;
+      conflict: string;
+    };
 
 /** A finalized preview and its corresponding executable operations. */
 export class PreparedExport {

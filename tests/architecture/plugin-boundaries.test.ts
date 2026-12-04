@@ -6,7 +6,9 @@ import ts from 'typescript';
 
 const mainRoot = path.resolve(__dirname, '../../../src/main');
 const pluginsRoot = path.join(mainRoot, 'plugins');
-const packages = ['launchbox', 'libretro', 'retropie'].map((name) => path.join(pluginsRoot, 'implementations', name));
+const packages = ['launchbox', 'libretro', 'retropie'].map((name) =>
+  path.join(pluginsRoot, 'implementations', name)
+);
 const composition = path.join(mainRoot, 'desktop', 'composition.ts');
 const configurations = path.join(mainRoot, 'desktop', 'builtin-configurations.ts');
 const launchBoxRepository = path.join(mainRoot, 'database', 'repositories', 'launchbox.ts');
@@ -35,7 +37,13 @@ test('plugin contracts are separate from implementation packages', () => {
   const sourceRoot = path.dirname(mainRoot);
   const contractsRoot = path.join(sourceRoot, 'contracts', 'plugins');
   assert.equal(existsSync(path.join(sourceRoot, 'plugins')), false);
-  for (const name of ['configuration.ts', 'metadata.ts', 'artwork.ts', 'metadata-catalogue.ts', 'export.ts']) {
+  for (const name of [
+    'configuration.ts',
+    'metadata.ts',
+    'artwork.ts',
+    'metadata-catalogue.ts',
+    'export.ts'
+  ]) {
     assert.ok(existsSync(path.join(contractsRoot, name)));
   }
   for (const file of sourceFiles(contractsRoot)) {
@@ -50,7 +58,9 @@ test('plugin contracts are separate from implementation packages', () => {
           "import type { MetadataFields } from '../metadata';"
         ]
       );
-    } else if (['configuration.ts', 'metadata-catalogue.ts', 'artwork.ts', 'export.ts'].includes(path.basename(file))) {
+    } else if (
+      ['configuration.ts', 'metadata-catalogue.ts', 'artwork.ts', 'export.ts'].includes(path.basename(file))
+    ) {
       assert.deepEqual(
         imports.map((statement) => statement.getText(tree)),
         ["import type { RegistryIdentity } from '../registry-identity';"]
@@ -178,8 +188,9 @@ test('plugin capability interfaces do not depend on implementations or export wo
   const implementations = path.join(pluginsRoot, 'implementations');
   const exportRoot = path.join(mainRoot, 'plugins', 'export');
   const violations = sourceFiles(capabilities).flatMap((file) =>
-    ts.preProcessFile(readFileSync(file, 'utf8'), true, true).importedFiles
-      .filter(({ fileName }) => {
+    ts
+      .preProcessFile(readFileSync(file, 'utf8'), true, true)
+      .importedFiles.filter(({ fileName }) => {
         const target = path.resolve(path.dirname(file), fileName);
         return inside(implementations, target) || inside(exportRoot, target);
       })

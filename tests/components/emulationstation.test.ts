@@ -58,7 +58,9 @@ test('gamelist merger honors field preservation policy and rejects unresolved co
   assert.equal(
     merger.merge(GameListDocument.parse(existing), generated, {
       shouldPreserveField: ({ normalizedPath, incoming, existing: fields }) =>
-        normalizedPath === 'A.zip' && incoming.tagName === 'name' && fields.some((field) => field.textContent?.trim())
+        normalizedPath === 'A.zip' &&
+        incoming.tagName === 'name' &&
+        fields.some((field) => field.textContent?.trim())
     }),
     existing
   );
@@ -132,7 +134,6 @@ test('gamelist serialization preserves field order, whitespace and empty-field o
     ].join('\n')
   );
 });
-
 
 test('gamelist merge rejects ambiguous destinations but leaves unrelated duplicates alone', () => {
   const generated = GameListDocument.fromEntries([{ path: './A.zip', name: 'New' }]);

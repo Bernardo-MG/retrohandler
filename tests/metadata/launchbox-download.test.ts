@@ -108,7 +108,10 @@ test('downloads fixed official URL, extracts the archive and commits the parsed 
 test('Archive extraction rejects corrupted contents and keeps existing catalogue untouched', async () => {
   const db = fakeStore();
   const bytes = createArchiveFixture(sample, 'Metadata.xml', { centralChecksum: 12345 });
-  await assert.rejects(createProvider(db.store, async () => response(bytes)).download(control()), /integrity/);
+  await assert.rejects(
+    createProvider(db.store, async () => response(bytes)).download(control()),
+    /integrity/
+  );
   assert.equal(db.games()[0]?.title, 'Original');
 });
 
@@ -201,7 +204,10 @@ test('a failed download does not prevent subsequent manual catalogue imports', a
     await assert.rejects(launchBox.download(control()), /HTTP 503/);
     const progress: CatalogueProgress[] = [];
     assert.deepEqual(
-      await launchBox.importFile(filename, { ...control(), reportProgress: (update) => progress.push(update) }),
+      await launchBox.importFile(filename, {
+        ...control(),
+        reportProgress: (update) => progress.push(update)
+      }),
       { count: 1 }
     );
     assert.deepEqual(progress, [{ phase: 'import', processed: 1, total: null, unit: 'records' }]);

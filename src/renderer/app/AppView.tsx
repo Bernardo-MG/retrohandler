@@ -156,11 +156,7 @@ function WorkspaceHeader({ model }: { model: AppViewModel }) {
         >
           Export configuration
         </button>
-        <button
-          className="secondary"
-          disabled={workspaceBlocked}
-          onClick={identification.importDat}
-        >
+        <button className="secondary" disabled={workspaceBlocked} onClick={identification.importDat}>
           Import DAT XML
         </button>
         <button
@@ -171,11 +167,7 @@ function WorkspaceHeader({ model }: { model: AppViewModel }) {
           Identify collection
         </button>
       </div>
-      <button
-        className="primary"
-        onClick={scanner.scan}
-        disabled={workspaceBlocked}
-      >
+      <button className="primary" onClick={scanner.scan} disabled={workspaceBlocked}>
         {scanner.busy ? <RefreshCw className="spin" size={17} /> : <FolderOpen size={17} />}{' '}
         {scanner.busy ? 'Scanning…' : 'Scan ROM folder'}
       </button>

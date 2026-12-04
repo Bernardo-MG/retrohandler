@@ -145,8 +145,17 @@ test('identification keeps results local to each independent collection', async 
     const { store, commits } = repository([entry(root, 'first.nes'), entry(other, 'second.nes')]);
     const service = identificationService(store, emptyArchive);
     const receipts = await Promise.all([service.identifyCollection(root), service.identifyCollection(other)]);
-    assert.deepEqual(receipts.map((receipt) => receipt.verified), [1, 1]);
-    assert.deepEqual(commits.flat().map((result) => result.relativePath).sort(), ['first.nes', 'second.nes']);
+    assert.deepEqual(
+      receipts.map((receipt) => receipt.verified),
+      [1, 1]
+    );
+    assert.deepEqual(
+      commits
+        .flat()
+        .map((result) => result.relativePath)
+        .sort(),
+      ['first.nes', 'second.nes']
+    );
     assert.ok(commits.every((results) => results.length === 1));
   }));
 

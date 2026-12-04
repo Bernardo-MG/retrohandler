@@ -23,12 +23,7 @@ export class LaunchBoxConfiguration extends MappingConfiguration<'string-array'>
       }
       return Object.freeze(
         Array.from(entry, (name: unknown) => {
-          if (
-            typeof name !== 'string' ||
-            !name.trim() ||
-            name.length > 256 ||
-            /[\x00-\x1f\x7f]/.test(name)
-          ) {
+          if (typeof name !== 'string' || !name.trim() || name.length > 256 || /[\x00-\x1f\x7f]/.test(name)) {
             throw new Error('Invalid LaunchBox platform.');
           }
           return name.trim();

@@ -23,7 +23,11 @@ const rom = {
   size: 64 * MIB
 };
 
-function operation(relativeDestination: string, action: FileOperation['action'], size: number): FileOperation {
+function operation(
+  relativeDestination: string,
+  action: FileOperation['action'],
+  size: number
+): FileOperation {
   const bytes = Buffer.alloc(size, 1);
   const outputHash = createHash('sha256').update(bytes).digest('hex');
   const previousHash =
@@ -87,10 +91,10 @@ test('export statistics count created and updated output, not references, reuses
   assert.equal(summary.updated, 1);
   assert.equal(summary.reused, 1);
   assert.equal(summary.mibToWrite, '1.50');
-  assert.deepEqual(summary.writtenFiles.map((file) => file.relativeDestination), [
-    created.relativeDestination,
-    updated.relativeDestination
-  ]);
+  assert.deepEqual(
+    summary.writtenFiles.map((file) => file.relativeDestination),
+    [created.relativeDestination, updated.relativeDestination]
+  );
   assert.equal(summary.canGenerate, false);
   const unblocked = prepare(entries.slice(0, -1));
   assert.equal(unblocked.plan.bytes, prepared.plan.bytes);

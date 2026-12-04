@@ -157,12 +157,14 @@ test('a prepared filesystem export supports independent output and binds approva
     assert.equal(plan.destination, destination);
     // Check the complete approval payload independently of PreparedExport.
     const { fingerprint, ...approvedPlan } = plan;
-    const versions = prepared.operations.map(({ relativeDestination, previousHash, outputHash, maxBytes }) => ({
-      relativeDestination,
-      previousHash,
-      outputHash,
-      maxBytes
-    }));
+    const versions = prepared.operations.map(
+      ({ relativeDestination, previousHash, outputHash, maxBytes }) => ({
+        relativeDestination,
+        previousHash,
+        outputHash,
+        maxBytes
+      })
+    );
     assert.equal(
       fingerprint,
       createHash('sha256')
@@ -230,10 +232,7 @@ test('one exporter can prepare and execute independent destinations without a co
     );
     const options = optionsFor(destination);
     const otherOptions = optionsFor(path.join(root, 'other-destination'));
-    const [plan, otherPlan] = await Promise.all([
-      exporter.preview(options),
-      exporter.preview(otherOptions)
-    ]);
+    const [plan, otherPlan] = await Promise.all([exporter.preview(options), exporter.preview(otherOptions)]);
     // Application-level scheduling belongs to the caller. The destinations do not overlap.
     assert.deepEqual(
       await Promise.all([

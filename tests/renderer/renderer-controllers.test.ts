@@ -135,9 +135,15 @@ test('scan exposes its busy state before the native folder chooser resolves', as
     cancelScan: async () => true,
     onScanProgress: () => () => {}
   });
-  const run = controller.scan(async () => {}, (message) => assert.equal(message, ''));
+  const run = controller.scan(
+    async () => {},
+    (message) => assert.equal(message, '')
+  );
   assert.equal(controller.getSnapshot().busy, true);
-  await controller.scan(async () => {}, (message) => assert.equal(message, ''));
+  await controller.scan(
+    async () => {},
+    (message) => assert.equal(message, '')
+  );
   assert.equal(choices, 1);
   choice.resolve(null);
   await run;

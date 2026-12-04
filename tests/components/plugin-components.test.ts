@@ -1,5 +1,13 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync
+} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -60,27 +68,31 @@ test('configuration file component bounds reads and writes and replaces JSON wit
   }
 });
 
-test('configuration files reject symlinked files and immediate parent directories', { skip: process.platform === 'win32' }, () => {
-  const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-json-links-'));
-  try {
-    const directory = path.join(root, 'actual');
-    mkdirSync(directory);
-    const actual = path.join(directory, 'settings.json');
-    writeFileSync(actual, '{"value":1}');
-    const link = path.join(root, 'link.json');
-    const linkedDirectory = path.join(root, 'linked');
-    symlinkSync(actual, link);
-    symlinkSync(directory, linkedDirectory, 'dir');
-    for (const file of [link, path.join(linkedDirectory, 'settings.json')]) {
-      const configuration = new JsonConfigurationFile(file);
-      assert.throws(() => configuration.read(), /not a regular/);
-      assert.throws(() => configuration.write({ value: 2 }), /not a regular/);
-      assert.equal(readFileSync(actual, 'utf8'), '{"value":1}');
+test(
+  'configuration files reject symlinked files and immediate parent directories',
+  { skip: process.platform === 'win32' },
+  () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-json-links-'));
+    try {
+      const directory = path.join(root, 'actual');
+      mkdirSync(directory);
+      const actual = path.join(directory, 'settings.json');
+      writeFileSync(actual, '{"value":1}');
+      const link = path.join(root, 'link.json');
+      const linkedDirectory = path.join(root, 'linked');
+      symlinkSync(actual, link);
+      symlinkSync(directory, linkedDirectory, 'dir');
+      for (const file of [link, path.join(linkedDirectory, 'settings.json')]) {
+        const configuration = new JsonConfigurationFile(file);
+        assert.throws(() => configuration.read(), /not a regular/);
+        assert.throws(() => configuration.write({ value: 2 }), /not a regular/);
+        assert.equal(readFileSync(actual, 'utf8'), '{"value":1}');
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true });
     }
-  } finally {
-    rmSync(root, { recursive: true, force: true });
   }
-});
+);
 
 test('URL path segments reject traversal, separators and ambiguous encoded paths', () => {
   assert.ok(isSafeUrlPathSegment('Nintendo - NES'));

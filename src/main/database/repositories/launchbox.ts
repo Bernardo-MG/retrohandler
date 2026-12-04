@@ -53,11 +53,7 @@ export class SqliteLaunchBoxRepository implements LaunchBoxRepository {
   }
 
   public searchLaunchBox(term: string, platform: string): LaunchBoxMatch[] {
-    const matcher = new LaunchBoxTitleMatcher(
-      { title: term, platform },
-      this.catalogue(),
-      this.mappings?.()
-    );
+    const matcher = new LaunchBoxTitleMatcher({ title: term, platform }, this.catalogue(), this.mappings?.());
     const normalized = matcher.normalizedTitle;
     if (!normalized || normalized.length > 160) {
       throw new Error('Invalid LaunchBox search.');

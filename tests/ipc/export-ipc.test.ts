@@ -68,7 +68,10 @@ test('export IPC dispatches preview and execution to the selected exporter', asy
   assert.equal(await invoke(channels.chooseExportFolder), options.destination);
   await assert.rejects(invoke(channels.previewExport, 'missing', options), /Unknown exporter: missing\./);
   await assert.rejects(invoke(channels.runExport, 'missing', options, fingerprint), /Unknown exporter/);
-  await assert.rejects(invoke(channels.runExport, 'first', options, 'invalid'), /Invalid preview confirmation/);
+  await assert.rejects(
+    invoke(channels.runExport, 'first', options, 'invalid'),
+    /Invalid preview confirmation/
+  );
   await assert.rejects(invoke(channels.previewExport, 'first', null), /Invalid export request/);
   assert.deepEqual(await invoke(channels.runExport, 'first', options, fingerprint), { copied: 1 });
 });
