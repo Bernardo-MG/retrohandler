@@ -72,15 +72,14 @@ export class LibretroProvider implements ArtworkProvider {
     label: 'artwork' | 'image'
   ): Promise<Response | null> {
     const response = await this.client.requestBoxart(platform, filename);
+    if (response.ok) {
+      return response;
+    }
+    await response.body?.cancel().catch(() => undefined);
     if (response.status === 404) {
-      await response.body?.cancel().catch(() => undefined);
       return null;
     }
-    if (!response.ok) {
-      await response.body?.cancel().catch(() => undefined);
-      throw new Error(`Libretro ${label} HTTP ${response.status}.`);
-    }
-    return response;
+    throw new Error(`Libretro ${label} HTTP ${response.status}.`);
   }
 
   private async readExactImage(response: Response): Promise<Buffer> {

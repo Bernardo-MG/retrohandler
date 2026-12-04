@@ -14,16 +14,20 @@ export class LibretroPlatformResolver {
   ): string | null {
     const mappedPlatform = (id: string) => (Object.hasOwn(mappings, id) ? mappings[id] : undefined);
     const resolved = catalogue.lookup(system);
-    const matches = resolved
-      ? [resolved]
-      : catalogue.list().filter((entry) => {
-          const platform = mappedPlatform(entry.id);
-          return (
-            typeof platform === 'string' &&
-            LibretroPlatformResolver.systemKey(platform) === LibretroPlatformResolver.systemKey(system)
-          );
-        });
-    const platform = matches.length === 1 ? mappedPlatform(matches[0].id) : undefined;
+    let platform = resolved ? mappedPlatform(resolved.id) : undefined;
+    if (!resolved) {
+      const key = LibretroPlatformResolver.systemKey(system);
+      for (const entry of catalogue.list()) {
+        const candidate = mappedPlatform(entry.id);
+        if (typeof candidate !== 'string' || LibretroPlatformResolver.systemKey(candidate) !== key) {
+          continue;
+        }
+        if (platform !== undefined) {
+          return null;
+        }
+        platform = candidate;
+      }
+    }
     // Only accept a single safe path segment; the HTTP client owns the fixed hosts.
     return LibretroPlatformResolver.isValidPlatform(platform) ? platform : null;
   }

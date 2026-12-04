@@ -1,6 +1,7 @@
 import type { LibretroClient } from './libretro-client';
-import { collectBoxartNames, parseBoxartIndex } from './libretro-index-parser';
+import { isSafeUrlPathSegment } from '../../../components/http/url-path-segment';
 
+const MAX_INDEX_ITEMS = 80000;
 const INDEX_TTL_MS = 60 * 60 * 1000;
 const INDEX_PATHS = ['.index', ''] as const;
 
@@ -29,7 +30,7 @@ export class LibretroCatalogue {
     const errors: string[] = [];
     for (const relative of INDEX_PATHS) {
       try {
-        const files = parseBoxartIndex(await this.client.readIndex(platform, relative));
+        const files = LibretroCatalogue.parseBoxartIndex(await this.client.readIndex(platform, relative));
         if (files.length) {
           return files;
         }
@@ -39,7 +40,7 @@ export class LibretroCatalogue {
       }
     }
     try {
-      const files = collectBoxartNames(await this.client.readGithubFiles(platform));
+      const files = LibretroCatalogue.collectBoxartNames(await this.client.readGithubFiles(platform));
       if (files.length) {
         return files;
       }
@@ -49,5 +50,42 @@ export class LibretroCatalogue {
     throw new Error(
       `Libretro artwork catalogue unavailable for ${platform} (${errors.join('; ') || 'empty catalogue'}).`
     );
+  }
+
+  /** Collect bounded, unique filenames from the raw or URI-encoded catalogue. */
+  public static collectBoxartNames(values: Iterable<string>, encoded = false): string[] {
+    const names = new Set<string>();
+    for (let value of values) {
+      if (encoded) {
+        try {
+          value = decodeURIComponent(value);
+        } catch {
+          continue;
+        }
+      }
+      if (value.toLowerCase().endsWith('.png') && value.length <= 220 && isSafeUrlPathSegment(value)) {
+        names.add(value);
+        if (names.size === MAX_INDEX_ITEMS) {
+          break;
+        }
+      }
+    }
+    return [...names];
+  }
+
+  public static parseBoxartIndex(data: string): string[] {
+    return LibretroCatalogue.collectBoxartNames(LibretroCatalogue.indexNames(data), true);
+  }
+
+  private static *indexNames(data: string): Generator<string> {
+    if (/<(?:html|a)\b/i.test(data)) {
+      for (const match of data.matchAll(/href\s*=\s*["']([^"']+\.png)["']/gi)) {
+        yield match[1].replace(/&amp;/g, '&');
+      }
+    } else {
+      for (const line of data.split(/\r?\n/)) {
+        yield line.trim();
+      }
+    }
   }
 }
