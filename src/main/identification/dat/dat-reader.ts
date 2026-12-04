@@ -1,30 +1,43 @@
 import { open, type FileHandle } from 'node:fs/promises';
+import { SaxesParser } from 'saxes';
 import type { DatEntry, ParsedDat } from '../../contracts/identification';
 
 const MAX_DAT_BYTES = 64 * 1024 * 1024;
 const CHUNK_BYTES = 64 * 1024;
-const ENTITIES: Readonly<Record<string, string>> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 
-/** Deliberately restricted Logiqx XML DAT reader. No DTD/entity expansion. */
+/** Read Logiqx DAT records without retaining the source XML or expanding custom entities. */
 export class DatReader {
   public async read(filename: string): Promise<ParsedDat> {
     const handle = await open(filename, 'r');
     try {
       await this.validateFile(handle);
-      return this.parse(await this.readText(handle));
+      const catalogue: ParsedDat = { name: 'Imported DAT', entries: [] };
+      const parser = this.createParser(catalogue);
+      const decoder = new TextDecoder('utf-8', { fatal: true });
+      const buffer = Buffer.alloc(CHUNK_BYTES);
+      let received = 0;
+      while (true) {
+        const { bytesRead } = await handle.read(buffer, 0, buffer.length, null);
+        if (!bytesRead) {
+          break;
+        }
+        // Bound the actual read even if the file grows after stat().
+        received += bytesRead;
+        assertDatSize(received);
+        parser.write(decoder.decode(buffer.subarray(0, bytesRead), { stream: true }));
+      }
+      parser.write(decoder.decode()).close();
+      return this.finish(catalogue);
     } finally {
       await handle.close();
     }
   }
 
   public parse(xml: string): ParsedDat {
-    const document = this.maskNonMarkup(xml);
-    this.validateDocument(document);
-    const entries = this.readGameRecords(document);
-    if (!entries.length) {
-      throw new Error('No supported ROM hashes found in DAT.');
-    }
-    return { name: this.readCatalogueName(document), entries };
+    assertDatSize(Buffer.byteLength(xml, 'utf8'));
+    const catalogue: ParsedDat = { name: 'Imported DAT', entries: [] };
+    this.createParser(catalogue).write(xml).close();
+    return this.finish(catalogue);
   }
 
   private async validateFile(handle: FileHandle): Promise<void> {
@@ -35,71 +48,72 @@ export class DatReader {
     assertDatSize(info.size);
   }
 
-  private async readText(handle: FileHandle): Promise<string> {
-    // Bound the actual read even if the file grows after stat().
-    const chunks: Buffer[] = [];
-    let received = 0;
-    while (true) {
-      const buffer = Buffer.alloc(Math.min(CHUNK_BYTES, MAX_DAT_BYTES + 1 - received));
-      const { bytesRead } = await handle.read(buffer, 0, buffer.length, null);
-      if (!bytesRead) {
-        break;
-      }
-      received += bytesRead;
-      assertDatSize(received);
-      chunks.push(buffer.subarray(0, bytesRead));
-    }
-    return Buffer.concat(chunks).toString('utf8');
-  }
-
-  private maskNonMarkup(xml: string): string {
-    // Comments and CDATA are not markup. Ignore them when looking for ROM records.
-    const document = xml.replace(/<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>/g, ' ');
-    if (/<!--|<!\[CDATA\[/.test(document)) {
-      throw new Error('Incomplete XML comment or CDATA.');
-    }
-    return document;
-  }
-
-  private validateDocument(xml: string): void {
-    if (/<!DOCTYPE|<!ENTITY/i.test(xml)) {
+  private createParser(catalogue: ParsedDat): SaxesParser<{ xmlns: false }> {
+    const parser = new SaxesParser<{ xmlns: false }>({ xmlns: false });
+    let depth = 0;
+    let game = '';
+    let inHeader = false;
+    let headerName: string | null = null;
+    let hasHeaderName = false;
+    parser.on('error', (error) => {
+      throw new Error(`Incomplete or malformed Logiqx XML DAT: ${error.message}`);
+    });
+    parser.on('doctype', () => {
       throw new Error('DTD and entity declarations are unsupported.');
-    }
-    if (!/<datafile(?:\s|>)/i.test(xml)) {
-      throw new Error('Expected Logiqx XML DAT (<datafile>).');
-    }
-    if (!/<\/datafile\s*>\s*$/i.test(xml)) {
-      throw new Error('Incomplete Logiqx XML DAT.');
-    }
+    });
+    parser.on('xmldecl', ({ encoding }) => {
+      if (encoding && encoding.toLowerCase() !== 'utf-8') {
+        throw new Error('DAT must use UTF-8 encoding.');
+      }
+    });
+    parser.on('opentag', ({ name, attributes }) => {
+      depth++;
+      const tag = name.toLowerCase();
+      if (depth === 1 && tag !== 'datafile') {
+        throw new Error('Expected Logiqx XML DAT (<datafile>).');
+      }
+      if (depth > 64) {
+        throw new Error('DAT XML nesting limit exceeded.');
+      }
+      if (depth === 2) {
+        inHeader = tag === 'header';
+        game = tag === 'game' || tag === 'machine' ? normalizeAttributes(attributes).name || '' : '';
+      } else if (depth === 3 && inHeader && tag === 'name' && !hasHeaderName) {
+        headerName = '';
+      } else if (depth === 3 && game && tag === 'rom') {
+        const entry = this.parseRom(game, normalizeAttributes(attributes));
+        if (entry) {
+          catalogue.entries.push(entry);
+        }
+      }
+    });
+    const collectHeader = (text: string): void => {
+      if (headerName !== null) {
+        headerName += text;
+      }
+    };
+    parser.on('text', collectHeader);
+    parser.on('cdata', collectHeader);
+    parser.on('closetag', () => {
+      if (depth === 3 && headerName !== null) {
+        catalogue.name = headerName.trim().slice(0, 250);
+        headerName = null;
+        hasHeaderName = true;
+      }
+      if (depth === 2) {
+        game = '';
+        inHeader = false;
+      }
+      depth--;
+    });
+    return parser;
   }
 
-  private readCatalogueName(xml: string): string {
-    const header = /<header\b[^>]*>([\s\S]*?)<\/header\s*>/i.exec(xml)?.[1] ?? '';
-    const name = /<name\s*>([\s\S]*?)<\/name\s*>/i.exec(header)?.[1]?.trim() ?? 'Imported DAT';
-    return decodeDatText(name).slice(0, 250);
-  }
-
-  private readGameRecords(xml: string): DatEntry[] {
-    const entries: DatEntry[] = [];
-    for (const game of xml.matchAll(/<(game|machine)\b([^>]*)>([\s\S]*?)<\/\1\s*>/gi)) {
-      const gameName = readAttributes(game[2]).name;
-      if (!gameName) {
-        continue;
-      }
-      for (const entry of this.readRomRecords(gameName, game[3])) {
-        entries.push(entry);
-      }
+  private finish(catalogue: ParsedDat): ParsedDat {
+    if (!catalogue.entries.length) {
+      throw new Error('No supported ROM hashes found in DAT.');
     }
-    return entries;
-  }
-
-  private *readRomRecords(game: string, xml: string): Iterable<DatEntry> {
-    for (const rom of xml.matchAll(/<rom\b([^>]*?)\s*\/?>/gi)) {
-      const entry = this.parseRom(game, readAttributes(rom[1]));
-      if (entry) {
-        yield entry;
-      }
-    }
+    return catalogue;
   }
 
   private parseRom(game: string, fields: Record<string, string>): DatEntry | null {
@@ -131,30 +145,10 @@ function readDigest(value: string | undefined, length: number): string | null {
   return value && new RegExp(`^[0-9a-f]{${length}}$`, 'i').test(value) ? value.toLowerCase() : null;
 }
 
-function readAttributes(text: string): Record<string, string> {
-  const attributes: Record<string, string> = Object.create(null);
-  for (const match of text.matchAll(/([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
-    attributes[match[1].toLowerCase()] = decodeDatText(match[2] ?? match[3]);
+function normalizeAttributes(attributes: Record<string, string>): Record<string, string> {
+  const fields: Record<string, string> = Object.create(null);
+  for (const [name, value] of Object.entries(attributes)) {
+    fields[name.toLowerCase()] = value;
   }
-  return attributes;
-}
-
-// Unlike the strict gamelist XML decoder, DAT decoding preserves invalid references.
-function decodeDatText(text: string): string {
-  return text.replace(/&(#x[\da-f]+|#\d+|amp|lt|gt|quot|apos);/gi, decodeEntity);
-}
-
-function decodeEntity(raw: string, reference: string): string {
-  if (reference[0] !== '#') {
-    return ENTITIES[reference.toLowerCase()] ?? raw;
-  }
-  const hexadecimal = reference[1].toLowerCase() === 'x';
-  const number = parseInt(reference.slice(hexadecimal ? 2 : 1), hexadecimal ? 16 : 10);
-  return isValidCodePoint(number) ? String.fromCodePoint(number) : raw;
-}
-
-function isValidCodePoint(number: number): boolean {
-  return (
-    Number.isInteger(number) && number > 0 && number <= 0x10ffff && !(number >= 0xd800 && number <= 0xdfff)
-  );
+  return fields;
 }

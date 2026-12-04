@@ -216,8 +216,8 @@ test('LaunchBox rejects entity declarations split across stream chunks and rolls
   const root = await mkdtemp(path.join(os.tmpdir(), 'retrohandler-xml-chunks-'));
   try {
     const filename = path.join(root, 'Metadata.xml');
-    const prefix = sample.padEnd(64 * 1024 - 3, ' ');
-    await writeFile(filename, prefix + '<!DOCTYPE foo [<!ENTITY x "bad">]>' + sample);
+    const prefix = ' '.repeat(64 * 1024 - 3);
+    await writeFile(filename, prefix + '<!DOCTYPE LaunchBox [<!ENTITY x "bad">]>' + sample);
     await assert.rejects(new LaunchBoxCatalogueImporter(db.store).importFile(filename), /entities/);
     assert.equal(db.games()[0]?.title, 'Original');
     assert.equal(db.aborted(), 1);

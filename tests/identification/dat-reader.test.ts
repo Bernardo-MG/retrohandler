@@ -42,7 +42,7 @@ test('DAT accepts decimal sizes only, including zero', () => {
 
 test('DAT rejects entity and DTD declarations', () => {
   assert.throws(() => datReader.parse(`<!DOCTYPE datafile>${dat(rom())}`), /DTD/);
-  assert.throws(() => datReader.parse(`<!ENTITY example "test">${dat(rom())}`), /DTD/);
+  assert.throws(() => datReader.parse(`<!ENTITY example "test">${dat(rom())}`), /malformed/);
 });
 
 test('DAT file import rejects directories and oversized files and reads normal files', async () => {
@@ -68,4 +68,41 @@ test('DAT refuses incomplete root and unfinished comment or CDATA', () => {
   assert.throws(() => datReader.parse(dat(rom()).replace('</datafile>', '')), /Incomplete/);
   assert.throws(() => datReader.parse(dat(`<!-- ${rom()}`)), /Incomplete/);
   assert.throws(() => datReader.parse(dat(`<![CDATA[${rom()}`)), /Incomplete/);
+});
+
+test('DAT validates the entire document and rejects invalid entities and nested fake records', () => {
+  for (const xml of [
+    dat(rom()) + '<extra/>',
+    dat(rom()).replace('</game>', '</machine>'),
+    dat(rom()).replace('Game', 'A & B'),
+    dat(rom()).replace('Game', '&unknown;'),
+    dat(rom()).replace('Game', '&#0;'),
+    '<outer>' + dat(rom()) + '</outer>'
+  ]) {
+    assert.throws(() => datReader.parse(xml));
+  }
+  assert.throws(() => datReader.parse(dat(`<extension>${rom()}</extension>`)), /No supported ROM hashes/);
+});
+
+test('DAT streaming read decodes UTF-8 characters and entities across file chunks', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'rh-dat-chunks-'));
+  try {
+    const file = path.join(root, 'test.dat');
+    const prefix = '<datafile><header><name>';
+    const xml =
+      prefix.padEnd(64 * 1024 - 1, ' ') +
+      'é &amp; <![CDATA[<literal>]]></name></header><machine name="A &amp; B">' +
+      rom('12', 'é.nes') +
+      '</machine></datafile>';
+    await writeFile(file, xml);
+    const parsed = await datReader.read(file);
+    assert.equal(parsed.name, 'é & <literal>');
+    assert.equal(parsed.entries[0].game, 'A & B');
+    assert.equal(parsed.entries[0].file, 'é.nes');
+    assert.deepEqual(parsed, datReader.parse(xml));
+    await writeFile(file, Buffer.concat([Buffer.from('<datafile>'), Buffer.from([0xff])]));
+    await assert.rejects(datReader.read(file));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });

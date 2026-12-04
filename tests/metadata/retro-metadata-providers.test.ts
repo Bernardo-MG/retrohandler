@@ -7,8 +7,6 @@ import { DatabaseSync } from 'node:sqlite';
 import type { DatabaseHandle, Statement } from '../../src/main/database/sql/types';
 import { openTestRepositories } from '../helpers/database';
 import { LaunchBoxCatalogueImporter } from '../../src/main/plugins/implementations/launchbox/launchbox-catalogue-importer';
-import { parseLaunchBoxGame } from '../../src/main/plugins/implementations/launchbox/launchbox-game-parser';
-import { decodeLenientXmlText } from '../../src/main/components/xml/lenient-xml-text';
 import { LibretroProvider } from '../../src/main/plugins/implementations/libretro/libretro-provider';
 import { LibretroClient } from '../../src/main/plugins/implementations/libretro/libretro-client';
 import { LibretroTitleMatcher } from '../../src/main/plugins/implementations/libretro/libretro-title-matcher';
@@ -61,15 +59,6 @@ const png = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO8FZgAAAABJRU5ErkJggg==',
   'base64'
 );
-
-test('LaunchBox parses escaped game text and rejects missing platform', () => {
-  assert.equal(decodeLenientXmlText('A &amp; B &#65; &lt;Test&gt;'), 'A & B A <Test>');
-  const value = parseLaunchBoxGame(sample(17, 'Sonic &amp; Knuckles'));
-  assert.equal(value?.title, 'Sonic & Knuckles');
-  assert.equal(value?.released, '1992-03-01');
-  assert.equal(value?.description, 'Good & old');
-  assert.equal(parseLaunchBoxGame('<Game><DatabaseID>2</DatabaseID><Name>Empty</Name></Game>'), null);
-});
 
 test('LaunchBox import is searchable offline, persists and protects existing metadata', async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'rh-launchbox-'));
@@ -145,6 +134,12 @@ test('malformed import never replaces an existing LaunchBox catalogue', async ()
     assert.equal(await new LaunchBoxCatalogueImporter(store.launchBox).importFile(file), 1);
     await writeFile(file, '<!DOCTYPE foo [<!ENTITY x "bad">]>' + sample(2, 'New'));
     await assert.rejects(new LaunchBoxCatalogueImporter(store.launchBox).importFile(file), /entities/);
+    assert.equal(store.launchBox.getLaunchBoxGame(1)?.title, 'Existing');
+    assert.equal(store.launchBox.getLaunchBoxGame(2), null);
+    // A valid record before a malformed closing tag must not publish a partial catalogue.
+    const partial = ('<LaunchBox>' + sample(2, 'New')).padEnd(64 * 1024, ' ');
+    await writeFile(file, partial + '</WrongRoot>');
+    await assert.rejects(new LaunchBoxCatalogueImporter(store.launchBox).importFile(file), /Malformed/);
     assert.equal(store.launchBox.getLaunchBoxGame(1)?.title, 'Existing');
     assert.equal(store.launchBox.getLaunchBoxGame(2), null);
     store.database.close();

@@ -11,39 +11,6 @@ import {
 import { parseGithubTree } from '../../src/main/components/http/github-tree';
 import { isSafeUrlPathSegment } from '../../src/main/components/http/url-path-segment';
 import { mappingRecord } from '../../src/main/components/validation/mapping-record';
-import { decodeLenientXmlText, readLenientXmlTag } from '../../src/main/components/xml/lenient-xml-text';
-import { XmlRecordBuffer } from '../../src/main/components/xml/xml-record-buffer';
-
-test('literal XML record buffering handles split tags and multiple records', () => {
-  const buffer = new XmlRecordBuffer('Record', 100);
-  assert.deepEqual([...buffer.consume('<Root><Rec')], []);
-  assert.deepEqual([...buffer.consume('ord>first</Rec')], []);
-  assert.deepEqual(
-    [...buffer.consume('ord><Record>second</Record></Root>')],
-    ['<Record>first</Record>', '<Record>second</Record>']
-  );
-  buffer.assertComplete();
-});
-
-test('literal XML record buffering rejects declarations, oversized and truncated records', () => {
-  const declarations = new XmlRecordBuffer('Record', 100);
-  assert.deepEqual([...declarations.consume('<!DOC')], []);
-  assert.throws(() => [...declarations.consume('TYPE root>')], /entities/);
-  const complete = new XmlRecordBuffer('Record', 18);
-  assert.throws(() => [...complete.consume('<Record>é</Record>')], /Oversized/);
-  const incomplete = new XmlRecordBuffer('Record', 18);
-  assert.throws(() => [...incomplete.consume('<Record>12345678901')], /Oversized/);
-  const truncated = new XmlRecordBuffer('Record', 100);
-  assert.deepEqual([...truncated.consume('<Record>unfinished')], []);
-  assert.throws(() => truncated.assertComplete(), /Truncated/);
-});
-
-test('lenient XML text decodes known entities without expanding unknown entities', () => {
-  assert.equal(decodeLenientXmlText('  <![CDATA[<b>Text</b>]]> &quot;&apos;&gt;&lt;&amp;  '), `Text "'><&`);
-  assert.equal(decodeLenientXmlText('&#65; &#x42; &#0; &#xD800; &#1114112; &unknown;'), 'A B    &unknown;');
-  assert.equal(readLenientXmlTag('<NAME> A &amp; B </NAME>', 'Name'), 'A & B');
-  assert.equal(readLenientXmlTag('<Other/>', 'Name'), '');
-});
 
 test('GitHub tree decoding ignores invalid entries and rejects incomplete responses', () => {
   const valid = { path: 'image.png', type: 'blob' };
