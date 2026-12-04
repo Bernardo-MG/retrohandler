@@ -1,13 +1,9 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import {
-  isMissingConfiguration,
-  readConfiguration,
-  writeConfiguration
-} from '../../src/main/components/filesystem/json-configuration-file';
+import { JsonConfigurationFile } from '../../src/main/components/filesystem/json-configuration-file';
 import { parseGithubTree } from '../../src/main/components/http/github-tree';
 import { isSafeUrlPathSegment } from '../../src/main/components/http/url-path-segment';
 import { mappingRecord } from '../../src/main/components/validation/mapping-record';
@@ -36,22 +32,51 @@ test('configuration file component bounds reads and writes and replaces JSON wit
   try {
     const directory = path.join(root, 'config');
     const file = path.join(directory, 'settings.json');
-    assert.throws(() => readConfiguration(file, 100), isMissingConfiguration);
-    writeConfiguration(file, { value: 1 }, 100);
-    assert.deepEqual(readConfiguration(file, 100), { value: 1 });
-    writeConfiguration(file, { value: 2 }, 100);
-    assert.deepEqual(readConfiguration(file, 100), { value: 2 });
-    assert.throws(() => readConfiguration(file, 1), /Invalid configuration file/);
-    assert.throws(() => writeConfiguration(file, { value: 3 }, 1), /size limit/);
+    const configuration = new JsonConfigurationFile(file, 100);
+    const small = new JsonConfigurationFile(file, 1);
+    assert.throws(() => configuration.read(), JsonConfigurationFile.isMissing);
+    configuration.write({ value: 1 });
+    assert.deepEqual(configuration.read(), { value: 1 });
+    configuration.write({ value: 2 });
+    assert.deepEqual(configuration.read(), { value: 2 });
+    assert.throws(() => small.read(), /Invalid configuration file/);
+    assert.throws(() => small.write({ value: 3 }), /size limit/);
+    assert.throws(() => configuration.write(undefined), /Invalid configuration value/);
     assert.deepEqual(readdirSync(directory), ['settings.json']);
     assert.equal(readFileSync(file, 'utf8'), '{\n  "value": 2\n}\n');
     writeFileSync(file, '{invalid');
-    assert.throws(() => readConfiguration(file, 100), SyntaxError);
+    assert.throws(() => configuration.read(), SyntaxError);
     const folder = path.join(directory, 'folder');
     mkdirSync(folder);
-    assert.throws(() => readConfiguration(folder, 100), /Invalid configuration file/);
-    assert.throws(() => writeConfiguration(folder, {}, 100), /not a regular file/);
-    assert.throws(() => readConfiguration(path.join(file, 'child.json'), 100), /not a regular directory/);
+    const invalid = new JsonConfigurationFile(folder, 100);
+    assert.throws(() => invalid.read(), /Invalid configuration file/);
+    assert.throws(() => invalid.write({}), /not a regular file/);
+    assert.throws(
+      () => new JsonConfigurationFile(path.join(file, 'child.json'), 100).read(),
+      /not a regular directory/
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('configuration files reject symlinked files and immediate parent directories', { skip: process.platform === 'win32' }, () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-json-links-'));
+  try {
+    const directory = path.join(root, 'actual');
+    mkdirSync(directory);
+    const actual = path.join(directory, 'settings.json');
+    writeFileSync(actual, '{"value":1}');
+    const link = path.join(root, 'link.json');
+    const linkedDirectory = path.join(root, 'linked');
+    symlinkSync(actual, link);
+    symlinkSync(directory, linkedDirectory, 'dir');
+    for (const file of [link, path.join(linkedDirectory, 'settings.json')]) {
+      const configuration = new JsonConfigurationFile(file);
+      assert.throws(() => configuration.read(), /not a regular/);
+      assert.throws(() => configuration.write({ value: 2 }), /not a regular/);
+      assert.equal(readFileSync(actual, 'utf8'), '{"value":1}');
+    }
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

@@ -1,10 +1,4 @@
-import {
-  isMissingConfiguration,
-  readConfiguration,
-  writeConfiguration
-} from '../../components/filesystem/json-configuration-file';
-
-const MAX_BYTES = 1024 * 1024;
+import { JsonConfigurationFile } from '../../components/filesystem/json-configuration-file';
 
 /** Persistence is generic; the owning integration supplies its validation contract. */
 export class PluginConfigurationStore<T> {
@@ -13,17 +7,19 @@ export class PluginConfigurationStore<T> {
   public readonly warning: string | null;
 
   constructor(
-    public readonly filePath: string,
+    private readonly file: JsonConfigurationFile,
     defaults: T,
     private readonly validate: (value: unknown) => T
   ) {
     this.defaults = validate(defaults);
     this.current = this.defaults;
     try {
-      this.current = validate(readConfiguration(filePath, MAX_BYTES));
+      this.current = validate(file.read());
       this.warning = null;
     } catch (error) {
-      this.warning = isMissingConfiguration(error) ? null : `Could not load ${filePath}: ${String(error)}`;
+      this.warning = JsonConfigurationFile.isMissing(error)
+        ? null
+        : `Could not load ${file.filePath}: ${String(error)}`;
     }
   }
 
@@ -37,7 +33,7 @@ export class PluginConfigurationStore<T> {
       throw new Error(this.warning);
     }
     const next = this.validate(value);
-    writeConfiguration(this.filePath, next, MAX_BYTES);
+    this.file.write(next);
     this.current = next;
     return next;
   }

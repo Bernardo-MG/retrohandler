@@ -54,6 +54,7 @@ import {
   registerExporterDiscoveryIpc,
   registerMetadataDiscoveryIpc
 } from '../ipc/capability-discovery-ipc';
+import { JsonConfigurationFile } from '../components/filesystem/json-configuration-file';
 import { SettingsStore } from '../settings/settings-store';
 import { registerSettingsIpc } from '../settings/settings-ipc';
 import { SystemConfigurationStore } from '../systems/system-configuration-store';
@@ -100,7 +101,7 @@ export function createCore(root: string) {
         console.warn(warning);
       }
     }
-    const systems = new SystemConfigurationStore(path.join(root, 'systems.json'));
+    const systems = new SystemConfigurationStore(new JsonConfigurationFile(path.join(root, 'systems.json')));
     const catalogue = () => systems.catalogue();
     const collections = createCollectionRepository(database, catalogue);
     const metadata = createMetadataRepository(database, catalogue);
@@ -108,7 +109,7 @@ export function createCore(root: string) {
     const scanner = new FileSystemLibraryService(collections, {
       scan: (folder, options) => RomScanner.forCatalogue(systems.catalogue()).scan(folder, options)
     });
-    const settings = new SettingsStore(path.join(root, 'settings.json'));
+    const settings = new SettingsStore(new JsonConfigurationFile(path.join(root, 'settings.json')));
     registerSystemsIpc(systems);
     const artwork = new ImageCache(path.join(root, 'artwork'), {
       maxImageBytes: 5 * 1024 * 1024,

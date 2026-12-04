@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
+import { JsonConfigurationFile } from '../../src/main/components/filesystem/json-configuration-file';
 import { SystemConfigurationStore } from '../../src/main/systems/system-configuration-store';
 
 function fixture(run: (file: string) => void): void {
@@ -16,7 +17,7 @@ function fixture(run: (file: string) => void): void {
 
 test('system configuration persists edits and restores defaults', () =>
   fixture((file) => {
-    const store = new SystemConfigurationStore(file);
+    const store = new SystemConfigurationStore(new JsonConfigurationFile(file));
     const defaults = store.snapshot().catalogue;
     const changed = {
       ...defaults,
@@ -25,21 +26,27 @@ test('system configuration persists edits and restores defaults', () =>
       )
     };
     store.save(changed);
-    assert.equal(new SystemConfigurationStore(file).catalogue().get('nes')?.name, 'Renamed NES');
+    assert.equal(
+      new SystemConfigurationStore(new JsonConfigurationFile(file)).catalogue().get('nes')?.name,
+      'Renamed NES'
+    );
     assert.deepEqual(store.reset().catalogue, defaults);
-    assert.deepEqual(new SystemConfigurationStore(file).snapshot().catalogue, defaults);
+    assert.deepEqual(
+      new SystemConfigurationStore(new JsonConfigurationFile(file)).snapshot().catalogue,
+      defaults
+    );
   }));
 
 test('configuration with unknown fields is preserved and defaults are available read-only', () =>
   fixture((file) => {
-    const defaults = new SystemConfigurationStore(file).snapshot().catalogue;
+    const defaults = new SystemConfigurationStore(new JsonConfigurationFile(file)).snapshot().catalogue;
     for (const invalid of [
       { ...defaults, unexpected: true },
       { systems: defaults.systems.map((system) => ({ ...system, unexpected: true })) }
     ]) {
       const original = JSON.stringify(invalid);
       writeFileSync(file, original);
-      const store = new SystemConfigurationStore(file);
+      const store = new SystemConfigurationStore(new JsonConfigurationFile(file));
       assert.match(store.snapshot().warning ?? '', /Invalid system catalogue/);
       assert.deepEqual(store.snapshot().catalogue, defaults);
       assert.throws(() => store.save(defaults), /Could not load/);
@@ -49,7 +56,7 @@ test('configuration with unknown fields is preserved and defaults are available 
 
 test('invalid updates leave the active and persisted catalogue unchanged', () =>
   fixture((file) => {
-    const store = new SystemConfigurationStore(file);
+    const store = new SystemConfigurationStore(new JsonConfigurationFile(file));
     store.reset();
     const before = readFileSync(file, 'utf8');
     const snapshot = store.snapshot();
@@ -61,7 +68,7 @@ test('invalid updates leave the active and persisted catalogue unchanged', () =>
 test('malformed configuration is preserved and defaults are available read-only', () =>
   fixture((file) => {
     writeFileSync(file, '{invalid');
-    const store = new SystemConfigurationStore(file);
+    const store = new SystemConfigurationStore(new JsonConfigurationFile(file));
     assert.ok(store.snapshot().warning);
     assert.ok(store.catalogue().get('nes'));
     assert.throws(() => store.reset(), /Could not load/);
@@ -83,9 +90,23 @@ test('legacy integration mappings are preserved in the original file until migra
     };
     const original = JSON.stringify(legacy);
     writeFileSync(file, original);
-    const store = new SystemConfigurationStore(file);
+    const store = new SystemConfigurationStore(new JsonConfigurationFile(file));
     assert.match(store.snapshot().warning ?? '', /Invalid system catalogue/);
     assert.throws(() => store.reset(), /Could not load/);
     assert.throws(() => store.save(store.snapshot().catalogue), /Could not load/);
     assert.equal(readFileSync(file, 'utf8'), original);
+  }));
+
+test('failed system configuration writes preserve the active catalogue and leave no temporary files', () =>
+  fixture((file) => {
+    const store = new SystemConfigurationStore(new JsonConfigurationFile(file));
+    const before = store.snapshot();
+    mkdirSync(file);
+    const next = {
+      ...before.catalogue,
+      systems: before.catalogue.systems.map((system) => ({ ...system, name: `${system.name} changed` }))
+    };
+    assert.throws(() => store.save(next), /not a regular file/);
+    assert.deepEqual(store.snapshot(), before);
+    assert.deepEqual(readdirSync(path.dirname(file)), ['systems.json']);
   }));

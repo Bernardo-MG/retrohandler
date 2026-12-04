@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
+import { JsonConfigurationFile } from '../../src/main/components/filesystem/json-configuration-file';
 import { Registry } from '../../src/main/components/registry';
 import { mappingRecord } from '../../src/main/components/validation/mapping-record';
 import { PluginConfigurationStore } from '../../src/main/plugins/configuration/plugin-configuration-store';
@@ -29,7 +30,11 @@ function validateSingleMapping(value: unknown): Readonly<Record<string, string>>
 }
 
 function singleStore(file: string) {
-  return new PluginConfigurationStore(file, { nes: 'default' }, validateSingleMapping);
+  return new PluginConfigurationStore(
+    new JsonConfigurationFile(file),
+    { nes: 'default' },
+    validateSingleMapping
+  );
 }
 
 test('capability discovery preserves independent identities and exposes only relevant information', () => {
@@ -169,7 +174,7 @@ test('mapping configuration kinds describe the stored value types, not the numbe
         }
         return Object.freeze([...entry] as string[]);
       });
-    const store = new PluginConfigurationStore(file, { nes: ['NES'] }, validate);
+    const store = new PluginConfigurationStore(new JsonConfigurationFile(file), { nes: ['NES'] }, validate);
     const mapping = new MappingConfiguration('aliases', 'Aliases', 'string-array', 'Aliases', store);
     assert.equal(mapping.snapshot().kind, 'string-array');
     assert.deepEqual(mapping.save({ nes: ['NES', 'Famicom'] }).mappings.nes, ['NES', 'Famicom']);
@@ -186,10 +191,14 @@ test('configuration writes validate once and leave state unchanged on invalid in
   try {
     const file = path.join(directory, 'mappings.json');
     let validations = 0;
-    const store = new PluginConfigurationStore(file, { nes: 'default' }, (value) => {
-      validations++;
-      return validateSingleMapping(value);
-    });
+    const store = new PluginConfigurationStore(
+      new JsonConfigurationFile(file),
+      { nes: 'default' },
+      (value) => {
+        validations++;
+        return validateSingleMapping(value);
+      }
+    );
     const mapping = new MappingConfiguration('test', 'Test', 'string', 'Folder', store);
     validations = 0;
     assert.equal(mapping.save({ nes: ' changed ' }).mappings.nes, 'changed');
@@ -210,10 +219,14 @@ test('configuration writes validate once and leave state unchanged on invalid in
     assert.equal(validations, 5);
 
     writeFileSync(file, '{broken');
-    const readOnly = new PluginConfigurationStore(file, { nes: 'default' }, (value) => {
-      validations++;
-      return validateSingleMapping(value);
-    });
+    const readOnly = new PluginConfigurationStore(
+      new JsonConfigurationFile(file),
+      { nes: 'default' },
+      (value) => {
+        validations++;
+        return validateSingleMapping(value);
+      }
+    );
     const blocked = new MappingConfiguration('test', 'Test', 'string', 'Folder', readOnly);
     const before = validations;
     assert.throws(() => blocked.save({ nes: 'new' }), /Could not load/);
@@ -221,6 +234,25 @@ test('configuration writes validate once and leave state unchanged on invalid in
     assert.throws(() => readOnly.save({ nes: 'new' }), /Could not load/);
     assert.equal(validations, before);
     assert.equal(readFileSync(file, 'utf8'), '{broken');
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('an injected configuration file enforces its write limit without changing validated state', () => {
+  const directory = mkdtempSync(path.join(os.tmpdir(), 'rh-config-limit-'));
+  try {
+    const file = path.join(directory, 'mappings.json');
+    const store = new PluginConfigurationStore(
+      new JsonConfigurationFile(file, 64),
+      { nes: 'default' },
+      validateSingleMapping
+    );
+    store.save({ nes: 'saved' });
+    const before = readFileSync(file, 'utf8');
+    assert.throws(() => store.save({ nes: 'a'.repeat(100) }), /size limit/);
+    assert.equal(store.snapshot().nes, 'saved');
+    assert.equal(readFileSync(file, 'utf8'), before);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
