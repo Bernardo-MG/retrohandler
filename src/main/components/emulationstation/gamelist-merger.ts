@@ -1,6 +1,7 @@
+import path from 'node:path';
 import { XMLSerializer, type Element } from '@xmldom/xmldom';
+import { portablePathKey } from '../filesystem/paths';
 import type { GameListDocument } from './gamelist-document';
-import { GameListRecordIndex } from './gamelist-record-index';
 
 type FieldMergeContext = {
   normalizedPath: string;
@@ -23,14 +24,20 @@ export class GameListMerger {
   ): string {
     const document = existing.copy();
     const root = document.documentElement!;
-    const index = new GameListRecordIndex(Array.from(root.children), this.resolvePath);
+    const { recordsByPath, unresolvedBasenames } = this.indexRecords(Array.from(root.children));
     let changed = false;
     for (const record of generated.records) {
-      const normalizedPath = this.resolvePath(GameListRecordIndex.pathOf(record));
+      const normalizedPath = this.resolvePath(this.pathOf(record));
       if (normalizedPath === null) {
         throw new Error('Malformed or unsupported gamelist XML.');
       }
-      const match = index.find(normalizedPath);
+      if (unresolvedBasenames.has(portablePathKey(path.posix.basename(normalizedPath)))) {
+        throw new Error(`Unmapped existing ROM path may conflict: ${normalizedPath}`);
+      }
+      const match = recordsByPath.get(portablePathKey(normalizedPath));
+      if (match === null || (match && (match.path !== normalizedPath || match.record.tagName !== 'game'))) {
+        throw new Error(`Ambiguous existing ROM path: ${normalizedPath}`);
+      }
       if (!match) {
         root.appendChild(document.createTextNode('\n  '));
         root.appendChild(document.importNode(record, true));
@@ -43,6 +50,29 @@ export class GameListMerger {
     if (!changed) return existing.toXml();
     const xml = new XMLSerializer().serializeToString(document);
     return existing.toXml().startsWith('\ufeff') && !xml.startsWith('\ufeff') ? '\ufeff' + xml : xml;
+  }
+
+  /** Index only once per merge; null marks an ambiguous portable destination. */
+  private indexRecords(records: readonly Element[]) {
+    const recordsByPath = new Map<string, { path: string; record: Element } | null>();
+    const unresolvedBasenames = new Set<string>();
+    for (const record of records) {
+      const reference = this.pathOf(record);
+      const normalizedPath = this.resolvePath(reference);
+      if (normalizedPath === null) {
+        unresolvedBasenames.add(
+          portablePathKey(path.posix.basename(reference.trim().replace(/\\/g, '/')))
+        );
+        continue;
+      }
+      const key = portablePathKey(normalizedPath);
+      recordsByPath.set(key, recordsByPath.has(key) ? null : { path: normalizedPath, record });
+    }
+    return { recordsByPath, unresolvedBasenames };
+  }
+
+  private pathOf(record: Element): string {
+    return Array.from(record.children).find((field) => field.tagName === 'path')?.textContent ?? '';
   }
 
   private mergeFields(

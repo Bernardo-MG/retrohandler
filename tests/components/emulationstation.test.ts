@@ -132,3 +132,27 @@ test('gamelist serialization preserves field order, whitespace and empty-field o
     ].join('\n')
   );
 });
+
+
+test('gamelist merge rejects ambiguous destinations but leaves unrelated duplicates alone', () => {
+  const generated = GameListDocument.fromEntries([{ path: './A.zip', name: 'New' }]);
+  const record = (reference: string, tag = 'game') =>
+    `<${tag}><path>${reference}</path><name>Old</name></${tag}>`;
+  for (const records of [
+    record('./A.zip') + record('/target/games/A.zip'),
+    record('./A.zip') + record('./a.zip'),
+    record('./a.zip'),
+    record('./A.zip', 'folder'),
+    record('./A.zip') + record('./A.zip') + record('./A.zip')
+  ]) {
+    assert.throws(
+      () => merger.merge(GameListDocument.parse(doc(records)), generated),
+      /Ambiguous existing ROM path/
+    );
+  }
+  const unrelated = record('./B.zip') + record('./b.zip');
+  const existing = doc(unrelated + record('./A.zip'));
+  const merged = merger.merge(GameListDocument.parse(existing), generated);
+  assert.ok(merged.includes(unrelated));
+  assert.match(merged, /<name>New<\/name>/);
+});
