@@ -22,7 +22,7 @@ test('gamelist writer accepts caller-supplied paths and escapes metadata', () =>
   ]).toXml();
   const [record] = GameListDocument.parse(xml).records;
   assert.deepEqual(
-    record.fields.map(({ name, value }) => [name, value]),
+    Array.from(record.children, (field) => [field.tagName, field.textContent]),
     [
       ['path', './nested/A&B.zip'],
       ['name', 'A < B'],
@@ -30,19 +30,16 @@ test('gamelist writer accepts caller-supplied paths and escapes metadata', () =>
       ['releasedate', '20000229T000000']
     ]
   );
-  assert.equal(record.kind, 'game');
+  assert.equal(record.tagName, 'game');
 });
 
-test('gamelist parser exposes source spans and preserves decoded text', () => {
+test('gamelist parser exposes DOM elements and preserves decoded text', () => {
   const xml = doc('<!--keep--><folder><path>./extras</path><name><![CDATA[A & B]]></name></folder>');
-  const [record] = GameListDocument.parse(xml).records;
-  assert.equal(record.kind, 'folder');
-  assert.equal(
-    xml.slice(record.start, record.end),
-    '<folder><path>./extras</path><name><![CDATA[A & B]]></name></folder>'
-  );
-  assert.equal(record.fields[1].value, 'A & B');
-  assert.equal(xml.slice(record.fields[1].start, record.fields[1].end), '<name><![CDATA[A & B]]></name>');
+  const document = GameListDocument.parse(xml);
+  const [record] = document.records;
+  assert.equal(record.tagName, 'folder');
+  assert.equal(record.children.item(1)?.textContent, 'A & B');
+  assert.equal(document.toXml(), xml);
 });
 
 test('gamelist merger uses a target-specific path resolver and preserves original paths', () => {
@@ -61,7 +58,7 @@ test('gamelist merger honors field preservation policy and rejects unresolved co
   assert.equal(
     merger.merge(GameListDocument.parse(existing), generated, {
       shouldPreserveField: ({ normalizedPath, incoming, existing: fields }) =>
-        normalizedPath === 'A.zip' && incoming.name === 'name' && fields.some((field) => field.value.trim())
+        normalizedPath === 'A.zip' && incoming.tagName === 'name' && fields.some((field) => field.textContent?.trim())
     }),
     existing
   );
@@ -76,18 +73,27 @@ test('gamelist parser rejects invalid structures rather than repairing them', ()
     doc('<game><name>Missing path</name></game>'),
     doc('<game><path>./A.zip</path><path>./B.zip</path></game>'),
     doc('<unknown/>'),
-    '<!DOCTYPE gameList><gameList/>'
+    '<!DOCTYPE gameList><gameList/>',
+    '<?xml version="1.1"?><gameList/>',
+    '<?xml version="1.0" encoding="ISO-8859-1"?><gameList/>',
+    '<gameList xmlns="urn:example"/>',
+    '<gameList a="1" a="2"/>',
+    doc('<game><path>./A.zip</path><name>bad & value</name></game>'),
+    doc('<game><path>./A.zip</path><name>&#0;</name></game>'),
+    doc('<game><path>./A.zip</path><name>&unknown;</name></game>'),
+    doc('<game><path>./A.zip</path><name><nested/></name></game>'),
+    doc('<game><path>./A.zip</path><?other test?></game>')
   ]) {
     assert.throws(() => GameListDocument.parse(xml), /Malformed or unsupported gamelist XML/);
   }
 });
 
-test('document and merger instances preserve independent source spans across repeated merges', () => {
+test('document and merger instances preserve independent documents across repeated merges', () => {
   const first = GameListDocument.parse(doc('<game><path>./A.zip</path><name>Old A</name></game>'));
   const second = GameListDocument.parse(doc('<game><path>./B.zip</path><name>Old B</name></game>'));
   const generated = GameListDocument.fromEntries([{ path: './A.zip', name: 'New A' }]);
-  assert.equal(first.records[0].path, './A.zip');
-  assert.equal(first.sourceTextFor(first.records[0].fields[1]), '<name>Old A</name>');
+  assert.equal(first.records[0].children.item(0)?.textContent, './A.zip');
+  assert.equal(first.records[0].children.item(1)?.textContent, 'Old A');
   assert.equal(merger.merge(first, generated), first.toXml().replace('Old A', 'New A'));
   const result = merger.merge(second, generated);
   assert.match(result, /Old B/);

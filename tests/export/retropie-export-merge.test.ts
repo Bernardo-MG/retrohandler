@@ -149,7 +149,7 @@ test('standard absolute paths and XML entities match without changing the existi
   const existing = doc(oldGame('/home/pi/RetroPie/roms/nes/A&#38;B.zip'));
   const fresh = doc('<game><path>./A&amp;B.zip</path><name>New name</name></game>');
   const merged = merger.merge(GameListDocument.parse(existing), GameListDocument.parse(fresh));
-  assert.match(merged, /<path>\/home\/pi\/RetroPie\/roms\/nes\/A&#38;B.zip<\/path><name>New name<\/name>/);
+  assert.match(merged, /<path>\/home\/pi\/RetroPie\/roms\/nes\/A&amp;B.zip<\/path><name>New name<\/name>/);
   assert.equal((merged.match(/<game\b/g) ?? []).length, 1);
 });
 
@@ -159,7 +159,7 @@ test('supports a self-closing empty gamelist, comments and empty metadata elemen
     GameListDocument.parse('<?xml version="1.0"?><gameList />\n'),
     GameListDocument.parse(fresh)
   );
-  assert.match(filled, /<gameList >[\s\S]*<path>\.\/Game.zip<\/path>[\s\S]*<\/gameList>/);
+  assert.match(filled, /<gameList>[\s\S]*<path>\.\/Game.zip<\/path>[\s\S]*<\/gameList>/);
   const existing = doc('<!----><game><path>Game.zip</path><name /></game>');
   const merged = merger.merge(GameListDocument.parse(existing), GameListDocument.parse(fresh));
   assert.ok(merged.includes('<!---->'));

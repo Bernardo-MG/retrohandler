@@ -48,9 +48,9 @@ export class RetroPieGameList {
     return Buffer.from(
       merger.merge(existing, generated, {
         shouldPreserveField: ({ normalizedPath, incoming, existing: fields }) =>
-          incoming.name === 'name' &&
+          incoming.tagName === 'name' &&
           fallbackTitles.has(normalizedPath) &&
-          fields.some((field) => field.value.trim())
+          fields.some((field) => field.textContent?.trim())
       }),
       'utf8'
     );
