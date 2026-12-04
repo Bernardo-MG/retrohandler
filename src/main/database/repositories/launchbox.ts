@@ -1,9 +1,5 @@
 import type { LaunchBoxGame, LaunchBoxMatch, LaunchBoxRepository } from '../../contracts/persistence';
-import {
-  LaunchBoxTitleMatcher,
-  normalizeLaunchBoxName,
-  type LaunchBoxCandidate
-} from '../../plugins/implementations/launchbox';
+import { LaunchBoxTitleMatcher, type LaunchBoxCandidate } from '../../plugins/implementations/launchbox';
 import type { SystemCatalogue } from '../../systems';
 import { DatabaseConnection } from '../database-connection';
 import { QueryExecutor } from '../sql/query-executor';
@@ -33,7 +29,7 @@ export class SqliteLaunchBoxRepository implements LaunchBoxRepository {
       game.developer,
       game.publisher,
       game.genre,
-      normalizeLaunchBoxName(game.title)
+      LaunchBoxTitleMatcher.normalizeTitle(game.title)
     );
   }
 

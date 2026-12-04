@@ -13,12 +13,11 @@ import type {
 import { ZipArchiveReader } from '../../src/main/components/archives';
 import { createArchiveFixture } from '../helpers/archive-fixtures';
 import { HttpClient } from '../../src/main/components/http/http-client';
-import { LaunchBoxCatalogueImporter } from '../../src/main/plugins/implementations/launchbox/launchbox-catalogue-importer';
 import { LaunchBoxProvider } from '../../src/main/plugins/implementations/launchbox/launchbox-provider';
 import {
   LAUNCHBOX_ARCHIVE_URL,
   MAX_LAUNCHBOX_ARCHIVE_BYTES
-} from '../../src/main/plugins/implementations/launchbox/launchbox-catalogue-updater';
+} from '../../src/main/plugins/implementations/launchbox/launchbox-catalogue';
 import { MAX_LAUNCHBOX_XML_BYTES } from '../../src/main/plugins/implementations/launchbox/launchbox-xml-reader';
 import type { LaunchBoxGame, LaunchBoxRepository } from '../../src/main/contracts/persistence';
 
@@ -224,7 +223,10 @@ test('LaunchBox rejects entity declarations split across stream chunks and rolls
     const filename = path.join(root, 'Metadata.xml');
     const prefix = ' '.repeat(64 * 1024 - 3);
     await writeFile(filename, prefix + '<!DOCTYPE LaunchBox [<!ENTITY x "bad">]>' + sample);
-    await assert.rejects(new LaunchBoxCatalogueImporter(db.store).importFile(filename), /entities/);
+    const launchBox = createProvider(db.store, async () => {
+      throw new Error('Manual imports must not request the network.');
+    });
+    await assert.rejects(launchBox.importFile(filename, control()), /entities/);
     assert.equal(db.games()[0]?.title, 'Original');
     assert.equal(db.aborted(), 1);
   } finally {

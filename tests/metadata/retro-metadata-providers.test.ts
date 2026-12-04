@@ -6,7 +6,6 @@ import { test } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import type { DatabaseHandle, Statement } from '../../src/main/database/sql/types';
 import { openTestRepositories } from '../helpers/database';
-import { LaunchBoxCatalogueImporter } from '../../src/main/plugins/implementations/launchbox/launchbox-catalogue-importer';
 import { LibretroProvider } from '../../src/main/plugins/implementations/libretro/libretro-provider';
 import { LibretroClient } from '../../src/main/plugins/implementations/libretro/libretro-client';
 import { LibretroTitleMatcher } from '../../src/main/plugins/implementations/libretro/libretro-title-matcher';
@@ -17,13 +16,14 @@ import {
   parseBoxartIndex
 } from '../../src/main/plugins/implementations/libretro/libretro-index-parser';
 import type { ArtworkProvider, MetadataCatalogueManager } from '../../src/main/plugins/capabilities';
+import type { LaunchBoxRepository } from '../../src/main/contracts/persistence';
 import { channels } from '../../src/ipc-channels';
 import type { GameMetadata } from '../../src/contracts/metadata';
 import { metadataIpc } from '../helpers/metadata-ipc';
 import { registryOf } from '../helpers/registry';
 import { LaunchBoxProvider } from '../../src/main/plugins/implementations/launchbox/launchbox-provider';
 import { ZipArchiveReader } from '../../src/main/components/archives';
-import { MAX_LAUNCHBOX_ARCHIVE_BYTES } from '../../src/main/plugins/implementations/launchbox/launchbox-catalogue-updater';
+import { MAX_LAUNCHBOX_ARCHIVE_BYTES } from '../../src/main/plugins/implementations/launchbox/launchbox-catalogue';
 import { MAX_LAUNCHBOX_XML_BYTES } from '../../src/main/plugins/implementations/launchbox/launchbox-xml-reader';
 import { HttpClient } from '../../src/main/components/http/http-client';
 import { createTestImageCache } from '../helpers/image-cache';
@@ -31,6 +31,21 @@ import { createTestImageCache } from '../helpers/image-cache';
 function createProvider(root: string, request: typeof fetch): LibretroProvider {
   return new LibretroProvider(createTestImageCache(root), new LibretroClient(new HttpClient(request)));
 }
+
+function launchBoxProvider(repository: LaunchBoxRepository): LaunchBoxProvider {
+  return new LaunchBoxProvider(
+    repository,
+    new ZipArchiveReader({
+      maxArchiveBytes: MAX_LAUNCHBOX_ARCHIVE_BYTES,
+      maxEntryBytes: MAX_LAUNCHBOX_XML_BYTES
+    }),
+    new HttpClient(async () => {
+      throw new Error('Manual imports must not request the network.');
+    })
+  );
+}
+
+const importControl = { signal: new AbortController().signal, reportProgress: () => {} };
 
 function adapter(file: string): DatabaseHandle {
   const db = new DatabaseSync(file);
@@ -101,7 +116,7 @@ test('LaunchBox import is searchable offline, persists and protects existing met
       artworkId: null,
       systemOverride: 'Super Nintendo'
     });
-    assert.equal(await new LaunchBoxCatalogueImporter(store.launchBox).importFile(file), 2);
+    assert.deepEqual(await launchBoxProvider(store.launchBox).importFile(file, importControl), { count: 2 });
     assert.equal(store.launchBox.searchLaunchBox('A & B', 'Nintendo Entertainment System')[0].id, 17);
     assert.equal(store.launchBox.getLaunchBoxGame(17)?.description, 'Good & old');
     assert.equal(
@@ -131,15 +146,16 @@ test('malformed import never replaces an existing LaunchBox catalogue', async ()
     const file = path.join(dir, 'catalogue.xml'),
       store = openTestRepositories(path.join(dir, 'library.sqlite'), adapter);
     await writeFile(file, sample(1, 'Existing'));
-    assert.equal(await new LaunchBoxCatalogueImporter(store.launchBox).importFile(file), 1);
+    const provider = launchBoxProvider(store.launchBox);
+    assert.deepEqual(await provider.importFile(file, importControl), { count: 1 });
     await writeFile(file, '<!DOCTYPE foo [<!ENTITY x "bad">]>' + sample(2, 'New'));
-    await assert.rejects(new LaunchBoxCatalogueImporter(store.launchBox).importFile(file), /entities/);
+    await assert.rejects(provider.importFile(file, importControl), /entities/);
     assert.equal(store.launchBox.getLaunchBoxGame(1)?.title, 'Existing');
     assert.equal(store.launchBox.getLaunchBoxGame(2), null);
     // A valid record before a malformed closing tag must not publish a partial catalogue.
     const partial = ('<LaunchBox>' + sample(2, 'New')).padEnd(64 * 1024, ' ');
     await writeFile(file, partial + '</WrongRoot>');
-    await assert.rejects(new LaunchBoxCatalogueImporter(store.launchBox).importFile(file), /Malformed/);
+    await assert.rejects(provider.importFile(file, importControl), /Malformed/);
     assert.equal(store.launchBox.getLaunchBoxGame(1)?.title, 'Existing');
     assert.equal(store.launchBox.getLaunchBoxGame(2), null);
     store.database.close();

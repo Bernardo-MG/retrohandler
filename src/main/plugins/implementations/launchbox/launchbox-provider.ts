@@ -12,8 +12,7 @@ import type {
   MetadataCatalogueManager,
   MetadataProvider
 } from '../../capabilities';
-import { LaunchBoxCatalogueImporter } from './launchbox-catalogue-importer';
-import { LaunchBoxCatalogueUpdater } from './launchbox-catalogue-updater';
+import { LaunchBoxCatalogue } from './launchbox-catalogue';
 import { launchBoxIdentity } from './launchbox-identity';
 
 /** Owns LaunchBox metadata retrieval and catalogue management without depending on SQLite. */
@@ -21,22 +20,22 @@ export class LaunchBoxProvider implements MetadataProvider, MetadataCatalogueMan
   public readonly id = launchBoxIdentity.id;
   public readonly name = launchBoxIdentity.name;
   public readonly fileFormat = { name: 'LaunchBox Metadata XML', extensions: ['xml'] };
-  private readonly updater: LaunchBoxCatalogueUpdater;
+  private readonly catalogueOperations: LaunchBoxCatalogue;
 
   constructor(
     private readonly catalogue: LaunchBoxRepository,
     archive: ArchiveReader,
     http = new HttpClient()
   ) {
-    this.updater = new LaunchBoxCatalogueUpdater(new LaunchBoxCatalogueImporter(catalogue), archive, http);
+    this.catalogueOperations = new LaunchBoxCatalogue(catalogue, archive, http);
   }
 
   public download(control: CatalogueOperationControl): Promise<MetadataCatalogueResult> {
-    return this.updater.download(control);
+    return this.catalogueOperations.download(control);
   }
 
   public importFile(file: string, control: CatalogueOperationControl): Promise<MetadataCatalogueResult> {
-    return this.updater.importFile(file, control);
+    return this.catalogueOperations.importFile(file, control);
   }
 
   public search(request: MetadataSearch): MetadataCandidate[] {
