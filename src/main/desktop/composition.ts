@@ -7,7 +7,7 @@ import { DatReader } from '../identification/dat/dat-reader';
 import { ArchivedRomFingerprint } from '../identification/rom/archived-rom-fingerprint';
 import { DirectRomFingerprint } from '../identification/rom/direct-rom-fingerprint';
 import { RomFingerprintReader } from '../identification/rom/rom-fingerprint-reader';
-import { createArchiveReader, createRestrictedArchiveReader } from '../components/archives';
+import { CompositeArchiveReader, SevenZipArchiveReader, ZipArchiveReader } from '../components/archives';
 import { MAX_ROM_BYTES } from '../identification/rom/archive-rom-selection';
 import { FingerprintReader } from '../components/hashing/fingerprint-reader';
 import type { IdentificationRepository } from '../contracts/persistence';
@@ -75,10 +75,13 @@ function createIdentificationService(
 ): IdentificationService {
   const formats = new RomFormats(catalogue);
   const reader = new FingerprintReader();
-  const archives = createArchiveReader({
-    maxArchiveBytes: Number.MAX_SAFE_INTEGER,
-    maxEntryBytes: MAX_ROM_BYTES
-  });
+  const archives = new CompositeArchiveReader([
+    new ZipArchiveReader({
+      maxArchiveBytes: Number.MAX_SAFE_INTEGER,
+      maxEntryBytes: MAX_ROM_BYTES
+    }),
+    new SevenZipArchiveReader()
+  ]);
   const fingerprints = new RomFingerprintReader([
     new DirectRomFingerprint(repository, reader, formats),
     new ArchivedRomFingerprint(archives, reader, formats)
@@ -166,7 +169,7 @@ export function registerDesktopFeatures(core: ReturnType<typeof createCore>): vo
     () => plugins.launchbox.snapshot().mappings
   );
   // Downloaded metadata must use the restricted reader without external fallback.
-  const catalogueArchives = createRestrictedArchiveReader({
+  const catalogueArchives = new ZipArchiveReader({
     maxArchiveBytes: MAX_LAUNCHBOX_ARCHIVE_BYTES,
     maxEntryBytes: MAX_LAUNCHBOX_XML_BYTES
   });

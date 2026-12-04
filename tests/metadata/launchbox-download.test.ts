@@ -10,7 +10,7 @@ import type {
   MetadataCatalogueManager,
   MetadataProvider
 } from '../../src/main/plugins/capabilities';
-import { createRestrictedArchiveReader } from '../../src/main/components/archives';
+import { ZipArchiveReader } from '../../src/main/components/archives';
 import { createArchiveFixture } from '../helpers/archive-fixtures';
 import { HttpClient } from '../../src/main/components/http/http-client';
 import { LaunchBoxCatalogueImporter } from '../../src/main/plugins/implementations/launchbox/launchbox-catalogue-importer';
@@ -61,7 +61,7 @@ function fakeStore() {
   return { store, games: () => current, aborted: () => abandoned };
 }
 function createProvider(store: LaunchBoxRepository, request: typeof fetch): LaunchBoxProvider {
-  const archive = createRestrictedArchiveReader({
+  const archive = new ZipArchiveReader({
     maxArchiveBytes: MAX_LAUNCHBOX_ARCHIVE_BYTES,
     maxEntryBytes: MAX_LAUNCHBOX_XML_BYTES
   });

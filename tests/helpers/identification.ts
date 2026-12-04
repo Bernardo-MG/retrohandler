@@ -1,6 +1,11 @@
 import { RomFormats } from '../../src/main/rom/rom-formats';
 import { createDefaultSystemCatalogue } from '../../src/main/systems';
-import { createArchiveReader, type ArchiveReader } from '../../src/main/components/archives';
+import {
+  CompositeArchiveReader,
+  SevenZipArchiveReader,
+  ZipArchiveReader,
+  type ArchiveReader
+} from '../../src/main/components/archives';
 import { FingerprintReader } from '../../src/main/components/hashing/fingerprint-reader';
 import type { IdentificationRepository } from '../../src/main/contracts/persistence';
 import { IdentificationService } from '../../src/main/identification';
@@ -12,10 +17,13 @@ import { RomFingerprintReader } from '../../src/main/identification/rom/rom-fing
 
 export function identificationService(
   repository: IdentificationRepository,
-  archive: ArchiveReader = createArchiveReader({
-    maxArchiveBytes: Number.MAX_SAFE_INTEGER,
-    maxEntryBytes: MAX_ROM_BYTES
-  })
+  archive: ArchiveReader = new CompositeArchiveReader([
+    new ZipArchiveReader({
+      maxArchiveBytes: Number.MAX_SAFE_INTEGER,
+      maxEntryBytes: MAX_ROM_BYTES
+    }),
+    new SevenZipArchiveReader()
+  ])
 ): IdentificationService {
   const reader = new FingerprintReader();
   const catalogue = createDefaultSystemCatalogue();

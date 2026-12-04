@@ -6,4 +6,6 @@ export { assertArchiveEntryCount, assertArchiveEntrySize } from './archive-entry
 export { isArchiveExtension } from './archive-formats';
 export { ArchiveSource } from './archive-source';
 export { extractArchiveEntry, type ExtractOptions } from './archive-extractor';
-export { createArchiveReader, createRestrictedArchiveReader } from './archive-reader-factory';
+export { CompositeArchiveReader } from './composite-archive-reader';
+export { ZipArchiveReader } from './zip';
+export { SevenZipArchiveReader } from './seven-zip';

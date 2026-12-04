@@ -22,7 +22,7 @@ import type { GameMetadata } from '../../src/contracts/metadata';
 import { metadataIpc } from '../helpers/metadata-ipc';
 import { registryOf } from '../helpers/registry';
 import { LaunchBoxProvider } from '../../src/main/plugins/implementations/launchbox/launchbox-provider';
-import { createRestrictedArchiveReader } from '../../src/main/components/archives';
+import { ZipArchiveReader } from '../../src/main/components/archives';
 import { MAX_LAUNCHBOX_ARCHIVE_BYTES } from '../../src/main/plugins/implementations/launchbox/launchbox-catalogue-updater';
 import { MAX_LAUNCHBOX_XML_BYTES } from '../../src/main/plugins/implementations/launchbox/launchbox-xml-reader';
 import { HttpClient } from '../../src/main/components/http/http-client';
@@ -444,7 +444,7 @@ test('metadata IPC applies a LaunchBox candidate while retaining artwork and the
     await writeFile(filename, sample(17, 'Imported title'));
     const provider = new LaunchBoxProvider(
       repositories.launchBox,
-      createRestrictedArchiveReader({
+      new ZipArchiveReader({
         maxArchiveBytes: MAX_LAUNCHBOX_ARCHIVE_BYTES,
         maxEntryBytes: MAX_LAUNCHBOX_XML_BYTES
       })

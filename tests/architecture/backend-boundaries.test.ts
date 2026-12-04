@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import ts from 'typescript';
@@ -125,6 +125,8 @@ test('IPC feature dependencies use public package entry points, not persistence 
 
 test('archive consumers depend only on the public archive API', () => {
   const archivesRoot = path.join(componentsRoot, 'archives');
+  const composition = path.join(mainRoot, 'desktop/composition.ts');
+  const compositionNames = new Set(['CompositeArchiveReader', 'ZipArchiveReader', 'SevenZipArchiveReader']);
   const implementationNames = new Set([
     'ArchiveFormatReader',
     'CompositeArchiveReader',
@@ -147,7 +149,11 @@ test('archive consumers depend only on the public archive API', () => {
     }
     const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
     function visit(node: ts.Node): void {
-      if ((ts.isIdentifier(node) || ts.isStringLiteralLike(node)) && implementationNames.has(node.text)) {
+      if (
+        (ts.isIdentifier(node) || ts.isStringLiteralLike(node)) &&
+        implementationNames.has(node.text) &&
+        !(file === composition && compositionNames.has(node.text))
+      ) {
         violations.push(referenceName(file, node.text));
       }
       ts.forEachChild(node, visit);
@@ -155,6 +161,14 @@ test('archive consumers depend only on the public archive API', () => {
     visit(source);
   }
   assert.deepEqual(violations, []);
+});
+
+test('archive readers are composed directly without an archive reader factory', () => {
+  assert.equal(existsSync(path.join(componentsRoot, 'archives/archive-reader-factory.ts')), false);
+  const composition = readFileSync(path.join(mainRoot, 'desktop/composition.ts'), 'utf8');
+  assert.match(composition, /new CompositeArchiveReader\(\[\s*new ZipArchiveReader\(/);
+  assert.match(composition, /new SevenZipArchiveReader\(\)/);
+  assert.match(composition, /const catalogueArchives = new ZipArchiveReader\(/);
 });
 
 test('image consumers use the public image API rather than implementation modules', () => {
