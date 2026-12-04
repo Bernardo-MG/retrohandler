@@ -14,5 +14,5 @@ export type DirectoryEntry = {
   compressed: number;
   size: number;
   offset: number;
-  end: number;
+  zip64: boolean;
 };

@@ -1,3 +1,4 @@
+import { fromFd, type Entry, type ZipFile } from 'yauzl';
 import type { FileHandle } from 'node:fs/promises';
 import { throwIfCancelled } from '../../../utils/cancellation';
 import { readExactly } from '../../filesystem/binary-reader';
@@ -8,7 +9,6 @@ import type { DirectoryEntry } from './zip-entry';
 import { UnsupportedZipFeatureError } from './unsupported-zip-feature-error';
 
 const END_SIGNATURE = 0x06054b50;
-const ENTRY_SIGNATURE = 0x02014b50;
 const ZIP64_MARKER = 0xffffffff;
 const ZIP64_LOCATOR_SIGNATURE = 0x07064b50;
 const ZIP64_END_SIGNATURE = 0x06064b50;
@@ -26,18 +26,23 @@ type DirectoryLocation = {
 export class ZipCentralDirectory {
   private constructor(
     private readonly location: DirectoryLocation,
-    private readonly bytes: Buffer,
+    private readonly directoryEntries: readonly DirectoryEntry[],
     private readonly limits: ArchiveLimits
   ) {}
 
-  public static async read(handle: FileHandle, limits: ArchiveLimits): Promise<ZipCentralDirectory> {
+  public static async read(
+    handle: FileHandle,
+    limits: ArchiveLimits,
+    signal?: AbortSignal
+  ): Promise<ZipCentralDirectory> {
+    throwIfCancelled(signal);
     const info = await handle.stat();
     if (!info.isFile() || info.size < 22 || info.size > limits.maxArchiveBytes) {
       throw new Error('Invalid ZIP size.');
     }
     const location = await this.readLocation(handle, info.size);
-    const bytes = await readExactly(handle, location.size, location.offset, 'Truncated ZIP directory.');
-    return new ZipCentralDirectory(location, bytes, limits);
+    const entries = await this.readEntries(handle, location, signal);
+    return new ZipCentralDirectory(location, entries, limits);
   }
 
   public get offset(): number {
@@ -71,13 +76,75 @@ export class ZipCentralDirectory {
     return selected.entry;
   }
 
-  public *entries(): IterableIterator<DirectoryEntry> {
-    let position = 0;
-    for (let index = 0; index < this.location.entries; index++) {
-      const entry = this.readDirectoryEntry(position);
-      position = entry.end;
-      yield entry;
-    }
+  public entries(): Iterable<DirectoryEntry> {
+    return this.directoryEntries;
+  }
+
+  /** The calling reader owns the FileHandle; yauzl must not close its descriptor. */
+  private static async readEntries(
+    handle: FileHandle,
+    location: DirectoryLocation,
+    signal?: AbortSignal
+  ): Promise<DirectoryEntry[]> {
+    throwIfCancelled(signal);
+    const zip = await new Promise<ZipFile>((resolve, reject) => {
+      fromFd(
+        handle.fd,
+        { autoClose: false, lazyEntries: true, decodeStrings: false, validateEntrySizes: false },
+        (error, file) => (error ? reject(error) : resolve(file))
+      );
+    });
+    return new Promise<DirectoryEntry[]>((resolve, reject) => {
+      const entries: DirectoryEntry[] = [];
+      let position = 0;
+      zip.on('error', reject);
+      zip.on('end', () => {
+        try {
+          throwIfCancelled(signal);
+          if (entries.length !== location.entries) {
+            throw new Error('Invalid ZIP directory entry count.');
+          }
+          resolve(entries);
+        } catch (error) {
+          reject(error);
+        }
+      });
+      zip.on('entry', (entry: Entry) => {
+        try {
+          throwIfCancelled(signal);
+          position += 46 + entry.fileNameLength + entry.extraFieldLength + entry.fileCommentLength;
+          if (position > location.size || entries.length >= location.entries) {
+            throw new Error('Truncated ZIP entry.');
+          }
+          if (!Buffer.isBuffer(entry.fileName)) {
+            throw new Error('Expected raw ZIP filename.');
+          }
+          // Raw names preserve literal matching and the existing encoding fallback policy.
+          entries.push({
+            name: entry.fileName.toString('utf8'),
+            flags: entry.generalPurposeBitFlag,
+            method: entry.compressionMethod,
+            crc: entry.crc32,
+            compressed: entry.compressedSize,
+            size: entry.uncompressedSize,
+            offset: entry.relativeOffsetOfLocalHeader,
+            zip64: entry.extraFields.some((field) => field.id === 0x0001)
+          });
+          zip.readEntry();
+        } catch (error) {
+          reject(error);
+        }
+      });
+      try {
+        throwIfCancelled(signal);
+        if (zip.entryCount !== location.entries) {
+          throw new Error('Invalid ZIP directory entry count.');
+        }
+        zip.readEntry();
+      } catch (error) {
+        reject(error);
+      }
+    });
   }
 
   private static async readLocation(handle: FileHandle, size: number): Promise<DirectoryLocation> {
@@ -151,36 +218,12 @@ export class ZipCentralDirectory {
     );
   }
 
-  private readDirectoryEntry(position: number): DirectoryEntry {
-    const directory = this.bytes;
-    if (position + 46 > directory.length || directory.readUInt32LE(position) !== ENTRY_SIGNATURE) {
-      throw new Error('Invalid ZIP entry.');
-    }
-    const nameLength = directory.readUInt16LE(position + 28);
-    const extraLength = directory.readUInt16LE(position + 30);
-    const commentLength = directory.readUInt16LE(position + 32);
-    const nameStart = position + 46;
-    const end = nameStart + nameLength + extraLength + commentLength;
-    if (end > directory.length) {
-      throw new Error('Truncated ZIP entry.');
-    }
-    return {
-      name: directory.subarray(nameStart, nameStart + nameLength).toString('utf8'),
-      flags: directory.readUInt16LE(position + 8),
-      method: directory.readUInt16LE(position + 10),
-      crc: directory.readUInt32LE(position + 16),
-      compressed: directory.readUInt32LE(position + 20),
-      size: directory.readUInt32LE(position + 24),
-      offset: directory.readUInt32LE(position + 42),
-      end
-    };
-  }
-
   /** Probe format capabilities, not errors reading or verifying entry data. */
   private hasUnsupportedZipFeature(entry: DirectoryEntry): boolean {
     return (
       (entry.method !== 0 && entry.method !== 8) ||
       (entry.flags & 1) !== 0 ||
+      entry.zip64 ||
       entry.compressed === ZIP64_MARKER ||
       entry.size === ZIP64_MARKER ||
       entry.offset === ZIP64_MARKER ||
@@ -193,6 +236,7 @@ export class ZipCentralDirectory {
   private isSupportedEntry(entry: DirectoryEntry): boolean {
     const supportedCompression = entry.method === 0 || entry.method === 8;
     return (
+      !entry.zip64 &&
       !(entry.flags & 1) &&
       supportedCompression &&
       entry.compressed > 0 &&
