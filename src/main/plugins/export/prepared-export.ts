@@ -49,32 +49,17 @@ export class PreparedExport {
         throw new Error(`Duplicate export destination: ${relativeDestination}`);
       }
       seenDestinations.add(key);
+      files.push(this.describeEntry(entry, relativeDestination));
       if ('operation' in entry) {
-        if ((entry as { kind: string }).kind === 'rom') {
-          throw new Error(`ROM reference cannot be an export operation: ${relativeDestination}`);
-        }
         const operation = entry.operation;
-        files.push({
-          source: 'sourcePath' in operation.content ? operation.content.sourcePath : '',
-          relativeDestination,
-          size: operation.size,
-          kind: entry.kind,
-          action: operation.action
-        });
         operations.push(operation);
         if (operation.action === 'create' || operation.action === 'update') {
           bytes += operation.size;
         }
+      } else if ('conflict' in entry) {
+        conflicts.push(`${relativeDestination}: ${entry.conflict}`);
       } else {
-        const { kind, source, size } = entry;
-        files.push({ source, relativeDestination, size, kind });
-        if ('conflict' in entry) {
-          conflicts.push(`${relativeDestination}: ${entry.conflict}`);
-        } else if (kind !== 'rom') {
-          throw new Error(`Export operation missing: ${relativeDestination}`);
-        } else {
-          references++;
-        }
+        references++;
       }
     }
     const plan: Omit<ExportPlan, 'fingerprint'> = {
@@ -91,6 +76,27 @@ export class PreparedExport {
       { ...plan, fingerprint: this.calculateFingerprint(exporterId, plan, options, operations) },
       operations
     );
+  }
+
+  private static describeEntry(entry: ExportEntry, relativeDestination: string): ExportFile {
+    if ('operation' in entry) {
+      if ((entry as { kind: string }).kind === 'rom') {
+        throw new Error(`ROM reference cannot be an export operation: ${relativeDestination}`);
+      }
+      const { operation, kind } = entry;
+      return {
+        source: 'sourcePath' in operation.content ? operation.content.sourcePath : '',
+        relativeDestination,
+        size: operation.size,
+        kind,
+        action: operation.action
+      };
+    }
+    if (!('conflict' in entry) && entry.kind !== 'rom') {
+      throw new Error(`Export operation missing: ${relativeDestination}`);
+    }
+    const { kind, source, size } = entry;
+    return { source, relativeDestination, size, kind };
   }
 
   public async execute(approvedFingerprint: string): Promise<ExportReceipt> {
