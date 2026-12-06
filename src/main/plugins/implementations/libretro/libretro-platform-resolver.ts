@@ -12,24 +12,24 @@ export class LibretroPlatformResolver {
     catalogue: SystemCatalogue = createDefaultSystemCatalogue(),
     mappings: Readonly<Partial<Record<string, string>>> = defaultMappings
   ): string | null {
-    const mappedPlatform = (id: string) => (Object.hasOwn(mappings, id) ? mappings[id] : undefined);
     const resolved = catalogue.lookup(system);
-    let platform = resolved ? mappedPlatform(resolved.id) : undefined;
-    if (!resolved) {
-      const key = LibretroPlatformResolver.systemKey(system);
-      for (const entry of catalogue.list()) {
-        const candidate = mappedPlatform(entry.id);
-        if (typeof candidate !== 'string' || LibretroPlatformResolver.systemKey(candidate) !== key) {
-          continue;
-        }
-        if (platform !== undefined) {
-          return null;
-        }
-        platform = candidate;
-      }
-    }
-    // Only accept a single safe path segment; the HTTP client owns the fixed hosts.
+    const platform = resolved
+      ? (Object.hasOwn(mappings, resolved.id) ? mappings[resolved.id] : undefined)
+      : LibretroPlatformResolver.findByPlatformName(system, catalogue, mappings);
     return LibretroPlatformResolver.isValidPlatform(platform) ? platform : null;
+  }
+
+  private static findByPlatformName(
+    system: string,
+    catalogue: SystemCatalogue,
+    mappings: Readonly<Partial<Record<string, string>>>
+  ): string | undefined {
+    const key = this.systemKey(system);
+    const matches = catalogue.list()
+      .filter(({ id }) => Object.hasOwn(mappings, id))
+      .map(({ id }) => mappings[id])
+      .filter((name): name is string => typeof name === 'string' && this.systemKey(name) === key);
+    return matches.length === 1 ? matches[0] : undefined;
   }
 
   private static systemKey(value: string): string {

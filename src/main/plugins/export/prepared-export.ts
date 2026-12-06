@@ -79,10 +79,10 @@ export class PreparedExport {
   }
 
   private static describeEntry(entry: ExportEntry, relativeDestination: string): ExportFile {
+    if (entry.kind === 'rom' && 'operation' in entry) {
+      throw new Error(`ROM reference cannot be an export operation: ${relativeDestination}`);
+    }
     if ('operation' in entry) {
-      if ((entry as { kind: string }).kind === 'rom') {
-        throw new Error(`ROM reference cannot be an export operation: ${relativeDestination}`);
-      }
       const { operation, kind } = entry;
       return {
         source: 'sourcePath' in operation.content ? operation.content.sourcePath : '',

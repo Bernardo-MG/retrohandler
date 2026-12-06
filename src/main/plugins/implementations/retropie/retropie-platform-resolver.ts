@@ -15,11 +15,17 @@ type RomDestination = {
 
 /** Resolve configured systems and ROM destinations for one RetroPie export. */
 export class RetroPiePlatformResolver {
+  private readonly overrides: Readonly<Record<string, string>>;
+  private readonly mappings: Readonly<Partial<Record<string, string>>>;
+
   constructor(
-    private readonly overrides: Readonly<Record<string, string>>,
+    overrides: Readonly<Record<string, string>>,
     private readonly catalogue: SystemCatalogue = createDefaultSystemCatalogue(),
-    private readonly mappings: Readonly<Partial<Record<string, string>>> = defaultMappings
-  ) {}
+    mappings: Readonly<Partial<Record<string, string>>> = defaultMappings
+  ) {
+    this.overrides = Object.assign(Object.create(null), overrides);
+    this.mappings = Object.assign(Object.create(null), mappings);
+  }
 
   /** Determine the RetroPie ROM reference, or explain why it cannot be exported. */
   public resolveRom(
@@ -42,10 +48,10 @@ export class RetroPiePlatformResolver {
   }
 
   private lookupPlatform(system: string): string | undefined {
-    if (Object.hasOwn(this.overrides, system)) {
+    if (system in this.overrides) {
       return this.overrides[system];
     }
-    const resolved = this.catalogue.lookup(system);
-    return resolved && Object.hasOwn(this.mappings, resolved.id) ? this.mappings[resolved.id] : undefined;
+    const id = this.catalogue.lookup(system)?.id;
+    return id ? this.mappings[id] : undefined;
   }
 }

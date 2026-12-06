@@ -21,12 +21,7 @@ export class LibretroProvider implements ArtworkProvider {
   ) {}
 
   public async findCover(query: CoverLookup): Promise<string | null> {
-    const platform = this.resolvePlatform(query.system);
-    if (!platform) {
-      throw new Error(
-        `No Libretro artwork catalogue for system: ${query.system || '(unassigned)'}. Assign a supported system to the ROM first.`
-      );
-    }
+    const platform = this.requirePlatform(query.system);
     for (const title of this.matcher.candidates(query.names)) {
       const bytes = await this.catalogue.download(platform, `${title}.png`, this.artwork.maxImageBytes);
       if (bytes !== null) {
@@ -37,10 +32,7 @@ export class LibretroProvider implements ArtworkProvider {
   }
 
   public async searchCovers(query: CoverSearch): Promise<CoverChoice[]> {
-    const platform = this.resolvePlatform(query.system);
-    if (!platform) {
-      throw new Error(`No Libretro artwork catalogue for system: ${query.system || '(unassigned)'}.`);
-    }
+    const platform = this.requirePlatform(query.system);
     if (!query.query.trim() || query.query.length > 120) {
       throw new Error('Enter a game title to search for box art.');
     }
@@ -57,6 +49,16 @@ export class LibretroProvider implements ArtworkProvider {
       }
     }
     return results;
+  }
+
+  private requirePlatform(system: string): string {
+    const platform = this.resolvePlatform(system);
+    if (!platform) {
+      throw new Error(
+        `No Libretro artwork catalogue for system: ${system || '(unassigned)'}. Assign a supported system to the ROM first.`
+      );
+    }
+    return platform;
   }
 
   private async previewCover(platform: string, filename: string): Promise<CoverChoice | null> {

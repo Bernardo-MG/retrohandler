@@ -15,10 +15,10 @@ export class LaunchBoxTitleMatcher {
     mappings: Readonly<Partial<Record<string, readonly string[]>>> = defaultMappings
   ) {
     this.normalizedTitle = LaunchBoxTitleMatcher.normalizeTitle(query.title);
-    const system = catalogue.lookup(query.platform);
-    const configured = system && Object.hasOwn(mappings, system.id) ? mappings[system.id] : undefined;
+    const id = catalogue.lookup(query.platform)?.id;
+    const configured = id && Object.hasOwn(mappings, id) ? mappings[id] ?? [] : [];
     this.platforms = new Set(
-      [query.platform, ...(configured ?? [])]
+      [query.platform, ...configured]
         .map((platform) => this.normalizePlatform(platform))
         .filter(Boolean)
     );
