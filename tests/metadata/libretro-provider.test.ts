@@ -4,7 +4,6 @@ import path from 'node:path';
 import os from 'node:os';
 import { test } from 'node:test';
 import { LibretroProvider } from '../../src/main/plugins/implementations/libretro/libretro-provider';
-import { LibretroClient } from '../../src/main/plugins/implementations/libretro/libretro-client';
 import { LibretroTitleMatcher } from '../../src/main/plugins/implementations/libretro/libretro-title-matcher';
 import { LibretroPlatformResolver } from '../../src/main/plugins/implementations/libretro/libretro-platform-resolver';
 import { LibretroCatalogue } from '../../src/main/plugins/implementations/libretro/libretro-catalogue';
@@ -12,7 +11,7 @@ import { HttpClient } from '../../src/main/components/http/http-client';
 import { createTestImageCache } from '../helpers/image-cache';
 
 function createProvider(root: string, request: typeof fetch): LibretroProvider {
-  return new LibretroProvider(createTestImageCache(root), new LibretroClient(new HttpClient(request)));
+  return new LibretroProvider(createTestImageCache(root), new LibretroCatalogue(new HttpClient(request)));
 }
 
 const png = Buffer.from(
@@ -214,7 +213,7 @@ test('Libretro cover search skips invalid images but reports cache storage failu
           throw failure;
         }
       },
-      new LibretroClient(new HttpClient(request))
+      new LibretroCatalogue(new HttpClient(request))
     );
     await assert.rejects(provider.searchCovers(query), (error) => error === failure);
   } finally {
@@ -233,34 +232,30 @@ test('Libretro catalogue instances isolate injected clients and expire after one
   let secondRequests = 0;
   let now = 0;
   const first = new LibretroCatalogue(
-    new LibretroClient(
-      new HttpClient(async () => {
-        firstRequests++;
-        return new Response('First Game.png\n');
-      })
-    ),
+    new HttpClient(async () => {
+      firstRequests++;
+      return new Response('First Game.png\n');
+    }),
     () => now
   );
   const second = new LibretroCatalogue(
-    new LibretroClient(
-      new HttpClient(async () => {
-        secondRequests++;
-        return new Response('Second Game.png\n');
-      })
-    ),
+    new HttpClient(async () => {
+      secondRequests++;
+      return new Response('Second Game.png\n');
+    }),
     () => now
   );
   const platform = 'Nintendo - Nintendo Entertainment System';
-  assert.deepEqual(await first.getBoxartNames(platform), ['First Game.png']);
-  assert.deepEqual(await second.getBoxartNames(platform), ['Second Game.png']);
-  assert.deepEqual(await first.getBoxartNames(platform), ['First Game.png']);
+  assert.deepEqual(await first.filenames(platform), ['First Game.png']);
+  assert.deepEqual(await second.filenames(platform), ['Second Game.png']);
+  assert.deepEqual(await first.filenames(platform), ['First Game.png']);
   assert.equal(firstRequests, 1);
   assert.equal(secondRequests, 1);
   now = 60 * 60 * 1000 - 1;
-  assert.deepEqual(await first.getBoxartNames(platform), ['First Game.png']);
+  assert.deepEqual(await first.filenames(platform), ['First Game.png']);
   assert.equal(firstRequests, 1);
   now++;
-  assert.deepEqual(await first.getBoxartNames(platform), ['First Game.png']);
+  assert.deepEqual(await first.filenames(platform), ['First Game.png']);
   assert.equal(firstRequests, 2);
   assert.equal(secondRequests, 1);
 });
@@ -268,7 +263,7 @@ test('Libretro catalogue instances isolate injected clients and expire after one
 test('Libretro uses the official GitHub tree fallback when both index endpoints fail', async () => {
   const requests: string[] = [];
   const sha = 'a'.repeat(40);
-  const client = new LibretroClient(
+  const catalogue = new LibretroCatalogue(
     new HttpClient(async (url) => {
       const address = String(url);
       requests.push(address);
@@ -285,8 +280,7 @@ test('Libretro uses the official GitHub tree fallback when both index endpoints 
       return new Response(null, { status: 404 });
     })
   );
-  const catalogue = new LibretroCatalogue(client);
-  assert.deepEqual(await catalogue.getBoxartNames('Nintendo - Game Boy'), ['Game.png']);
+  assert.deepEqual(await catalogue.filenames('Nintendo - Game Boy'), ['Game.png']);
   assert.equal(requests.length, 4);
   assert.ok(requests[0].endsWith('/Named_Boxarts/.index'));
   assert.ok(requests[1].endsWith('/Named_Boxarts/'));
@@ -297,4 +291,22 @@ test('Libretro rejects ambiguous mapped platform names but prefers known system 
   const mappings = { nes: 'Shared Platform', snes: 'Shared Platform' };
   assert.equal(LibretroPlatformResolver.resolve('Shared Platform', undefined, mappings), null);
   assert.equal(LibretroPlatformResolver.resolve('nes', undefined, mappings), 'Shared Platform');
+});
+
+test('Libretro exact downloads reject invalid bodies while previews skip them', async () => {
+  const platform = 'Nintendo - Game Boy';
+  const filename = 'Game.png';
+  for (const [body, message] of [
+    [null, /no image data/],
+    ['oversized', /exceeds size limit/]
+  ] as const) {
+    const catalogue = new LibretroCatalogue(new HttpClient(async () => new Response(body)));
+    await assert.rejects(catalogue.download(platform, filename, 4), message);
+    assert.equal(await catalogue.download(platform, filename, 4, 'preview'), null);
+  }
+  const unavailable = new LibretroCatalogue(
+    new HttpClient(async () => new Response(null, { status: 503 }))
+  );
+  await assert.rejects(unavailable.download(platform, filename, 4), /artwork HTTP 503/);
+  await assert.rejects(unavailable.download(platform, filename, 4, 'preview'), /image HTTP 503/);
 });

@@ -38,7 +38,7 @@ import {
   LaunchBoxProvider
 } from '../plugins/implementations/launchbox';
 import {
-  LibretroClient,
+  LibretroCatalogue,
   LibretroProvider,
   LibretroPlatformResolver
 } from '../plugins/implementations/libretro';
@@ -177,7 +177,7 @@ export function registerDesktopFeatures(core: ReturnType<typeof createCore>): vo
   metadataProviders.register(new LaunchBoxProvider(catalogue));
   const metadataCatalogues = new Registry<MetadataCatalogueManager>();
   metadataCatalogues.register(new LaunchBoxCatalogue(catalogue, catalogueArchives, http));
-  const libretro = new LibretroProvider(artwork, new LibretroClient(http), (system) =>
+  const libretro = new LibretroProvider(artwork, new LibretroCatalogue(http), (system) =>
     LibretroPlatformResolver.resolve(system, systems.catalogue(), plugins.libretro.snapshot().mappings)
   );
   artworkProviders.register(libretro);

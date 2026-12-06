@@ -1,4 +1,4 @@
 export { LibretroProvider } from './libretro-provider';
-export { LibretroClient } from './libretro-client';
+export { LibretroCatalogue } from './libretro-catalogue';
 export { LibretroPlatformResolver } from './libretro-platform-resolver';
 export { LibretroConfiguration } from './libretro-configuration';
