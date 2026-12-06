@@ -6,9 +6,9 @@ import { test } from 'node:test';
 import { JsonConfigurationFile } from '../../src/main/components/filesystem/json-configuration-file';
 import { Registry } from '../../src/main/components/registry';
 import { MappingConfiguration } from '../../src/main/plugins/configuration/mapping-configuration';
-import { LaunchBoxConfiguration } from '../../src/main/plugins/implementations/launchbox/launchbox-configuration';
-import { LibretroConfiguration } from '../../src/main/plugins/implementations/libretro/libretro-configuration';
-import { RetroPieConfiguration } from '../../src/main/plugins/implementations/retropie/retropie-configuration';
+import { launchBoxConfiguration } from '../../src/main/plugins/implementations/launchbox/launchbox-configuration';
+import { libretroConfiguration } from '../../src/main/plugins/implementations/libretro/libretro-configuration';
+import { retroPieConfiguration } from '../../src/main/plugins/implementations/retropie/retropie-configuration';
 import type { PluginConfiguration } from '../../src/main/plugins/configuration/plugin-configuration';
 import type {
   MappingConfigurationSnapshot,
@@ -30,13 +30,15 @@ function validateSingleMapping(entry: unknown): string {
 
 function singleStore(file: string, id = 'first', name = 'First', label = 'First mapping') {
   return new MappingConfiguration(
-    id,
-    name,
-    'string',
-    label,
     new JsonConfigurationFile(file),
-    { nes: 'default' },
-    validateSingleMapping
+    {
+      id,
+      name,
+      kind: 'string',
+      label,
+      defaults: { nes: 'default' },
+      validateValue: validateSingleMapping
+    }
   );
 }
 
@@ -177,13 +179,15 @@ test('mapping configuration kinds describe the stored value types, not the numbe
       return Object.freeze([...entry] as string[]);
     };
     const mapping = new MappingConfiguration(
-      'aliases',
-      'Aliases',
-      'string-array',
-      'Aliases',
       new JsonConfigurationFile(file),
-      { nes: ['NES'] },
-      validate
+      {
+        id: 'aliases',
+        name: 'Aliases',
+        kind: 'string-array',
+        label: 'Aliases',
+        defaults: { nes: ['NES'] },
+        validateValue: validate
+      }
     );
     assert.equal(mapping.snapshot().kind, 'string-array');
     assert.deepEqual(mapping.save({ nes: ['NES', 'Famicom'] }).mappings.nes, ['NES', 'Famicom']);
@@ -201,15 +205,17 @@ test('configuration writes validate each entry once and leave state unchanged on
     const file = path.join(directory, 'mappings.json');
     let validations = 0;
     const store = new MappingConfiguration(
-      'test',
-      'Test',
-      'string',
-      'Folder',
       new JsonConfigurationFile(file),
-      { nes: 'default' },
-      (value) => {
-        validations++;
-        return validateSingleMapping(value);
+      {
+        id: 'test',
+        name: 'Test',
+        kind: 'string',
+        label: 'Folder',
+        defaults: { nes: 'default' },
+        validateValue: (value) => {
+          validations++;
+          return validateSingleMapping(value);
+        }
       }
     );
     validations = 0;
@@ -232,15 +238,17 @@ test('configuration writes validate each entry once and leave state unchanged on
 
     writeFileSync(file, '{broken');
     const readOnly = new MappingConfiguration(
-      'test',
-      'Test',
-      'string',
-      'Folder',
       new JsonConfigurationFile(file),
-      { nes: 'default' },
-      (value) => {
-        validations++;
-        return validateSingleMapping(value);
+      {
+        id: 'test',
+        name: 'Test',
+        kind: 'string',
+        label: 'Folder',
+        defaults: { nes: 'default' },
+        validateValue: (value) => {
+          validations++;
+          return validateSingleMapping(value);
+        }
       }
     );
     const before = validations;
@@ -258,13 +266,15 @@ test('an injected configuration file enforces its write limit without changing v
   try {
     const file = path.join(directory, 'mappings.json');
     const store = new MappingConfiguration(
-      'test',
-      'Test',
-      'string',
-      'Folder',
       new JsonConfigurationFile(file, 64),
-      { nes: 'default' },
-      validateSingleMapping
+      {
+        id: 'test',
+        name: 'Test',
+        kind: 'string',
+        label: 'Folder',
+        defaults: { nes: 'default' },
+        validateValue: validateSingleMapping
+      }
     );
     store.save({ nes: 'saved' });
     const before = readFileSync(file, 'utf8');
@@ -299,9 +309,9 @@ test('concrete mapping configurations validate values and persist independently'
     const launchBoxFile = new JsonConfigurationFile(path.join(directory, 'launchbox.json'));
     const libretroFile = new JsonConfigurationFile(path.join(directory, 'libretro.json'));
     const retroPieFile = new JsonConfigurationFile(path.join(directory, 'retropie.json'));
-    const launchBox = new LaunchBoxConfiguration(launchBoxFile);
-    const libretro = new LibretroConfiguration(libretroFile);
-    const retroPie = new RetroPieConfiguration(retroPieFile);
+    const launchBox = new MappingConfiguration(launchBoxFile, launchBoxConfiguration);
+    const libretro = new MappingConfiguration(libretroFile, libretroConfiguration);
+    const retroPie = new MappingConfiguration(retroPieFile, retroPieConfiguration);
     const defaults = launchBox.snapshot().mappings.nes;
     assert.deepEqual(defaults, ['Nintendo Entertainment System']);
     assert.ok(Object.isFrozen(defaults));
@@ -314,9 +324,9 @@ test('concrete mapping configurations validate values and persist independently'
     assert.ok(Object.isFrozen(aliases));
     assert.equal(libretro.save({ nes: ' Nintendo - NES ' }).mappings.nes, 'Nintendo - NES');
     assert.equal(retroPie.save({ nes: ' custom ' }).mappings.nes, 'custom');
-    assert.deepEqual(new LaunchBoxConfiguration(launchBoxFile).snapshot().mappings.nes, aliases);
-    assert.equal(new LibretroConfiguration(libretroFile).snapshot().mappings.nes, 'Nintendo - NES');
-    assert.equal(new RetroPieConfiguration(retroPieFile).snapshot().mappings.nes, 'custom');
+    assert.deepEqual(new MappingConfiguration(launchBoxFile, launchBoxConfiguration).snapshot().mappings.nes, aliases);
+    assert.equal(new MappingConfiguration(libretroFile, libretroConfiguration).snapshot().mappings.nes, 'Nintendo - NES');
+    assert.equal(new MappingConfiguration(retroPieFile, retroPieConfiguration).snapshot().mappings.nes, 'custom');
     assert.deepEqual(launchBox.reset().mappings.nes, defaults);
     assert.equal(retroPie.snapshot().mappings.nes, 'custom');
   } finally {

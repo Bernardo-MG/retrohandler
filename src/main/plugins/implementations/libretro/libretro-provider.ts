@@ -4,7 +4,7 @@ import type { ArtworkProvider } from '../../capabilities/artwork-provider';
 import { LibretroCatalogue } from './libretro-catalogue';
 import { LibretroPlatformResolver } from './libretro-platform-resolver';
 import { LibretroTitleMatcher } from './libretro-title-matcher';
-import { libretroIdentity } from './libretro-identity';
+import { libretroIdentity } from '../../identities';
 
 const MAX_PREVIEWS = 8;
 

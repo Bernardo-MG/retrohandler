@@ -14,6 +14,15 @@ type TypedMappingSnapshot<K extends MappingValueKind> = MappingConfigurationSnap
   mappings: MappingValues<K>;
 };
 
+export type MappingDefinition<K extends MappingValueKind> = {
+  readonly id: string;
+  readonly name: string;
+  readonly kind: K;
+  readonly label: string;
+  readonly defaults: MappingValues<K>;
+  readonly validateValue: (value: unknown) => MappingValueByKind[K];
+};
+
 export class MappingConfiguration<K extends MappingValueKind>
   implements PluginConfiguration<TypedMappingSnapshot<K>>
 {
@@ -21,16 +30,16 @@ export class MappingConfiguration<K extends MappingValueKind>
   private readonly defaults: MappingValues<K>;
   private readonly warning: string | null;
 
+  public readonly id: string;
+  public readonly name: string;
+
   constructor(
-    public readonly id: string,
-    public readonly name: string,
-    private readonly kind: K,
-    private readonly label: string,
     private readonly file: JsonConfigurationFile,
-    defaults: MappingValues<K>,
-    private readonly validateValue: (value: unknown) => MappingValueByKind[K]
+    private readonly definition: MappingDefinition<K>
   ) {
-    this.defaults = this.validateRecord(defaults);
+    this.id = definition.id;
+    this.name = definition.name;
+    this.defaults = this.validateRecord(definition.defaults);
     this.current = this.defaults;
     try {
       this.current = this.validateRecord(file.read());
@@ -45,8 +54,8 @@ export class MappingConfiguration<K extends MappingValueKind>
   public snapshot(): TypedMappingSnapshot<K> {
     return {
       pluginId: this.id,
-      kind: this.kind,
-      label: this.label,
+      kind: this.definition.kind,
+      label: this.definition.label,
       mappings: this.current,
       warning: this.warning
     };
@@ -80,7 +89,7 @@ export class MappingConfiguration<K extends MappingValueKind>
       if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(id) || ['constructor', 'prototype', '__proto__'].includes(id)) {
         throw new Error('Invalid mapping system ID.');
       }
-      result[id] = this.validateValue(entry);
+      result[id] = this.definition.validateValue(entry);
     }
     return Object.freeze(result);
   }

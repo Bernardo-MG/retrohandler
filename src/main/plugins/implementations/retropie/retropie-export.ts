@@ -7,7 +7,7 @@ import type { FileDestination } from '../../../components/file-operations/file-d
 import { isImageId, type ImageCache } from '../../../components/images';
 import { PreparedExport, type ExportEntry } from '../../export/prepared-export';
 import { RetroPieGameList, type RetroPieGame } from './retropie-gamelist';
-import { retroPieIdentity } from './retropie-identity';
+import { retroPieIdentity } from '../../identities';
 import { retroPiePaths } from './retropie-paths';
 import type { RetroPiePlatformResolver } from './retropie-platform-resolver';
 

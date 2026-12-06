@@ -5,7 +5,7 @@ import type { ExportInputPreparer } from '../../export';
 import type { PreparedExport } from '../../export/prepared-export';
 import { RetroPieExport } from './retropie-export';
 import { RetroPiePlatformResolver } from './retropie-platform-resolver';
-import { retroPieIdentity } from './retropie-identity';
+import { retroPieIdentity } from '../../identities';
 
 type PlatformResolverFactory = (overrides: Readonly<Record<string, string>>) => RetroPiePlatformResolver;
 

@@ -3,10 +3,8 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
+import { MappingConfiguration } from '../../src/main/plugins/configuration/mapping-configuration';
 import { createBuiltinConfigurations } from '../../src/main/desktop/builtin-configurations';
-import { LaunchBoxConfiguration } from '../../src/main/plugins/implementations/launchbox';
-import { RetroPieConfiguration } from '../../src/main/plugins/implementations/retropie';
-import { LibretroConfiguration } from '../../src/main/plugins/implementations/libretro';
 import { RetroPiePlatformResolver } from '../../src/main/plugins/implementations/retropie/retropie-platform-resolver';
 import { LibretroPlatformResolver } from '../../src/main/plugins/implementations/libretro/libretro-platform-resolver';
 import { LaunchBoxTitleMatcher } from '../../src/main/plugins/implementations/launchbox/launchbox-title-matcher';
@@ -21,12 +19,12 @@ function fixture(run: (root: string) => void): void {
   }
 }
 
-test('built-in configuration components retain their concrete types and typed defaults', () =>
+test('built-in configuration components use a shared component with typed defaults', () =>
   fixture((root) => {
     const configurations = createBuiltinConfigurations(root);
-    assert.ok(configurations.retropie instanceof RetroPieConfiguration);
-    assert.ok(configurations.launchbox instanceof LaunchBoxConfiguration);
-    assert.ok(configurations.libretro instanceof LibretroConfiguration);
+    assert.ok(configurations.retropie instanceof MappingConfiguration);
+    assert.ok(configurations.launchbox instanceof MappingConfiguration);
+    assert.ok(configurations.libretro instanceof MappingConfiguration);
     const folder: string = configurations.retropie.snapshot().mappings.nes;
     const platforms: readonly string[] = configurations.launchbox.snapshot().mappings.nes;
     const artwork: string = configurations.libretro.snapshot().mappings.nes;

@@ -1,22 +1,13 @@
-import type { JsonConfigurationFile } from '../../../components/filesystem/json-configuration-file';
-import { MappingConfiguration } from '../../configuration/mapping-configuration';
+import type { MappingDefinition } from '../../configuration/mapping-configuration';
 import defaults from './default-mappings.json';
-import { launchBoxIdentity } from './launchbox-identity';
+import { launchBoxIdentity } from '../../identities';
 
-export class LaunchBoxConfiguration extends MappingConfiguration<'string-array'> {
-  constructor(file: JsonConfigurationFile) {
-    super(
-      launchBoxIdentity.id,
-      launchBoxIdentity.name,
-      'string-array',
-      'Platform names',
-      file,
-      defaults,
-      LaunchBoxConfiguration.validate
-    );
-  }
-
-  private static validate(entry: unknown): readonly string[] {
+export const launchBoxConfiguration: MappingDefinition<'string-array'> = {
+  ...launchBoxIdentity,
+  kind: 'string-array',
+  label: 'Platform names',
+  defaults,
+  validateValue(entry: unknown): readonly string[] {
     if (!Array.isArray(entry)) {
       throw new Error('Invalid LaunchBox platforms.');
     }
@@ -29,4 +20,4 @@ export class LaunchBoxConfiguration extends MappingConfiguration<'string-array'>
       })
     );
   }
-}
+};

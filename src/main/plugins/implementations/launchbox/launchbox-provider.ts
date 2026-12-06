@@ -5,7 +5,7 @@ import type {
 } from '../../../../contracts/plugins/metadata';
 import type { LaunchBoxRepository } from '../../../contracts/persistence';
 import type { MetadataProvider } from '../../capabilities';
-import { launchBoxIdentity } from './launchbox-identity';
+import { launchBoxIdentity } from '../../identities';
 
 /** Retrieves metadata from the published LaunchBox catalogue. */
 export class LaunchBoxProvider implements MetadataProvider {
