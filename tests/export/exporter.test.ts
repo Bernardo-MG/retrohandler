@@ -106,16 +106,15 @@ test('overlapping destinations are rejected before creating the platform resolve
 
 test('RetroPie export prepares references separately from executable operations', async () =>
   fixture(async (root, source, destination) => {
-    await writeFile(path.join(source, 'Game.zip'), 'data');
     const entries = [game(source, 'Game.zip')];
-    const prepare = () => RetroPieExport.prepare(
+    const operation = new RetroPieExport(
       createTestImageCache(path.join(root, 'cache')),
       new FileDestination(destination),
       new RetroPiePlatformResolver({}),
       optionsFor(destination),
       entries
     );
-    const [prepared, independent] = await Promise.all([prepare(), prepare()]);
+    const [prepared, independent] = await Promise.all([operation.prepare(), operation.prepare()]);
     assert.deepEqual(independent.plan, prepared.plan);
     assert.deepEqual(independent.operations, prepared.operations);
     assert.deepEqual(
@@ -127,6 +126,8 @@ test('RetroPie export prepares references separately from executable operations'
       ['roms/nes/gamelist.xml']
     );
     assert.equal(prepared.plan.skippedRoms, 0);
+    assert.equal(prepared.plan.files[0].size, entries[0].bytes);
+    assert.deepEqual(await readdir(source), []);
     await assert.rejects(readdir(destination));
   }));
 

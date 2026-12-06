@@ -130,6 +130,20 @@ test('direct export writes XML but never copies ROMs', async () =>
     assert.equal((await readFile(path.join(src, 'Game.zip'))).toString(), 'data');
   }));
 
+test('an offline collection can export gamelists using catalogue entries only', async () =>
+  fixture(async (_, src, dst) => {
+    await rm(src, { recursive: true });
+    const exporter = new RetroPieExporter(
+      new ExportInputPreparer(library([entry(src, 'Offline.zip')])),
+      createTestImageCache(path.join(src, 'artwork'))
+    );
+    const receipt = await exporter.execute({ ...options(dst), source: src });
+    assert.deepEqual(receipt, { copied: 1, warnings: [], skippedRoms: 0 });
+    assert.match(await readFile(path.join(dst, 'roms', 'nes', 'gamelist.xml'), 'utf8'), /Offline\.zip/);
+    await assert.rejects(readdir(src));
+    await assert.rejects(readFile(path.join(dst, 'roms', 'nes', 'Offline.zip')));
+  }));
+
 test('existing destination ROM is preserved and referenced without overwrite', async () =>
   fixture(async (_, src, dst) => {
     await writeFile(path.join(src, 'A.zip'), 'new!');

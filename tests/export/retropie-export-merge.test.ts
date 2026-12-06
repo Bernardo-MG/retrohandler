@@ -264,7 +264,7 @@ test(
     })
 );
 
-test('skipped ROMs are counted, rather than treating omitted artwork as a skipped game', async () =>
+test('offline catalogue ROMs remain referenced and omitted artwork is not a skipped game', async () =>
   fixture(async (f) => {
     f.entry.metadata!.artworkId = 'a'.repeat(64) + '.png';
     f.options.includeArtwork = true;
@@ -274,8 +274,12 @@ test('skipped ROMs are counted, rather than treating omitted artwork as a skippe
       createTestImageCache(f.cache)
     );
     const plan = (await exporter['prepareExport'](f.options)).plan;
-    assert.equal(plan.skippedRoms, 1);
-    assert.equal(plan.warnings.length, 2);
-    assert.equal(plan.files.filter((x) => x.kind === 'rom').length, 1);
+    assert.equal(plan.skippedRoms, 0);
+    assert.equal(plan.warnings.length, 1);
+    assert.equal(plan.files.filter((x) => x.kind === 'rom').length, 2);
     assert.deepEqual(plan.conflicts, []);
+    const receipt = await exporter.execute(f.options);
+    assert.equal(receipt.skippedRoms, 0);
+    assert.match(await readFile(f.xml, 'utf8'), /Missing\.zip/);
+    await assert.rejects(readFile(path.join(f.source, 'Missing.zip')));
   }));
