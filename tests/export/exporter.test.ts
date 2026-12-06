@@ -10,7 +10,7 @@ import { ExportInputPreparer, type ExportLibrary } from '../../src/main/plugins/
 import { FileDestination } from '../../src/main/components/file-operations/file-destination';
 import { FileOperationPlanner } from '../../src/main/components/file-operations/file-operation-planner';
 import { PreparedExport, type ExportEntry } from '../../src/main/plugins/export/prepared-export';
-import { RetroPieExportBuilder } from '../../src/main/plugins/implementations/retropie/retropie-export-builder';
+import { RetroPieExport } from '../../src/main/plugins/implementations/retropie/retropie-export';
 import { RetroPiePlatformResolver } from '../../src/main/plugins/implementations/retropie/retropie-platform-resolver';
 import { retroPiePaths } from '../../src/main/plugins/implementations/retropie/retropie-paths';
 import { RetroPieGameList } from '../../src/main/plugins/implementations/retropie/retropie-gamelist';
@@ -134,18 +134,19 @@ test('overlapping destinations are rejected before creating the platform resolve
     assert.equal(called, false);
   }));
 
-test('RetroPie builder prepares references separately from executable operations', async () =>
+test('RetroPie export prepares references separately from executable operations', async () =>
   fixture(async (root, source, destination) => {
     await writeFile(path.join(source, 'Game.zip'), 'data');
     const entries = [game(source, 'Game.zip')];
-    const builder = new RetroPieExportBuilder(
+    const operation = new RetroPieExport(
       createTestImageCache(path.join(root, 'cache')),
       new FileDestination(destination),
       new RetroPiePlatformResolver({}),
-      optionsFor(destination)
+      optionsFor(destination),
+      entries
     );
-    const prepared = await builder.build('retropie', entries);
-    await assert.rejects(builder.build('retropie', entries), /already been used/);
+    const prepared = await operation.prepare();
+    await assert.rejects(operation.prepare(), /already been used/);
     assert.deepEqual(
       prepared.plan.files.map((file) => file.kind),
       ['rom', 'gamelist']

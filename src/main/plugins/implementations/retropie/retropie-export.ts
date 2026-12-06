@@ -7,36 +7,37 @@ import type { FileDestination } from '../../../components/file-operations/file-d
 import { isImageId, type ImageCache } from '../../../components/images';
 import { PreparedExport, type ExportEntry } from '../../export/prepared-export';
 import { RetroPieGameList, type RetroPieGame } from './retropie-gamelist';
+import { retroPieIdentity } from './retropie-identity';
 import { retroPiePaths } from './retropie-paths';
 import type { RetroPiePlatformResolver } from './retropie-platform-resolver';
 
 const MAX_XML_BYTES = 32 * 1024 * 1024;
 
 /** Per-preview state. Separate previews never share collected files or operations. */
-export class RetroPieExportBuilder {
+export class RetroPieExport {
   private readonly planner: FileOperationPlanner;
-  private readonly entries: ExportEntry[] = [];
+  private readonly entries = new Map<string, ExportEntry>();
   private readonly warnings: string[] = [];
-  private readonly seenDestinations = new Set<string>();
   private readonly gamesBySystem = new Map<string, RetroPieGame[]>();
 
-  private built = false;
+  private prepared = false;
 
   constructor(
     private readonly artwork: Pick<ImageCache, 'locate' | 'maxImageBytes'>,
     private readonly destination: FileDestination,
     private readonly platforms: RetroPiePlatformResolver,
-    private readonly options: ExportOptions
+    private readonly options: ExportOptions,
+    private readonly games: readonly LibraryEntry[]
   ) {
     this.planner = new FileOperationPlanner(destination);
   }
 
-  public async build(exporterId: string, entries: readonly LibraryEntry[]): Promise<PreparedExport> {
-    if (this.built) {
-      throw new Error('RetroPie export builder has already been used.');
+  public async prepare(): Promise<PreparedExport> {
+    if (this.prepared) {
+      throw new Error('RetroPie export has already been used.');
     }
-    this.built = true;
-    for (const entry of entries) {
+    this.prepared = true;
+    for (const entry of this.games) {
       await this.collectGame(entry);
     }
     // Artwork operations precede gamelists so new image references are published last.
@@ -44,13 +45,13 @@ export class RetroPieExportBuilder {
       await this.planGameListWrite(system, games);
     }
     return PreparedExport.fromEntries(
-      exporterId,
+      retroPieIdentity.id,
       this.options,
       this.destination,
-      this.entries,
+      [...this.entries.values()],
       [...this.gamesBySystem.keys()].sort(),
       this.warnings,
-      entries.length
+      this.games.length
     );
   }
 
@@ -86,12 +87,16 @@ export class RetroPieExportBuilder {
       return false;
     }
     const destinationKey = this.destination.collisionKey(relativeDestination);
-    if (this.seenDestinations.has(destinationKey)) {
+    if (this.entries.has(destinationKey)) {
       this.warnings.push(`Filename collision: ${relativeDestination}`);
       return false;
     }
-    this.seenDestinations.add(destinationKey);
-    this.entries.push({ source: source.path, relativeDestination, size: source.size, kind: 'rom' });
+    this.entries.set(destinationKey, {
+      source: source.path,
+      relativeDestination,
+      size: source.size,
+      kind: 'rom'
+    });
     return true;
   }
 
@@ -110,14 +115,16 @@ export class RetroPieExportBuilder {
       this.warnings.push(`Cached artwork unavailable: ${artworkId}`);
       return null;
     }
-    if (!this.seenDestinations.has(destinationKey)) {
-      this.seenDestinations.add(destinationKey);
-      await this.planArtworkCopy(relativeDestination, cached.path, cached.size);
+    if (!this.entries.has(destinationKey)) {
+      this.entries.set(
+        destinationKey,
+        await this.planArtworkCopy(relativeDestination, cached.path, cached.size)
+      );
     }
     return artworkId;
   }
 
-  private async planArtworkCopy(relativeDestination: string, source: string, size: number): Promise<void> {
+  private async planArtworkCopy(relativeDestination: string, source: string, size: number): Promise<ExportEntry> {
     try {
       const operation = await this.planner.planFileCopy({
         relativeDestination,
@@ -126,14 +133,18 @@ export class RetroPieExportBuilder {
         maxBytes: this.artwork.maxImageBytes,
         fileLabel: 'artwork'
       });
-      this.entries.push({ kind: 'artwork', operation });
+      return { kind: 'artwork', operation };
     } catch (error) {
-      this.entries.push({ kind: 'artwork', source, relativeDestination, size, conflict: String(error) });
+      return { kind: 'artwork', source, relativeDestination, size, conflict: String(error) };
     }
   }
 
   private async planGameListWrite(system: string, games: readonly RetroPieGame[]): Promise<void> {
     const relativeDestination = path.posix.join(retroPiePaths.system(system), retroPiePaths.gamelist);
+    const key = this.destination.collisionKey(relativeDestination);
+    if (this.entries.has(key)) {
+      throw new Error(`Duplicate export destination: ${relativeDestination}`);
+    }
     try {
       const gameList = new RetroPieGameList(system);
       const operation = await this.planner.planGeneratedFile({
@@ -141,9 +152,9 @@ export class RetroPieExportBuilder {
         maxBytes: MAX_XML_BYTES,
         generate: (previousContent) => gameList.generateOrMerge(games, previousContent)
       });
-      this.entries.push({ kind: 'gamelist', operation });
+      this.entries.set(key, { kind: 'gamelist', operation });
     } catch (error) {
-      this.entries.push({
+      this.entries.set(key, {
         kind: 'gamelist',
         source: '',
         relativeDestination,

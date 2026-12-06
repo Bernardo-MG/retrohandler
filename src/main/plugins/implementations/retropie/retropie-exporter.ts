@@ -3,7 +3,7 @@ import type { ImageCache } from '../../../components/images';
 import type { Exporter } from '../../capabilities/exporter';
 import type { ExportInputPreparer } from '../../export';
 import type { PreparedExport } from '../../export/prepared-export';
-import { RetroPieExportBuilder } from './retropie-export-builder';
+import { RetroPieExport } from './retropie-export';
 import { RetroPiePlatformResolver } from './retropie-platform-resolver';
 import { retroPieIdentity } from './retropie-identity';
 
@@ -33,7 +33,6 @@ export class RetroPieExporter implements Exporter {
   private async prepareExport(options: ExportOptions): Promise<PreparedExport> {
     const { entries, destination } = await this.input.prepare(options);
     const platforms = this.createPlatformResolver(options.overrides);
-    const builder = new RetroPieExportBuilder(this.artwork, destination, platforms, options);
-    return builder.build(this.id, entries);
+    return new RetroPieExport(this.artwork, destination, platforms, options, entries).prepare();
   }
 }
