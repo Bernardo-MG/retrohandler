@@ -76,7 +76,7 @@ export class LibretroCatalogue {
         if (files.length) {
           return files;
         }
-        throw new Error('empty catalogue');
+        errors.push(`${relative || 'directory listing'}: Error: empty catalogue`);
       } catch (error) {
         errors.push(`${relative || 'directory listing'}: ${String(error)}`);
       }
@@ -86,11 +86,12 @@ export class LibretroCatalogue {
       if (files.length) {
         return files;
       }
+      errors.push('GitHub: empty catalogue');
     } catch (error) {
       errors.push(`GitHub: ${String(error)}`);
     }
     throw new Error(
-      `Libretro artwork catalogue unavailable for ${platform} (${errors.join('; ') || 'empty catalogue'}).`
+      `Libretro artwork catalogue unavailable for ${platform} (${errors.join('; ')}).`
     );
   }
 

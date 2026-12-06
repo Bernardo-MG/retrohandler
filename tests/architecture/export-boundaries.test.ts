@@ -123,7 +123,9 @@ test('RetroPie owns ROM resolution and per-export preparation in its components'
   const exporter = readFileSync(path.join(retropieRoot, 'retropie-exporter.ts'), 'utf8');
   assert.match(resolver, /class RetroPiePlatformResolver/);
   assert.match(resolver, /public resolveRom\(/);
-  assert.match(operation, /public async prepare\(/);
+  assert.match(operation, /public static prepare\(/);
+  assert.match(operation, /private constructor\(/);
+  assert.doesNotMatch(operation, /private prepared/);
   assert.doesNotMatch(operation, /seenDestinations/);
-  assert.match(exporter, /new RetroPieExport\(/);
+  assert.match(exporter, /RetroPieExport\.prepare\(/);
 });

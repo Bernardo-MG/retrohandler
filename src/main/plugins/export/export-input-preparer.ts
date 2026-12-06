@@ -30,7 +30,7 @@ export class ExportInputPreparer {
   }
 
   private validateOptions(options: ExportOptions): void {
-    if (!path.isAbsolute(options.destination) || !options.destination.trim()) {
+    if (!path.isAbsolute(options.destination)) {
       throw new Error('Choose an absolute destination folder.');
     }
     if (options.source !== null && (!path.isAbsolute(options.source) || options.source.length > 4096)) {

@@ -58,7 +58,6 @@ export class LaunchBoxCatalogue implements MetadataCatalogueManager {
       const xml = path.join(folder, METADATA_FILENAME);
       await this.downloadArchive(archiveFile, control);
       await this.extractArchive(archiveFile, xml, control);
-      throwIfCancelled(control.signal, 'LaunchBox update cancelled.');
       return this.importFile(xml, control);
     });
   }

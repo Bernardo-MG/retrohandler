@@ -138,15 +138,16 @@ test('RetroPie export prepares references separately from executable operations'
   fixture(async (root, source, destination) => {
     await writeFile(path.join(source, 'Game.zip'), 'data');
     const entries = [game(source, 'Game.zip')];
-    const operation = new RetroPieExport(
+    const prepare = () => RetroPieExport.prepare(
       createTestImageCache(path.join(root, 'cache')),
       new FileDestination(destination),
       new RetroPiePlatformResolver({}),
       optionsFor(destination),
       entries
     );
-    const prepared = await operation.prepare();
-    await assert.rejects(operation.prepare(), /already been used/);
+    const [prepared, independent] = await Promise.all([prepare(), prepare()]);
+    assert.deepEqual(independent.plan, prepared.plan);
+    assert.deepEqual(independent.operations, prepared.operations);
     assert.deepEqual(
       prepared.plan.files.map((file) => file.kind),
       ['rom', 'gamelist']

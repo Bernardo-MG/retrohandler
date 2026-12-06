@@ -20,9 +20,7 @@ export class RetroPieExport {
   private readonly warnings: string[] = [];
   private readonly gamesBySystem = new Map<string, RetroPieGame[]>();
 
-  private prepared = false;
-
-  constructor(
+  private constructor(
     private readonly artwork: Pick<ImageCache, 'locate' | 'maxImageBytes'>,
     private readonly destination: FileDestination,
     private readonly platforms: RetroPiePlatformResolver,
@@ -32,11 +30,17 @@ export class RetroPieExport {
     this.planner = new FileOperationPlanner(destination);
   }
 
-  public async prepare(): Promise<PreparedExport> {
-    if (this.prepared) {
-      throw new Error('RetroPie export has already been used.');
-    }
-    this.prepared = true;
+  public static prepare(
+    artwork: Pick<ImageCache, 'locate' | 'maxImageBytes'>,
+    destination: FileDestination,
+    platforms: RetroPiePlatformResolver,
+    options: ExportOptions,
+    games: readonly LibraryEntry[]
+  ): Promise<PreparedExport> {
+    return new RetroPieExport(artwork, destination, platforms, options, games).prepare();
+  }
+
+  private async prepare(): Promise<PreparedExport> {
     for (const entry of this.games) {
       await this.collectGame(entry);
     }
