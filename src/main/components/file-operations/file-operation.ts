@@ -1,4 +1,4 @@
-/** A write operation, independent of the kind of file shown in the preview. */
+/** A write operation, independent of the file format. */
 export type FileOperation = {
   relativeDestination: string;
   content: { sourcePath: string } | { bytes: Buffer };

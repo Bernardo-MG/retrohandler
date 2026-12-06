@@ -49,7 +49,6 @@ export const channels = {
   onIdentificationProgress: 'identity:progress',
 
   chooseExportFolder: 'export:choose',
-  previewExport: 'export:preview',
   runExport: 'export:run'
 } as const satisfies Record<keyof DesktopApi, string>;
 

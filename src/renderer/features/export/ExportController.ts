@@ -1,25 +1,23 @@
-import type { ExportOptions, ExportPlan } from '../../../contracts/plugins/export';
+import type { ExportOptions, ExportReceipt } from '../../../contracts/plugins/export';
 import type { ExportPreferences } from '../../../contracts/settings';
 import type { DesktopApi } from '../../../desktop-api';
 import { ControllerState } from '../../controllers/controller-state';
-import { normalizedOverrides, summarizePlan } from './export-model';
+import { normalizedOverrides } from './export-model';
 
-type ExportApi = Pick<DesktopApi, 'listSystems' | 'chooseExportFolder' | 'previewExport' | 'runExport'>;
+type ExportApi = Pick<DesktopApi, 'listSystems' | 'chooseExportFolder' | 'runExport'>;
 interface ExportState extends ExportPreferences {
   exporterId: string;
   systems: string[];
-  plan: ExportPlan | null;
   busy: boolean;
   error: string;
   done: string;
-  completed: { plan: ExportPlan; backups: string[] } | null;
+  completed: (ExportReceipt & { destination: string }) | null;
 }
 
 export class ExportController extends ControllerState<ExportState> {
   private source: string | null;
   private collectionRevision = 0;
   private systemsRequest = 0;
-  private approved: { exporterId: string; options: ExportOptions } | null = null;
 
   constructor(
     private readonly api: ExportApi,
@@ -30,7 +28,6 @@ export class ExportController extends ControllerState<ExportState> {
       ...preferences,
       exporterId: preferences.exporterId ?? '',
       systems: [],
-      plan: null,
       busy: false,
       error: '',
       done: '',
@@ -43,8 +40,7 @@ export class ExportController extends ControllerState<ExportState> {
     if (source !== this.source) {
       this.source = source;
       this.collectionRevision++;
-      this.approved = null;
-      this.update({ plan: null, systems: [], completed: null, done: '', error: '' });
+      this.update({ systems: [], completed: null, done: '', error: '' });
     }
     const request = ++this.systemsRequest;
     try {
@@ -62,12 +58,10 @@ export class ExportController extends ControllerState<ExportState> {
   public readonly selectExporter = (exporterId: string): void => {
     const state = this.getSnapshot();
     if (!state.busy && exporterId !== state.exporterId) {
-      this.approved = null;
       this.update({
         exporterId,
         // Existing preferences without an exporter ID belong to the initial selection.
         overrides: state.exporterId ? {} : state.overrides,
-        plan: null,
         completed: null,
         done: '',
         error: ''
@@ -77,18 +71,15 @@ export class ExportController extends ControllerState<ExportState> {
 
   public readonly changeArtwork = (includeArtwork: boolean): void => {
     if (!this.getSnapshot().busy) {
-      this.approved = null;
-      this.update({ includeArtwork, plan: null, completed: null, done: '', error: '' });
+      this.update({ includeArtwork, completed: null, done: '', error: '' });
     }
   };
 
   public readonly changeMapping = (system: string, value: string): void => {
     const { busy, overrides } = this.getSnapshot();
     if (!busy) {
-      this.approved = null;
       this.update({
         overrides: { ...overrides, [system]: value.toLowerCase() },
-        plan: null,
         completed: null,
         done: '',
         error: ''
@@ -100,54 +91,25 @@ export class ExportController extends ControllerState<ExportState> {
     this.execute(async (revision) => {
       const destination = await this.api.chooseExportFolder();
       if (destination && revision === this.collectionRevision) {
-        this.approved = null;
-        this.update({ destination, plan: null, done: '', completed: null });
+        this.update({ destination, done: '', completed: null });
       }
     });
 
-  public requestPreview(source: string | null, exporterId = this.getSnapshot().exporterId): Promise<void> {
+  public run(source: string | null, exporterId = this.getSnapshot().exporterId): Promise<void> | undefined {
     if (source !== this.source || exporterId !== this.getSnapshot().exporterId) {
-      return Promise.resolve();
+      return;
     }
     return this.execute(async (revision) => {
-      this.approved = null;
-      this.update({ done: '', completed: null, plan: null });
+      this.update({ done: '', completed: null });
       if (!exporterId) {
         throw new Error('Choose an exporter.');
       }
       const options = this.options(source);
-      const plan = await this.api.previewExport(exporterId, options);
+      const receipt = await this.api.runExport(exporterId, options);
       if (revision === this.collectionRevision) {
-        this.approved = { exporterId, options };
-        this.update({ plan });
-      }
-    });
-  }
-
-  public run(source: string | null, exporterId = this.getSnapshot().exporterId): Promise<void> | undefined {
-    const { plan } = this.getSnapshot();
-    const approved = this.approved;
-    if (
-      !exporterId ||
-      !plan ||
-      !approved ||
-      source !== this.source ||
-      approved.options.source !== source ||
-      exporterId !== this.getSnapshot().exporterId ||
-      approved.exporterId !== exporterId ||
-      !summarizePlan(plan).canGenerate
-    ) {
-      return;
-    }
-    return this.execute(async (revision) => {
-      const receipt = await this.api.runExport(exporterId, approved.options, plan.fingerprint);
-      if (revision === this.collectionRevision) {
-        this.approved = null;
-        const { reused } = summarizePlan(plan);
         this.update({
-          done: `Configuration generated: ${receipt.copied} files written, ${reused} reused, ${plan.skippedRoms} ROMs skipped. No ROMs were copied.`,
-          completed: { plan, backups: receipt.backups ?? [] },
-          plan: null
+          done: `Configuration generated: ${receipt.copied} files written, ${receipt.skippedRoms ?? 0} ROMs skipped. No ROMs were copied.`,
+          completed: { ...receipt, destination: options.destination }
         });
       }
     });
@@ -168,8 +130,7 @@ export class ExportController extends ControllerState<ExportState> {
       await operation(revision);
     } catch (reason) {
       if (revision === this.collectionRevision) {
-        this.approved = null;
-        this.update({ plan: null, error: String(reason) });
+        this.update({ error: String(reason) });
       }
     } finally {
       this.update({ busy: false });

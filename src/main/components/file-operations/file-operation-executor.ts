@@ -25,7 +25,7 @@ export class FileOperationExecutor {
     } catch (error) {
       if (writtenCount || backups.length) {
         throw new Error(
-          `Export stopped after ${writtenCount} file(s) written. Backups: ${backups.join(', ') || 'none'}. Preview again before retrying. ${String(error)}`
+          `Export stopped after ${writtenCount} file(s) written. Backups: ${backups.join(', ') || 'none'}. Retry the export after resolving the error. ${String(error)}`
         );
       }
       throw error;
@@ -41,7 +41,7 @@ export class FileOperationExecutor {
     const targetPath = await this.destination.ensureParentDirectory(relativeDestination);
     const previousContent = await this.destination.readFile(relativeDestination, maxBytes);
     if (sha256OrNull(previousContent) !== previousHash) {
-      throw new Error(`Destination changed; preview again: ${relativeDestination}`);
+      throw new Error(`Destination changed; retry the export: ${relativeDestination}`);
     }
     const newContent = await this.readApprovedContent(operation);
     switch (action) {
@@ -76,7 +76,7 @@ export class FileOperationExecutor {
     const { content, maxBytes, outputHash, relativeDestination } = operation;
     const bytes = 'bytes' in content ? content.bytes : await readRegular(content.sourcePath, maxBytes);
     if (!bytes || bytes.length > maxBytes || sha256(bytes) !== outputHash) {
-      throw new Error(`Source changed; preview again: ${relativeDestination}`);
+      throw new Error(`Source changed; retry the export: ${relativeDestination}`);
     }
     return bytes;
   }

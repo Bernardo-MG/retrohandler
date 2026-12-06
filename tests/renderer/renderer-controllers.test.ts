@@ -11,7 +11,7 @@ import type {
   SettingsPatch,
   StorageInfo
 } from '../../src/shared';
-import type { ExportOptions, ExportPlan } from '../../src/contracts/plugins/export';
+import type { ExportOptions } from '../../src/contracts/plugins/export';
 import type { GameMetadataInput } from '../../src/contracts/metadata';
 import type { DesktopApi } from '../../src/desktop-api';
 import { defaultSettings } from '../../src/settings/default-settings';
@@ -424,77 +424,31 @@ test('collection actions require confirmation and use independent editable snaps
   assert.equal(controller.getSnapshot().saving, false);
 });
 
-function plan(): ExportPlan {
-  return {
-    destination: '/export',
-    systems: ['nes'],
-    skippedRoms: 0,
-    bytes: 0,
-    fingerprint: 'approved',
-    warnings: [],
-    conflicts: [],
-    files: [{ source: '/roms/game.nes', relativeDestination: 'roms/nes/game.nes', size: 42, kind: 'rom' }]
-  };
-}
-
-test('export requires a current valid preview and uses the approved fingerprint', async () => {
-  const generated: { options: ExportOptions; fingerprint: string }[] = [];
+test('export runs directly with current options and reports completion', async () => {
+  const generated: ExportOptions[] = [];
   const controller = new ExportController(
     {
       listSystems: async () => [{ system: 'NES', count: 1 }],
       chooseExportFolder: async () => '/export',
-      previewExport: async () => plan(),
-      runExport: async (exporterId, options, fingerprint) => {
+      runExport: async (exporterId, options) => {
         assert.equal(exporterId, 'retropie');
-        generated.push({ options, fingerprint });
-        return { copied: 1, backups: ['backup'] };
+        generated.push(options);
+        return { copied: 1, backups: ['backup'], warnings: ['Skipped game'], skippedRoms: 1 };
       }
     },
     '/roms',
     defaultSettings().export
   );
   await controller.choose();
-  await controller.run('/roms');
-  assert.equal(generated.length, 0);
   controller.changeMapping('NES', 'NES');
-  await controller.requestPreview('/roms');
   await controller.run('/other');
   await controller.run('/roms', 'other-exporter');
   assert.equal(generated.length, 0);
   await controller.run('/roms');
-  assert.equal(generated[0].fingerprint, 'approved');
-  assert.deepEqual(generated[0].options.overrides, { NES: 'nes' });
+  assert.deepEqual(generated[0].overrides, { NES: 'nes' });
   assert.deepEqual(controller.getSnapshot().completed?.backups, ['backup']);
-  assert.equal(controller.getSnapshot().plan, null);
-});
-
-test('export invalidates a preview when collection or mapping changes and rejects stale completion', async () => {
-  const pending = deferred<ExportPlan>();
-  let calls = 0;
-  const controller = new ExportController(
-    {
-      listSystems: async () => [],
-      chooseExportFolder: async () => null,
-      previewExport: () => (++calls === 1 ? pending.promise : Promise.resolve(plan())),
-      runExport: async () => assert.fail('stale preview executed')
-    },
-    '/roms',
-    defaultSettings().export
-  );
-  const first = controller.requestPreview('/roms');
-  await controller.loadSystems('/other', signal());
-  pending.resolve(plan());
-  await first;
-  assert.equal(controller.getSnapshot().plan, null);
-  await controller.requestPreview('/other');
-  assert.ok(controller.getSnapshot().plan);
-  controller.selectExporter('other-exporter');
-  assert.equal(controller.getSnapshot().plan, null);
-  await controller.requestPreview('/other');
-  assert.ok(controller.getSnapshot().plan);
-  controller.changeArtwork(false);
-  assert.equal(controller.getSnapshot().plan, null);
-  await controller.run('/other');
+  assert.deepEqual(controller.getSnapshot().completed?.warnings, ['Skipped game']);
+  assert.match(controller.getSnapshot().done, /1 ROMs skipped/);
 });
 
 test('metadata workflows preserve chosen artwork, clear provider identity on manual save, and report errors', async () => {

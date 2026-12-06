@@ -66,10 +66,10 @@ test('export IPC resolves exporters directly and only uses public infrastructure
   assert.doesNotMatch(source, /ExportService/);
 });
 
-test('export capability exposes preview and execution without filesystem planning types', () => {
+test('export capability exposes execution without filesystem planning types', () => {
   const file = path.join(mainRoot, 'plugins', 'capabilities', 'exporter.ts');
   const source = readFileSync(file, 'utf8');
-  assert.match(source, /\bpreview\(/);
+  assert.doesNotMatch(source, /\bpreview\(|ExportPlan|fingerprint/i);
   assert.match(source, /\bexecute\(/);
   assert.doesNotMatch(
     source,

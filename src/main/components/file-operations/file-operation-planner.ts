@@ -27,7 +27,7 @@ export class FileOperationPlanner {
     await this.destination.assertSafeParent(relativeDestination);
     const sourceContent = await readRegular(sourcePath, maxBytes);
     if (!sourceContent || sourceContent.length !== expectedSize) {
-      throw new Error(`Cached ${fileLabel} changed; preview again.`);
+      throw new Error(`Cached ${fileLabel} changed; retry the export.`);
     }
     const previousContent = await this.destination.readFile(relativeDestination, maxBytes);
     const outputHash = sha256(sourceContent);

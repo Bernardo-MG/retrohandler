@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { test } from 'node:test';
 import type { IpcMain, IpcMainInvokeEvent } from 'electron';
-import type { ExportOptions, ExportPlan } from '../../src/contracts/plugins/export';
+import type { ExportOptions } from '../../src/contracts/plugins/export';
 import { channels } from '../../src/ipc-channels';
 import { Registry } from '../../src/main/components/registry';
 import { registerExportIpc } from '../../src/main/ipc/export-ipc';
@@ -14,31 +14,16 @@ const options: ExportOptions = {
   includeArtwork: false,
   overrides: {}
 };
-const fingerprint = 'a'.repeat(64);
 
 function exporter(id: string, copied: number): Exporter {
   return {
     id,
     name: id,
-    async preview(input): Promise<ExportPlan> {
+    async execute(input) {
       assert.equal(input.destination, options.destination);
       assert.equal(input.source, options.source);
       assert.equal(input.includeArtwork, options.includeArtwork);
       assert.deepEqual(Object.entries(input.overrides), []);
-      return {
-        destination: input.destination,
-        files: [],
-        systems: [id],
-        warnings: [],
-        conflicts: [],
-        bytes: 0,
-        fingerprint,
-        skippedRoms: 0
-      };
-    },
-    async execute(input, approved) {
-      assert.equal(input.destination, options.destination);
-      assert.equal(approved, fingerprint);
       return { copied };
     }
   };
@@ -60,20 +45,13 @@ function fixture(...entries: Exporter[]) {
   };
 }
 
-test('export IPC dispatches preview and execution to the selected exporter', async () => {
+test('export IPC dispatches execution to the selected exporter', async () => {
   const invoke = fixture(exporter('first', 1), exporter('second', 2));
-  const preview = (await invoke(channels.previewExport, 'second', options)) as ExportPlan;
-  assert.deepEqual(preview.systems, ['second']);
-  assert.deepEqual(await invoke(channels.runExport, 'second', options, fingerprint), { copied: 2 });
+  assert.deepEqual(await invoke(channels.runExport, 'second', options), { copied: 2 });
   assert.equal(await invoke(channels.chooseExportFolder), options.destination);
-  await assert.rejects(invoke(channels.previewExport, 'missing', options), /Unknown exporter: missing\./);
-  await assert.rejects(invoke(channels.runExport, 'missing', options, fingerprint), /Unknown exporter/);
-  await assert.rejects(
-    invoke(channels.runExport, 'first', options, 'invalid'),
-    /Invalid preview confirmation/
-  );
-  await assert.rejects(invoke(channels.previewExport, 'first', null), /Invalid export request/);
-  assert.deepEqual(await invoke(channels.runExport, 'first', options, fingerprint), { copied: 1 });
+  await assert.rejects(invoke(channels.runExport, 'missing', options), /Unknown exporter/);
+  await assert.rejects(invoke(channels.runExport, 'first', null), /Invalid export request/);
+  assert.deepEqual(await invoke(channels.runExport, 'first', options), { copied: 1 });
 });
 
 test('export IPC shares one execution lock across exporters and releases it on success or failure', async () => {
@@ -100,22 +78,20 @@ test('export IPC shares one execution lock across exporters and releases it on s
       }
     }
   );
-  const running = invoke(channels.runExport, 'first', options, fingerprint);
+  const running = invoke(channels.runExport, 'first', options);
   try {
     await assert.rejects(
-      invoke(channels.runExport, 'second', options, fingerprint),
+      invoke(channels.runExport, 'second', options),
       /Another configuration export is running/
     );
     assert.equal(calls, 0);
-    const preview = (await invoke(channels.previewExport, 'second', options)) as ExportPlan;
-    assert.deepEqual(preview.systems, ['second']);
   } finally {
     release();
     await running;
   }
   assert.deepEqual(await running, { copied: 1 });
-  await assert.rejects(invoke(channels.runExport, 'second', options, fingerprint), /Export failed/);
+  await assert.rejects(invoke(channels.runExport, 'second', options), /Export failed/);
   fail = false;
-  assert.deepEqual(await invoke(channels.runExport, 'second', options, fingerprint), { copied: 2 });
+  assert.deepEqual(await invoke(channels.runExport, 'second', options), { copied: 2 });
   assert.equal(calls, 2);
 });

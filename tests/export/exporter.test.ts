@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { mkdtemp, mkdir, realpath, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -52,7 +51,7 @@ async function fixture(
   }
 }
 
-test('a prepared filesystem export supports independent output and binds approval to its identity', async () =>
+test('a prepared filesystem export supports independent output without approval', async () =>
   fixture(async (_, source, destination) => {
     const entries = [game(source, 'Game.zip')];
     const options = optionsFor(destination);
@@ -69,17 +68,6 @@ test('a prepared filesystem export supports independent output and binds approva
       { kind: 'gamelist', operation }
     ];
     const prepared = PreparedExport.fromEntries(
-      'test-exporter',
-      options,
-      input.destination,
-      exportEntries,
-      [],
-      [],
-      1
-    );
-    const alternate = PreparedExport.fromEntries(
-      'alternate',
-      options,
       input.destination,
       exportEntries,
       [],
@@ -87,31 +75,13 @@ test('a prepared filesystem export supports independent output and binds approva
       1
     );
     const plan = prepared.plan;
-    assert.notEqual(alternate.plan.fingerprint, plan.fingerprint);
-    await assert.rejects(alternate.execute(plan.fingerprint), /preview changed/);
     assert.equal(plan.destination, destination);
-    // Check the complete approval payload independently of PreparedExport.
-    const { fingerprint, ...approvedPlan } = plan;
-    const versions = prepared.operations.map(
-      ({ relativeDestination, previousHash, outputHash, maxBytes }) => ({
-        relativeDestination,
-        previousHash,
-        outputHash,
-        maxBytes
-      })
-    );
-    assert.equal(
-      fingerprint,
-      createHash('sha256')
-        .update(JSON.stringify({ exporterId: 'test-exporter', options, plan: approvedPlan, versions }))
-        .digest('hex')
-    );
     assert.equal(plan.bytes, 2);
     assert.equal(operation.relativeDestination, 'index.json');
     assert.equal(plan.files[1].size, 2);
     assert.equal(plan.files[1].action, 'create');
     await assert.rejects(readdir(destination));
-    assert.deepEqual(await prepared.execute(plan.fingerprint), { copied: 1 });
+    assert.deepEqual(await prepared.execute(), { copied: 1, warnings: [], skippedRoms: 0 });
     assert.equal(await readFile(path.join(destination, 'index.json'), 'utf8'), '{}');
     await assert.rejects(readFile(path.join(destination, 'Game.zip')));
   }));
@@ -128,7 +98,7 @@ test('overlapping destinations are rejected before creating the platform resolve
       }
     );
     await assert.rejects(
-      exporter.preview({ ...optionsFor(path.join(source, 'export')), source }),
+      exporter.execute({ ...optionsFor(path.join(source, 'export')), source }),
       /overlaps/
     );
     assert.equal(called, false);
@@ -169,17 +139,15 @@ test('one exporter can prepare and execute independent destinations without a co
     );
     const options = optionsFor(destination);
     const otherOptions = optionsFor(path.join(root, 'other-destination'));
-    const [plan, otherPlan] = await Promise.all([exporter.preview(options), exporter.preview(otherOptions)]);
     // Application-level scheduling belongs to the caller. The destinations do not overlap.
     assert.deepEqual(
       await Promise.all([
-        exporter.execute(options, plan.fingerprint),
-        exporter.execute(otherOptions, otherPlan.fingerprint)
+        exporter.execute(options),
+        exporter.execute(otherOptions)
       ]),
-      [{ copied: 1 }, { copied: 1 }]
+      [{ copied: 1, warnings: [], skippedRoms: 0 }, { copied: 1, warnings: [], skippedRoms: 0 }]
     );
-    const repeat = await exporter.preview(options);
-    assert.deepEqual(await exporter.execute(options, repeat.fingerprint), { copied: 0 });
+    assert.deepEqual(await exporter.execute(options), { copied: 0, warnings: [], skippedRoms: 0 });
   }));
 
 test('the exporter can retry after a preparation failure', async () =>
@@ -197,17 +165,15 @@ test('the exporter can retry after a preparation failure', async () =>
       createTestImageCache(path.join(root, 'cache'))
     );
     const options = optionsFor(destination);
-    const preview = await exporter.preview(options);
     fail = true;
-    await assert.rejects(exporter.execute(options, preview.fingerprint), /Preparation failed/);
+    await assert.rejects(exporter.execute(options), /Preparation failed/);
     await assert.rejects(readdir(destination));
     fail = false;
-    assert.deepEqual(await exporter.execute(options, preview.fingerprint), { copied: 1 });
+    assert.deepEqual(await exporter.execute(options), { copied: 1, warnings: [], skippedRoms: 0 });
   }));
 
 test('export finalization derives preview entries and rejects duplicate destinations', async () =>
   fixture(async (_, source, destination) => {
-    const options = optionsFor(destination);
     const scope = new FileDestination(destination);
     const operation = await new FileOperationPlanner(scope).planGeneratedFile({
       relativeDestination: 'index.json',
@@ -222,7 +188,7 @@ test('export finalization derives preview entries and rejects duplicate destinat
     };
     const entries: ExportEntry[] = [rom, { kind: 'gamelist', operation }];
     const prepare = (items: readonly ExportEntry[]) =>
-      PreparedExport.fromEntries('test-exporter', options, scope, items, [], [], 1);
+      PreparedExport.fromEntries(scope, items, [], [], 1);
     const prepared = prepare(entries);
     assert.deepEqual(prepared.operations, [operation]);
     assert.deepEqual(prepared.plan.files, [
@@ -239,8 +205,8 @@ test('export finalization derives preview entries and rejects duplicate destinat
     const blocked = prepare([rom, conflict]);
     assert.deepEqual(blocked.operations, []);
     assert.deepEqual(blocked.plan.conflicts, ['blocked.xml: Existing destination conflict']);
-    assert.throws(
-      () => blocked.assertApprovedForExecution(blocked.plan.fingerprint),
+    await assert.rejects(
+      blocked.execute(),
       /Resolve destination conflicts/
     );
     assert.throws(
@@ -281,11 +247,11 @@ test('library pagination rejects oversized or stalled results', async () =>
     const stalled: ExportLibrary = { queryLibrary: async () => ({ items: [], total: 1 }) };
     await assert.rejects(
       new ExportInputPreparer(oversized).prepare(optionsFor(destination)),
-      /Library changed during export preview/
+      /Library changed during export preparation/
     );
     await assert.rejects(
       new ExportInputPreparer(stalled).prepare(optionsFor(destination)),
-      /Library changed during export preview/
+      /Library changed during export preparation/
     );
   }));
 
@@ -322,7 +288,7 @@ test('RetroPie layout consistently resolves references and target paths for the 
   assert.equal(RetroPieGameList.normalizeGameReference('nested\\Game.zip', 'custom'), null);
 });
 
-test('concurrent previews from one RetroPie exporter keep their layout and files independent', async () =>
+test('concurrent exports from one RetroPie exporter keep their layout and files independent', async () =>
   fixture(async (root, source, destination) => {
     const otherSource = path.join(root, 'other-source');
     await mkdir(otherSource);
@@ -340,35 +306,23 @@ test('concurrent previews from one RetroPie exporter keep their layout and files
     );
     const otherDestination = path.join(root, 'other-destination');
     const [first, second] = await Promise.all([
-      exporter.preview({
+      exporter.execute({
         ...optionsFor(destination),
         source,
         overrides: { 'Nintendo Entertainment System': 'first' }
       }),
-      exporter.preview({
+      exporter.execute({
         ...optionsFor(otherDestination),
         source: otherSource,
         overrides: { 'Nintendo Entertainment System': 'second' }
       })
     ]);
-    assert.deepEqual(
-      first.files.map((file) => file.relativeDestination),
-      ['roms/first/First.zip', 'roms/first/gamelist.xml']
-    );
-    assert.deepEqual(
-      second.files.map((file) => file.relativeDestination),
-      ['roms/second/Second.zip', 'roms/second/gamelist.xml']
-    );
-    assert.deepEqual(
-      first.files.filter((file) => file.action).map((file) => file.relativeDestination),
-      ['roms/first/gamelist.xml']
-    );
-    assert.deepEqual(
-      second.files.filter((file) => file.action).map((file) => file.relativeDestination),
-      ['roms/second/gamelist.xml']
-    );
+    assert.equal(first.copied, 1);
+    assert.equal(second.copied, 1);
     assert.deepEqual(first.warnings, []);
     assert.deepEqual(second.warnings, []);
-    await assert.rejects(readdir(destination));
-    await assert.rejects(readdir(otherDestination));
+    assert.match(await readFile(path.join(destination, 'roms/first/gamelist.xml'), 'utf8'), /First\.zip/);
+    assert.match(await readFile(path.join(otherDestination, 'roms/second/gamelist.xml'), 'utf8'), /Second\.zip/);
+    await assert.rejects(readFile(path.join(destination, 'roms/first/First.zip')));
+    await assert.rejects(readFile(path.join(otherDestination, 'roms/second/Second.zip')));
   }));

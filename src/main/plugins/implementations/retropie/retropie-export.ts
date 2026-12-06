@@ -7,13 +7,12 @@ import type { FileDestination } from '../../../components/file-operations/file-d
 import { isImageId, type ImageCache } from '../../../components/images';
 import { PreparedExport, type ExportEntry } from '../../export/prepared-export';
 import { RetroPieGameList, type RetroPieGame } from './retropie-gamelist';
-import { retroPieIdentity } from '../../identities';
 import { retroPiePaths } from './retropie-paths';
 import type { RetroPiePlatformResolver } from './retropie-platform-resolver';
 
 const MAX_XML_BYTES = 32 * 1024 * 1024;
 
-/** Per-preview state. Separate previews never share collected files or operations. */
+/** Per-export state. Separate exports never share collected files or operations. */
 export class RetroPieExport {
   private readonly planner: FileOperationPlanner;
   private readonly entries = new Map<string, ExportEntry>();
@@ -49,8 +48,6 @@ export class RetroPieExport {
       await this.planGameListWrite(system, games);
     }
     return PreparedExport.fromEntries(
-      retroPieIdentity.id,
-      this.options,
       this.destination,
       [...this.entries.values()],
       [...this.gamesBySystem.keys()].sort(),

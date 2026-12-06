@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { SystemCount } from '../../src/shared';
-import type { ExportPlan, ExportReceipt } from '../../src/contracts/plugins/export';
+import type { ExportReceipt } from '../../src/contracts/plugins/export';
 import { ExportController } from '../../src/renderer/features/export/ExportController';
 
 function deferred<T>() {
@@ -14,23 +14,11 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
-const plan: ExportPlan = {
-  destination: '/export',
-  files: [{ source: '/a/game.nes', relativeDestination: 'game.nes', size: 42, kind: 'rom' }],
-  systems: ['nes'],
-  warnings: [],
-  conflicts: [],
-  bytes: 0,
-  fingerprint: 'approved',
-  skippedRoms: 0
-};
-
 function fixture(api: Partial<ConstructorParameters<typeof ExportController>[0]> = {}) {
   return new ExportController(
     {
       listSystems: async () => [],
       chooseExportFolder: async () => null,
-      previewExport: async () => plan,
       runExport: async () => ({ copied: 1 }),
       ...api
     },
@@ -41,24 +29,24 @@ function fixture(api: Partial<ConstructorParameters<typeof ExportController>[0]>
 
 const signal = () => new AbortController().signal;
 
-test('export discards a pending preview after switching away and back to the same collection', async () => {
-  const pending = deferred<ExportPlan>();
-  const controller = fixture({ previewExport: () => pending.promise });
-  const work = controller.requestPreview('/a');
+test('export discards a pending export after switching away and back to the same collection', async () => {
+  const pending = deferred<ExportReceipt>();
+  const controller = fixture({ runExport: () => pending.promise });
+  const work = controller.run('/a');
   await controller.loadSystems('/b', signal());
   await controller.loadSystems('/a', signal());
-  pending.resolve(plan);
+  pending.resolve({ copied: 1 });
   await work;
-  assert.equal(controller.getSnapshot().plan, null);
+  assert.equal(controller.getSnapshot().completed, null);
   assert.equal(controller.getSnapshot().busy, false);
 });
 
-test('export ignores a rejected preview from an earlier collection', async () => {
-  const pending = deferred<ExportPlan>();
-  const controller = fixture({ previewExport: () => pending.promise });
-  const work = controller.requestPreview('/a');
+test('export ignores a rejected export from an earlier collection', async () => {
+  const pending = deferred<ExportReceipt>();
+  const controller = fixture({ runExport: () => pending.promise });
+  const work = controller.run('/a');
   await controller.loadSystems('/b', signal());
-  pending.reject(new Error('Old preview failed'));
+  pending.reject(new Error('Old export failed'));
   await work;
   assert.equal(controller.getSnapshot().error, '');
   assert.equal(controller.getSnapshot().busy, false);
@@ -67,7 +55,6 @@ test('export ignores a rejected preview from an earlier collection', async () =>
 test('export does not publish completion for a previous collection', async () => {
   const pending = deferred<ExportReceipt>();
   const controller = fixture({ runExport: () => pending.promise });
-  await controller.requestPreview('/a');
   const work = controller.run('/a');
   await controller.loadSystems('/b', signal());
   pending.resolve({ copied: 1 });
@@ -92,17 +79,16 @@ test('export ignores older system list requests even when their collection match
 });
 
 test('export rejects stale selection arguments and clears completion after editing options', async () => {
-  let previews = 0;
+  let runs = 0;
   const controller = fixture({
-    previewExport: async () => {
-      previews++;
-      return plan;
+    runExport: async () => {
+      runs++;
+      return { copied: 1 };
     }
   });
-  await controller.requestPreview('/b');
-  await controller.requestPreview('/a', 'second');
-  assert.equal(previews, 0);
-  await controller.requestPreview('/a');
+  await controller.run('/b');
+  await controller.run('/a', 'second');
+  assert.equal(runs, 0);
   await controller.run('/a');
   assert.ok(controller.getSnapshot().completed);
   controller.changeArtwork(true);

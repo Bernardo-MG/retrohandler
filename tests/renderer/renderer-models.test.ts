@@ -3,7 +3,6 @@ import { test } from 'node:test';
 import { createDefaultSystemCatalogue } from '../../src/main/systems';
 import retroPieMappings from '../../src/main/plugins/implementations/retropie/default-mappings.json';
 import type { CollectionInfo, LibraryEntry, LibraryPreferences } from '../../src/shared';
-import type { ExportPlan } from '../../src/contracts/plugins/export';
 import { defaultSettings } from '../../src/settings/default-settings';
 import {
   collectionPreferences,
@@ -22,7 +21,6 @@ import {
 import {
   mappingRows,
   normalizedOverrides,
-  summarizePlan,
   validPreferences
 } from '../../src/renderer/features/export/export-model';
 import { formatBytes, formatSize } from '../../src/renderer/utils/format-size';
@@ -200,53 +198,6 @@ test('system mapping respects empty draft edits, overrides and default mappings'
       { system: 'Unknown', folder: '' }
     ]
   );
-});
-
-test('export preview counts only files being written and blocks conflicts or empty ROM selections', () => {
-  const plan: ExportPlan = {
-    destination: 'D:/retropie',
-    systems: ['nes'],
-    skippedRoms: 1,
-    bytes: 1048576,
-    fingerprint: 'fingerprint',
-    warnings: [],
-    conflicts: [],
-    files: [
-      { source: 'rom', relativeDestination: 'roms/nes/game.nes', size: 9000000, kind: 'rom' },
-      {
-        source: 'xml',
-        relativeDestination: 'roms/nes/gamelist.xml',
-        size: 524288,
-        kind: 'gamelist',
-        action: 'update'
-      },
-      {
-        source: 'art',
-        relativeDestination: 'roms/nes/images/new.png',
-        size: 524288,
-        kind: 'artwork',
-        action: 'create'
-      },
-      {
-        source: 'art',
-        relativeDestination: 'roms/nes/images/old.png',
-        size: 999,
-        kind: 'artwork',
-        action: 'reuse'
-      }
-    ]
-  };
-  assert.deepEqual(summarizePlan(plan), {
-    references: 1,
-    created: 1,
-    updated: 1,
-    reused: 1,
-    writtenFiles: plan.files.slice(1, 3),
-    mibToWrite: '1.00',
-    canGenerate: true
-  });
-  assert.equal(summarizePlan({ ...plan, conflicts: ['conflict'] }).canGenerate, false);
-  assert.equal(summarizePlan({ ...plan, files: plan.files.slice(1) }).canGenerate, false);
 });
 
 test('display formatting preserves existing library and settings units', () => {

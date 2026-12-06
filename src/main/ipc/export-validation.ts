@@ -35,10 +35,3 @@ function parseOverrides(input: Record<string, unknown>): Record<string, string> 
   }
   return overrides;
 }
-
-export function parsePreviewFingerprint(value: unknown): string {
-  if (typeof value !== 'string' || !/^[a-f0-9]{64}$/.test(value)) {
-    throw new Error('Invalid preview confirmation.');
-  }
-  return value;
-}

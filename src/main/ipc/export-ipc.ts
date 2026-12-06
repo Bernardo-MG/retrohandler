@@ -2,7 +2,7 @@ import type { Dialog, IpcMain } from 'electron';
 import { channels } from '../../ipc-channels';
 import type { RegistryView } from '../components/registry';
 import type { Exporter } from '../plugins/capabilities';
-import { parseExportOptions, parsePreviewFingerprint } from './export-validation';
+import { parseExportOptions } from './export-validation';
 import { parseRegistryId } from './validation';
 
 export function registerExportIpc(
@@ -26,15 +26,9 @@ export function registerExportIpc(
   }
 
   ipcMain.handle(channels.chooseExportFolder, chooseDestination);
-  ipcMain.handle(channels.previewExport, (_event, exporterId: unknown, raw: unknown) => {
-    const id = parseRegistryId(exporterId);
-    const options = parseExportOptions(raw);
-    return requireExporter(id).preview(options);
-  });
   ipcMain.handle(
     channels.runExport,
-    async (_event, exporterId: unknown, raw: unknown, fingerprint: unknown) => {
-      const approved = parsePreviewFingerprint(fingerprint);
+    async (_event, exporterId: unknown, raw: unknown) => {
       const id = parseRegistryId(exporterId);
       const options = parseExportOptions(raw);
       if (exporting) {
@@ -42,7 +36,7 @@ export function registerExportIpc(
       }
       exporting = true;
       try {
-        return await requireExporter(id).execute(options, approved);
+        return await requireExporter(id).execute(options);
       } finally {
         exporting = false;
       }

@@ -1,5 +1,5 @@
 import type { SystemConfigurationSnapshot } from '../../../shared';
-import { isExportFolderMapping, type ExportPlan } from '../../../contracts/plugins/export';
+import { isExportFolderMapping } from '../../../contracts/plugins/export';
 import type { ExportPreferences } from '../../../contracts/settings';
 
 export function normalizedOverrides(overrides: ExportPreferences['overrides']): Record<string, string> {
@@ -52,20 +52,4 @@ export function mappingRows(
       (Object.hasOwn(overrides, system) ? overrides[system] : undefined) ??
       configuredFolder(system, catalogue, mappings)
   }));
-}
-
-export function summarizePlan(plan: ExportPlan) {
-  const references = plan.files.filter((file) => file.kind === 'rom').length;
-  const writtenFiles = plan.files.filter((file) => file.action === 'create' || file.action === 'update');
-  const created = writtenFiles.filter((file) => file.action === 'create').length;
-  const reused = plan.files.filter((file) => file.action === 'reuse').length;
-  return {
-    references,
-    created,
-    updated: writtenFiles.length - created,
-    reused,
-    writtenFiles,
-    mibToWrite: (plan.bytes / (1024 * 1024)).toFixed(2),
-    canGenerate: references > 0 && plan.conflicts.length === 0
-  };
 }

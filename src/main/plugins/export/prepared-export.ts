@@ -1,10 +1,26 @@
-import type { ExportFile, ExportOptions, ExportPlan, ExportReceipt } from '../../../contracts/plugins/export';
+import type { ExportReceipt } from '../../../contracts/plugins/export';
 import { FileOperationExecutor } from '../../components/file-operations/file-operation-executor';
 import { FileWriter } from '../../components/filesystem/file-writer';
-import { sha256 } from '../../utils/hashing';
 import type { FileDestination } from '../../components/file-operations/file-destination';
 import type { FileOperation } from '../../components/file-operations/file-operation';
 
+export interface ExportFile {
+  source: string;
+  relativeDestination: string;
+  size: number;
+  kind: 'rom' | 'artwork' | 'gamelist';
+  action?: 'create' | 'update' | 'reuse';
+}
+export interface ExportPlan {
+  destination: string;
+  files: ExportFile[];
+  systems: string[];
+  warnings: string[];
+  conflicts: string[];
+  /** Output bytes for creates and updates, excluding ROM references, reused files and backups. */
+  bytes: number;
+  skippedRoms: number;
+}
 /** A reference, a planned write, or a destination that could not be planned. */
 export type ExportEntry =
   | { kind: 'rom'; source: string; relativeDestination: string; size: number }
@@ -17,7 +33,7 @@ export type ExportEntry =
       conflict: string;
     };
 
-/** A finalized preview and its corresponding executable operations. */
+/** Internal preparation for one export, before any destination writes. */
 export class PreparedExport {
   private constructor(
     readonly destination: FileDestination,
@@ -25,10 +41,7 @@ export class PreparedExport {
     readonly operations: readonly FileOperation[]
   ) {}
 
-  /** Keep the preview in sync with the operations that execution will actually use. */
   public static fromEntries(
-    exporterId: string,
-    options: ExportOptions,
     destination: FileDestination,
     entries: readonly ExportEntry[],
     systems: readonly string[],
@@ -62,7 +75,7 @@ export class PreparedExport {
         references++;
       }
     }
-    const plan: Omit<ExportPlan, 'fingerprint'> = {
+    const plan: ExportPlan = {
       destination: destination.root,
       files,
       systems: [...systems],
@@ -71,11 +84,7 @@ export class PreparedExport {
       bytes,
       skippedRoms: totalRoms - references
     };
-    return new PreparedExport(
-      destination,
-      { ...plan, fingerprint: this.calculateFingerprint(exporterId, plan, options, operations) },
-      operations
-    );
+    return new PreparedExport(destination, plan, operations);
   }
 
   private static describeEntry(entry: ExportEntry, relativeDestination: string): ExportFile {
@@ -99,37 +108,15 @@ export class PreparedExport {
     return { source, relativeDestination, size, kind };
   }
 
-  public async execute(approvedFingerprint: string): Promise<ExportReceipt> {
-    this.assertApprovedForExecution(approvedFingerprint);
-    const executor = new FileOperationExecutor(this.destination, new FileWriter('retrohandler'));
-    return executor.execute(this.operations);
-  }
-
-  public assertApprovedForExecution(approvedFingerprint: string): void {
-    if (this.plan.fingerprint !== approvedFingerprint) {
-      throw new Error('Export preview changed; preview again.');
-    }
+  public async execute(): Promise<ExportReceipt> {
     if (this.plan.conflicts.length) {
-      throw new Error('Resolve destination conflicts before export.');
+      throw new Error(`Resolve destination conflicts before export: ${this.plan.conflicts.slice(0, 40).join('; ')}`);
     }
     if (!this.plan.files.some((file) => file.kind === 'rom')) {
-      throw new Error('No exportable ROMs in preview.');
+      throw new Error(`No exportable ROMs. ${this.plan.warnings.slice(0, 40).join('; ')}`.trim());
     }
-  }
-
-  /** Bind approval to the complete preview, selected exporter, inputs and ordered write versions. */
-  private static calculateFingerprint(
-    exporterId: string,
-    plan: Omit<ExportPlan, 'fingerprint'>,
-    options: ExportOptions,
-    operations: readonly FileOperation[]
-  ): string {
-    const versions = operations.map(({ relativeDestination, previousHash, outputHash, maxBytes }) => ({
-      relativeDestination,
-      previousHash,
-      outputHash,
-      maxBytes
-    }));
-    return sha256(Buffer.from(JSON.stringify({ exporterId, options, plan, versions }), 'utf8'));
+    const executor = new FileOperationExecutor(this.destination, new FileWriter('retrohandler'));
+    const receipt = await executor.execute(this.operations);
+    return { ...receipt, warnings: this.plan.warnings, skippedRoms: this.plan.skippedRoms };
   }
 }

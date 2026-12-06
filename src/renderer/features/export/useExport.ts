@@ -6,7 +6,7 @@ import { useCapabilityPlugins } from '../plugins/useCapabilityPlugins';
 import { useSystemCatalogue } from '../../utils/suggested-systems';
 import { ExportController } from './ExportController';
 import { ExportConfigurationController } from './ExportConfigurationController';
-import { mappingRows, summarizePlan, validPreferences } from './export-model';
+import { mappingRows, validPreferences } from './export-model';
 
 export interface ExportPanelProps {
   source: string | null;
@@ -22,7 +22,7 @@ export function useExport({ source, onClose, preferences, onPreferencesChange }:
   const [controller, state] = useControllerState(
     () => new ExportController(desktopApi(), source, preferences)
   );
-  const { destination, includeArtwork, overrides, systems, plan, completed, busy, error, done } = state;
+  const { destination, includeArtwork, overrides, systems, completed, busy, error, done } = state;
   const exporter = exporters.find((plugin) => plugin.id === state.exporterId) ?? exporters[0];
   const exporterId = exporter?.id ?? '';
   const [configurationController, configuration] = useControllerState(
@@ -85,16 +85,13 @@ export function useExport({ source, onClose, preferences, onPreferencesChange }:
     configurationWarning: configurationMatches ? configuration.warning : null,
     retryConfiguration: () => setConfigurationAttempt((attempt) => attempt + 1),
     mappings: configurationReady ? mappingRows(systems, overrides, catalogue, configuration.mappings) : [],
-    preview: plan && configurationReady ? { plan, summary: summarizePlan(plan) } : null,
-    completed: completed ? { ...completed, summary: summarizePlan(completed.plan) } : null,
+    completed,
     busy,
     error,
     done,
     changeArtwork: controller.changeArtwork,
     changeMapping: controller.changeMapping,
     choose: controller.choose,
-    requestPreview: () =>
-      configurationReady ? controller.requestPreview(source, exporterId) : Promise.resolve(),
     run: () => (configurationReady ? controller.run(source, exporterId) : undefined)
   };
 }

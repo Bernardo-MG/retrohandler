@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { LibraryEntry } from '../../src/shared';
-import type { ExportPlan } from '../../src/contracts/plugins/export';
 import type { DesktopApi } from '../../src/desktop-api';
 import { MetadataController } from '../../src/renderer/features/metadata/MetadataController';
 import { ExportController } from '../../src/renderer/features/export/ExportController';
@@ -102,53 +101,33 @@ test('missing provider selections do not invoke capability APIs or prevent manua
   assert.equal(controller.getSnapshot().error, '');
 });
 
-test('switching exporters discards previous overrides and requires a fresh preview', async () => {
-  const previews: Parameters<DesktopApi['previewExport']>[] = [];
+test('switching exporters discards previous overrides and exports directly', async () => {
   const runs: Parameters<DesktopApi['runExport']>[] = [];
   const controller = new ExportController(
     {
       listSystems: async () => [],
       chooseExportFolder: async () => null,
-      previewExport: async (id, options): Promise<ExportPlan> => {
-        previews.push([id, options]);
-        return {
-          destination: options.destination,
-          files: [{ source: '/roms/game.nes', relativeDestination: 'game.nes', size: 42, kind: 'rom' }],
-          systems: ['nes'],
-          warnings: [],
-          conflicts: [],
-          bytes: 0,
-          fingerprint: `${id}-approved`,
-          skippedRoms: 0
-        };
-      },
-      runExport: async (id, options, fingerprint) => {
-        runs.push([id, options, fingerprint]);
+      runExport: async (id, options) => {
+        runs.push([id, options]);
         return { copied: 0 };
       }
     },
     entry.source,
     { destination: '/export', includeArtwork: false, overrides: { NES: 'first' }, exporterId: 'first' }
   );
-  await controller.requestPreview(entry.source);
   await controller.run(entry.source, 'second');
   assert.equal(runs.length, 0);
+  await controller.run(entry.source);
   controller.selectExporter('second');
-  assert.equal(controller.getSnapshot().plan, null);
+  assert.equal(controller.getSnapshot().completed, null);
   assert.deepEqual(controller.getSnapshot().overrides, {});
-  await controller.run(entry.source);
-  assert.equal(runs.length, 0);
   controller.changeMapping('NES', 'second');
-  await controller.requestPreview(entry.source);
   await controller.run(entry.source);
-  assert.deepEqual(
-    previews.map(([id]) => id),
-    ['first', 'second']
-  );
-  assert.deepEqual(runs, [['second', previews[1][1], 'second-approved']]);
-  assert.deepEqual(previews[1][1].overrides, { NES: 'second' });
+  assert.deepEqual(runs.map(([id]) => id), ['first', 'second']);
+  assert.deepEqual(runs[0][1].overrides, { NES: 'first' });
+  assert.deepEqual(runs[1][1].overrides, { NES: 'second' });
   controller.selectExporter('');
-  await controller.requestPreview(entry.source);
+  await controller.run(entry.source);
   assert.match(controller.getSnapshot().error, /Choose an exporter/);
-  assert.equal(previews.length, 2);
+  assert.equal(runs.length, 2);
 });

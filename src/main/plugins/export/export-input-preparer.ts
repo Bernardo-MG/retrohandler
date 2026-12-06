@@ -60,14 +60,14 @@ export class ExportInputPreparer {
         limit: PAGE_SIZE
       });
       if (page.total > MAX_ENTRIES || entries.length + page.items.length > MAX_ENTRIES) {
-        throw new Error('Library changed during export preview.');
+        throw new Error('Library changed during export preparation.');
       }
       entries.push(...page.items);
       if (entries.length >= page.total) {
         return entries;
       }
       if (!page.items.length) {
-        throw new Error('Library changed during export preview.');
+        throw new Error('Library changed during export preparation.');
       }
     }
   }

@@ -1,4 +1,4 @@
-import type { ExportOptions, ExportPlan, ExportReceipt } from '../../../../contracts/plugins/export';
+import type { ExportOptions, ExportReceipt } from '../../../../contracts/plugins/export';
 import type { ImageCache } from '../../../components/images';
 import type { Exporter } from '../../capabilities/exporter';
 import type { ExportInputPreparer } from '../../export';
@@ -21,13 +21,9 @@ export class RetroPieExporter implements Exporter {
       new RetroPiePlatformResolver(overrides)
   ) {}
 
-  public async preview(options: ExportOptions): Promise<ExportPlan> {
-    return (await this.prepareExport(options)).plan;
-  }
-
-  public async execute(options: ExportOptions, approvedFingerprint: string): Promise<ExportReceipt> {
+  public async execute(options: ExportOptions): Promise<ExportReceipt> {
     const prepared = await this.prepareExport(options);
-    return prepared.execute(approvedFingerprint);
+    return prepared.execute();
   }
 
   private async prepareExport(options: ExportOptions): Promise<PreparedExport> {
