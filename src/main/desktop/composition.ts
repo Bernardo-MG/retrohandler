@@ -34,6 +34,7 @@ import type {
 import {
   MAX_LAUNCHBOX_ARCHIVE_BYTES,
   MAX_LAUNCHBOX_XML_BYTES,
+  LaunchBoxCatalogue,
   LaunchBoxProvider
 } from '../plugins/implementations/launchbox';
 import {
@@ -173,10 +174,9 @@ export function registerDesktopFeatures(core: ReturnType<typeof createCore>): vo
     maxArchiveBytes: MAX_LAUNCHBOX_ARCHIVE_BYTES,
     maxEntryBytes: MAX_LAUNCHBOX_XML_BYTES
   });
-  const launchBox = new LaunchBoxProvider(catalogue, catalogueArchives, http);
-  metadataProviders.register(launchBox);
+  metadataProviders.register(new LaunchBoxProvider(catalogue));
   const metadataCatalogues = new Registry<MetadataCatalogueManager>();
-  metadataCatalogues.register(launchBox);
+  metadataCatalogues.register(new LaunchBoxCatalogue(catalogue, catalogueArchives, http));
   const libretro = new LibretroProvider(artwork, new LibretroClient(http), (system) =>
     LibretroPlatformResolver.resolve(system, systems.catalogue(), plugins.libretro.snapshot().mappings)
   );

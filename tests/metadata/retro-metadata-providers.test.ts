@@ -14,12 +14,15 @@ import { metadataIpc } from '../helpers/metadata-ipc';
 import { registryOf } from '../helpers/registry';
 import { LaunchBoxProvider } from '../../src/main/plugins/implementations/launchbox/launchbox-provider';
 import { ZipArchiveReader } from '../../src/main/components/archives';
-import { MAX_LAUNCHBOX_ARCHIVE_BYTES } from '../../src/main/plugins/implementations/launchbox/launchbox-catalogue';
-import { MAX_LAUNCHBOX_XML_BYTES } from '../../src/main/plugins/implementations/launchbox/launchbox-xml-reader';
+import {
+  LaunchBoxCatalogue,
+  MAX_LAUNCHBOX_ARCHIVE_BYTES
+} from '../../src/main/plugins/implementations/launchbox/launchbox-catalogue';
+import { MAX_LAUNCHBOX_XML_BYTES } from '../../src/main/plugins/implementations/launchbox/launchbox-game-parser';
 import { HttpClient } from '../../src/main/components/http/http-client';
 
-function launchBoxProvider(repository: LaunchBoxRepository): LaunchBoxProvider {
-  return new LaunchBoxProvider(
+function launchBoxCatalogue(repository: LaunchBoxRepository): LaunchBoxCatalogue {
+  return new LaunchBoxCatalogue(
     repository,
     new ZipArchiveReader({
       maxArchiveBytes: MAX_LAUNCHBOX_ARCHIVE_BYTES,
@@ -97,7 +100,7 @@ test('LaunchBox import is searchable offline, persists and protects existing met
       artworkId: null,
       systemOverride: 'Super Nintendo'
     });
-    assert.deepEqual(await launchBoxProvider(store.launchBox).importFile(file, importControl), { count: 2 });
+    assert.deepEqual(await launchBoxCatalogue(store.launchBox).importFile(file, importControl), { count: 2 });
     assert.equal(store.launchBox.searchLaunchBox('A & B', 'Nintendo Entertainment System')[0].id, 17);
     assert.equal(store.launchBox.getLaunchBoxGame(17)?.description, 'Good & old');
     assert.equal(
@@ -127,7 +130,7 @@ test('malformed import never replaces an existing LaunchBox catalogue', async ()
     const file = path.join(dir, 'catalogue.xml'),
       store = openTestRepositories(path.join(dir, 'library.sqlite'), adapter);
     await writeFile(file, sample(1, 'Existing'));
-    const provider = launchBoxProvider(store.launchBox);
+    const provider = launchBoxCatalogue(store.launchBox);
     assert.deepEqual(await provider.importFile(file, importControl), { count: 1 });
     await writeFile(file, '<!DOCTYPE foo [<!ENTITY x "bad">]>' + sample(2, 'New'));
     await assert.rejects(provider.importFile(file, importControl), /entities/);
@@ -171,16 +174,9 @@ test('metadata IPC applies a LaunchBox candidate while retaining artwork and the
     });
     const filename = path.join(root, 'Metadata.xml');
     await writeFile(filename, sample(17, 'Imported title'));
-    const provider = new LaunchBoxProvider(
-      repositories.launchBox,
-      new ZipArchiveReader({
-        maxArchiveBytes: MAX_LAUNCHBOX_ARCHIVE_BYTES,
-        maxEntryBytes: MAX_LAUNCHBOX_XML_BYTES
-      })
-    );
-    const catalogues = registryOf<MetadataCatalogueManager>(provider);
-    const providers = registryOf(provider);
-    assert.equal(catalogues.require('launchbox'), providers.require('launchbox'));
+    const catalogues = registryOf<MetadataCatalogueManager>(launchBoxCatalogue(repositories.launchBox));
+    const providers = registryOf(new LaunchBoxProvider(repositories.launchBox));
+    assert.deepEqual(catalogues.identities(), providers.identities());
     await catalogues.require('launchbox').importFile(filename, {
       signal: new AbortController().signal,
       reportProgress: () => {}

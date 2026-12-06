@@ -5,8 +5,9 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { ExportInputPreparer } from '../../src/main/plugins/export';
 import { Registry } from '../../src/main/components/registry';
+import { HttpClient } from '../../src/main/components/http/http-client';
 import { ZipArchiveReader } from '../../src/main/components/archives';
-import { LaunchBoxProvider } from '../../src/main/plugins/implementations/launchbox';
+import { LaunchBoxCatalogue, LaunchBoxProvider } from '../../src/main/plugins/implementations/launchbox';
 import { LibretroProvider } from '../../src/main/plugins/implementations/libretro';
 import { RetroPieExporter } from '../../src/main/plugins/implementations/retropie';
 import { createTestImageCache } from '../helpers/image-cache';
@@ -60,21 +61,25 @@ test('configuration identities match the actual built-in capabilities', () => {
     const configurations = createBuiltinConfigurations(root);
     const unused = (): never => assert.fail('Identity discovery must not access the library or catalogue');
     const artwork = createTestImageCache(path.join(root, 'artwork'));
-    const launchbox = new LaunchBoxProvider(
-      {
-        beginLaunchBoxImport: unused,
-        addLaunchBoxGame: unused,
-        finishLaunchBoxImport: unused,
-        abortLaunchBoxImport: unused,
-        searchLaunchBox: unused,
-        getLaunchBoxGame: unused
-      },
-      new ZipArchiveReader({ maxArchiveBytes: 1024, maxEntryBytes: 1024 })
+    const repository = {
+      beginLaunchBoxImport: unused,
+      addLaunchBoxGame: unused,
+      finishLaunchBoxImport: unused,
+      abortLaunchBoxImport: unused,
+      searchLaunchBox: unused,
+      getLaunchBoxGame: unused
+    };
+    const launchbox = new LaunchBoxProvider(repository);
+    const catalogue = new LaunchBoxCatalogue(
+      repository,
+      new ZipArchiveReader({ maxArchiveBytes: 1024, maxEntryBytes: 1024 }),
+      new HttpClient()
     );
     const libretro = new LibretroProvider(artwork);
     const retropie = new RetroPieExporter(new ExportInputPreparer({ queryLibrary: unused }), artwork);
     for (const [configuration, capability] of [
       [configurations.launchbox, launchbox],
+      [configurations.launchbox, catalogue],
       [configurations.libretro, libretro],
       [configurations.retropie, retropie]
     ] as const) {

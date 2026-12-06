@@ -4,39 +4,15 @@ import type {
   ProviderMetadata
 } from '../../../../contracts/plugins/metadata';
 import type { LaunchBoxRepository } from '../../../contracts/persistence';
-import type { MetadataCatalogueResult } from '../../../../contracts/plugins/metadata-catalogue';
-import type { ArchiveReader } from '../../../components/archives';
-import { HttpClient } from '../../../components/http/http-client';
-import type {
-  CatalogueOperationControl,
-  MetadataCatalogueManager,
-  MetadataProvider
-} from '../../capabilities';
-import { LaunchBoxCatalogue } from './launchbox-catalogue';
+import type { MetadataProvider } from '../../capabilities';
 import { launchBoxIdentity } from './launchbox-identity';
 
-/** Owns LaunchBox metadata retrieval and catalogue management without depending on SQLite. */
-export class LaunchBoxProvider implements MetadataProvider, MetadataCatalogueManager {
+/** Retrieves metadata from the published LaunchBox catalogue. */
+export class LaunchBoxProvider implements MetadataProvider {
   public readonly id = launchBoxIdentity.id;
   public readonly name = launchBoxIdentity.name;
-  public readonly fileFormat = { name: 'LaunchBox Metadata XML', extensions: ['xml'] };
-  private readonly catalogueOperations: LaunchBoxCatalogue;
 
-  constructor(
-    private readonly catalogue: LaunchBoxRepository,
-    archive: ArchiveReader,
-    http = new HttpClient()
-  ) {
-    this.catalogueOperations = new LaunchBoxCatalogue(catalogue, archive, http);
-  }
-
-  public download(control: CatalogueOperationControl): Promise<MetadataCatalogueResult> {
-    return this.catalogueOperations.download(control);
-  }
-
-  public importFile(file: string, control: CatalogueOperationControl): Promise<MetadataCatalogueResult> {
-    return this.catalogueOperations.importFile(file, control);
-  }
+  constructor(private readonly catalogue: Pick<LaunchBoxRepository, 'searchLaunchBox' | 'getLaunchBoxGame'>) {}
 
   public search(request: MetadataSearch): MetadataCandidate[] {
     return this.catalogue.searchLaunchBox(request.query, request.system).map((candidate) => ({

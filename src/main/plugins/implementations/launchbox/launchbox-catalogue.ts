@@ -11,9 +11,10 @@ import type { HttpClient } from '../../../components/http/http-client';
 import { ResponseBodyError } from '../../../components/http/response-body-error';
 import { throwIfCancelled } from '../../../utils/cancellation';
 import type { MetadataCatalogueResult } from '../../../../contracts/plugins/metadata-catalogue';
-import type { CatalogueOperationControl } from '../../capabilities';
+import type { CatalogueOperationControl, MetadataCatalogueManager } from '../../capabilities';
 import type { LaunchBoxGame, LaunchBoxImportRepository } from '../../../contracts/persistence';
-import { LaunchBoxXmlReader } from './launchbox-xml-reader';
+import { LaunchBoxGameParser } from './launchbox-game-parser';
+import { launchBoxIdentity } from './launchbox-identity';
 
 export const LAUNCHBOX_ARCHIVE_URL = 'https://gamesdb.launchbox-app.com/Metadata.zip';
 export const MAX_LAUNCHBOX_ARCHIVE_BYTES = 512 * 1024 * 1024;
@@ -21,20 +22,22 @@ const MAX_REDIRECTS = 5;
 const METADATA_FILENAME = 'Metadata.xml';
 
 /** Owns catalogue download, staging, publication and rollback. */
-export class LaunchBoxCatalogue {
+export class LaunchBoxCatalogue implements MetadataCatalogueManager {
+  public readonly id = launchBoxIdentity.id;
+  public readonly name = launchBoxIdentity.name;
+  public readonly fileFormat = { name: 'LaunchBox Metadata XML', extensions: ['xml'] };
+
   constructor(
     private readonly repository: LaunchBoxImportRepository,
     private readonly archive: ArchiveReader,
-    private readonly http: HttpClient,
-    private readonly reader = new LaunchBoxXmlReader()
+    private readonly http: HttpClient
   ) {}
 
   public async importFile(file: string, control: CatalogueOperationControl): Promise<MetadataCatalogueResult> {
     throwIfCancelled(control.signal, 'LaunchBox import cancelled.');
-    const records = await this.reader.open(file, control.signal);
     this.repository.beginLaunchBoxImport();
     try {
-      const count = await this.stageRecords(records, control);
+      const count = await this.stageRecords(LaunchBoxGameParser.readFile(file, control.signal), control);
       if (!count) {
         throw new Error('No LaunchBox games found. Select the extracted Metadata.xml, not the archive.');
       }
