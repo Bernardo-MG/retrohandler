@@ -8,15 +8,11 @@ export const ARCHIVE_EXTENSIONS = {
 
 const recognizedExtensions = new Set<string>(Object.values(ARCHIVE_EXTENSIONS));
 
-function normalizeArchiveExtension(extension: string): string {
-  return extension.toLowerCase();
-}
-
 export function archiveExtension(filename: string): string {
-  return normalizeArchiveExtension(path.extname(filename));
+  return path.extname(filename).toLowerCase();
 }
 
 /** Recognize a container extension, independently of configured reader capabilities. */
 export function isArchiveExtension(extension: string): boolean {
-  return recognizedExtensions.has(normalizeArchiveExtension(extension));
+  return recognizedExtensions.has(extension.toLowerCase());
 }

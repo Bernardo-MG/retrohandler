@@ -1,4 +1,4 @@
-import { createDefaultSystemCatalogue, type SystemCatalogue } from '../../../systems';
+import { createDefaultSystemCatalogue, SystemCatalogue } from '../../../systems';
 import defaultMappings from './default-mappings.json';
 import { isSafeUrlPathSegment } from '../../../components/http/url-path-segment';
 
@@ -24,18 +24,11 @@ export class LibretroPlatformResolver {
     catalogue: SystemCatalogue,
     mappings: Readonly<Partial<Record<string, string>>>
   ): string | undefined {
-    const key = this.systemKey(system);
+    const key = SystemCatalogue.normalizeName(system);
     const matches = catalogue.list()
       .filter(({ id }) => Object.hasOwn(mappings, id))
       .map(({ id }) => mappings[id])
-      .filter((name): name is string => typeof name === 'string' && this.systemKey(name) === key);
+      .filter((name): name is string => typeof name === 'string' && SystemCatalogue.normalizeName(name) === key);
     return matches.length === 1 ? matches[0] : undefined;
-  }
-
-  private static systemKey(value: string): string {
-    return value
-      .trim()
-      .toLowerCase()
-      .replace(/[\s_-]+/g, ' ');
   }
 }

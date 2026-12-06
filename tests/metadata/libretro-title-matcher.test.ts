@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { LibretroTitleMatcher } from '../../src/main/plugins/implementations/libretro/libretro-title-matcher';
 
+import { RomFormats } from '../../src/main/rom/rom-formats';
+import { SystemCatalogue } from '../../src/main/systems';
+
 const matcher = new LibretroTitleMatcher();
 const files = ['Game (Brazil).png', 'Game (Japan).png', 'Game (Custom Territory).png', 'Game (USA).png'];
 
@@ -34,4 +37,17 @@ test('Libretro keeps title matching independent of unknown or omitted regions', 
   const neutral = matcher.match(candidates, { title: 'Game' });
   assert.deepEqual(matcher.match(candidates, { title: 'Game', region: 'Unknown Territory' }), neutral);
   assert.ok(!neutral.includes('Other Game.png'));
+});
+
+test('Libretro recognizes configured ROM and archive extensions, preserving unknown suffixes', () => {
+  assert.equal(matcher.candidates(['folder/Game.NDS'])[0], 'Game');
+  assert.equal(matcher.candidates(['folder\\Game.RAR'])[0], 'Game');
+  assert.equal(matcher.candidates(['Game.unknown'])[0], 'Game.unknown');
+  let catalogue = new SystemCatalogue({ systems: [] });
+  const custom = new LibretroTitleMatcher(new RomFormats(() => catalogue));
+  assert.equal(custom.candidates(['Game.custom'])[0], 'Game.custom');
+  catalogue = new SystemCatalogue({
+    systems: [{ id: 'custom', name: 'Custom', manufacturer: null, extensions: ['.custom'] }]
+  });
+  assert.equal(custom.candidates(['Game.CUSTOM'])[0], 'Game');
 });

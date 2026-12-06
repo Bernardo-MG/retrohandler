@@ -1,7 +1,8 @@
 import path from 'node:path';
 import { detectRomRegion } from '../../../../rom/rom-region';
+import { RomFormats } from '../../../rom/rom-formats';
+import { createDefaultSystemCatalogue } from '../../../systems';
 
-const ROM_EXTENSION = /\.(nes|sfc|smc|gb|gbc|gba|n64|z64|v64|zip|7z|rar|cue|iso|chd)$/i;
 const TRAILING_TAGS = /(?:\s*[([][^)\]]+[)\]])+$/g;
 const REGION_TAGS =
   /(?:\s*[([](?:USA|Europe|Japan|World|Rev[^)\]]*|En[^)\]]*|Proto|Beta|USA, Europe|Europe, USA)[)\]])+$/gi;
@@ -14,6 +15,8 @@ type TitleQuery = { title: string; region?: string };
 
 /** Deterministic title matching; no network, artwork or catalogue state. */
 export class LibretroTitleMatcher {
+  constructor(private readonly formats = new RomFormats(createDefaultSystemCatalogue)) {}
+
   public candidates(names: readonly string[]): string[] {
     const exact: string[] = [];
     const baseNames: string[] = [];
@@ -55,7 +58,9 @@ export class LibretroTitleMatcher {
   }
 
   private romTitle(input: string): string {
-    return path.win32.basename(input.replace(/\//g, '\\')).replace(ROM_EXTENSION, '').trim();
+    const filename = path.win32.basename(input);
+    const extension = path.extname(filename);
+    return (this.formats.isScannableRom(extension) ? filename.slice(0, -extension.length) : filename).trim();
   }
 
   private addCandidate(candidates: string[], title: string): void {

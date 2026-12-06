@@ -12,10 +12,7 @@ export class SystemResolver {
 
   public resolve(relativePath: string): SystemDefinition | undefined {
     const extension = path.extname(relativePath).toLowerCase();
-    return this.unique(this.systems.filter((system) => system.extensions.includes(extension)));
-  }
-
-  private unique(systems: readonly SystemDefinition[]): SystemDefinition | undefined {
-    return systems.length === 1 ? systems[0] : undefined;
+    const matches = this.systems.filter((system) => system.extensions.includes(extension));
+    return matches.length === 1 ? matches[0] : undefined;
   }
 }

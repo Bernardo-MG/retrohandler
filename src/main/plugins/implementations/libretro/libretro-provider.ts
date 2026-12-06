@@ -12,12 +12,11 @@ export class LibretroProvider implements ArtworkProvider {
   public readonly id = libretroIdentity.id;
   public readonly name = libretroIdentity.name;
 
-  private readonly matcher = new LibretroTitleMatcher();
-
   constructor(
     private readonly artwork: Pick<ImageCache, 'store' | 'maxImageBytes'>,
     private readonly catalogue = new LibretroCatalogue(),
-    private readonly resolvePlatform: (system: string) => string | null = LibretroPlatformResolver.resolve
+    private readonly resolvePlatform: (system: string) => string | null = LibretroPlatformResolver.resolve,
+    private readonly matcher = new LibretroTitleMatcher()
   ) {}
 
   public async findCover(query: CoverLookup): Promise<string | null> {

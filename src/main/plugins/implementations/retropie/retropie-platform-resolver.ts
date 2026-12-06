@@ -2,6 +2,7 @@ import path from 'node:path';
 import type { LibraryEntry } from '../../../../shared';
 import { isExportFolderMapping } from '../../../../contracts/plugins/export';
 import { createDefaultSystemCatalogue, type SystemCatalogue } from '../../../systems';
+import { ARCHIVE_EXTENSIONS, archiveExtension, isArchiveExtension } from '../../../components/archives/archive-formats';
 import { hasInvalidXmlChars } from '../../../components/xml/xml-text';
 import { isFilenameSegment } from '../../../components/filesystem/filename';
 import { retroPiePaths } from './retropie-paths';
@@ -39,7 +40,8 @@ export class RetroPiePlatformResolver {
     if (!isFilenameSegment(filename) || hasInvalidXmlChars(filename)) {
       return { warning: `Unsupported filename: ${entry.relativePath}` };
     }
-    if (['.rar', '.7z'].includes(path.extname(filename).toLowerCase())) {
+    const extension = archiveExtension(filename);
+    if (isArchiveExtension(extension) && extension !== ARCHIVE_EXTENSIONS.zip) {
       return {
         warning: `RetroPie emulator compatibility not established for ${entry.relativePath}; convert to a supported format first.`
       };

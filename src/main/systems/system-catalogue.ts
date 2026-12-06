@@ -21,8 +21,8 @@ export class SystemCatalogue {
     if (exact) {
       return exact;
     }
-    const normalized = this.normalizeName(value);
-    const matches = this.list().filter((system) => this.normalizeName(system.name) === normalized);
+    const normalized = SystemCatalogue.normalizeName(value);
+    const matches = this.list().filter((system) => SystemCatalogue.normalizeName(system.name) === normalized);
     return matches.length === 1 ? matches[0] : undefined;
   }
 
@@ -34,7 +34,7 @@ export class SystemCatalogue {
     return this.definition;
   }
 
-  private normalizeName(value: string): string {
+  public static normalizeName(value: string): string {
     return value
       .trim()
       .toLowerCase()

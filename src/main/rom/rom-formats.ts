@@ -1,4 +1,4 @@
-import { isArchiveExtension } from '../components/archives';
+import { isArchiveExtension } from '../components/archives/archive-formats';
 import type { SystemCatalogue } from '../systems';
 
 // Container/disc formats need dedicated fingerprint readers, not raw ROM hashing.
