@@ -41,7 +41,7 @@ export class SqliteCollectionRepository implements CollectionRepository {
           .map((row) => [JSON.stringify([row.folder, row.filename]), row])
       );
       for (const game of result.games) {
-        const id = catalogue.legacySystemId(game.system);
+        const id = catalogue.lookup(game.system)?.id ?? null;
         const key = JSON.stringify([game.folder, game.filename]);
         const previous = old.get(key);
         old.delete(key);

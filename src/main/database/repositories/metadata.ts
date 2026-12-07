@@ -70,7 +70,7 @@ export class SqliteMetadataRepository
     const overrideId =
       previous && systemOverride === previous.systemOverride
         ? previous.systemOverrideId
-        : this.catalogue().legacySystemId(systemOverride);
+        : (this.catalogue().lookup(systemOverride)?.id ?? null);
     const input = { ...metadata, title: metadata.title.trim(), artworkId, systemOverride };
     this.executor.execute(
       'metadata.saveMetadata',
@@ -100,7 +100,7 @@ export class SqliteMetadataRepository
       throw new Error('Invalid system assignment.');
     }
     const systemOverride = value?.trim() ?? null;
-    const overrideId = this.catalogue().legacySystemId(systemOverride);
+    const overrideId = this.catalogue().lookup(systemOverride)?.id ?? null;
     return this.executor.transaction(() => {
       let targets: BulkTargetRow[];
       if (selection.scope === 'selected') {
