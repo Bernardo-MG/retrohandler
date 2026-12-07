@@ -2,7 +2,7 @@ import { isRegistryId } from './registry-id';
 import type { RegistryIdentity } from '../../../contracts/registry-identity';
 
 /** Lookup and discovery without registration authority. */
-export interface RegistryView<T> {
+export interface RegistryView<T extends RegistryIdentity> {
   get(id: string): T | undefined;
   require(id: string, message?: string): T;
   list(): readonly T[];

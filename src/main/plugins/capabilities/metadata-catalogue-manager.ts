@@ -1,3 +1,4 @@
+import type { RegistryIdentity } from '../../../contracts/registry-identity';
 import type {
   CatalogueProgress,
   MetadataCatalogueResult
@@ -14,9 +15,7 @@ export interface CatalogueFileFormat {
 }
 
 /** Independent capability for providers that maintain a local metadata catalogue. */
-export interface MetadataCatalogueManager {
-  readonly id: string;
-  readonly name: string;
+export interface MetadataCatalogueManager extends RegistryIdentity {
   readonly fileFormat: CatalogueFileFormat;
   download(control: CatalogueOperationControl): Promise<MetadataCatalogueResult>;
   importFile(file: string, control: CatalogueOperationControl): Promise<MetadataCatalogueResult>;
