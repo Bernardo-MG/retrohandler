@@ -1,4 +1,4 @@
-import { sha256 } from '../utils/hashing';
+import { sha256 } from '../components/hashing/sha256';
 
 /** A stable ROM identity within a collection, including nested and overlapping collections. */
 export function romId(collection: string, folder: string, filename: string): string {
