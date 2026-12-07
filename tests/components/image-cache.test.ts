@@ -95,6 +95,22 @@ test('image cache applies its configured byte limit before creating files', asyn
     assert.throws(() => new ImageCache(root, { ...options, retentionMs: -1 }), /Invalid image cache options/);
   }));
 
+test('cache configuration rejects invalid limits and accepts zero without creating directories', async () =>
+  fixture((root) => {
+    const folder = path.join(root, 'missing');
+    const options = { maxImageBytes: 0, retentionMs: 0, temporaryRetentionMs: 0 };
+    for (const field of Object.keys(options)) {
+      for (const value of [-1, 0.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1]) {
+        assert.throws(
+          () => new ImageCache(folder, { ...options, [field]: value }),
+          /Invalid image cache options/
+        );
+      }
+    }
+    assert.equal(new ImageCache(folder, options).maxImageBytes, 0);
+    assert.equal(existsSync(folder), false);
+  }));
+
 test('cache accounting and cleanup retain referenced images, new images and unrelated files', async () =>
   fixture((root) => {
     const cache = createTestImageCache(root);

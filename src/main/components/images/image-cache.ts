@@ -4,8 +4,13 @@ import {
   type ImageCacheCleanup,
   type ImageCacheStatistics
 } from './image-cache-maintenance';
-import { validateImageCacheOptions, type ImageCacheOptions } from './image-cache-options';
 import { ImageStore, type CachedImage, type ImageFile } from './image-store';
+
+export interface ImageCacheOptions {
+  maxImageBytes: number;
+  retentionMs: number;
+  temporaryRetentionMs: number;
+}
 
 /** Public facade for storage and cache maintenance under a configured policy. */
 export class ImageCache {
@@ -15,7 +20,11 @@ export class ImageCache {
   private readonly maintenance: ImageCacheMaintenance;
 
   constructor(root: string, options: ImageCacheOptions) {
-    validateImageCacheOptions(options);
+    for (const limit of [options.maxImageBytes, options.retentionMs, options.temporaryRetentionMs]) {
+      if (!Number.isSafeInteger(limit) || limit < 0) {
+        throw new Error('Invalid image cache options.');
+      }
+    }
     this.root = path.resolve(root);
     this.maxImageBytes = options.maxImageBytes;
     this.images = new ImageStore(this.root, this.maxImageBytes);
