@@ -37,8 +37,15 @@ export class DirectoryWalker {
       const contents = await this.readOrSkip(root, current.directory, options);
       if (contents) {
         yield { directory: contents.directory, files: contents.files };
-        for (const child of this.childDirectories(current, contents.subdirectories, options)) {
-          pending.push(child);
+        for (const directory of contents.subdirectories) {
+          throwIfCancelled(options.signal);
+          if (current.depth >= this.maxDepth) {
+            options.onWarning?.(directory, new Error('Maximum scan depth reached.'));
+            continue;
+          }
+          if (!path.basename(directory).startsWith('.')) {
+            pending.push({ directory, depth: current.depth + 1 });
+          }
         }
       }
       options.onDirectoryFinished?.(current.directory);
@@ -89,22 +96,5 @@ export class DirectoryWalker {
     }
     await assertUnredirectedPath(root, directory);
     return { directory, files, subdirectories };
-  }
-
-  private *childDirectories(
-    current: PendingDirectory,
-    children: readonly string[],
-    options: WalkOptions
-  ): Generator<PendingDirectory> {
-    for (const directory of children) {
-      throwIfCancelled(options.signal);
-      if (current.depth >= this.maxDepth) {
-        options.onWarning?.(directory, new Error('Maximum scan depth reached.'));
-        continue;
-      }
-      if (!path.basename(directory).startsWith('.')) {
-        yield { directory, depth: current.depth + 1 };
-      }
-    }
   }
 }
