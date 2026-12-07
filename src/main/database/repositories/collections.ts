@@ -19,7 +19,7 @@ type RomRow = {
   bytes: number;
 };
 
-export class SqliteCollectionRepository implements CollectionRepository {
+class SqliteCollectionRepository implements CollectionRepository {
   constructor(
     private readonly executor: QueryExecutor,
     private readonly catalogue: () => SystemCatalogue

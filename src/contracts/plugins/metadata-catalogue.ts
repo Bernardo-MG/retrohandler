@@ -5,7 +5,7 @@ export type CatalogueProgress =
   | { phase: 'download' | 'extract'; processed: number; total: number | null; unit: 'bytes' }
   | { phase: 'import'; processed: number; total: number | null; unit: 'records' };
 
-export interface MetadataCatalogueProgress {
+interface MetadataCatalogueProgress {
   jobId: string;
   progress: CatalogueProgress;
 }

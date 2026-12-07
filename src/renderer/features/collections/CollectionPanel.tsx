@@ -8,7 +8,7 @@ export function CollectionPanel(props: CollectionPanelProps) {
   return <CollectionPanelView model={model} />;
 }
 
-export function CollectionPanelView({ model }: { model: CollectionViewModel }) {
+function CollectionPanelView({ model }: { model: CollectionViewModel }) {
   const suggestedSystems = useSuggestedSystems();
   const {
     collections,

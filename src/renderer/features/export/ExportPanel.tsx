@@ -6,7 +6,7 @@ export function ExportPanel(props: ExportPanelProps) {
   return <ExportPanelView model={model} />;
 }
 
-export function ExportPanelView({ model }: { model: ExportViewModel }) {
+function ExportPanelView({ model }: { model: ExportViewModel }) {
   const {
     source,
     onClose,

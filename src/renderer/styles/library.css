@@ -554,25 +554,6 @@ td:first-child {
   white-space: nowrap;
 }
 
-.scan-warnings {
-  background: #332c20;
-  border: 1px solid #6b5635;
-  color: #eadbbd;
-  padding: 14px;
-  border-radius: 9px;
-  margin-bottom: 20px;
-  font-size: 12px;
-}
-
-.scan-warnings details {
-  margin-top: 8px;
-}
-
-.scan-warnings li {
-  margin: 6px 0;
-  overflow-wrap: anywhere;
-}
-
 /* Patch 004: collection browser and paginated controls. */
 
 .collections-panel {
@@ -777,8 +758,7 @@ td:first-child {
 
 .view-switch button,
 .metadata-edit,
-.metadata-result button,
-.metadata-attribution button {
+.metadata-result button {
   border: 1px solid #39485e;
   background: #202a40;
   color: #d8e4f4;
@@ -933,8 +913,7 @@ td:first-child {
   margin: 0;
 }
 
-.metadata-search p,
-.metadata-attribution {
+.metadata-search p {
   font-size: 12px;
   color: #9aa8c0;
   margin: 0;
@@ -1130,15 +1109,6 @@ td:first-child {
   width: 100%;
 }
 
-.game-select-check {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 11px;
-  color: #cbd5e1;
-  padding: 4px 8px;
-}
-
 /* Collection-wide system assignment (Patch 007.5). */
 
 .collection-system-editor {
@@ -1191,20 +1161,6 @@ td:first-child {
 .collection-system-actions button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
-}
-
-/* Metadata provider lookup. */
-
-.metadata-provider-switch {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.metadata-provider-switch button[aria-pressed='true'] {
-  border-color: #9283fb;
-  background: #393365;
-  color: white;
 }
 
 /* Locally cached, platform-specific artwork previews. */

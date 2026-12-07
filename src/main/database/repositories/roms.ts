@@ -56,7 +56,7 @@ function buildSystemsQuery(executor: QueryExecutor, source: string | null): stri
   });
 }
 
-export class SqliteRomRepository implements RomRepository {
+class SqliteRomRepository implements RomRepository {
   constructor(private readonly executor: QueryExecutor) {}
 
   public queryLibrary(query: LibraryQuery): LibraryPage {

@@ -5,7 +5,7 @@ export { selectUniqueEntry, selectEntryByBasename } from './archive-entry-select
 export { assertArchiveEntryCount, assertArchiveEntrySize } from './archive-entry-validation';
 export { isArchiveExtension } from './archive-formats';
 export { ArchiveSource } from './archive-source';
-export { extractArchiveEntry, type ExtractOptions } from './archive-extractor';
+export { extractArchiveEntry } from './archive-extractor';
 export { CompositeArchiveReader } from './composite-archive-reader';
 export { ZipArchiveReader } from './zip';
 export { SevenZipArchiveReader } from './seven-zip';

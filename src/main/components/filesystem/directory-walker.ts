@@ -8,7 +8,7 @@ export interface DirectoryListing {
   files: readonly string[];
 }
 
-export interface WalkOptions {
+interface WalkOptions {
   signal?: AbortSignal;
   onWarning?: (filename: string, error: unknown) => void;
   onDirectoryFinished?: (directory: string) => void;

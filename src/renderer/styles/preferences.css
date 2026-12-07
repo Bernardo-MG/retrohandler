@@ -282,7 +282,6 @@
 :root[data-theme='light'] .scan-status small,
 :root[data-theme='light'] .metadata-heading small,
 :root[data-theme='light'] .metadata-search p,
-:root[data-theme='light'] .metadata-attribution,
 :root[data-theme='light'] .metadata-system-hint,
 :root[data-theme='light'] .metadata-fields label,
 :root[data-theme='light'] .metadata-search label,
@@ -290,8 +289,7 @@
 :root[data-theme='light'] .export-panel h3,
 :root[data-theme='light'] .settings-section p,
 :root[data-theme='light'] .settings-section label,
-:root[data-theme='light'] .settings-paths dd,
-:root[data-theme='light'] .game-select-check {
+:root[data-theme='light'] .settings-paths dd {
   color: #485773;
 }
 
@@ -365,7 +363,6 @@
 :root[data-theme='light'] .view-switch button,
 :root[data-theme='light'] .metadata-edit,
 :root[data-theme='light'] .metadata-result button,
-:root[data-theme='light'] .metadata-attribution button,
 :root[data-theme='light'] .collection-system-actions button,
 :root[data-theme='light'] .dismiss-error {
   background: #e7ecf4;
@@ -373,8 +370,7 @@
   color: #26344d;
 }
 
-:root[data-theme='light'] .view-switch button[aria-pressed='true'],
-:root[data-theme='light'] .metadata-provider-switch button[aria-pressed='true'] {
+:root[data-theme='light'] .view-switch button[aria-pressed='true'] {
   background: #dcd5fb;
   border-color: #8f7adb;
   color: #4c3692;
@@ -392,12 +388,6 @@
   background: #e7f8ef;
   border-color: #9ed7b9;
   color: #17613d;
-}
-
-:root[data-theme='light'] .scan-warnings {
-  background: #fff5dd;
-  border-color: #dfc78d;
-  color: #805d15;
 }
 
 :root[data-theme='light'] .identity-verified {

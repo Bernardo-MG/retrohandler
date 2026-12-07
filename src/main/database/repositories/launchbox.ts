@@ -6,7 +6,7 @@ import { QueryExecutor } from '../sql/query-executor';
 
 type MappingSource = () => Readonly<Record<string, readonly string[]>>;
 
-export class SqliteLaunchBoxRepository implements LaunchBoxRepository {
+class SqliteLaunchBoxRepository implements LaunchBoxRepository {
   constructor(
     private readonly executor: QueryExecutor,
     private readonly catalogue: () => SystemCatalogue,

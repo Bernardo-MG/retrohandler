@@ -1,4 +1,4 @@
-export type ImageExtension = 'jpg' | 'png' | 'webp';
+type ImageExtension = 'jpg' | 'png' | 'webp';
 
 export interface ImageFormat {
   extension: ImageExtension;

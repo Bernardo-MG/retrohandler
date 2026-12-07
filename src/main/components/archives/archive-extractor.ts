@@ -5,7 +5,7 @@ import { StreamSizeVerifier } from '../streams/stream-size-verifier';
 import type { ArchiveEntry } from './archive-entry';
 import type { ArchiveSource } from './archive-source';
 
-export interface ExtractOptions {
+interface ExtractOptions {
   signal?: AbortSignal;
   onProgress?: (processed: number, total: number) => void;
 }

@@ -9,7 +9,7 @@ export interface CatalogueOperationControl {
   reportProgress(progress: CatalogueProgress): void;
 }
 
-export interface CatalogueFileFormat {
+interface CatalogueFileFormat {
   readonly name: string;
   readonly extensions: readonly string[];
 }

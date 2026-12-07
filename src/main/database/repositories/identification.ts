@@ -13,7 +13,7 @@ type FingerprintRow = Omit<FileFingerprint, 'size'> & {
   bytes: number;
 };
 
-export class SqliteIdentificationRepository implements IdentificationRepository {
+class SqliteIdentificationRepository implements IdentificationRepository {
   constructor(private readonly executor: QueryExecutor) {}
 
   public importDat(dat: ParsedDat): {

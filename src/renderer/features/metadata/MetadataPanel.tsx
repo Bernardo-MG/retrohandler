@@ -8,7 +8,7 @@ export function MetadataPanel(props: MetadataPanelProps) {
   return <MetadataPanelView model={model} />;
 }
 
-export function MetadataPanelView({ model }: { model: MetadataViewModel }) {
+function MetadataPanelView({ model }: { model: MetadataViewModel }) {
   const suggestedSystems = useSuggestedSystems();
   const {
     entry,

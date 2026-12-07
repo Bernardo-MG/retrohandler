@@ -7,7 +7,6 @@
   "src/main/desktop/window/renderer-loader.ts": "Requires Electron runtime integration",
   "src/main/desktop/window/window-manager.ts": "Requires Electron runtime integration",
   "src/main/desktop/window/window-security.ts": "Requires Electron runtime integration",
-  "src/main/ipc/capability-discovery-ipc.ts": "Requires Electron runtime integration",
   "src/main/ipc/export-ipc.ts": "Requires Electron runtime integration",
   "src/main/ipc/identification-ipc.ts": "Requires Electron runtime integration",
   "src/main/ipc/library-ipc.ts": "Requires Electron runtime integration",

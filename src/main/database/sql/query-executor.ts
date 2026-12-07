@@ -3,7 +3,7 @@ import type { QueryRegistry } from './query-registry';
 import type { DatabaseHandle, Statement } from './types';
 
 /** A name from a registered catalog, or SQL rendered by an internal query builder. */
-export type Query = string | { readonly sql: string };
+type Query = string | { readonly sql: string };
 
 /** Executes parameterized queries without exposing driver-specific statements to repositories. */
 export class QueryExecutor {

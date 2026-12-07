@@ -6,7 +6,7 @@ import {
 } from './image-cache-maintenance';
 import { ImageStore, type CachedImage, type ImageFile } from './image-store';
 
-export interface ImageCacheOptions {
+interface ImageCacheOptions {
   maxImageBytes: number;
   retentionMs: number;
   temporaryRetentionMs: number;

@@ -10,7 +10,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
   return <SettingsPanelView model={model} />;
 }
 
-export function SettingsPanelView({ model }: { model: SettingsViewModel }) {
+function SettingsPanelView({ model }: { model: SettingsViewModel }) {
   const {
     draft,
     metadataProviders,

@@ -23,7 +23,7 @@ function buildBulkTargetsQuery(executor: QueryExecutor, filter: LibraryFilter) {
   return { sql: executor.render('library.bulkTargets', { where }), params };
 }
 
-export class SqliteMetadataRepository
+class SqliteMetadataRepository
   implements MetadataRepository, SystemOverrideRepository, ArtworkReferences
 {
   constructor(
