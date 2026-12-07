@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, realpath, rename, rm, symlink, utimes, writeFile } from 'node:fs/promises';
+import { lstat, mkdtemp, realpath, rename, rm, symlink, utimes, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -43,3 +43,19 @@ test('regular file identity rejects a file link', { skip: process.platform === '
     await assert.rejects(RegularFileIdentity.observe(link), /regular file/);
   })
 );
+
+test('identity comparison distinguishes object identity from regular file version', async () =>
+  fixture(async (filename, folder) => {
+    const before = await lstat(filename);
+    const directory = await lstat(folder);
+    assert.equal(RegularFileIdentity.sameFile(directory, directory), true);
+    assert.equal(RegularFileIdentity.sameVersion(directory, directory), false);
+    assert.equal(RegularFileIdentity.sameVersion(before, before), true);
+    await writeFile(filename, 'longer content');
+    const after = await lstat(filename);
+    assert.equal(RegularFileIdentity.sameFile(before, after), true);
+    assert.equal(RegularFileIdentity.sameVersion(before, after), false);
+    const other = path.join(folder, 'other');
+    await writeFile(other, 'longer content');
+    assert.equal(RegularFileIdentity.sameFile(after, await lstat(other)), false);
+  }));

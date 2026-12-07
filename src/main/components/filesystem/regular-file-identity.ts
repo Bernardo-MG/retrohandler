@@ -1,7 +1,6 @@
 import type { Stats } from 'node:fs';
 import { lstat, realpath } from 'node:fs/promises';
 import path from 'node:path';
-import { sameRegularFileVersion } from '../../utils/file-version';
 
 /** Observe a regular file and recheck its name, canonical path and version around an operation. */
 export class RegularFileIdentity {
@@ -10,6 +9,23 @@ export class RegularFileIdentity {
     readonly canonicalFilename: string,
     readonly stats: Stats
   ) {}
+
+  /** Compare filesystem objects independently of their contents or type. */
+  public static sameFile(first: Stats, second: Stats): boolean {
+    return first.dev === second.dev && first.ino === second.ino;
+  }
+
+  /** Stronger in-process check; not a persistent fingerprint cache key. */
+  public static sameVersion(first: Stats, second: Stats): boolean {
+    return (
+      first.isFile() &&
+      second.isFile() &&
+      RegularFileIdentity.sameFile(first, second) &&
+      first.size === second.size &&
+      first.mtimeMs === second.mtimeMs &&
+      first.ctimeMs === second.ctimeMs
+    );
+  }
 
   public static async observe(
     filename: string,
@@ -29,7 +45,7 @@ export class RegularFileIdentity {
   public async assertUnchanged(message = 'File changed during reading.'): Promise<void> {
     const canonical = await realpath(this.filename);
     const current = await lstat(this.filename);
-    if (canonical !== this.canonicalFilename || !sameRegularFileVersion(this.stats, current)) {
+    if (canonical !== this.canonicalFilename || !RegularFileIdentity.sameVersion(this.stats, current)) {
       throw new Error(message);
     }
   }

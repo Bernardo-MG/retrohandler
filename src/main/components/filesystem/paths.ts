@@ -1,7 +1,7 @@
 import { realpathSync, type Stats } from 'node:fs';
 import { mkdir, realpath } from 'node:fs/promises';
 import path from 'node:path';
-import { sameFile } from '../../utils/file-version';
+import { RegularFileIdentity } from './regular-file-identity';
 import { statIfExists, statIfExistsSync } from './file-reader';
 
 /** Test strict lexical containment; callers must resolve filesystem aliases separately. */
@@ -33,7 +33,12 @@ function isExpandedAlias(current: string, canonical: string, canonicalParent: st
 }
 
 function matchesDirectory(info: Stats, resolved: Stats | null): boolean {
-  return !!resolved && resolved.isDirectory() && !resolved.isSymbolicLink() && sameFile(info, resolved);
+  return (
+    !!resolved &&
+    resolved.isDirectory() &&
+    !resolved.isSymbolicLink() &&
+    RegularFileIdentity.sameFile(info, resolved)
+  );
 }
 
 /** Resolve an ordinary directory path, including any not-yet-created descendants. */
