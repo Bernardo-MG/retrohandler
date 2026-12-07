@@ -15,7 +15,11 @@ export class RomClassifier {
   }
 
   public accepts(filename: string, tracks: ReadonlySet<string>): boolean {
-    return this.formats.isScannableRom(path.extname(filename)) && !this.isReferencedTrack(filename, tracks);
+    const extension = path.extname(filename).toLowerCase();
+    if (extension === '.bin' && tracks.has(path.basename(filename).toLowerCase())) {
+      return false;
+    }
+    return this.formats.isScannableRom(extension);
   }
 
   public async classify(root: string, filename: string): Promise<Rom> {
@@ -34,11 +38,5 @@ export class RomClassifier {
       filename: basename,
       bytes: info.size
     };
-  }
-
-  private isReferencedTrack(filename: string, tracks: ReadonlySet<string>): boolean {
-    return (
-      path.extname(filename).toLowerCase() === '.bin' && tracks.has(path.basename(filename).toLowerCase())
-    );
   }
 }
