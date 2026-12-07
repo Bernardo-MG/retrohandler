@@ -1,10 +1,4 @@
-import type {
-  IdentificationProgress,
-  IdentificationReceipt,
-  IdentificationResult,
-  IdentificationStatus
-} from '../../shared';
-import { throwIfCancelled } from '../utils/cancellation';
+import type { IdentificationProgress, IdentificationReceipt, IdentificationResult } from '../../shared';
 
 export interface IdentificationOptions {
   signal?: AbortSignal;
@@ -26,12 +20,8 @@ export class IdentificationJob {
 
   constructor(
     private readonly total: number,
-    private readonly options: IdentificationOptions
+    private readonly onProgress?: IdentificationOptions['onProgress']
   ) {}
-
-  public get signal(): AbortSignal | undefined {
-    return this.options.signal;
-  }
 
   public get results(): readonly IdentificationResult[] {
     return this.pendingResults;
@@ -41,29 +31,16 @@ export class IdentificationJob {
     return { ...this.counters };
   }
 
-  public checkCancellation(): void {
-    throwIfCancelled(this.signal, 'Identification cancelled.');
-  }
-
-  public recordResult(result: IdentificationResult, filename: string): void {
+  public recordResult(result: IdentificationResult, currentPath: string): void {
     this.pendingResults.push(result);
-    this.counters.processed++;
-    this.countStatus(result.status);
-    this.reportProgress(filename);
-  }
-
-  private countStatus(status: IdentificationStatus): void {
-    if (status === 'pending') {
-      return;
+    const processed = this.pendingResults.length;
+    this.counters.processed = processed;
+    if (result.status !== 'pending') {
+      const key = result.status === 'error' ? 'errors' : result.status;
+      this.counters[key]++;
     }
-    const key = status === 'error' ? 'errors' : status;
-    this.counters[key]++;
-  }
-
-  private reportProgress(currentPath: string): void {
-    const processed = this.counters.processed;
     if (processed % 10 === 0 || processed === this.total) {
-      this.options.onProgress?.({ ...this.receipt, total: this.total, currentPath });
+      this.onProgress?.({ ...this.receipt, total: this.total, currentPath });
     }
   }
 }

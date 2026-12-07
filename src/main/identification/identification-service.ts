@@ -26,14 +26,14 @@ export class IdentificationService {
   ): Promise<IdentificationReceipt> {
     throwIfCancelled(options.signal, 'Identification cancelled.');
     const entries = this.repository.entriesForIdentification(source);
-    const job = new IdentificationJob(entries.length, options);
+    const job = new IdentificationJob(entries.length, options.onProgress);
     for (const entry of entries) {
-      job.checkCancellation();
-      const result = await this.identifyEntry(entry, job.signal);
+      throwIfCancelled(options.signal, 'Identification cancelled.');
+      const result = await this.identifyEntry(entry, options.signal);
       job.recordResult(result, entry.filename);
     }
     // Atomic commit only after a completed, uncancelled job.
-    job.checkCancellation();
+    throwIfCancelled(options.signal, 'Identification cancelled.');
     this.repository.saveIdentification(job.results);
     return job.receipt;
   }
