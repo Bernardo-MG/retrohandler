@@ -92,9 +92,6 @@ export function createCore(root: string) {
   const database = openDatabase(databasePath);
   try {
     const plugins = createBuiltinConfigurations(root);
-    const metadataProviders = new Registry<MetadataProvider>();
-    const artworkProviders = new Registry<ArtworkProvider>();
-    const exporters = new Registry<Exporter>();
     for (const configuration of Object.values(plugins)) {
       const { warning } = configuration.snapshot();
       if (warning) {
@@ -132,10 +129,7 @@ export function createCore(root: string) {
       settings,
       artwork,
       systems,
-      plugins,
-      metadataProviders,
-      artworkProviders,
-      exporters
+      plugins
     };
   } catch (error) {
     database.close();
@@ -144,25 +138,19 @@ export function createCore(root: string) {
 }
 
 export function registerDesktopFeatures(core: ReturnType<typeof createCore>): void {
-  const {
-    database,
-    roms,
-    metadata,
-    artwork,
-    systems,
-    plugins,
-    metadataProviders,
-    artworkProviders,
-    exporters
-  } = core;
+  const { database, roms, metadata, artwork, systems, plugins } = core;
   const http = new HttpClient();
+  const metadataProviders = new Registry<MetadataProvider>();
+  const artworkProviders = new Registry<ArtworkProvider>();
+  const exporters = new Registry<Exporter>();
+  const systemCatalogue = () => systems.catalogue();
   const configurations = new Registry<PluginConfiguration<MappingConfigurationSnapshot>>();
   for (const configuration of Object.values(plugins)) {
     configurations.register(configuration);
   }
   const catalogue = createLaunchBoxRepository(
     database,
-    () => systems.catalogue(),
+    systemCatalogue,
     () => plugins.launchbox.snapshot().mappings
   );
   // Downloaded metadata must use the restricted reader without external fallback.
@@ -177,8 +165,8 @@ export function registerDesktopFeatures(core: ReturnType<typeof createCore>): vo
     artwork,
     new LibretroCatalogue(http),
     (system) =>
-      LibretroPlatformResolver.resolve(system, systems.catalogue(), plugins.libretro.snapshot().mappings),
-    new LibretroTitleMatcher(new RomFormats(() => systems.catalogue()))
+      LibretroPlatformResolver.resolve(system, systemCatalogue(), plugins.libretro.snapshot().mappings),
+    new LibretroTitleMatcher(new RomFormats(systemCatalogue))
   );
   artworkProviders.register(libretro);
   registerMetadataIpc(
@@ -193,7 +181,7 @@ export function registerDesktopFeatures(core: ReturnType<typeof createCore>): vo
     new ExportInputPreparer(roms),
     artwork,
     (overrides) =>
-      new RetroPiePlatformResolver(overrides, systems.catalogue(), plugins.retropie.snapshot().mappings)
+      new RetroPiePlatformResolver(overrides, systemCatalogue(), plugins.retropie.snapshot().mappings)
   );
   exporters.register(exporter);
   registerExportIpc(exporters, ipcMain, dialog);

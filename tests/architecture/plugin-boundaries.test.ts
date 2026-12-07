@@ -118,7 +118,10 @@ test('concrete plugins are isolated and reached only through public entry points
         file === composition ||
         file === configurations ||
         (file === launchBoxRepository && plugin === packages[0]);
-      if (!allowed || target !== plugin) {
+      // Configuration definitions can be loaded without initializing provider modules.
+      const configurationEntry =
+        file === configurations && target === path.join(plugin, `${path.basename(plugin)}-configuration`);
+      if (!allowed || (target !== plugin && !configurationEntry)) {
         violations.push(`${path.relative(mainRoot, file)}: ${reference}`);
       }
     }
