@@ -1,3 +1,6 @@
+import type { Transform } from 'node:stream';
+import { verificationStream } from './verification-stream';
+
 type StreamSizeErrors = {
   invalidSize: string;
   invalidChunk: string;
@@ -31,6 +34,20 @@ export class StreamSizeVerifier {
     }
     this.processed += chunk.length;
     return chunk;
+  }
+
+  /** Validate bytes before forwarding them, then check length before any final validation. */
+  public createStream(onChunk?: (chunk: Uint8Array) => void, onComplete?: () => void): Transform {
+    return verificationStream(
+      (chunk) => {
+        const bytes = this.accept(chunk);
+        onChunk?.(bytes);
+      },
+      () => {
+        this.assertComplete();
+        onComplete?.();
+      }
+    );
   }
 
   public assertComplete(): void {

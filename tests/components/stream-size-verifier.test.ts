@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { Readable } from 'node:stream';
+import { buffer } from 'node:stream/consumers';
 import { test } from 'node:test';
 import { StreamSizeVerifier } from '../../src/main/components/streams/stream-size-verifier';
 
@@ -32,4 +34,36 @@ test('stream size verifier rejects malformed, excessive and incomplete input', (
   assert.throws(() => size.assertComplete(), /Too few bytes/);
   size.accept(Buffer.from('b'));
   size.assertComplete();
+});
+
+test('size verification streams forward validated bytes and complete in order', async () => {
+  const size = new StreamSizeVerifier(3, errors);
+  const progress: number[] = [];
+  let completed = false;
+  const stream = size.createStream(
+    () => progress.push(size.size),
+    () => {
+      assert.equal(size.size, 3);
+      completed = true;
+    }
+  );
+  assert.deepEqual(
+    await buffer(Readable.from([Buffer.from('a'), Buffer.from('bc')]).pipe(stream)),
+    Buffer.from('abc')
+  );
+  assert.deepEqual(progress, [1, 3]);
+  assert.equal(completed, true);
+});
+
+test('size verification streams reject excess or incomplete data before callbacks', async () => {
+  for (const [input, message] of [['abc', /Too many bytes/], ['a', /Too few bytes/]] as const) {
+    const size = new StreamSizeVerifier(2, errors);
+    let accepted = 0;
+    const stream = size.createStream(
+      () => accepted++,
+      () => assert.fail('Unexpected completion')
+    );
+    await assert.rejects(buffer(Readable.from([Buffer.from(input)]).pipe(stream)), message);
+    assert.equal(accepted, input.length > 2 ? 0 : 1);
+  }
 });

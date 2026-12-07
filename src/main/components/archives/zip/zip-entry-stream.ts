@@ -2,7 +2,6 @@ import { createReadStream } from 'node:fs';
 import { addAbortSignal, pipeline, type Readable, type Transform } from 'node:stream';
 import { crc32, createInflateRaw } from 'node:zlib';
 import { StreamSizeVerifier } from '../../streams/stream-size-verifier';
-import { verificationStream } from '../../streams/verification-stream';
 import type { ZipEntry } from './zip-entry';
 
 /** Open, decompress and verify one ZIP entry. */
@@ -38,12 +37,11 @@ export class ZipEntryStream {
       truncated: 'ZIP integrity check failed.'
     });
     let checksum = 0;
-    return verificationStream(
+    return size.createStream(
       (chunk) => {
-        checksum = crc32(size.accept(chunk), checksum);
+        checksum = crc32(chunk, checksum);
       },
       () => {
-        size.assertComplete();
         if (checksum !== entry.crc) {
           throw new Error('ZIP integrity check failed.');
         }
