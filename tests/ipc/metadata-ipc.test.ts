@@ -72,6 +72,8 @@ test('artwork IPC resolves the selected provider and forwards arbitrary regions'
     artwork: registryOf(artwork),
     repository: { saveMetadata: () => assert.fail('Unexpected metadata save') }
   });
+  assert.deepEqual(await invoke(channels.listMetadataProviders), []);
+  assert.deepEqual(await invoke(channels.listArtworkProviders), [{ id: 'art', name: 'Artwork' }]);
   assert.equal(await invoke(channels.findArtwork, 'art', 'NES', ['Game']), 'cover.png');
   assert.deepEqual(await invoke(channels.searchCovers, 'art', 'NES', 'Game', 'Custom Territory'), [
     { title: 'Game', artworkId: 'cover.png' }

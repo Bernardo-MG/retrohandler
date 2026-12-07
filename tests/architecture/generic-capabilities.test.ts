@@ -92,8 +92,7 @@ test('metadata catalogue operations use explicit transport without concrete inte
   assert.equal(channels.importMetadataCatalogue, 'metadata:catalogue-import');
   assert.equal(channels.cancelMetadataCatalogueUpdate, 'metadata:catalogue-cancel');
   assert.equal(channels.onMetadataCatalogueProgress, 'metadata:catalogue-progress');
-  const discovery = readFileSync(path.join(root, 'main/ipc/capability-discovery-ipc.ts'), 'utf8');
-  assert.doesNotMatch(discovery, /MetadataCatalogue|PluginAction|catalogue|actions/);
+  assert.equal(existsSync(path.join(root, 'main/ipc/capability-discovery-ipc.ts')), false);
 });
 
 test('metadata presentation exposes catalogue operations rather than generic plugin action dispatch', () => {

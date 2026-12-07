@@ -51,11 +51,6 @@ import type { PluginConfiguration } from '../plugins/configuration/plugin-config
 import type { MappingConfigurationSnapshot } from '../../contracts/plugins/configuration';
 import { registerPluginConfigurationsIpc } from '../ipc/plugins-ipc';
 import { registerMetadataCatalogueIpc } from '../ipc/metadata-catalogue-ipc';
-import {
-  registerArtworkDiscoveryIpc,
-  registerExporterDiscoveryIpc,
-  registerMetadataDiscoveryIpc
-} from '../ipc/capability-discovery-ipc';
 import { JsonConfigurationFile } from '../components/filesystem/json-configuration-file';
 import { SettingsStore } from '../settings/settings-store';
 import { registerSettingsIpc } from '../settings/settings-ipc';
@@ -202,9 +197,6 @@ export function registerDesktopFeatures(core: ReturnType<typeof createCore>): vo
   );
   exporters.register(exporter);
   registerExportIpc(exporters, ipcMain, dialog);
-  registerExporterDiscoveryIpc(exporters);
-  registerMetadataDiscoveryIpc(metadataProviders);
-  registerArtworkDiscoveryIpc(artworkProviders);
   registerPluginConfigurationsIpc(configurations);
   registerMetadataCatalogueIpc(metadataCatalogues, ipcMain, dialog);
   registerImageProtocol(artwork, ARTWORK_PROTOCOL_OPTIONS);

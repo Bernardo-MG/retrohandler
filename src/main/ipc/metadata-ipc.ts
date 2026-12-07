@@ -107,6 +107,8 @@ export function registerMetadataIpc(
     return artwork.require(id, `Unknown artwork provider: ${id}.`);
   }
 
+  ipcMain.handle(channels.listMetadataProviders, () => metadataProviders.identities());
+  ipcMain.handle(channels.listArtworkProviders, () => artwork.identities());
   ipcMain.handle(channels.searchMetadata, (_event, providerId: unknown, query: unknown, system: unknown) => {
     const id = parseRegistryId(providerId);
     const request = parseMetadataSearch(query, system);

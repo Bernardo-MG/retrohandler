@@ -25,6 +25,7 @@ export function registerExportIpc(
     return chosen.canceled ? null : (chosen.filePaths[0] ?? null);
   }
 
+  ipcMain.handle(channels.listExporters, () => exporters.identities());
   ipcMain.handle(channels.chooseExportFolder, chooseDestination);
   ipcMain.handle(channels.runExport, async (_event, exporterId: unknown, raw: unknown) => {
     const id = parseRegistryId(exporterId);

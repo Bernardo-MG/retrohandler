@@ -47,6 +47,10 @@ function fixture(...entries: Exporter[]) {
 
 test('export IPC dispatches execution to the selected exporter', async () => {
   const invoke = fixture(exporter('first', 1), exporter('second', 2));
+  assert.deepEqual(await invoke(channels.listExporters), [
+    { id: 'first', name: 'first' },
+    { id: 'second', name: 'second' }
+  ]);
   assert.deepEqual(await invoke(channels.runExport, 'second', options), { copied: 2 });
   assert.equal(await invoke(channels.chooseExportFolder), options.destination);
   await assert.rejects(invoke(channels.runExport, 'missing', options), /Unknown exporter/);
