@@ -207,15 +207,28 @@ test('artwork is copied once and subsequent identical images are reused', async 
     const id = await createTestImageCache(f.cache).store(image);
     f.entry.metadata!.artworkId = id;
     f.options.includeArtwork = true;
-    const lib = library([f.entry]);
-    const exporter = new RetroPieExporter(new ExportInputPreparer(lib), createTestImageCache(f.cache));
+    const second = game(f.source, 'Second.zip');
+    second.metadata!.artworkId = id;
+    const lib = library([f.entry, second]);
+    const cache = createTestImageCache(f.cache);
+    let reads = 0;
+    const exporter = new RetroPieExporter(new ExportInputPreparer(lib), {
+      maxImageBytes: cache.maxImageBytes,
+      read: (artworkId) => {
+        reads++;
+        return cache.read(artworkId);
+      }
+    });
 
     assert.deepEqual(await exporter.execute(f.options), { copied: 2, warnings: [], skippedRoms: 0 });
     const target = path.join(f.system, 'images', id);
     assert.deepEqual(await readFile(target), image);
-    assert.ok((await readFile(f.xml, 'utf8')).includes(`<image>./images/${id}</image>`));
+    const xml = await readFile(f.xml, 'utf8');
+    assert.equal(xml.split(`<image>./images/${id}</image>`).length - 1, 2);
+    assert.equal(reads, 1);
 
     assert.deepEqual(await exporter.execute(f.options), { copied: 0, warnings: [], skippedRoms: 0 });
+    assert.equal(reads, 2);
     // A same-length but different destination file is a conflict, not a reuse.
     const different = Buffer.from(image);
     different[different.length - 1] = 4;
@@ -256,6 +269,7 @@ test('offline catalogue ROMs remain referenced and omitted artwork is not a skip
     f.entry.metadata!.artworkId = 'a'.repeat(64) + '.png';
     f.options.includeArtwork = true;
     const missing = game(f.source, 'Missing.zip');
+    missing.metadata!.artworkId = f.entry.metadata!.artworkId;
     const exporter = new RetroPieExporter(
       new ExportInputPreparer(library([f.entry, missing])),
       createTestImageCache(f.cache)

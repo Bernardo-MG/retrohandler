@@ -24,16 +24,7 @@ export class RetroPieExport {
   ) {}
 
   public async execute(): Promise<ExportReceipt> {
-    const { gamesBySystem, references, warnings } = this.collectGames();
-    if (!references.size) {
-      throw new Error(`No exportable ROMs. ${warnings.slice(0, 40).join('; ')}`.trim());
-    }
-    for (const system of gamesBySystem.keys()) {
-      const target = path.posix.join(retroPiePaths.system(system), retroPiePaths.gamelist);
-      if (references.has(this.destination.collisionKey(target))) {
-        throw new Error(`Duplicate export destination: ${target}`);
-      }
-    }
+    const { gamesBySystem, warnings, skippedRoms } = this.collectGames();
     let copied = 0;
     const backups: string[] = [];
     try {
@@ -55,7 +46,7 @@ export class RetroPieExport {
       copied,
       ...(backups.length ? { backups } : {}),
       warnings,
-      skippedRoms: this.games.length - references.size
+      skippedRoms
     };
   }
 
@@ -88,7 +79,16 @@ export class RetroPieExport {
       games.push({ entry, filename: rom.filename, image: null });
       gamesBySystem.set(rom.system, games);
     }
-    return { gamesBySystem, references, warnings };
+    if (!references.size) {
+      throw new Error(`No exportable ROMs. ${warnings.slice(0, 40).join('; ')}`.trim());
+    }
+    for (const system of gamesBySystem.keys()) {
+      const target = path.posix.join(retroPiePaths.system(system), retroPiePaths.gamelist);
+      if (references.has(this.destination.collisionKey(target))) {
+        throw new Error(`Duplicate export destination: ${target}`);
+      }
+    }
+    return { gamesBySystem, warnings, skippedRoms: this.games.length - references.size };
   }
 
   private async exportArtwork(
@@ -96,35 +96,32 @@ export class RetroPieExport {
     games: readonly RetroPieGame[],
     warnings: string[],
     onWrite: () => void
-  ): Promise<RetroPieGame[]> {
-    const images = new Map<string, boolean>();
-    const result: RetroPieGame[] = [];
-    for (const game of games) {
-      const id = game.entry.metadata?.artworkId;
-      if (!this.options.includeArtwork || !isImageId(id)) {
-        result.push(game);
+  ): Promise<readonly RetroPieGame[]> {
+    if (!this.options.includeArtwork) {
+      return games;
+    }
+    const ids = new Set(games.map((game) => game.entry.metadata?.artworkId).filter(isImageId));
+    const available = new Set<string>();
+    for (const id of ids) {
+      const image = await this.artwork.read(id).catch(() => null);
+      if (image === null) {
+        warnings.push(`Cached artwork unavailable: ${id}`);
         continue;
       }
-      if (!images.has(id)) {
-        const image = await this.artwork.read(id).catch(() => null);
-        if (image === null) {
-          warnings.push(`Cached artwork unavailable: ${id}`);
-          images.set(id, false);
-        } else {
-          const target = path.posix.join(retroPiePaths.system(system), retroPiePaths.artwork(id));
-          const previous = await this.destination.readFile(target, this.artwork.maxImageBytes);
-          if (previous === null) {
-            await this.writer.createExclusive(await this.destination.ensureParentDirectory(target), image.body);
-            onWrite();
-          } else if (!previous.equals(image.body)) {
-            throw new Error(`Existing artwork differs from cached artwork: ${target}`);
-          }
-          images.set(id, true);
-        }
+      const target = path.posix.join(retroPiePaths.system(system), retroPiePaths.artwork(id));
+      const previous = await this.destination.readFile(target, this.artwork.maxImageBytes);
+      if (previous === null) {
+        await this.writer.createExclusive(await this.destination.ensureParentDirectory(target), image.body);
+        onWrite();
+      } else if (!previous.equals(image.body)) {
+        throw new Error(`Existing artwork differs from cached artwork: ${target}`);
       }
-      result.push({ ...game, image: images.get(id) ? id : null });
+      available.add(id);
     }
-    return result;
+    return games.map((game) => {
+      const id = game.entry.metadata?.artworkId;
+      return { ...game, image: id && available.has(id) ? id : null };
+    });
   }
 
   private async writeGameList(
