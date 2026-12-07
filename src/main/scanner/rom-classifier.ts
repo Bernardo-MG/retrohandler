@@ -2,19 +2,16 @@ import { lstat } from 'node:fs/promises';
 import path from 'node:path';
 import type { Rom } from '../../shared';
 import { romId } from '../rom/rom-identity';
-import { inferPlatform } from './platforms';
 import { RomFormats } from '../rom/rom-formats';
-import { createDefaultSystemCatalogue, SystemResolver, type SystemCatalogue } from '../systems';
+import { createDefaultSystemCatalogue, type SystemCatalogue } from '../systems';
 import { assertUnredirectedPath } from '../components/filesystem/paths';
 import { titleFromName } from './naming';
 
 export class RomClassifier {
   private readonly formats: RomFormats;
-  private readonly resolver: SystemResolver;
 
-  constructor(catalogue: SystemCatalogue = createDefaultSystemCatalogue()) {
+  constructor(private readonly catalogue: SystemCatalogue = createDefaultSystemCatalogue()) {
     this.formats = new RomFormats(() => catalogue);
-    this.resolver = new SystemResolver(catalogue);
   }
 
   public accepts(filename: string, tracks: ReadonlySet<string>): boolean {
@@ -32,7 +29,7 @@ export class RomClassifier {
     return {
       id: romId(root, folder, basename),
       name: titleFromName(basename),
-      system: inferPlatform(basename, this.resolver),
+      system: this.catalogue.systemForExtension(path.extname(basename))?.name ?? 'Needs identification',
       folder,
       filename: basename,
       bytes: info.size

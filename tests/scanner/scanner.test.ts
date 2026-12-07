@@ -6,7 +6,6 @@ import path from 'node:path';
 import { afterEach, test } from 'node:test';
 import { createDefaultSystemCatalogue } from '../../src/main/systems';
 import { RomScanner } from '../../src/main/scanner';
-import { inferPlatform } from '../../src/main/scanner/platforms';
 import { RomFormats } from '../../src/main/rom/rom-formats';
 import { titleFromName } from '../../src/main/scanner/naming';
 
@@ -21,10 +20,19 @@ async function collection() {
   return realpath(root);
 }
 
-test('platform inference uses configured extension hints, not folder names', () => {
-  assert.equal(inferPlatform(path.join('snes', 'anything.gb')), 'Game Boy');
-  assert.equal(inferPlatform('example.gba'), 'Game Boy Advance');
-  assert.equal(inferPlatform('example.zip'), 'Needs identification');
+test('platform inference uses configured extension hints, not folder names', async () => {
+  const root = await collection();
+  const folder = path.join(root, 'snes');
+  await mkdir(folder);
+  for (const filename of ['anything.gb', 'example.GBA', 'example.zip']) {
+    await writeFile(path.join(folder, filename), 'rom');
+  }
+  const result = await scanner.scan(root);
+  const systems = new Map(result.games.map((game) => [game.filename, game.system]));
+  assert.equal(systems.size, 3);
+  assert.equal(systems.get('anything.gb'), 'Game Boy');
+  assert.equal(systems.get('example.GBA'), 'Game Boy Advance');
+  assert.equal(systems.get('example.zip'), 'Needs identification');
   const catalogue = createDefaultSystemCatalogue();
   const formats = new RomFormats(() => catalogue);
   assert.equal(formats.isScannableRom('.ZIP'), true);
