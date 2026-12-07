@@ -11,6 +11,7 @@ const sharedModules = new Set([
   path.resolve(root, '../rom/rom-region'),
   path.resolve(root, '../desktop-api'),
   path.resolve(root, '../contracts/registry-identity'),
+  path.resolve(root, '../contracts/system-id'),
   path.resolve(root, '../contracts/metadata'),
   path.resolve(root, '../contracts/library'),
   path.resolve(root, '../contracts/settings'),

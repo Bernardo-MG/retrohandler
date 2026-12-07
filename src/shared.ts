@@ -160,30 +160,6 @@ export interface CacheCleanupReceipt {
   failedFiles: number;
 }
 
-export type PlatformId = string;
-
-export interface CollectionSource {
-  id: string;
-  rootPath: string;
-  label: string;
-}
-
-export interface RomFile {
-  id: string;
-  sourceId: string;
-  folder: string;
-  filename: string;
-  bytes: number;
-  modifiedAt: string | null;
-  sha256?: string;
-}
-
-export interface Game {
-  id: string;
-  platformId: PlatformId | null;
-  title: string;
-}
-
 /** SQLite-backed collection browser; values are serialized across Electron IPC. */
 export interface CollectionInfo {
   rootPath: string;
