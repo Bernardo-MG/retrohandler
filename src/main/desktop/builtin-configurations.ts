@@ -1,9 +1,9 @@
 import path from 'node:path';
 import { MappingConfiguration } from '../plugins/configuration/mapping-configuration';
 import { JsonConfigurationFile } from '../components/filesystem/json-configuration-file';
-import { launchBoxConfiguration } from '../plugins/implementations/launchbox';
-import { libretroConfiguration } from '../plugins/implementations/libretro';
-import { retroPieConfiguration } from '../plugins/implementations/retropie';
+import { launchBoxConfiguration } from '../plugins/implementations/launchbox/launchbox-configuration';
+import { libretroConfiguration } from '../plugins/implementations/libretro/libretro-configuration';
+import { retroPieConfiguration } from '../plugins/implementations/retropie/retropie-configuration';
 
 export function createBuiltinConfigurations(root: string) {
   const directory = path.join(root, 'plugins');

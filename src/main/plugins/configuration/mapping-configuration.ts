@@ -1,3 +1,4 @@
+import { isSystemId } from '../../../contracts/system-id';
 import type {
   MappingConfigurationSnapshot,
   MappingValueKind
@@ -89,7 +90,7 @@ export class MappingConfiguration<K extends MappingValueKind>
     }
     const result: Record<string, MappingValueByKind[K]> = Object.create(null);
     for (const [id, entry] of Object.entries(value)) {
-      if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(id) || id === 'constructor' || id === 'prototype') {
+      if (!isSystemId(id)) {
         throw new Error('Invalid mapping system ID.');
       }
       result[id] = this.definition.validateValue(entry);

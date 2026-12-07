@@ -1,3 +1,4 @@
+import { isSystemId } from '../../../contracts/system-id';
 import type { MappingValueKind, PluginMappings } from '../../../contracts/plugins/configuration';
 import type { RegistryIdentity } from '../../../contracts/registry-identity';
 
@@ -68,7 +69,7 @@ export function mappingValues(rows: readonly MappingRow[], kind: MappingValueKin
   const values: Record<string, string | readonly string[]> = Object.create(null);
   for (const row of rows) {
     const id = row.systemId.trim();
-    if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(id) || ['constructor', 'prototype'].includes(id)) {
+    if (!isSystemId(id)) {
       throw new Error(`Invalid system ID: ${id || '(empty)'}.`);
     }
     if (Object.hasOwn(values, id)) {

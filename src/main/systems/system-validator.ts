@@ -1,6 +1,6 @@
+import { isSystemId } from '../../contracts/system-id';
 import type { SystemCatalogueDefinition, SystemDefinition } from './system-definition';
 
-const ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const EXTENSION = /^\.[a-z0-9]{1,16}$/;
 const FORBIDDEN_KEYS = new Set(['constructor', 'prototype', '__proto__']);
 
@@ -31,7 +31,7 @@ function text(value: unknown, field: string): string {
 }
 
 function identifier(value: unknown, field: string): string {
-  if (typeof value !== 'string' || !ID.test(value) || FORBIDDEN_KEYS.has(value)) {
+  if (!isSystemId(value)) {
     return invalid(field);
   }
   return value;

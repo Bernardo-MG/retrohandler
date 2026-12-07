@@ -9,6 +9,7 @@ import { RetroPiePlatformResolver } from '../../src/main/plugins/implementations
 import { LibretroPlatformResolver } from '../../src/main/plugins/implementations/libretro/libretro-platform-resolver';
 import { LaunchBoxTitleMatcher } from '../../src/main/plugins/implementations/launchbox/launchbox-title-matcher';
 import { SystemCatalogue } from '../../src/main/systems';
+import { mappingValues } from '../../src/renderer/features/plugins/plugin-management-model';
 
 function fixture(run: (root: string) => void): void {
   const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-plugins-'));
@@ -62,6 +63,20 @@ test('plugin-specific validation rejects unsafe mapping keys and values', () =>
     assert.equal('parse' in stores.launchbox, false);
     assert.ok(Object.isFrozen(stores.launchbox.save({ nes: ['NES'] }).mappings.nes));
     assert.ok(Object.isFrozen(stores.libretro.save({ nes: 'NES' }).mappings));
+  }));
+
+test('catalogue and mapping editors enforce the same system identifiers', () =>
+  fixture((root) => {
+    const store = createBuiltinConfigurations(root).retropie;
+    for (const id of ['', '__proto__', 'constructor', 'prototype', 'Uppercase', 'a'.repeat(65)]) {
+      assert.throws(() => new SystemCatalogue({ systems: [{ ...system, id }] }));
+      assert.throws(() => store.save({ [id]: 'nes' }));
+      assert.throws(() => mappingValues([{ key: 0, systemId: id, value: 'nes' }], 'string'));
+    }
+    const id = 'custom-2';
+    assert.ok(new SystemCatalogue({ systems: [{ ...system, id }] }).lookup(id));
+    assert.equal(store.save({ [id]: 'nes' }).mappings[id], 'nes');
+    assert.equal(mappingValues([{ key: 0, systemId: id, value: 'nes' }], 'string')[id], 'nes');
   }));
 
 test('fresh installations load defaults without creating files or changing the system catalogue', () =>
