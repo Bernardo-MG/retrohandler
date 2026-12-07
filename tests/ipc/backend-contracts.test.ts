@@ -169,7 +169,7 @@ test('library query validation rejects malformed values instead of coercing them
 });
 
 test('bulk selection validation checks both discriminated payloads', () => {
-  const target = { source: '/roms', relativePath: 'game.nes' };
+  const target = { romId: 'rom' };
   assert.deepEqual(parseBulkSelection({ scope: 'selected', targets: [target] }), {
     scope: 'selected',
     targets: [target]
@@ -192,8 +192,8 @@ test('bulk selection validation checks both discriminated payloads', () => {
     null,
     { scope: 'selected' },
     { scope: 'selected', targets: [null] },
-    { scope: 'selected', targets: [{ ...target, relativePath: '' }] },
-    { scope: 'selected', targets: [{ ...target, source: 2 }] },
+    { scope: 'selected', targets: [{ ...target, romId: '' }] },
+    { scope: 'selected', targets: [{ ...target, romId: 2 }] },
     { scope: 'filtered', filter: { ...filter, identification: 'bogus' } },
     { scope: ['filtered'], filter }
   ]) {

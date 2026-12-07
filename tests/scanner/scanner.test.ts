@@ -35,7 +35,7 @@ test('provisional titles remove bracketed tags', () => {
   assert.equal(titleFromName('Super_Mario_(USA)_[!].nes'), 'Super Mario');
 });
 
-test('scan returns unchanged public shape, counts ignored files and stable path IDs', async () => {
+test('scan stores original filenames, absolute folders and stable collection-scoped IDs', async () => {
   const root = await collection();
   await mkdir(path.join(root, 'nes'));
   await writeFile(path.join(root, 'nes', 'Example (USA).nes'), Buffer.from([1, 2, 3]));
@@ -46,13 +46,14 @@ test('scan returns unchanged public shape, counts ignored files and stable path 
   assert.equal(result.source, root);
   assert.ok(!Number.isNaN(Date.parse(result.scannedAt)));
   const game = result.games[0];
-  const relativePath = path.join('nes', 'Example (USA).nes');
+  const folder = path.join(root, 'nes');
+  const filename = 'Example (USA).nes';
   assert.deepEqual(game, {
-    id: createHash('sha256').update(relativePath).digest('hex').slice(0, 16),
+    id: createHash('sha256').update(JSON.stringify([root, folder, filename])).digest('hex'),
     name: 'Example',
     system: 'Nintendo Entertainment System',
-    relativePath,
-    extension: '.nes',
+    folder,
+    filename,
     bytes: 3
   });
 });
@@ -77,7 +78,7 @@ test('scanner reports an invalid path', async () => {
   await assert.rejects(scanner.scan(path.join(root, 'missing')));
 });
 
-test('progress reports traversal and scan remains backward-compatible', async () => {
+test('progress reports traversal', async () => {
   const root = await collection();
   await mkdir(path.join(root, 'snes'));
   await writeFile(path.join(root, 'snes', 'Example.sfc'), 'rom');
@@ -117,7 +118,7 @@ test('scanner ignores ROM formats not assigned to a system', async () => {
   }
   const result = await scanner.scan(root);
   assert.deepEqual(
-    result.games.map((game) => game.extension),
+    result.games.map((game) => path.extname(game.filename)),
     ['.nes']
   );
   assert.equal(result.ignored, 4);
@@ -134,7 +135,7 @@ test('cue sheets consolidate referenced BIN tracks but retain unrelated BIN file
   await writeFile(path.join(root, 'psx', 'Game Track 02.bin'), 'track');
   await writeFile(path.join(root, 'psx', 'Standalone.bin'), 'rom');
   const result = await scanner.scan(root);
-  assert.deepEqual(result.games.map((g) => g.extension).sort(), ['.bin', '.cue']);
+  assert.deepEqual(result.games.map((g) => path.extname(g.filename)).sort(), ['.bin', '.cue']);
   assert.equal(result.ignored, 2);
 });
 
@@ -149,7 +150,7 @@ test('GDI descriptors consolidate referenced Dreamcast tracks', async () => {
   await writeFile(path.join(root, 'dreamcast', 'track 02.bin'), 'track');
   const result = await scanner.scan(root);
   assert.equal(result.games.length, 1);
-  assert.equal(result.games[0].extension, '.gdi');
+  assert.equal(path.extname(result.games[0].filename), '.gdi');
 });
 
 test('unreadable descriptor is reported without stopping inventory', async () => {

@@ -81,13 +81,13 @@ test('LaunchBox import is searchable offline, persists and protects existing met
           id: '1',
           name: 'Local game',
           system: 'Nintendo Entertainment System',
-          relativePath: 'a.nes',
-          extension: '.nes',
+          folder: '/games',
+          filename: 'a.nes',
           bytes: 1
         }
       ]
     });
-    store.metadata.saveMetadata('/games', 'a.nes', {
+    store.metadata.saveMetadata('1', {
       title: 'Manual title',
       description: 'Custom',
       released: '1991',
@@ -156,10 +156,10 @@ test('metadata IPC applies a LaunchBox candidate while retaining artwork and the
       source: '/games',
       scannedAt: '2026-01-01',
       ignored: 0,
-      games: [{ id: '1', name: 'Local', system: 'NES', relativePath: 'a.nes', extension: '.nes', bytes: 1 }]
+      games: [{ id: '1', name: 'Local', system: 'NES', folder: '/games', filename: 'a.nes', bytes: 1 }]
     });
     const artworkId = 'a'.repeat(64) + '.png';
-    repositories.metadata.saveMetadata('/games', 'a.nes', {
+    repositories.metadata.saveMetadata('1', {
       title: 'Manual',
       description: '',
       released: '',
@@ -190,7 +190,7 @@ test('metadata IPC applies a LaunchBox candidate while retaining artwork and the
       (await providers.require('launchbox').search({ query: 'Imported', system: 'NES' }))[0].id,
       '17'
     );
-    const target = { source: '/games', relativePath: 'a.nes' };
+    const target = { romId: '1' };
     const applied = await invoke<GameMetadata>(channels.applyMetadataCandidate, 'launchbox', target, '17');
     assert.equal(applied.title, 'Imported title');
     assert.equal(applied.provider, 'launchbox');

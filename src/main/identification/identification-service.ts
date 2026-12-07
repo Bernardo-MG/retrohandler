@@ -5,7 +5,7 @@ import type { IdentificationRepository } from '../contracts/persistence';
 import { DatReader } from './dat/dat-reader';
 import { IdentificationJob, type IdentificationOptions } from './identification-job';
 import type { RomFingerprintReader } from './rom/rom-fingerprint-reader';
-import type { RomTarget } from './rom/rom-source';
+import type { RomSourceTarget } from './rom/rom-source';
 
 /** Coordinates DAT importing and fingerprint matching independently of Electron. */
 export class IdentificationService {
@@ -29,18 +29,17 @@ export class IdentificationService {
     const job = new IdentificationJob(entries.length, options);
     for (const entry of entries) {
       job.checkCancellation();
-      const target = { source, relativePath: entry.relativePath, extension: entry.extension };
-      const result = await this.identifyEntry(target, job.signal);
-      job.recordResult(result);
+      const result = await this.identifyEntry(entry, job.signal);
+      job.recordResult(result, entry.filename);
     }
     // Atomic commit only after a completed, uncancelled job.
     job.checkCancellation();
-    this.repository.saveIdentification(source, job.results);
+    this.repository.saveIdentification(job.results);
     return job.receipt;
   }
 
-  private async identifyEntry(target: RomTarget, signal?: AbortSignal): Promise<IdentificationResult> {
-    const identity = { source: target.source, relativePath: target.relativePath };
+  private async identifyEntry(target: RomSourceTarget, signal?: AbortSignal): Promise<IdentificationResult> {
+    const identity = { romId: target.id };
     let fingerprint: FileFingerprint | null = null;
     try {
       fingerprint = await this.fingerprints.read(target, signal);

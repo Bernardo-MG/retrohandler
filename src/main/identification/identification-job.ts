@@ -45,11 +45,11 @@ export class IdentificationJob {
     throwIfCancelled(this.signal, 'Identification cancelled.');
   }
 
-  public recordResult(result: IdentificationResult): void {
+  public recordResult(result: IdentificationResult, filename: string): void {
     this.pendingResults.push(result);
     this.counters.processed++;
     this.countStatus(result.status);
-    this.reportProgress(result.relativePath);
+    this.reportProgress(filename);
   }
 
   private countStatus(status: IdentificationStatus): void {

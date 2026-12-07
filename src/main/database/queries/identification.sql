@@ -17,16 +17,16 @@ INSERT INTO dat_entries (dat_id, game, filename, bytes, crc32, md5, sha1)
 VALUES (?, ?, ?, ?, ?, ?, ?);
 
 -- name: entriesForIdentification
-SELECT source_root AS source, relative_path AS relativePath, id, name, system, extension, bytes
-FROM rom_files
-WHERE source_root = ?
-ORDER BY relative_path ASC;
+SELECT c.root_path AS source, r.id, r.name, r.system, r.folder, r.filename, r.bytes
+FROM rom_files r
+JOIN collections c ON c.id = r.collection_id
+WHERE c.root_path = ?
+ORDER BY r.folder, r.filename, r.id;
 
 -- name: cachedFingerprint
 SELECT bytes, modified_ms AS modifiedMs, crc32, md5, sha1
 FROM rom_identifications
-WHERE source_root = ?
-  AND relative_path = ?
+WHERE rom_id = ?
   AND bytes = ?
   AND modified_ms = ?
   AND sha1 IS NOT NULL;
@@ -47,11 +47,11 @@ WHERE d.bytes = ?
 
 -- name: saveIdentification
 INSERT INTO rom_identifications (
-  source_root, relative_path, status, title, dat_name,
+  rom_id, status, title, dat_name,
   bytes, modified_ms, crc32, md5, sha1
 )
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-ON CONFLICT (source_root, relative_path) DO UPDATE SET
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (rom_id) DO UPDATE SET
   status = excluded.status,
   title = excluded.title,
   dat_name = excluded.dat_name,

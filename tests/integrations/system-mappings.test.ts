@@ -33,7 +33,7 @@ test('all bundled integration mappings refer to existing system IDs', () => {
 
 test('RetroPie layout and renderer use the same explicit mappings by stable ID', () => {
   const platforms = new RetroPiePlatformResolver({}, renamed);
-  const entry = { system: 'Renamed console', relativePath: 'Game.sfc' };
+  const entry = { system: 'Renamed console', filename: 'Game.sfc' };
   assert.deepEqual(platforms.resolveRom(entry), {
     system: 'snes',
     filename: 'Game.sfc',

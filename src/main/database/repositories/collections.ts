@@ -15,8 +15,8 @@ type RomRow = {
   name: string;
   system: string;
   system_id: string | null;
-  relative_path: string;
-  extension: string;
+  folder: string;
+  filename: string;
   bytes: number;
 };
 
@@ -39,19 +39,18 @@ export class SqliteCollectionRepository implements CollectionRepository {
       const old = new Map(
         this.executor
           .findAll<RomRow>('roms.existingRows', result.source)
-          .map((row) => [row.relative_path, row])
+          .map((row) => [JSON.stringify([row.folder, row.filename]), row])
       );
       for (const game of result.games) {
         const id = systemId(game.system, catalogue);
-        const previous = old.get(game.relativePath);
-        old.delete(game.relativePath);
+        const key = JSON.stringify([game.folder, game.filename]);
+        const previous = old.get(key);
+        old.delete(key);
         if (
           previous &&
-          previous.id === game.id &&
           previous.name === game.name &&
           previous.system === game.system &&
           previous.system_id === id &&
-          previous.extension === game.extension &&
           previous.bytes === game.bytes
         ) {
           continue;
@@ -59,19 +58,19 @@ export class SqliteCollectionRepository implements CollectionRepository {
         this.executor.execute(
           'roms.upsertRom',
           result.source,
-          game.relativePath,
+          game.folder,
+          game.filename,
           game.id,
           game.name,
           game.system,
           id,
-          game.extension,
           game.bytes
         );
       }
       // An unreadable directory could conceal files. Never erase them on a partial scan.
       if (!result.warnings?.length) {
-        for (const relativePath of old.keys()) {
-          this.executor.execute('roms.deleteRom', result.source, relativePath);
+        for (const row of old.values()) {
+          this.executor.execute('roms.deleteRom', row.id);
         }
       }
     });

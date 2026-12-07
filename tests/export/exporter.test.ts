@@ -29,10 +29,10 @@ const libraryFor = (entries: LibraryEntry[]): ExportLibrary => ({
 const game = (source: string, relativePath: string): LibraryEntry => ({
   id: relativePath,
   source,
-  relativePath,
+  folder: path.dirname(path.resolve(source, relativePath)),
+  filename: path.basename(relativePath),
   name: relativePath,
   system: 'Nintendo Entertainment System',
-  extension: '.zip',
   bytes: 4
 });
 
@@ -154,7 +154,7 @@ test('library pagination rejects oversized or stalled results', async () =>
 
 test('RetroPie layout consistently resolves references and target paths for the same system', () => {
   const platforms = new RetroPiePlatformResolver({ Custom: 'custom' });
-  assert.deepEqual(platforms.resolveRom({ system: 'Custom', relativePath: 'nested/Game.zip' }), {
+  assert.deepEqual(platforms.resolveRom({ system: 'Custom', filename: 'Game.zip' }), {
     system: 'custom',
     filename: 'Game.zip',
     relativeDestination: 'roms/custom/Game.zip'

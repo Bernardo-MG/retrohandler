@@ -38,14 +38,14 @@ const preferences: LibraryPreferences = {
 function collection(rootPath: string, gameCount: number): CollectionInfo {
   return { rootPath, label: rootPath, gameCount, scannedAt: '2026-01-01', ignored: 0, warningCount: 0 };
 }
-function game(source = 'C:/roms', relativePath = 'game.nes'): LibraryEntry {
+function game(source = 'C:/roms', filename = 'game.nes'): LibraryEntry {
   return {
-    id: 'game',
+    id: `${source}/${filename}`,
     source,
-    relativePath,
+    folder: source,
+    filename,
     name: 'Example (USA) [!]',
     system: 'NES',
-    extension: '.nes',
     bytes: 42
   };
 }
@@ -107,7 +107,7 @@ test('library statistics retain selection totals and inferred-platform percentag
   });
 });
 
-test('metadata details refresh by full collection and relative-path identity', () => {
+test('metadata details refresh by ROM ID', () => {
   const selected = game();
   const updated = { ...selected, name: 'Updated' };
   const other = { ...game('D:/games'), name: 'Other collection' };
@@ -142,8 +142,7 @@ test('metadata starts from existing data or identified title and cleans search t
   assert.equal(cleanTitle(entry), 'Matched');
   const metadata = {
     ...initialMetadata(entry),
-    source: entry.source,
-    relativePath: entry.relativePath,
+    romId: entry.id,
     title: 'Saved'
   };
   assert.equal(initialMetadata({ ...entry, metadata }), metadata);

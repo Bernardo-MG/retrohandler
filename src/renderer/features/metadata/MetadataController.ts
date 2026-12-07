@@ -1,4 +1,5 @@
 import type { LibraryEntry } from '../../../shared';
+import type { RomTarget } from '../../../contracts/library';
 import type { GameMetadataInput } from '../../../contracts/metadata';
 import type { MetadataCandidate } from '../../../contracts/plugins/metadata';
 import type { CatalogueProgress } from '../../../contracts/plugins/metadata-catalogue';
@@ -40,7 +41,7 @@ interface MetadataState {
 
 export class MetadataController extends ControllerState<MetadataState> {
   private activeCatalogueJobId: string | null = null;
-  private entryIdentity: Pick<LibraryEntry, 'source' | 'relativePath'>;
+  private entryIdentity: RomTarget;
 
   constructor(
     private readonly api: MetadataApi,
@@ -64,15 +65,14 @@ export class MetadataController extends ControllerState<MetadataState> {
       error: '',
       notice: ''
     });
-    this.entryIdentity = this.target(entry);
+    this.entryIdentity = { romId: entry.id };
   }
 
   public resetForNewGame(entry: LibraryEntry): void {
-    const { source, relativePath } = this.entryIdentity;
-    if (entry.source === source && entry.relativePath === relativePath) {
+    if (entry.id === this.entryIdentity.romId) {
       return;
     }
-    this.entryIdentity = this.target(entry);
+    this.entryIdentity = { romId: entry.id };
     this.update({
       form: initialMetadata(entry),
       systemOverride: entry.metadata?.systemOverride ?? '',
@@ -150,7 +150,7 @@ export class MetadataController extends ControllerState<MetadataState> {
       if (!providerId) {
         throw new Error('Choose a metadata provider.');
       }
-      const metadata = await this.api.applyMetadataCandidate(providerId, this.target(entry), id);
+      const metadata = await this.api.applyMetadataCandidate(providerId, { romId: entry.id }, id);
       if (isCurrent()) {
         this.update({
           form: metadata,
@@ -197,7 +197,7 @@ export class MetadataController extends ControllerState<MetadataState> {
         providerId,
         systemOverride.trim() || entry.system,
         coverQuery.trim(),
-        detectRomRegion(entry.relativePath) ?? detectRomRegion(coverQuery)
+        detectRomRegion(entry.filename) ?? detectRomRegion(coverQuery)
       );
       if (isCurrent()) {
         this.update({
@@ -218,7 +218,7 @@ export class MetadataController extends ControllerState<MetadataState> {
   public save(entry: LibraryEntry, onSaved: () => void): Promise<void> {
     return this.executeForEntry(entry, async (isCurrent) => {
       const { form, systemOverride } = this.getSnapshot();
-      const saved = await this.api.metadataSave(this.target(entry), manualMetadata(form, systemOverride));
+      const saved = await this.api.metadataSave({ romId: entry.id }, manualMetadata(form, systemOverride));
       if (isCurrent()) {
         this.update({ form: saved, notice: 'Manual metadata saved.' });
       }
@@ -262,15 +262,11 @@ export class MetadataController extends ControllerState<MetadataState> {
     operation: (isCurrent: () => boolean) => Promise<void>
   ): Promise<void> {
     const identity = this.entryIdentity;
-    if (entry.source !== identity.source || entry.relativePath !== identity.relativePath) {
+    if (entry.id !== identity.romId) {
       return Promise.resolve();
     }
     const isCurrent = () => this.entryIdentity === identity;
     return this.execute(() => operation(isCurrent), isCurrent);
-  }
-
-  private target(entry: LibraryEntry) {
-    return { source: entry.source, relativePath: entry.relativePath };
   }
 
   private async execute(operation: () => Promise<void>, isCurrent = () => true): Promise<void> {

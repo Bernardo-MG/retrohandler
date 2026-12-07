@@ -62,7 +62,7 @@ export function MetadataPanelView({ model }: { model: MetadataViewModel }) {
           <div>
             <h2>Game details</h2>
             <small>
-              {entry.system} · {entry.relativePath}
+              {entry.system} · {entry.filename}
             </small>
           </div>
           <button className="secondary" onClick={onClose} disabled={busy}>

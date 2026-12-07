@@ -22,8 +22,8 @@ function entry(source: string, relativePath: string): LibraryEntry {
     name: relativePath,
     system: 'NES',
     source,
-    relativePath,
-    extension: path.extname(relativePath),
+    folder: path.dirname(path.join(source, relativePath)),
+    filename: path.basename(relativePath),
     bytes: data.length
   };
 }
@@ -35,7 +35,7 @@ function repository(entries: LibraryEntry[]) {
     entriesForIdentification: (source) => entries.filter((item) => item.source === source),
     cachedFingerprint: () => null,
     matchFingerprint: () => ({ status: 'verified', title: 'Test game', datName: 'DAT' }),
-    saveIdentification: (_source, results) => {
+    saveIdentification: (results) => {
       commits.push([...results]);
     }
   };
@@ -68,11 +68,11 @@ test('source containment works even when the collection is a filesystem root', a
     const file = path.join(root, 'game.nes');
     await writeFile(file, data);
     const source = path.parse(root).root;
-    const target = { source, relativePath: path.relative(source, file), extension: '.nes' };
+    const target = { id: 'rom', source, folder: root, filename: 'game.nes' };
     const resolved = await RomSource.resolve(target);
     assert.equal(resolved.filename, file);
     await assert.rejects(
-      RomSource.resolve({ source: root, relativePath: '../outside.nes', extension: '.nes' }),
+      RomSource.resolve({ id: 'outside', source: root, folder: path.dirname(root), filename: 'outside.nes' }),
       /outside collection/
     );
   }));
@@ -82,7 +82,7 @@ test('source validation rejects a replacement with the same size and mtime', asy
     const file = path.join(root, 'game.nes');
     const replacement = path.join(root, 'replacement');
     await writeFile(file, data);
-    const original = await RomSource.resolve({ source: root, relativePath: 'game.nes', extension: '.nes' });
+    const original = await RomSource.resolve({ id: 'rom', source: root, folder: root, filename: 'game.nes' });
     await writeFile(replacement, Buffer.alloc(data.length));
     await utimes(replacement, original.stats.atime, original.stats.mtime);
     await rename(replacement, file);
@@ -106,7 +106,7 @@ test('source validation rejects links escaping the collection', async (t) =>
       throw error;
     }
     await assert.rejects(
-      RomSource.resolve({ source: collection, relativePath: 'linked.nes', extension: '.nes' }),
+      RomSource.resolve({ id: 'linked', source: collection, folder: collection, filename: 'linked.nes' }),
       /regular file/
     );
   }));
@@ -115,11 +115,11 @@ test('identification keeps the existing cache and progress behavior', async () =
   temporary(async (root) => {
     const files = Array.from({ length: 11 }, (_, i) => entry(root, `game${i}.nes`));
     for (const file of files) {
-      await writeFile(path.join(root, file.relativePath), data);
+      await writeFile(path.join(file.folder, file.filename), data);
     }
     const { store, commits } = repository(files);
     let cacheReads = 0;
-    store.cachedFingerprint = (_source, _relative, size, modifiedMs) => {
+    store.cachedFingerprint = (_romId, size, modifiedMs) => {
       cacheReads++;
       return { crc32: 'cbf43926', md5: 'm', sha1: 's', size, modifiedMs };
     };
@@ -152,7 +152,7 @@ test('identification keeps results local to each independent collection', async 
     assert.deepEqual(
       commits
         .flat()
-        .map((result) => result.relativePath)
+        .map((result) => result.romId)
         .sort(),
       ['first.nes', 'second.nes']
     );

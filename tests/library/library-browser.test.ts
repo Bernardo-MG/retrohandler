@@ -38,8 +38,8 @@ function scan(source: string, items: Array<[string, string, number]>): ScanResul
       id: `${source}-${name}`,
       name,
       system,
-      relativePath: `${name}.rom`,
-      extension: '.rom',
+      folder: source,
+      filename: `${name}.rom`,
       bytes
     }))
   };

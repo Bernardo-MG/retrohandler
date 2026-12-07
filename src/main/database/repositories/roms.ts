@@ -9,8 +9,8 @@ type LibraryRow = {
   id: string;
   name: string;
   system: string;
-  relativePath: string;
-  extension: string;
+  folder: string;
+  filename: string;
   bytes: number;
   identificationStatus: IdentificationStatus | null;
   identifiedTitle: string | null;
@@ -78,16 +78,15 @@ export class SqliteRomRepository implements RomRepository {
         id: row.id,
         name: row.name,
         system: row.system,
-        relativePath: row.relativePath,
-        extension: row.extension,
+        folder: row.folder,
+        filename: row.filename,
         bytes: row.bytes,
         identificationStatus: row.identificationStatus ?? 'pending',
         identifiedTitle: row.identifiedTitle,
         datName: row.datName,
         metadata: row.metadataProvider
           ? {
-              source: row.source,
-              relativePath: row.relativePath,
+              romId: row.id,
               title: row.metadataTitle ?? '',
               description: row.metadataDescription ?? '',
               released: row.metadataReleased ?? '',

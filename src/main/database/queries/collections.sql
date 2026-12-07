@@ -15,7 +15,7 @@ SELECT
   (
     SELECT COUNT(*)
     FROM rom_files r
-    WHERE r.source_root = c.root_path
+    WHERE r.collection_id = c.id
   ) AS gameCount,
   c.warnings_json AS warningsJson
 FROM collections c

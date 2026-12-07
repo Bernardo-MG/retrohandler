@@ -12,24 +12,16 @@ import { isRecord, isText, parseRegistryId } from './validation';
 type MetadataIpcDependencies = {
   metadataProviders: RegistryView<MetadataProvider>;
   repository: {
-    saveMetadata(source: string, relativePath: string, input: GameMetadataInput): GameMetadata;
+    saveMetadata(romId: string, input: GameMetadataInput): GameMetadata;
   };
   artwork: RegistryView<ArtworkProvider>;
 };
 
-function isPathText(value: unknown): value is string {
-  return isText(value, 4096) && value.length > 0 && !value.includes('\0');
-}
-
 function parseTarget(value: unknown): RomTarget {
-  if (!isRecord(value)) {
+  if (!isRecord(value) || !isText(value.romId, 128) || !value.romId || value.romId.includes('\0')) {
     throw new Error('Invalid metadata target.');
   }
-  const entry = value;
-  if (!isPathText(entry.source) || !isPathText(entry.relativePath)) {
-    throw new Error('Invalid metadata target.');
-  }
-  return { source: entry.source, relativePath: entry.relativePath };
+  return { romId: value.romId };
 }
 
 function parseFields(value: unknown): GameMetadataInput {
@@ -132,7 +124,7 @@ export function registerMetadataIpc(
         throw new Error('Metadata candidate was not found.');
       }
       // Provider metadata must not replace the user's local artwork or system assignment.
-      return repository.saveMetadata(target.source, target.relativePath, {
+      return repository.saveMetadata(target.romId, {
         ...candidate,
         provider: provider.id,
         providerId: id,
@@ -151,6 +143,6 @@ export function registerMetadataIpc(
   );
   ipcMain.handle(channels.metadataSave, (_event, input: unknown, data: unknown) => {
     const target = parseTarget(input);
-    return repository.saveMetadata(target.source, target.relativePath, parseFields(data));
+    return repository.saveMetadata(target.romId, parseFields(data));
   });
 }

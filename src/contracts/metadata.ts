@@ -21,6 +21,5 @@ export interface GameMetadataInput extends MetadataFields {
 
 export interface GameMetadata extends GameMetadataInput {
   artworkId: string | null;
-  source: string;
-  relativePath: string;
+  romId: string;
 }

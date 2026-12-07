@@ -19,10 +19,10 @@ const collection: CollectionInfo = {
 const entry: LibraryEntry = {
   id: 'rom',
   source: collection.rootPath,
-  relativePath: 'game.nes',
+  folder: collection.rootPath,
+  filename: 'game.nes',
   name: 'Game',
   system: 'NES',
-  extension: '.nes',
   bytes: 42
 };
 

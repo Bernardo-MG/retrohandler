@@ -1,32 +1,23 @@
 -- name: existingRows
-SELECT id, name, system, system_id, relative_path, extension, bytes
-FROM rom_files
-WHERE source_root = ?;
+SELECT r.id, r.name, r.system, r.system_id, r.folder, r.filename, r.bytes
+FROM rom_files r
+JOIN collections c ON c.id = r.collection_id
+WHERE c.root_path = ?;
 
 -- name: upsertRom
-INSERT INTO rom_files (source_root, relative_path, id, name, system, system_id, extension, bytes)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-ON CONFLICT (source_root, relative_path) DO UPDATE SET
-  id = excluded.id,
+INSERT INTO rom_files (collection_id, folder, filename, id, name, system, system_id, bytes)
+VALUES ((SELECT id FROM collections WHERE root_path = ?), ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (collection_id, folder, filename) DO UPDATE SET
   name = excluded.name,
   system = excluded.system,
   system_id = excluded.system_id,
-  extension = excluded.extension,
   bytes = excluded.bytes;
 
 -- name: deleteRom
-DELETE FROM rom_files
-WHERE source_root = ?
-  AND relative_path = ?;
+DELETE FROM rom_files WHERE id = ?;
 
 -- name: findTarget
-SELECT source_root AS source, relative_path AS relativePath, name
-FROM rom_files
-WHERE source_root = ?
-  AND relative_path = ?;
+SELECT id AS romId, name FROM rom_files WHERE id = ?;
 
 -- name: exists
-SELECT 1 AS found
-FROM rom_files
-WHERE source_root = ?
-  AND relative_path = ?;
+SELECT 1 AS found FROM rom_files WHERE id = ?;

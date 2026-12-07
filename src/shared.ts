@@ -22,8 +22,8 @@ export type Rom = {
   id: string;
   name: string;
   system: string;
-  relativePath: string;
-  extension: string;
+  folder: string;
+  filename: string;
   bytes: number;
 };
 export type ScanResult = {
@@ -73,8 +73,7 @@ export interface IdentificationUpdate {
   progress: IdentificationProgress;
 }
 export interface IdentificationResult {
-  source: string;
-  relativePath: string;
+  romId: string;
   status: IdentificationStatus;
   title: string | null;
   datName: string | null;
@@ -172,7 +171,8 @@ export interface CollectionSource {
 export interface RomFile {
   id: string;
   sourceId: string;
-  relativePath: string;
+  folder: string;
+  filename: string;
   bytes: number;
   modifiedAt: string | null;
   sha256?: string;

@@ -61,11 +61,11 @@ async function fixture(fn: (source: string, store: TestRepositories) => Promise<
           id: 'rom',
           name: 'test',
           system: 'NES',
-          relativePath: 'test.nes',
-          extension: '.nes',
+          folder: source,
+          filename: 'test.nes',
           bytes: romData.length
         },
-        { id: 'zip', name: 'packed', system: 'NES', relativePath: 'packed.zip', extension: '.zip', bytes: 11 }
+        { id: 'zip', name: 'packed', system: 'NES', folder: source, filename: 'packed.zip', bytes: 11 }
       ]
     };
     store.collections.saveScan(scan);
@@ -130,9 +130,9 @@ test('identification persists verified matching, empty ZIP, and a cache usable o
       offset: 0,
       limit: 10
     }).items;
-    assert.equal(entries.find((e) => e.relativePath === 'test.nes')?.identificationStatus, 'verified');
-    assert.equal(entries.find((e) => e.relativePath === 'test.nes')?.identifiedTitle, 'Example Game');
-    assert.equal(entries.find((e) => e.relativePath === 'packed.zip')?.identificationStatus, 'unsupported');
+    assert.equal(entries.find((e) => e.filename === 'test.nes')?.identificationStatus, 'verified');
+    assert.equal(entries.find((e) => e.filename === 'test.nes')?.identifiedTitle, 'Example Game');
+    assert.equal(entries.find((e) => e.filename === 'packed.zip')?.identificationStatus, 'unsupported');
     assert.equal(
       store.roms.queryLibrary({
         source,
@@ -161,7 +161,7 @@ test('identification persists verified matching, empty ZIP, and a cache usable o
     );
     const hashed = await fingerprintReader.readFile(path.join(source, 'test.nes'));
     assert.deepEqual(
-      store.identification.cachedFingerprint(source, 'test.nes', hashed.size, hashed.modifiedMs),
+      store.identification.cachedFingerprint('rom', hashed.size, hashed.modifiedMs),
       hashed
     );
     assert.equal((await service.identifyCollection(source)).verified, 1);
@@ -187,7 +187,7 @@ test('conflicting DAT games are ambiguous and cancellation never replaces saved 
         offset: 0,
         limit: 10
       })
-      .items.find((e) => e.relativePath === 'test.nes');
+      .items.find((e) => e.filename === 'test.nes');
     assert.equal(entry?.identificationStatus, 'ambiguous');
   }));
 

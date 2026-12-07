@@ -54,8 +54,8 @@ function result(source: string, names: string[], warnings: ScanResult['warnings'
       id: name,
       name,
       system: 'Nintendo Entertainment System',
-      relativePath: `${name}.nes`,
-      extension: '.nes',
+      folder: source,
+      filename: `${name}.nes`,
       bytes: 123
     }))
   };

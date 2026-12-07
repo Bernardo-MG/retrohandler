@@ -51,8 +51,8 @@ function scan(names: string[]) {
       id: name,
       name,
       system: 'NES',
-      relativePath: name + '.nes',
-      extension: '.nes',
+      folder: source,
+      filename: name + '.nes',
       bytes: 100
     }))
   };
@@ -73,7 +73,7 @@ test('metadata survives reopen/rescan, and removal cascades', async () => {
   try {
     const store = openTestRepositories(file, adapter);
     store.collections.saveScan(scan(['one', 'two']));
-    const saved = store.metadata.saveMetadata(source, 'one.nes', input);
+    const saved = store.metadata.saveMetadata('one', input);
     assert.equal(saved.title, input.title);
     assert.equal(
       store.roms.queryLibrary(query).items.find((x) => x.name === 'one')?.metadata?.title,
@@ -90,7 +90,7 @@ test('metadata survives reopen/rescan, and removal cascades', async () => {
       reopened.roms.queryLibrary(query).items.find((x) => x.name === 'one')?.metadata?.title,
       'Example Game'
     );
-    assert.throws(() => reopened.metadata.saveMetadata(source, 'not-present.nes', input), /not found/);
+    assert.throws(() => reopened.metadata.saveMetadata('not-present', input), /not found/);
     reopened.collections.saveScan(scan(['two']));
     assert.equal(reopened.roms.queryLibrary(query).items[0].metadata, null);
     reopened.collections.removeCollection(source);
@@ -107,18 +107,18 @@ test('metadata writes preserve omitted artwork, replace explicit artwork and cle
   try {
     store.collections.saveScan(scan(['one']));
     const { artworkId: _artworkId, ...withoutArtwork } = input;
-    const first = store.metadata.saveMetadata(source, 'one.nes', withoutArtwork);
+    const first = store.metadata.saveMetadata('one', withoutArtwork);
     assert.equal(first.artworkId, null);
     assert.equal(first.systemOverride, null);
 
     const original = `${'a'.repeat(64)}.png`;
     const replacement = `${'b'.repeat(64)}.png`;
-    store.metadata.saveMetadata(source, 'one.nes', {
+    store.metadata.saveMetadata('one', {
       ...input,
       artworkId: original,
       systemOverride: 'SNES'
     });
-    const preserved = store.metadata.saveMetadata(source, 'one.nes', {
+    const preserved = store.metadata.saveMetadata('one', {
       ...withoutArtwork,
       title: 'Updated title'
     });
@@ -126,14 +126,14 @@ test('metadata writes preserve omitted artwork, replace explicit artwork and cle
     assert.equal(preserved.systemOverride, 'SNES');
     assert.equal(store.roms.queryLibrary(query).items[0].metadata?.artworkId, original);
 
-    const replaced = store.metadata.saveMetadata(source, 'one.nes', {
+    const replaced = store.metadata.saveMetadata('one', {
       ...withoutArtwork,
       artworkId: replacement
     });
     assert.equal(replaced.artworkId, replacement);
     assert.equal(replaced.systemOverride, 'SNES');
 
-    const cleared = store.metadata.saveMetadata(source, 'one.nes', {
+    const cleared = store.metadata.saveMetadata('one', {
       ...withoutArtwork,
       artworkId: null
     });
@@ -152,20 +152,20 @@ test('manual metadata validates bad input and artwork names', async () => {
   try {
     const store = openTestRepositories(path.join(dir, 'db.sqlite'), adapter);
     store.collections.saveScan(scan(['one']));
-    assert.throws(() => store.metadata.saveMetadata(source, 'one.nes', { ...input, title: '' }), /Invalid/);
+    assert.throws(() => store.metadata.saveMetadata('one', { ...input, title: '' }), /Invalid/);
     assert.throws(
       () =>
-        store.metadata.saveMetadata(source, 'one.nes', {
+        store.metadata.saveMetadata('one', {
           ...input,
           provider: '../invalid'
         }),
       /Invalid/
     );
     assert.throws(
-      () => store.metadata.saveMetadata(source, 'one.nes', { ...input, artworkId: '../../evil.png' }),
+      () => store.metadata.saveMetadata('one', { ...input, artworkId: '../../evil.png' }),
       /Invalid/
     );
-    const metadata = store.metadata.saveMetadata(source, 'one.nes', {
+    const metadata = store.metadata.saveMetadata('one', {
       ...input,
       provider: 'new-provider',
       providerId: 'game:abc-123'
@@ -185,11 +185,11 @@ test('metadata and manual system survive rescans and reopen', async () => {
   try {
     const initial = openTestRepositories(file, adapter);
     initial.collections.saveScan(scan(['one', 'two']));
-    initial.metadata.saveMetadata(source, 'one.nes', input);
+    initial.metadata.saveMetadata('one', input);
     initial.database.close();
     const store = openTestRepositories(file, adapter);
     assert.equal(store.roms.queryLibrary(query).items[0].metadata?.description, input.description);
-    store.metadata.saveMetadata(source, 'one.nes', { ...input, systemOverride: 'Super Nintendo' });
+    store.metadata.saveMetadata('one', { ...input, systemOverride: 'Super Nintendo' });
     assert.equal(
       store.roms.queryLibrary(query).items.find((x) => x.name === 'one')?.system,
       'Super Nintendo'
@@ -202,7 +202,7 @@ test('metadata and manual system survive rescans and reopen', async () => {
       'Super Nintendo'
     );
     // Online metadata imports that omit systemOverride must not erase the manual assignment.
-    store.metadata.saveMetadata(source, 'one.nes', {
+    store.metadata.saveMetadata('one', {
       ...input,
       title: 'Online updated',
       provider: 'launchbox'
@@ -217,11 +217,11 @@ test('metadata and manual system survive rescans and reopen', async () => {
       reopened.roms.queryLibrary(query).items.find((x) => x.name === 'one')?.metadata?.systemOverride,
       'Super Nintendo'
     );
-    reopened.metadata.saveMetadata(source, 'one.nes', { ...input, systemOverride: null });
+    reopened.metadata.saveMetadata('one', { ...input, systemOverride: null });
     assert.equal(reopened.roms.queryLibrary(query).items.find((x) => x.name === 'one')?.system, 'NES');
     assert.equal(reopened.roms.queryLibrary({ ...query, system: 'Super Nintendo' }).total, 0);
     assert.throws(
-      () => reopened.metadata.saveMetadata(source, 'one.nes', { ...input, systemOverride: '    ' }),
+      () => reopened.metadata.saveMetadata('one', { ...input, systemOverride: '    ' }),
       /Invalid/
     );
     reopened.database.close();
@@ -235,7 +235,7 @@ test('bulk system edits affect selected ROMs only and preserve saved metadata', 
   try {
     const store = openTestRepositories(path.join(dir, 'library.sqlite'), adapter);
     store.collections.saveScan(scan(['one', 'two', 'three']));
-    store.metadata.saveMetadata(source, 'one.nes', {
+    store.metadata.saveMetadata('one', {
       ...input,
       title: 'Hand curated',
       artworkId: `${'a'.repeat(64)}.png`
@@ -245,9 +245,9 @@ test('bulk system edits affect selected ROMs only and preserve saved metadata', 
         {
           scope: 'selected',
           targets: [
-            { source, relativePath: 'one.nes' },
-            { source, relativePath: 'two.nes' },
-            { source, relativePath: 'one.nes' }
+            { romId: 'one' },
+            { romId: 'two' },
+            { romId: 'one' }
           ]
         },
         'Super Nintendo'
@@ -263,7 +263,7 @@ test('bulk system edits affect selected ROMs only and preserve saved metadata', 
     assert.throws(
       () =>
         store.metadata.bulkAssignSystem(
-          { scope: 'selected', targets: [{ source, relativePath: 'missing.nes' }] },
+          { scope: 'selected', targets: [{ romId: 'missing' }] },
           'NES'
         ),
       /no longer exists/
@@ -284,8 +284,8 @@ test('bulk system edits affect selected ROMs only and preserve saved metadata', 
         {
           scope: 'selected',
           targets: [
-            { source, relativePath: 'one.nes' },
-            { source, relativePath: 'two.nes' }
+            { romId: 'one' },
+            { romId: 'two' }
           ]
         },
         null
@@ -372,8 +372,9 @@ test('collection assignment affects only that collection, across pages, and can 
       scan(Array.from({ length: 215 }, (_, i) => `C-${String(i).padStart(3, '0')}`))
     );
     const otherSource = source + '-another';
-    store.collections.saveScan({ ...scan(['Other']), source: otherSource });
-    store.metadata.saveMetadata(source, 'C-000.nes', { ...input, title: 'Keep this title' });
+    const other = scan(['Other']);
+    store.collections.saveScan({ ...other, source: otherSource, games: other.games.map((game) => ({ ...game, folder: otherSource })) });
+    store.metadata.saveMetadata('C-000', { ...input, title: 'Keep this title' });
     const selection = {
       scope: 'filtered' as const,
       filter: { source, search: '', system: null, identification: null }

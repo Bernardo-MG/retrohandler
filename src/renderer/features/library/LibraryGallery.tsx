@@ -15,7 +15,7 @@ export function LibraryGallery({ page, offset, limit, loading, changeOffset, onS
     <>
       <div className="game-gallery">
         {page.items.map((game) => (
-          <div className="game-select-card" key={`${game.source}\0${game.relativePath}`}>
+          <div className="game-select-card" key={game.id}>
             <button className="game-card" onClick={() => onSelect(game)}>
               {game.metadata?.artworkId ? (
                 <img loading="lazy" src={`retro-art://cover/${game.metadata.artworkId}`} alt="" />

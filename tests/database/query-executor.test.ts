@@ -146,8 +146,8 @@ test('domain repositories share committed data and artwork references reflect re
         id: name,
         name,
         system: 'NES',
-        relativePath: `${name}.nes`,
-        extension: '.nes',
+        folder: source,
+        filename: `${name}.nes`,
         bytes: 1
       }))
     };
@@ -178,14 +178,14 @@ test('domain repositories share committed data and artwork references reflect re
     assert.equal(roms.queryLibrary(query).total, 2);
     assert.equal(identification.entriesForIdentification(source).length, 2);
     assert.equal(
-      roms.queryLibrary(query).items.find((entry) => entry.relativePath === 'one.nes')?.metadata,
+      roms.queryLibrary(query).items.find((entry) => entry.filename === 'one.nes')?.metadata,
       null
     );
     assert.deepEqual(metadataRepository.getReferencedArtworkIds(), new Set());
-    metadataRepository.saveMetadata(source, 'one.nes', metadata);
-    metadataRepository.saveMetadata(source, 'two.nes', metadata);
+    metadataRepository.saveMetadata('one', metadata);
+    metadataRepository.saveMetadata('two', metadata);
     assert.equal(
-      roms.queryLibrary(query).items.find((entry) => entry.relativePath === 'one.nes')?.metadata?.artworkId,
+      roms.queryLibrary(query).items.find((entry) => entry.filename === 'one.nes')?.metadata?.artworkId,
       artworkId
     );
     assert.deepEqual(metadataRepository.getReferencedArtworkIds(), new Set([artworkId]));
@@ -251,13 +251,13 @@ test('repositories resolve system IDs and rank metadata using their own current 
           id: 'game',
           name: 'Game',
           system: 'Custom system',
-          relativePath: 'Game.custom',
-          extension: '.custom',
+          folder: source,
+          filename: 'Game.custom',
           bytes: 1
         }
       ]
     };
-    const selection = { scope: 'selected' as const, targets: [{ source, relativePath: 'Game.custom' }] };
+    const selection = { scope: 'selected' as const, targets: [{ romId: 'game' }] };
     const storedSystem = () => native.prepare('SELECT system_id FROM rom_files').get()?.system_id;
     const storedOverride = () =>
       native.prepare('SELECT system_override_id FROM rom_metadata').get()?.system_override_id;

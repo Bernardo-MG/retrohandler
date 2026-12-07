@@ -17,8 +17,8 @@ function game(source: string): LibraryEntry {
     source,
     name: 'Game',
     system: 'Nintendo Entertainment System',
-    relativePath: 'Game.zip',
-    extension: '.zip',
+    folder: source,
+    filename: 'Game.zip',
     bytes: 4
   };
 }

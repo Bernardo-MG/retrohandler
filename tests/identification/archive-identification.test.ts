@@ -39,10 +39,10 @@ test('ZIP, RAR and 7z use uncompressed ROM hashes for DAT matching', async () =>
         id: ext,
         name: 'packed',
         system: 'NES',
-        extension: ext,
         bytes: 18,
         source: root,
-        relativePath: `packed${ext}`
+        folder: root,
+        filename: `packed${ext}`
       });
     }
     let saved: IdentificationResult[] = [];
@@ -56,7 +56,7 @@ test('ZIP, RAR and 7z use uncompressed ROM hashes for DAT matching', async () =>
         h.sha1 === createHash('sha1').update(data).digest('hex')
           ? { status: 'verified', title: 'Matched game', datName: 'Test DAT' }
           : { status: 'unknown', title: null, datName: null },
-      saveIdentification: (_source, results) => {
+      saveIdentification: (results) => {
         saved = [...results];
       }
     };
@@ -76,10 +76,10 @@ test('archive with multiple candidate ROMs remains unsupported', async () => {
     const entry: LibraryEntry = {
       id: 'archive',
       source: root,
-      relativePath: 'bundle.zip',
+      folder: root,
+      filename: 'bundle.zip',
       name: 'bundle',
       system: 'NES',
-      extension: '.zip',
       bytes: 7
     };
     let saved: IdentificationResult[] = [];
@@ -90,7 +90,7 @@ test('archive with multiple candidate ROMs remains unsupported', async () => {
       entriesForIdentification: () => [entry],
       cachedFingerprint: () => null,
       matchFingerprint: () => ({ status: 'unknown', title: null, datName: null }),
-      saveIdentification: (_source, rows) => {
+      saveIdentification: (rows) => {
         saved = [...rows];
       }
     };
@@ -112,10 +112,10 @@ test('cancelling during archived ROM hashing does not commit partial results', a
     const entry: LibraryEntry = {
       id: 'archive',
       source: root,
-      relativePath: 'packed.zip',
+      folder: root,
+      filename: 'packed.zip',
       name: 'packed',
       system: 'NES',
-      extension: '.zip',
       bytes: 7
     };
     const controller = new AbortController();

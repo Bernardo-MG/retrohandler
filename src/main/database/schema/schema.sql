@@ -1,6 +1,7 @@
 -- Initial release schema. SQLite user_version is set by schema.ts.
 CREATE TABLE collections (
-  root_path TEXT PRIMARY KEY,
+  id INTEGER PRIMARY KEY,
+  root_path TEXT NOT NULL UNIQUE,
   scanned_at TEXT NOT NULL,
   ignored INTEGER NOT NULL,
   warnings_json TEXT NOT NULL DEFAULT '[]',
@@ -8,19 +9,19 @@ CREATE TABLE collections (
 );
 
 CREATE TABLE rom_files (
-  source_root TEXT NOT NULL REFERENCES collections(root_path) ON DELETE CASCADE,
-  relative_path TEXT NOT NULL,
-  id TEXT NOT NULL,
+  id TEXT NOT NULL PRIMARY KEY,
+  collection_id INTEGER NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+  folder TEXT NOT NULL,
+  filename TEXT NOT NULL,
   name TEXT NOT NULL,
   system TEXT NOT NULL,
   system_id TEXT,
-  extension TEXT NOT NULL,
   bytes INTEGER NOT NULL,
-  PRIMARY KEY (source_root, relative_path)
+  UNIQUE (collection_id, folder, filename)
 );
 
-CREATE INDEX rom_files_source_system
-  ON rom_files (source_root, system);
+CREATE INDEX rom_files_collection_system
+  ON rom_files (collection_id, system);
 
 CREATE TABLE dat_sets (
   id INTEGER PRIMARY KEY,
@@ -42,8 +43,7 @@ CREATE INDEX dat_entries_md5 ON dat_entries (md5, bytes);
 CREATE INDEX dat_entries_crc ON dat_entries (crc32, bytes);
 
 CREATE TABLE rom_identifications (
-  source_root TEXT NOT NULL,
-  relative_path TEXT NOT NULL,
+  rom_id TEXT NOT NULL PRIMARY KEY REFERENCES rom_files(id) ON DELETE CASCADE,
   status TEXT NOT NULL,
   title TEXT,
   dat_name TEXT,
@@ -51,15 +51,11 @@ CREATE TABLE rom_identifications (
   modified_ms REAL,
   crc32 TEXT,
   md5 TEXT,
-  sha1 TEXT,
-  PRIMARY KEY (source_root, relative_path),
-  FOREIGN KEY (source_root, relative_path)
-    REFERENCES rom_files(source_root, relative_path) ON DELETE CASCADE
+  sha1 TEXT
 );
 
 CREATE TABLE rom_metadata (
-  source_root TEXT NOT NULL,
-  relative_path TEXT NOT NULL,
+  rom_id TEXT NOT NULL PRIMARY KEY REFERENCES rom_files(id) ON DELETE CASCADE,
   title TEXT NOT NULL,
   description TEXT NOT NULL,
   released TEXT NOT NULL,
@@ -71,10 +67,7 @@ CREATE TABLE rom_metadata (
   provider_slug TEXT,
   artwork_id TEXT,
   system_override TEXT,
-  system_override_id TEXT,
-  PRIMARY KEY (source_root, relative_path),
-  FOREIGN KEY (source_root, relative_path)
-    REFERENCES rom_files(source_root, relative_path) ON DELETE CASCADE
+  system_override_id TEXT
 );
 
 CREATE TABLE launchbox_games (

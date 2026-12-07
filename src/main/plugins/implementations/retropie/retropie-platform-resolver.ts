@@ -34,20 +34,20 @@ export class RetroPiePlatformResolver {
 
   /** Determine the RetroPie ROM reference, or explain why it cannot be exported. */
   public resolveRom(
-    entry: Pick<LibraryEntry, 'system' | 'relativePath'>
+    entry: Pick<LibraryEntry, 'system' | 'filename'>
   ): RomDestination | { warning: string } {
     const system = this.lookupPlatform(entry.system);
     if (!isExportFolderMapping(system)) {
       return { warning: `Unmapped system: ${entry.system}` };
     }
-    const filename = path.win32.basename(entry.relativePath);
+    const filename = entry.filename;
     if (!isFilenameSegment(filename) || hasInvalidXmlChars(filename)) {
-      return { warning: `Unsupported filename: ${entry.relativePath}` };
+      return { warning: `Unsupported filename: ${entry.filename}` };
     }
     const extension = archiveExtension(filename);
     if (isArchiveExtension(extension) && extension !== ARCHIVE_EXTENSIONS.zip) {
       return {
-        warning: `RetroPie emulator compatibility not established for ${entry.relativePath}; convert to a supported format first.`
+        warning: `RetroPie emulator compatibility not established for ${entry.filename}; convert to a supported format first.`
       };
     }
     return { system, filename, relativeDestination: path.posix.join(retroPiePaths.system(system), filename) };

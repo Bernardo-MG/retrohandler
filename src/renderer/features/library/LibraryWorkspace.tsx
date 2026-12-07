@@ -83,7 +83,7 @@ export function LibraryWorkspace({
       {details && (
         <MetadataPanel
           preferences={metadataPreferences}
-          key={`${details.source}\0${details.relativePath}`}
+          key={details.id}
           entry={details}
           onClose={library.closeDetails}
           onSaved={library.refresh}

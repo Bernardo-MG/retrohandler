@@ -101,12 +101,12 @@ test('persisted mappings are used by integrations and unresolved system IDs rema
     const loaded = createBuiltinConfigurations(root);
     const catalogue = new SystemCatalogue({ systems: [system] });
     const platforms = new RetroPiePlatformResolver({}, catalogue, loaded.retropie.snapshot().mappings);
-    assert.deepEqual(platforms.resolveRom({ system: 'Custom', relativePath: 'Game.abc' }), {
+    assert.deepEqual(platforms.resolveRom({ system: 'Custom', filename: 'Game.abc' }), {
       system: 'custom-folder',
       filename: 'Game.abc',
       relativeDestination: 'roms/custom-folder/Game.abc'
     });
-    assert.deepEqual(platforms.resolveRom({ system: 'missing', relativePath: 'Game.abc' }), {
+    assert.deepEqual(platforms.resolveRom({ system: 'missing', filename: 'Game.abc' }), {
       warning: 'Unmapped system: missing'
     });
     const mappings = loaded.libretro.snapshot().mappings;

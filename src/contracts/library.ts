@@ -1,5 +1,4 @@
-/** Identifies an indexed ROM in a local collection. */
+/** Identifies an indexed ROM without depending on its physical location. */
 export interface RomTarget {
-  source: string;
-  relativePath: string;
+  romId: string;
 }

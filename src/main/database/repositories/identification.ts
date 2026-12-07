@@ -46,15 +46,13 @@ export class SqliteIdentificationRepository implements IdentificationRepository 
   }
 
   public cachedFingerprint(
-    source: string,
-    relativePath: string,
+    romId: string,
     size: number,
     modifiedMs: number
   ): FileFingerprint | null {
     const row = this.executor.findOne<FingerprintRow>(
       'identification.cachedFingerprint',
-      source,
-      relativePath,
+      romId,
       size,
       modifiedMs
     );
@@ -82,14 +80,13 @@ export class SqliteIdentificationRepository implements IdentificationRepository 
     return matchFingerprintCandidates(candidates);
   }
 
-  public saveIdentification(source: string, results: readonly IdentificationResult[]): void {
+  public saveIdentification(results: readonly IdentificationResult[]): void {
     this.executor.transaction(() => {
       for (const row of results) {
         const f = row.fingerprint;
         this.executor.execute(
           'identification.saveIdentification',
-          source,
-          row.relativePath,
+          row.romId,
           row.status,
           row.title,
           row.datName,

@@ -1,6 +1,7 @@
+import path from 'node:path';
 import { throwIfCancelled } from '../../utils/cancellation';
 import type { FileFingerprint } from '../../components/hashing/content-fingerprint';
-import { RomSource, type RomTarget } from './rom-source';
+import { RomSource, type RomSourceTarget } from './rom-source';
 
 export interface RomFingerprintStrategy {
   supports(extension: string): boolean;
@@ -11,9 +12,9 @@ export interface RomFingerprintStrategy {
 export class RomFingerprintReader {
   constructor(private readonly strategies: readonly RomFingerprintStrategy[]) {}
 
-  public async read(target: RomTarget, signal?: AbortSignal): Promise<FileFingerprint | null> {
+  public async read(target: RomSourceTarget, signal?: AbortSignal): Promise<FileFingerprint | null> {
     throwIfCancelled(signal);
-    const strategy = this.strategyFor(target.extension);
+    const strategy = this.strategyFor(path.extname(target.filename).toLowerCase());
     if (!strategy) {
       return null;
     }

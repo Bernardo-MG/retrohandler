@@ -1,4 +1,5 @@
 import type { BulkSystemSelection, LibraryQuery } from '../../shared';
+import type { RomTarget } from '../../contracts/library';
 import { isOneOf, isRecord, isText } from './validation';
 
 const IDENTIFICATION_STATUSES = [
@@ -59,28 +60,25 @@ function isIntegerInRange(value: unknown, min: number, max: number): value is nu
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max;
 }
 
-function isTarget(value: unknown): value is { source: string; relativePath: string } {
+function isTarget(value: unknown): value is RomTarget {
   return (
     isRecord(value) &&
-    isText(value.source, 4096) &&
-    isText(value.relativePath, 4096) &&
-    value.source.length > 0 &&
-    value.relativePath.length > 0 &&
-    !value.source.includes('\0') &&
-    !value.relativePath.includes('\0')
+    isText(value.romId, 128) &&
+    value.romId.length > 0 &&
+    !value.romId.includes('\0')
   );
 }
 
-function parseTargets(values: unknown[]): Array<{ source: string; relativePath: string }> {
+function parseTargets(values: unknown[]): RomTarget[] {
   if (values.length > 5000) {
     throw new Error('Too many selected ROMs.');
   }
-  const targets: Array<{ source: string; relativePath: string }> = [];
+  const targets: RomTarget[] = [];
   for (const value of values) {
     if (!isTarget(value)) {
       throw new Error('Invalid bulk selection.');
     }
-    targets.push({ source: value.source, relativePath: value.relativePath });
+    targets.push({ romId: value.romId });
   }
   return targets;
 }

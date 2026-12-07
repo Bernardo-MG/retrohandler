@@ -81,7 +81,7 @@ export function latestDetails(page: LibraryPage, details: LibraryEntry | null): 
     return null;
   }
   return (
-    page.items.find((item) => item.source === details.source && item.relativePath === details.relativePath) ??
+    page.items.find((item) => item.id === details.id) ??
     details
   );
 }

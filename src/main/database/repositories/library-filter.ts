@@ -25,7 +25,7 @@ export function buildFilter(
   if (filter.search.trim()) {
     clauses.push(executor.sql('library.filterSearch'));
     const pattern = `%${filter.search.trim().replace(/[!%_]/g, (char) => `!${char}`)}%`;
-    params.push(pattern, pattern);
+    params.push(pattern, pattern, pattern);
   }
   if (filter.identification) {
     if (

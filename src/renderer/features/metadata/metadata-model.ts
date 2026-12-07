@@ -15,7 +15,7 @@ export function findCatalogueProvider(
   return catalogues.find((entry) => entry.id === providerId);
 }
 
-export function initialMetadata(entry: LibraryEntry): Omit<GameMetadata, 'source' | 'relativePath'> {
+export function initialMetadata(entry: LibraryEntry): Omit<GameMetadata, 'romId'> {
   return (
     entry.metadata ?? {
       title: entry.identifiedTitle || entry.name,

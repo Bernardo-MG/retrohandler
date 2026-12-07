@@ -1,7 +1,7 @@
 import { lstat } from 'node:fs/promises';
 import path from 'node:path';
 import type { Rom } from '../../shared';
-import { sha256 } from '../utils/hashing';
+import { romId } from '../rom/rom-identity';
 import { inferPlatform } from './platforms';
 import { RomFormats } from '../rom/rom-formats';
 import { createDefaultSystemCatalogue, SystemResolver, type SystemCatalogue } from '../systems';
@@ -27,13 +27,14 @@ export class RomClassifier {
     if (!info.isFile()) {
       throw new Error('Not a regular ROM file.');
     }
-    const relativePath = path.relative(root, filename);
+    const folder = path.dirname(filename);
+    const basename = path.basename(filename);
     return {
-      id: sha256(Buffer.from(relativePath)).slice(0, 16),
-      name: titleFromName(path.basename(filename)),
-      system: inferPlatform(relativePath, this.resolver),
-      relativePath,
-      extension: path.extname(filename).toLowerCase(),
+      id: romId(root, folder, basename),
+      name: titleFromName(basename),
+      system: inferPlatform(basename, this.resolver),
+      folder,
+      filename: basename,
       bytes: info.size
     };
   }

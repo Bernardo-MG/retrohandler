@@ -10,13 +10,13 @@ import { findCatalogueProvider, initialMetadata } from '../../src/renderer/featu
 const entry: LibraryEntry = {
   id: 'rom',
   source: '/roms',
-  relativePath: 'game.nes',
+  folder: '/roms',
+  filename: 'game.nes',
   name: 'Game',
   system: 'NES',
-  extension: '.nes',
   bytes: 42
 };
-const other: LibraryEntry = { ...entry, id: 'other', relativePath: 'other.nes', name: 'Other game' };
+const other: LibraryEntry = { ...entry, id: 'other', filename: 'other.nes', name: 'Other game' };
 const candidate = { id: 'shared-id', title: 'Old result', released: '', slug: null };
 const unexpected = async (): Promise<never> => assert.fail('Unexpected API call');
 
@@ -80,11 +80,11 @@ test('artwork search sends the region label rather than a ROM path', async () =>
       return [];
     }
   });
-  const european = { ...entry, relativePath: 'USA/Game (Europe).nes' };
+  const european = { ...entry, folder: '/roms/USA', filename: 'Game (Europe).nes' };
   controller.resetForNewGame(european);
   await controller.artwork(european, 'second');
   assert.equal(calls[0][3], 'Europe');
-  const custom = { ...entry, relativePath: 'Game (Custom Territory).nes' };
+  const custom = { ...entry, filename: 'Game (Custom Territory).nes' };
   controller.resetForNewGame(custom);
   await controller.artwork(custom, 'second');
   assert.equal(calls[1][3], 'Custom Territory');
@@ -116,14 +116,14 @@ test('a completed metadata write refreshes the library without replacing a diffe
   const pending = deferred<GameMetadata>();
   const controller = fixture({
     applyMetadataCandidate: async (_provider, target) => {
-      assert.deepEqual(target, { source: entry.source, relativePath: entry.relativePath });
+      assert.deepEqual(target, { romId: entry.id });
       return pending.promise;
     }
   });
   let refreshed = 0;
   const running = controller.apply(entry, candidate.id, () => refreshed++);
   controller.resetForNewGame(other);
-  pending.resolve({ ...entry, ...initialMetadata(entry), title: 'Old match' });
+  pending.resolve({ romId: entry.id, ...initialMetadata(entry), title: 'Old match' });
   await running;
   assert.equal(refreshed, 1);
   assert.equal(controller.getSnapshot().form.title, other.name);
@@ -140,7 +140,7 @@ test('busy edits cannot change the pending save, and stale entry actions do not 
       assert.equal(form.title, 'Edited');
       assert.equal(form.artworkId, null);
       assert.equal(form.systemOverride, null);
-      assert.deepEqual(target, { source: entry.source, relativePath: entry.relativePath });
+      assert.deepEqual(target, { romId: entry.id });
       return pending.promise;
     }
   });
@@ -155,7 +155,7 @@ test('busy edits cannot change the pending save, and stale entry actions do not 
   controller.selectCover('late-cover');
   assert.equal(controller.getSnapshot(), before);
   controller.resetForNewGame(other);
-  pending.resolve({ ...entry, ...initialMetadata(entry), title: 'Edited' });
+  pending.resolve({ romId: entry.id, ...initialMetadata(entry), title: 'Edited' });
   await running;
   assert.equal(refreshed, 1);
   assert.equal(controller.getSnapshot().form.title, other.name);

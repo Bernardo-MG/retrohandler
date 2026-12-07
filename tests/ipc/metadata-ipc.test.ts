@@ -6,7 +6,7 @@ import type { GameMetadata, GameMetadataInput } from '../../src/contracts/metada
 import { registryOf } from '../helpers/registry';
 import { metadataIpc } from '../helpers/metadata-ipc';
 
-const target = { source: '/roms', relativePath: 'game.nes' };
+const target = { romId: 'rom' };
 const fields: GameMetadataInput = {
   title: 'Game',
   description: '',
@@ -25,9 +25,9 @@ test('metadata IPC distinguishes omitted artwork from explicit clearing and vali
     metadataProviders: registryOf<MetadataProvider>(),
     artwork: registryOf<ArtworkProvider>(),
     repository: {
-      saveMetadata: (source, relativePath, input) => {
+      saveMetadata: (romId, input) => {
         received.push(input);
-        return { source, relativePath, ...input, artworkId: input.artworkId ?? null };
+        return { romId, ...input, artworkId: input.artworkId ?? null };
       }
     }
   });
@@ -48,7 +48,7 @@ test('metadata IPC distinguishes omitted artwork from explicit clearing and vali
   ]) {
     await assert.rejects(invoke(channels.metadataSave, target, invalid), /Invalid/);
   }
-  for (const invalid of [null, { source: '', relativePath: 'game.nes' }]) {
+  for (const invalid of [null, { romId: '' }]) {
     await assert.rejects(invoke(channels.metadataSave, invalid, fields), /Invalid metadata target/);
   }
   assert.equal(received.length, 3);

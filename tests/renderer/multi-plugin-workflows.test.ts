@@ -8,10 +8,10 @@ import { ExportController } from '../../src/renderer/features/export/ExportContr
 const entry: LibraryEntry = {
   id: 'rom',
   source: '/roms',
-  relativePath: 'game.nes',
+  folder: '/roms',
+  filename: 'game.nes',
   name: 'Game',
   system: 'NES',
-  extension: '.nes',
   bytes: 42
 };
 

@@ -87,16 +87,16 @@ const scan: ScanResult = {
       id: 'a',
       name: 'Game_1',
       system: 'NES',
-      relativePath: 'a.nes',
-      extension: '.nes',
+      folder: SOURCE,
+      filename: 'a.nes',
       bytes: 3
     },
     {
       id: 'b',
       name: 'Game-1',
       system: 'NES',
-      relativePath: 'b.nes',
-      extension: '.nes',
+      folder: SOURCE,
+      filename: 'b.nes',
       bytes: 5
     }
   ]
@@ -129,17 +129,16 @@ function populate(file: string): void {
         }
       ]
     });
-    store.identification.saveIdentification(SOURCE, [
+    store.identification.saveIdentification([
       {
-        source: SOURCE,
-        relativePath: 'a.nes',
+        romId: 'a',
         status: 'verified',
         title: 'Matched',
         datName: 'DAT',
         fingerprint: HASHES
       }
     ]);
-    store.metadata.saveMetadata(SOURCE, 'a.nes', {
+    store.metadata.saveMetadata('a', {
       title: 'Manual title',
       description: 'Keep this',
       released: '1992',
@@ -227,7 +226,7 @@ test('reopening the initial schema preserves records without executing schema DD
       assert.equal(store.roms.queryLibrary(query()).total, 2);
       assert.equal(store.collections.listCollections()[0].label, 'My collection');
       assert.equal(store.identification.matchFingerprint(HASHES).title, 'Matched');
-      const game = store.roms.queryLibrary(query()).items.find((entry) => entry.relativePath === 'a.nes');
+      const game = store.roms.queryLibrary(query()).items.find((entry) => entry.filename === 'a.nes');
       assert.equal(game?.metadata?.artworkId, ARTWORK);
       assert.equal(game?.identificationStatus, 'verified');
       assert.equal(game?.metadata?.description, 'Keep this');
@@ -326,7 +325,7 @@ test('browse and bulk system assignment use identical bound filters', () =>
       );
       assert.equal(store.roms.queryLibrary(query()).total, 2);
       assert.equal(store.roms.listSystems(SOURCE).find((row) => row.system === 'Game Boy')?.count, 1);
-      const game = store.roms.queryLibrary(query()).items.find((entry) => entry.relativePath === 'a.nes');
+      const game = store.roms.queryLibrary(query()).items.find((entry) => entry.filename === 'a.nes');
       assert.equal(game?.metadata?.artworkId, ARTWORK);
     });
   }));
@@ -360,22 +359,22 @@ test('metadata edits, fingerprint cache, catalogue cancellation and cascade dele
     populate(file);
     useStore(file, (store) => {
       assert.deepEqual(
-        store.identification.cachedFingerprint(SOURCE, 'a.nes', HASHES.size, HASHES.modifiedMs),
+        store.identification.cachedFingerprint('a', HASHES.size, HASHES.modifiedMs),
         HASHES
       );
       assert.equal(
-        store.identification.cachedFingerprint(SOURCE, 'a.nes', HASHES.size, HASHES.modifiedMs + 1),
+        store.identification.cachedFingerprint('a', HASHES.size, HASHES.modifiedMs + 1),
         null
       );
       assert.equal(store.identification.entriesForIdentification(SOURCE).length, 2);
-      const target = { source: SOURCE, relativePath: 'a.nes' };
+      const target = { romId: 'a' };
       assert.equal(
         store.metadata.bulkAssignSystem({ scope: 'selected', targets: [target, target] }, 'Game Boy'),
         1
       );
       const metadata = store.roms
         .queryLibrary(query())
-        .items.find((entry) => entry.relativePath === 'a.nes')?.metadata;
+        .items.find((entry) => entry.filename === 'a.nes')?.metadata;
       assert.equal(metadata?.description, 'Keep this');
       assert.equal(metadata?.systemOverride, 'Game Boy');
       assert.equal(store.metadata.bulkAssignSystem({ scope: 'selected', targets: [target] }, null), 1);
@@ -389,7 +388,7 @@ test('metadata edits, fingerprint cache, catalogue cancellation and cascade dele
       assert.equal(store.roms.queryLibrary(query()).total, 0);
       assert.equal(store.metadata.getReferencedArtworkIds().size, 0);
       assert.equal(
-        store.identification.cachedFingerprint(SOURCE, 'a.nes', HASHES.size, HASHES.modifiedMs),
+        store.identification.cachedFingerprint('a', HASHES.size, HASHES.modifiedMs),
         null
       );
       assert.equal(store.identification.matchFingerprint(HASHES).title, 'Matched');

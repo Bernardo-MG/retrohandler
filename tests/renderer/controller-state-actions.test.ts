@@ -11,10 +11,10 @@ import { createDefaultSystemCatalogue } from '../../src/main/systems';
 const entry: LibraryEntry = {
   id: 'rom',
   source: '/roms',
-  relativePath: 'game.nes',
+  folder: '/roms',
+  filename: 'game.nes',
   name: 'Game',
   system: 'NES',
-  extension: '.nes',
   bytes: 42
 };
 const unexpected = async (): Promise<never> => assert.fail('Unexpected API call');
@@ -47,7 +47,7 @@ describe('Metadata editor state', () => {
     const draft = controller.getSnapshot();
     controller.resetForNewGame({ ...entry, name: 'Refreshed row' });
     assert.equal(controller.getSnapshot(), draft);
-    controller.resetForNewGame({ ...entry, relativePath: 'other.nes', name: 'Other game' });
+    controller.resetForNewGame({ ...entry, id: 'other', filename: 'other.nes', name: 'Other game' });
     const state = controller.getSnapshot();
     assert.equal(state.form.title, 'Other game');
     assert.equal(state.form.artworkId, null);
@@ -68,7 +68,7 @@ describe('Metadata editor state', () => {
         cancelMetadataCatalogueUpdate: unexpected,
         searchCovers: unexpected,
         metadataSave: async (target, input) => {
-          assert.deepEqual(target, { source: entry.source, relativePath: entry.relativePath });
+          assert.deepEqual(target, { romId: entry.id });
           saved = input;
           return { ...input, ...target, artworkId: input.artworkId ?? null };
         },

@@ -32,13 +32,12 @@ export interface IdentificationRepository {
   importDat(dat: ParsedDat): { name: string; count: number };
   entriesForIdentification(source: string): LibraryEntry[];
   cachedFingerprint(
-    source: string,
-    relativePath: string,
+    romId: string,
     size: number,
     modifiedMs: number
   ): FileFingerprint | null;
   matchFingerprint(hashes: FileFingerprint): FingerprintMatch;
-  saveIdentification(source: string, results: readonly IdentificationResult[]): void;
+  saveIdentification(results: readonly IdentificationResult[]): void;
 }
 
 export interface SystemOverrideRepository {
@@ -46,7 +45,7 @@ export interface SystemOverrideRepository {
 }
 
 export interface MetadataRepository {
-  saveMetadata(source: string, relativePath: string, metadata: GameMetadataInput): GameMetadata;
+  saveMetadata(romId: string, metadata: GameMetadataInput): GameMetadata;
 }
 
 export interface ArtworkReferences {

@@ -40,10 +40,10 @@ function game(source = '/roms'): LibraryEntry {
   return {
     id: 'rom',
     source,
-    relativePath: 'game.nes',
+    folder: source,
+    filename: 'game.nes',
     name: 'Game (USA)',
     system: 'NES',
-    extension: '.nes',
     bytes: 42
   };
 }
@@ -464,8 +464,7 @@ test('metadata workflows preserve chosen artwork, clear provider identity on man
         return [{ id: '1', title: 'Match', released: '', slug: 'match' }];
       },
       applyMetadataCandidate: async () => ({
-        source: entry.source,
-        relativePath: entry.relativePath,
+        romId: entry.id,
         title: 'Match',
         description: '',
         released: '',

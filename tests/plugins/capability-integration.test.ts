@@ -10,7 +10,7 @@ import type { ArtworkProvider } from '../../src/main/plugins/capabilities/artwor
 import type { MetadataRepository } from '../../src/main/contracts/persistence';
 import type { PluginConfiguration } from '../../src/main/plugins/configuration/plugin-configuration';
 
-const target = { source: '/roms', relativePath: 'game.nes' };
+const target = { romId: 'rom' };
 const search = { query: 'Game', system: 'NES' };
 const candidateId = 'catalogue:game-42';
 const artworkId = `${'a'.repeat(64)}.png`;
@@ -49,10 +49,10 @@ test('independent providers can use the same opaque candidate ID without mixing 
   metadata.register(metadataProvider('first'));
   metadata.register(metadataProvider('second'));
   const repository: MetadataRepository = {
-    saveMetadata: (source, relativePath, input) => {
+    saveMetadata: (romId, input) => {
       assert.equal(input.artworkId, undefined);
       assert.equal(input.systemOverride, undefined);
-      return { source, relativePath, ...input, artworkId, systemOverride: 'SNES' };
+      return { romId, ...input, artworkId, systemOverride: 'SNES' };
     }
   };
   const invoke = metadataIpc({

@@ -1,19 +1,16 @@
 import type { Stats } from 'node:fs';
 import { realpath } from 'node:fs/promises';
 import path from 'node:path';
+import type { LibraryEntry } from '../../../shared';
 import { RegularFileIdentity } from '../../components/filesystem/regular-file-identity';
 import { childOf } from '../../utils/paths';
 
-export interface RomTarget {
-  source: string;
-  relativePath: string;
-  extension: string;
-}
+export type RomSourceTarget = Pick<LibraryEntry, 'id' | 'source' | 'folder' | 'filename'>;
 
 /** A regular collection file and its observed identity, for one identification attempt. */
 export class RomSource {
   private constructor(
-    readonly target: RomTarget,
+    readonly target: RomSourceTarget,
     readonly identity: RegularFileIdentity,
     private readonly canonicalRoot: string
   ) {}
@@ -26,10 +23,17 @@ export class RomSource {
     return this.identity.stats;
   }
 
-  public static async resolve(target: RomTarget): Promise<RomSource> {
+  public static async resolve(target: RomSourceTarget): Promise<RomSource> {
     const root = path.resolve(target.source);
-    const filename = path.resolve(root, target.relativePath);
-    if (!childOf(root, filename)) {
+    const filename = path.resolve(target.folder, target.filename);
+    if (
+      !path.isAbsolute(target.folder) ||
+      !target.filename ||
+      target.filename === '.' ||
+      target.filename === '..' ||
+      path.basename(target.filename) !== target.filename ||
+      !childOf(root, filename)
+    ) {
       throw new Error('File is outside collection root.');
     }
     const identity = await RegularFileIdentity.observe(filename, 'File changed during identification.');

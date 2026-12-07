@@ -15,8 +15,7 @@ import { buildFilter, type LibraryFilter } from './library-filter';
 import { systemId } from '../system-identity';
 
 type BulkTargetRow = {
-  source: string;
-  relativePath: string;
+  romId: string;
   name: string;
 };
 
@@ -33,7 +32,7 @@ export class SqliteMetadataRepository
     private readonly catalogue: () => SystemCatalogue
   ) {}
 
-  public saveMetadata(source: string, relativePath: string, metadata: GameMetadataInput): GameMetadata {
+  public saveMetadata(romId: string, metadata: GameMetadataInput): GameMetadata {
     if (
       !metadata.title.trim() ||
       metadata.title.length > 200 ||
@@ -55,7 +54,7 @@ export class SqliteMetadataRepository
       throw new Error('Invalid game metadata.');
     }
     // FK guarantees that the target is an indexed ROM. Never writes to ROM folders.
-    const exists = this.executor.findOne<{ found: number }>('roms.exists', source, relativePath);
+    const exists = this.executor.findOne<{ found: number }>('roms.exists', romId);
     if (!exists) {
       throw new Error('Game not found in the library.');
     }
@@ -63,7 +62,7 @@ export class SqliteMetadataRepository
       artworkId: string | null;
       systemOverride: string | null;
       systemOverrideId: string | null;
-    }>('metadata.getAssignments', source, relativePath);
+    }>('metadata.getAssignments', romId);
     const artworkId = metadata.artworkId === undefined ? (previous?.artworkId ?? null) : metadata.artworkId;
     const systemOverride =
       metadata.systemOverride === undefined
@@ -76,8 +75,7 @@ export class SqliteMetadataRepository
     const input = { ...metadata, title: metadata.title.trim(), artworkId, systemOverride };
     this.executor.execute(
       'metadata.saveMetadata',
-      source,
-      relativePath,
+      romId,
       input.title,
       input.description,
       input.released,
@@ -91,7 +89,7 @@ export class SqliteMetadataRepository
       systemOverride,
       overrideId
     );
-    return { source, relativePath, ...input };
+    return { romId, ...input };
   }
 
   /** Update only the system override; preserve other metadata fields. */
@@ -115,24 +113,21 @@ export class SqliteMetadataRepository
         for (const target of selection.targets) {
           if (
             !target ||
-            typeof target.source !== 'string' ||
-            typeof target.relativePath !== 'string' ||
-            target.source.length > 4096 ||
-            target.relativePath.length > 4096 ||
-            !target.source ||
-            !target.relativePath
+            typeof target.romId !== 'string' ||
+            !target.romId ||
+            target.romId.length > 128 ||
+            target.romId.includes('\0')
           ) {
             throw new Error('Invalid ROM target.');
           }
-          const key = JSON.stringify([target.source, target.relativePath]);
+          const key = target.romId;
           if (keys.has(key)) {
             continue;
           }
           keys.add(key);
           const row = this.executor.findOne<BulkTargetRow>(
             'roms.findTarget',
-            target.source,
-            target.relativePath
+            target.romId
           );
           if (!row) {
             throw new Error('Selected ROM no longer exists. Refresh the library.');
@@ -169,14 +164,12 @@ export class SqliteMetadataRepository
             'metadata.updateSystemOverride',
             null,
             null,
-            target.source,
-            target.relativePath
+            target.romId
           );
         } else {
           this.executor.execute(
             'metadata.insertSystemOverride',
-            target.source,
-            target.relativePath,
+            target.romId,
             target.name || 'Untitled',
             systemOverride,
             overrideId
