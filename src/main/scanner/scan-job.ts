@@ -34,14 +34,6 @@ export class ScanJob {
     this.directoriesVisited++;
   }
 
-  public visitFile(): void {
-    this.filesVisited++;
-  }
-
-  public ignoreFile(): void {
-    this.ignored++;
-  }
-
   public addGame(game: Rom): void {
     this.games.push(game);
     if (this.games.length >= MAX_FILES) {
@@ -58,7 +50,11 @@ export class ScanJob {
     });
   }
 
-  public reportFile(filename: string): void {
+  public recordFile(filename: string, ignored: boolean): void {
+    this.filesVisited++;
+    if (ignored) {
+      this.ignored++;
+    }
     if (this.filesVisited % PROGRESS_INTERVAL === 0) {
       this.report(filename);
     }

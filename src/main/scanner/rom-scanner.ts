@@ -79,13 +79,11 @@ export class RomScanner {
   }
 
   private async scanFile(filename: string, tracks: ReadonlySet<string>, job: ScanJob): Promise<void> {
-    job.visitFile();
-    if (this.classifier.accepts(filename, tracks)) {
+    const accepted = this.classifier.accepts(filename, tracks);
+    if (accepted) {
       await this.collectGame(filename, job);
-    } else {
-      job.ignoreFile();
     }
-    job.reportFile(filename);
+    job.recordFile(filename, !accepted);
   }
 
   private async collectGame(filename: string, job: ScanJob): Promise<void> {
