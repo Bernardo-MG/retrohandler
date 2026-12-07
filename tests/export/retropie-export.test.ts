@@ -212,14 +212,37 @@ test('export preparation paginates large libraries instead of exporting only the
     );
   }));
 
-test('unsafe relative paths cannot escape the ROM source directory', async () =>
+test('ROM references use catalogue filenames without inspecting source paths', async () =>
   fixture(async (root, src, dst) => {
     await writeFile(path.join(root, 'outside.zip'), 'data');
     const exporter = new RetroPieExporter(
       new ExportInputPreparer(library([entry(src, '../outside.zip')])),
       createTestImageCache(path.join(src, 'artwork'))
     );
-    await assert.rejects(exporter.execute(options(dst)), /Unsafe source/);
+    assert.deepEqual(await exporter.execute(options(dst)), { copied: 1, warnings: [], skippedRoms: 0 });
+    assert.match(
+      await readFile(path.join(dst, 'roms', 'nes', 'gamelist.xml'), 'utf8'),
+      /<path>\.\/outside\.zip<\/path>/
+    );
+    assert.equal(await readFile(path.join(root, 'outside.zip'), 'utf8'), 'data');
+    await assert.rejects(readFile(path.join(dst, 'roms', 'nes', 'outside.zip')));
+  }));
+
+test('ROM references preserve filenames that are not portable across filesystems', async () =>
+  fixture(async (_, src, dst) => {
+    const filenames = ['Mario: World.zip', 'CON.zip', 'Game?.zip'];
+    const exporter = new RetroPieExporter(
+      new ExportInputPreparer(library(filenames.map((filename) => entry(src, filename)))),
+      createTestImageCache(path.join(src, 'artwork'))
+    );
+    const optionsForExport = options(dst);
+    assert.deepEqual(await exporter.execute(optionsForExport), { copied: 1, warnings: [], skippedRoms: 0 });
+    const xml = await readFile(path.join(dst, 'roms', 'nes', 'gamelist.xml'), 'utf8');
+    for (const filename of filenames) {
+      assert.ok(xml.includes(`<path>./${filename}</path>`));
+    }
+    assert.deepEqual(await readdir(path.join(dst, 'roms', 'nes')), ['gamelist.xml']);
+    assert.deepEqual(await exporter.execute(optionsForExport), { copied: 0, warnings: [], skippedRoms: 0 });
   }));
 
 test('export uses effective per-ROM metadata system rather than scanner system', async () =>
@@ -286,7 +309,7 @@ test('when all systems are unmapped there is nothing to export', async () =>
     await assert.rejects(exporter.execute(options(dst)), /No exportable ROMs/);
   }));
 
-test('export preparation rejects reserved destination names without rejecting the mapping itself', async () =>
+test('gamelist writes still reject reserved destination directory names', async () =>
   fixture(async (root, src, dst) => {
     await writeFile(path.join(src, 'Game.zip'), 'data');
     const exporter = new RetroPieExporter(
@@ -295,6 +318,6 @@ test('export preparation rejects reserved destination names without rejecting th
     );
     await assert.rejects(
       exporter.execute({ ...options(dst), overrides: { 'Nintendo Entertainment System': 'con' } }),
-      /Unsupported destination path: roms\/con\//
+      /Invalid export destination path/
     );
   }));

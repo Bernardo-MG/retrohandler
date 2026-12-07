@@ -2,7 +2,7 @@ import path from 'node:path';
 import type { ExportOptions, ExportReceipt } from '../../../../contracts/plugins/export';
 import type { LibraryEntry } from '../../../../shared';
 import { FileWriter } from '../../../components/filesystem/file-writer';
-import { childOf } from '../../../utils/paths';
+import { portablePathKey } from '../../../components/filesystem/paths';
 import type { FileDestination } from '../../../components/file-operations/file-destination';
 import { isImageId, type ImageCache } from '../../../components/images';
 import { RetroPieGameList, type RetroPieGame } from './retropie-gamelist';
@@ -60,16 +60,7 @@ export class RetroPieExport {
         warnings.push(rom.warning);
         continue;
       }
-      const source = path.resolve(entry.source, entry.relativePath);
-      if (!childOf(entry.source, source)) {
-        warnings.push(`Unsafe source: ${entry.relativePath}`);
-        continue;
-      }
-      if (!this.destination.supportsRelativePath(rom.relativeDestination)) {
-        warnings.push(`Unsupported destination path: ${rom.relativeDestination}`);
-        continue;
-      }
-      const key = this.destination.collisionKey(rom.relativeDestination);
+      const key = portablePathKey(rom.relativeDestination);
       if (references.has(key)) {
         warnings.push(`Filename collision: ${rom.relativeDestination}`);
         continue;
@@ -84,7 +75,7 @@ export class RetroPieExport {
     }
     for (const system of gamesBySystem.keys()) {
       const target = path.posix.join(retroPiePaths.system(system), retroPiePaths.gamelist);
-      if (references.has(this.destination.collisionKey(target))) {
+      if (references.has(portablePathKey(target))) {
         throw new Error(`Duplicate export destination: ${target}`);
       }
     }
