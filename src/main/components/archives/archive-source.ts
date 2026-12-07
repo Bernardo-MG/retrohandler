@@ -44,10 +44,11 @@ export class ArchiveSource {
     }
     assertArchiveEntrySize(entry.size);
     await this.assertUnchanged(signal);
-    const stream = await this.reader.open(this.identity.filename, entry.name, signal);
-    // Keep early errors observable while awaiting file identity checks.
-    stream.on('error', () => undefined);
+    let stream: Readable | undefined;
     try {
+      stream = await this.reader.open(this.identity.filename, entry.name, signal);
+      // Keep early errors observable while awaiting file identity checks.
+      stream.on('error', () => undefined);
       if (signal) {
         addAbortSignal(signal, stream);
       }
@@ -69,7 +70,7 @@ export class ArchiveSource {
       throwIfCancelled(signal);
       throw error;
     } finally {
-      stream.destroy();
+      stream?.destroy();
     }
   }
 

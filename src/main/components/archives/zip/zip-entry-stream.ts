@@ -1,5 +1,5 @@
 import { createReadStream } from 'node:fs';
-import { addAbortSignal, pipeline, type Readable, type Transform } from 'node:stream';
+import { addAbortSignal, pipeline, Readable, type Transform } from 'node:stream';
 import { crc32, createInflateRaw } from 'node:zlib';
 import { StreamSizeVerifier } from '../../streams/stream-size-verifier';
 import type { ZipEntry } from './zip-entry';
@@ -8,11 +8,15 @@ import type { ZipEntry } from './zip-entry';
 export class ZipEntryStream {
   public static open(filename: string, entry: ZipEntry, signal?: AbortSignal): Readable {
     const verifier = this.createVerifier(entry);
-    const source = createReadStream(filename, {
-      start: entry.start,
-      end: entry.start + entry.compressed - 1,
-      signal
-    });
+    // Empty entries have no inclusive byte range but still need integrity checks.
+    const source =
+      entry.compressed === 0
+        ? Readable.from([])
+        : createReadStream(filename, {
+            start: entry.start,
+            end: entry.start + entry.compressed - 1,
+            signal
+          });
     // Awaiting callers may attach their consumer after an early stream error.
     verifier.on('error', () => undefined);
     const output = signal ? addAbortSignal(signal, verifier) : verifier;

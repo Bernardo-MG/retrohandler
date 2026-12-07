@@ -5,7 +5,9 @@ import path from 'node:path';
 import { PassThrough, Readable } from 'node:stream';
 import { buffer } from 'node:stream/consumers';
 import { test } from 'node:test';
-import { ArchiveSource, type ArchiveEntry, type ArchiveReader } from '../../src/main/components/archives';
+import { ArchiveSource } from '../../src/main/components/archives/archive-source';
+import type { ArchiveEntry } from '../../src/main/components/archives/archive-entry';
+import type { ArchiveReader } from '../../src/main/components/archives/archive-reader';
 
 const entry: ArchiveEntry = { name: 'folder/item.bin', size: 3, directory: false };
 const content = Buffer.from('abc');
@@ -179,4 +181,19 @@ test('archive source does not lose a backend error that occurs before consumptio
       filename
     );
     await assert.rejects(source.readEntry(entry, buffer), /Early backend failure/);
+  }));
+
+test('archive source prioritizes cancellation when opening rejects', async () =>
+  fixture(async (filename) => {
+    const controller = new AbortController();
+    const source = await ArchiveSource.resolve(
+      reader({
+        open: async () => {
+          controller.abort();
+          throw new Error('Backend open failed.');
+        }
+      }),
+      filename
+    );
+    await assert.rejects(source.readEntry(entry, buffer, controller.signal), { name: 'AbortError' });
   }));
