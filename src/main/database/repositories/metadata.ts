@@ -12,7 +12,6 @@ import type { SystemCatalogue } from '../../systems';
 import { DatabaseConnection } from '../database-connection';
 import { QueryExecutor } from '../sql/query-executor';
 import { buildFilter, type LibraryFilter } from './library-filter';
-import { systemId } from '../system-identity';
 
 type BulkTargetRow = {
   romId: string;
@@ -71,7 +70,7 @@ export class SqliteMetadataRepository
     const overrideId =
       previous && systemOverride === previous.systemOverride
         ? previous.systemOverrideId
-        : systemId(systemOverride, this.catalogue());
+        : this.catalogue().legacySystemId(systemOverride);
     const input = { ...metadata, title: metadata.title.trim(), artworkId, systemOverride };
     this.executor.execute(
       'metadata.saveMetadata',
@@ -101,7 +100,7 @@ export class SqliteMetadataRepository
       throw new Error('Invalid system assignment.');
     }
     const systemOverride = value?.trim() ?? null;
-    const overrideId = systemId(systemOverride, this.catalogue());
+    const overrideId = this.catalogue().legacySystemId(systemOverride);
     return this.executor.transaction(() => {
       let targets: BulkTargetRow[];
       if (selection.scope === 'selected') {

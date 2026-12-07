@@ -4,7 +4,6 @@ import type { CollectionRepository } from '../../contracts/persistence';
 import type { SystemCatalogue } from '../../systems';
 import { DatabaseConnection } from '../database-connection';
 import { QueryExecutor } from '../sql/query-executor';
-import { systemId } from '../system-identity';
 
 type CollectionListRow = Omit<CollectionInfo, 'warningCount'> & {
   warningsJson: string;
@@ -42,7 +41,7 @@ export class SqliteCollectionRepository implements CollectionRepository {
           .map((row) => [JSON.stringify([row.folder, row.filename]), row])
       );
       for (const game of result.games) {
-        const id = systemId(game.system, catalogue);
+        const id = catalogue.legacySystemId(game.system);
         const key = JSON.stringify([game.folder, game.filename]);
         const previous = old.get(key);
         old.delete(key);
