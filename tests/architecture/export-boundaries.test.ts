@@ -109,15 +109,11 @@ test('export input preparation is composed rather than coupled to the exporter r
 
 test('RetroPie resolves systems separately from ROM reference collection', () => {
   const resolver = readFileSync(path.join(retropieRoot, 'retropie-platform-resolver.ts'), 'utf8');
-  const operation = readFileSync(path.join(retropieRoot, 'retropie-export.ts'), 'utf8');
   const exporter = readFileSync(path.join(retropieRoot, 'retropie-exporter.ts'), 'utf8');
   assert.match(resolver, /class RetroPiePlatformResolver/);
   assert.match(resolver, /public resolveSystem\(/);
   assert.doesNotMatch(resolver, /resolveRom|LibraryEntry|archive-formats|node:path/);
-  assert.match(operation, /public async execute\(/);
-  assert.doesNotMatch(operation, /static prepare\(|private constructor\(|inspectContainedFile/);
-  assert.match(operation, /private collectGames\(/);
-  assert.doesNotMatch(operation, /private prepared/);
-  assert.doesNotMatch(operation, /seenDestinations/);
-  assert.match(exporter, /new RetroPieExport\([^;]+\)\.execute\(\)/);
+  assert.match(exporter, /public async execute\(/);
+  assert.doesNotMatch(exporter, /inspectContainedFile/);
+  assert.match(exporter, /\.resolveSystem\(/);
 });

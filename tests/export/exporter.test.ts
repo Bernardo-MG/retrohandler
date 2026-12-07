@@ -6,8 +6,6 @@ import { test } from 'node:test';
 import type { LibraryEntry } from '../../src/shared';
 import type { ExportOptions } from '../../src/contracts/plugins/export';
 import { ExportInputPreparer, type ExportLibrary } from '../../src/main/plugins/export';
-import { FileDestination } from '../../src/main/components/file-operations/file-destination';
-import { RetroPieExport } from '../../src/main/plugins/implementations/retropie/retropie-export';
 import { RetroPiePlatformResolver } from '../../src/main/plugins/implementations/retropie/retropie-platform-resolver';
 import { retroPiePaths } from '../../src/main/plugins/implementations/retropie/retropie-paths';
 import { RetroPieGameList } from '../../src/main/plugins/implementations/retropie/retropie-gamelist';
@@ -70,14 +68,11 @@ test('overlapping destinations are rejected before creating the platform resolve
 test('RetroPie export writes gamelists without reading or copying ROMs', async () =>
   fixture(async (root, source, destination) => {
     const entries = [game(source, 'Game.zip')];
-    const operation = new RetroPieExport(
-      createTestImageCache(path.join(root, 'cache')),
-      new FileDestination(destination),
-      new RetroPiePlatformResolver({}),
-      optionsFor(destination),
-      entries
+    const exporter = new RetroPieExporter(
+      new ExportInputPreparer(libraryFor(entries)),
+      createTestImageCache(path.join(root, 'cache'))
     );
-    assert.deepEqual(await operation.execute(), { copied: 1, warnings: [], skippedRoms: 0 });
+    assert.deepEqual(await exporter.execute(optionsFor(destination)), { copied: 1, warnings: [], skippedRoms: 0 });
     assert.match(await readFile(path.join(destination, 'roms/nes/gamelist.xml'), 'utf8'), /Game.zip/);
     assert.deepEqual(await readdir(source), []);
     await assert.rejects(readFile(path.join(destination, 'roms/nes/Game.zip')));
@@ -214,11 +209,14 @@ test('concurrent exports from one RetroPie exporter keep their layout and files 
     assert.equal(second.copied, 1);
     assert.deepEqual(first.warnings, []);
     assert.deepEqual(second.warnings, []);
-    assert.match(await readFile(path.join(destination, 'roms/first/gamelist.xml'), 'utf8'), /First\.zip/);
-    assert.match(
-      await readFile(path.join(otherDestination, 'roms/second/gamelist.xml'), 'utf8'),
-      /Second\.zip/
-    );
+    const firstXml = await readFile(path.join(destination, 'roms/first/gamelist.xml'), 'utf8');
+    const secondXml = await readFile(path.join(otherDestination, 'roms/second/gamelist.xml'), 'utf8');
+    assert.match(firstXml, /First\.zip/);
+    assert.doesNotMatch(firstXml, /Second\.zip/);
+    assert.match(secondXml, /Second\.zip/);
+    assert.doesNotMatch(secondXml, /First\.zip/);
+    await assert.rejects(readdir(path.join(destination, 'roms/second')), { code: 'ENOENT' });
+    await assert.rejects(readdir(path.join(otherDestination, 'roms/first')), { code: 'ENOENT' });
     await assert.rejects(readFile(path.join(destination, 'roms/first/First.zip')));
     await assert.rejects(readFile(path.join(otherDestination, 'roms/second/Second.zip')));
   }));
