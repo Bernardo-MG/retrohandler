@@ -1,10 +1,10 @@
 import { realpath } from 'node:fs/promises';
 import path from 'node:path';
-import { childOf } from '../../utils/paths';
 import { readRegular } from '../filesystem/file-reader';
 import { isPortableFilename } from '../filesystem/filename';
 import {
   assertSafeDirectory,
+  childOf,
   ensureSafeDirectory,
   portablePathKey,
   resolveSafeDirectory

@@ -2,8 +2,13 @@ import { realpathSync, type Stats } from 'node:fs';
 import { mkdir, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { sameFile } from '../../utils/file-version';
-import { childOf } from '../../utils/paths';
 import { statIfExists, statIfExistsSync } from './file-reader';
+
+/** Test strict lexical containment; callers must resolve filesystem aliases separately. */
+export function childOf(parent: string, child: string): boolean {
+  const rel = path.relative(parent, child);
+  return !!rel && rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel);
+}
 
 /** Export paths can end up on a case-insensitive removable filesystem. */
 export function portablePathKey(value: string): string {

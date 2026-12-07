@@ -2,8 +2,8 @@ import type { Stats } from 'node:fs';
 import { realpath } from 'node:fs/promises';
 import path from 'node:path';
 import type { LibraryEntry } from '../../../shared';
+import { childOf } from '../../components/filesystem/paths';
 import { RegularFileIdentity } from '../../components/filesystem/regular-file-identity';
-import { childOf } from '../../utils/paths';
 
 export type RomSourceTarget = Pick<LibraryEntry, 'id' | 'source' | 'folder' | 'filename'>;
 
