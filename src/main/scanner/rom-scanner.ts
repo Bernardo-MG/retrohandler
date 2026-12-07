@@ -58,24 +58,19 @@ export class RomScanner {
       if (!this.descriptors.supports(filename)) {
         continue;
       }
-      for (const track of await this.readDescriptorTracks(filename, job)) {
-        tracks.add(track);
+      try {
+        await assertUnredirectedPath(job.root, filename);
+        const descriptorTracks = await this.descriptors.readTracks(filename);
+        await assertUnredirectedPath(job.root, filename);
+        for (const track of descriptorTracks) {
+          tracks.add(track);
+        }
+      } catch (error) {
+        job.checkCancellation();
+        job.warn(filename, error);
       }
     }
     return tracks;
-  }
-
-  private async readDescriptorTracks(filename: string, job: ScanJob): Promise<ReadonlySet<string>> {
-    try {
-      await assertUnredirectedPath(job.root, filename);
-      const tracks = await this.descriptors.readTracks(filename);
-      await assertUnredirectedPath(job.root, filename);
-      return tracks;
-    } catch (error) {
-      job.checkCancellation();
-      job.warn(filename, error);
-      return new Set();
-    }
   }
 
   private async scanFile(filename: string, tracks: ReadonlySet<string>, job: ScanJob): Promise<void> {
