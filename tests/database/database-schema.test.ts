@@ -358,14 +358,8 @@ test('metadata edits, fingerprint cache, catalogue cancellation and cascade dele
   fixture((file) => {
     populate(file);
     useStore(file, (store) => {
-      assert.deepEqual(
-        store.identification.cachedFingerprint('a', HASHES.size, HASHES.modifiedMs),
-        HASHES
-      );
-      assert.equal(
-        store.identification.cachedFingerprint('a', HASHES.size, HASHES.modifiedMs + 1),
-        null
-      );
+      assert.deepEqual(store.identification.cachedFingerprint('a', HASHES.size, HASHES.modifiedMs), HASHES);
+      assert.equal(store.identification.cachedFingerprint('a', HASHES.size, HASHES.modifiedMs + 1), null);
       assert.equal(store.identification.entriesForIdentification(SOURCE).length, 2);
       const target = { romId: 'a' };
       assert.equal(
@@ -387,10 +381,7 @@ test('metadata edits, fingerprint cache, catalogue cancellation and cascade dele
       store.collections.removeCollection(SOURCE);
       assert.equal(store.roms.queryLibrary(query()).total, 0);
       assert.equal(store.metadata.getReferencedArtworkIds().size, 0);
-      assert.equal(
-        store.identification.cachedFingerprint('a', HASHES.size, HASHES.modifiedMs),
-        null
-      );
+      assert.equal(store.identification.cachedFingerprint('a', HASHES.size, HASHES.modifiedMs), null);
       assert.equal(store.identification.matchFingerprint(HASHES).title, 'Matched');
     });
     assertCanonical(file);

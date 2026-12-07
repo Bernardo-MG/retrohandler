@@ -57,7 +57,9 @@ test('scan stores original filenames, absolute folders and stable collection-sco
   const folder = path.join(root, 'nes');
   const filename = 'Example (USA).nes';
   assert.deepEqual(game, {
-    id: createHash('sha256').update(JSON.stringify([root, folder, filename])).digest('hex'),
+    id: createHash('sha256')
+      .update(JSON.stringify([root, folder, filename]))
+      .digest('hex'),
     name: 'Example',
     system: 'Nintendo Entertainment System',
     folder,

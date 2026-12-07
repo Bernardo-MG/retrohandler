@@ -56,7 +56,10 @@ test('size verification streams forward validated bytes and complete in order', 
 });
 
 test('size verification streams reject excess or incomplete data before callbacks', async () => {
-  for (const [input, message] of [['abc', /Too many bytes/], ['a', /Too few bytes/]] as const) {
+  for (const [input, message] of [
+    ['abc', /Too many bytes/],
+    ['a', /Too few bytes/]
+  ] as const) {
     const size = new StreamSizeVerifier(2, errors);
     let accepted = 0;
     const stream = size.createStream(

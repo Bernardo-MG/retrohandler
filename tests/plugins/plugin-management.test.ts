@@ -178,14 +178,7 @@ test('mapping validation freezes records and rejects unsafe keys and prototypes'
   assert.equal(mappings.nes, 'NES');
   assert.equal(Object.getPrototypeOf(mappings), null);
   assert.ok(Object.isFrozen(mappings));
-  for (const value of [
-    null,
-    1,
-    [],
-    Object.create({ nes: 'NES' }),
-    { constructor: 'NES' },
-    { NES: 'NES' }
-  ]) {
+  for (const value of [null, 1, [], Object.create({ nes: 'NES' }), { constructor: 'NES' }, { NES: 'NES' }]) {
     assert.throws(() => configuration.save(value), /Invalid/);
   }
   assert.deepEqual(configuration.snapshot().mappings, mappings);

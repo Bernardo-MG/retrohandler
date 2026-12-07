@@ -123,8 +123,20 @@ function withRepositories(
 function assertSchema(file: string): void {
   withDatabase(file, (db) => {
     assert.equal(db.prepare('PRAGMA user_version').get()?.user_version, 1);
-    const columns = db.prepare('PRAGMA table_info(rom_files)').all().map((row) => row.name);
-    assert.deepEqual(columns, ['id', 'collection_id', 'folder', 'filename', 'name', 'system', 'system_id', 'bytes']);
+    const columns = db
+      .prepare('PRAGMA table_info(rom_files)')
+      .all()
+      .map((row) => row.name);
+    assert.deepEqual(columns, [
+      'id',
+      'collection_id',
+      'folder',
+      'filename',
+      'name',
+      'system',
+      'system_id',
+      'bytes'
+    ]);
     for (const table of ['rom_metadata', 'rom_identifications']) {
       const foreignKeys = db.prepare(`PRAGMA foreign_key_list(${table})`).all();
       assert.equal(foreignKeys.length, 1);
@@ -145,7 +157,10 @@ test('ROM locations and collection membership are independent; rescans preserve 
       collections.saveScan({ ...scan, source: firstFolder, games: [overlapping] });
       assert.equal(roms.queryLibrary(query).total, 3);
       assert.equal(new Set(roms.queryLibrary(query).items.map((game) => game.id)).size, 3);
-      assert.deepEqual(roms.queryLibrary({ ...query, source, search: 'second' }).items.map((game) => game.id), [secondId]);
+      assert.deepEqual(
+        roms.queryLibrary({ ...query, source, search: 'second' }).items.map((game) => game.id),
+        [secondId]
+      );
       store.saveMetadata(firstId, metadata);
       identification.saveIdentification([
         { romId: firstId, status: 'verified', title: 'Matched', datName: 'DAT', fingerprint: hashes }

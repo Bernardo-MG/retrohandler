@@ -126,7 +126,6 @@ test('Libretro catalogue matches alternate title tags and excludes unrelated gam
     'Alien 3 (1993)(LJN)(EU).png',
     'Alien 3 (USA).png'
   ]);
-
 });
 
 test('Libretro search returns cached image previews and skips unavailable catalogue entries', async () => {

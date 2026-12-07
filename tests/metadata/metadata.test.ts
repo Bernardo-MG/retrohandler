@@ -244,11 +244,7 @@ test('bulk system edits affect selected ROMs only and preserve saved metadata', 
       store.metadata.bulkAssignSystem(
         {
           scope: 'selected',
-          targets: [
-            { romId: 'one' },
-            { romId: 'two' },
-            { romId: 'one' }
-          ]
+          targets: [{ romId: 'one' }, { romId: 'two' }, { romId: 'one' }]
         },
         'Super Nintendo'
       ),
@@ -261,11 +257,7 @@ test('bulk system edits affect selected ROMs only and preserve saved metadata', 
     assert.equal(rows.find((r) => r.name === 'one')?.metadata?.title, 'Hand curated');
     assert.equal(rows.find((r) => r.name === 'one')?.metadata?.artworkId, `${'a'.repeat(64)}.png`);
     assert.throws(
-      () =>
-        store.metadata.bulkAssignSystem(
-          { scope: 'selected', targets: [{ romId: 'missing' }] },
-          'NES'
-        ),
+      () => store.metadata.bulkAssignSystem({ scope: 'selected', targets: [{ romId: 'missing' }] }, 'NES'),
       /no longer exists/
     );
     store.collections.saveScan(scan(['one', 'two', 'three']));
@@ -283,10 +275,7 @@ test('bulk system edits affect selected ROMs only and preserve saved metadata', 
       reopened.metadata.bulkAssignSystem(
         {
           scope: 'selected',
-          targets: [
-            { romId: 'one' },
-            { romId: 'two' }
-          ]
+          targets: [{ romId: 'one' }, { romId: 'two' }]
         },
         null
       ),
@@ -373,7 +362,11 @@ test('collection assignment affects only that collection, across pages, and can 
     );
     const otherSource = source + '-another';
     const other = scan(['Other']);
-    store.collections.saveScan({ ...other, source: otherSource, games: other.games.map((game) => ({ ...game, folder: otherSource })) });
+    store.collections.saveScan({
+      ...other,
+      source: otherSource,
+      games: other.games.map((game) => ({ ...game, folder: otherSource }))
+    });
     store.metadata.saveMetadata('C-000', { ...input, title: 'Keep this title' });
     const selection = {
       scope: 'filtered' as const,

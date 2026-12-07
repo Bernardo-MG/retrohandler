@@ -80,10 +80,7 @@ export function latestDetails(page: LibraryPage, details: LibraryEntry | null): 
   if (!details) {
     return null;
   }
-  return (
-    page.items.find((item) => item.id === details.id) ??
-    details
-  );
+  return page.items.find((item) => item.id === details.id) ?? details;
 }
 
 export function pagination(total: number, offset: number, limit: number, loading: boolean) {

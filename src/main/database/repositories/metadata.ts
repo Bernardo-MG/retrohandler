@@ -23,9 +23,7 @@ function buildBulkTargetsQuery(executor: QueryExecutor, filter: LibraryFilter) {
   return { sql: executor.render('library.bulkTargets', { where }), params };
 }
 
-class SqliteMetadataRepository
-  implements MetadataRepository, SystemOverrideRepository, ArtworkReferences
-{
+class SqliteMetadataRepository implements MetadataRepository, SystemOverrideRepository, ArtworkReferences {
   constructor(
     private readonly executor: QueryExecutor,
     private readonly catalogue: () => SystemCatalogue
@@ -124,10 +122,7 @@ class SqliteMetadataRepository
             continue;
           }
           keys.add(key);
-          const row = this.executor.findOne<BulkTargetRow>(
-            'roms.findTarget',
-            target.romId
-          );
+          const row = this.executor.findOne<BulkTargetRow>('roms.findTarget', target.romId);
           if (!row) {
             throw new Error('Selected ROM no longer exists. Refresh the library.');
           }
@@ -159,12 +154,7 @@ class SqliteMetadataRepository
       for (const target of targets) {
         // Clearing does not create unnecessary metadata records.
         if (systemOverride === null) {
-          this.executor.execute(
-            'metadata.updateSystemOverride',
-            null,
-            null,
-            target.romId
-          );
+          this.executor.execute('metadata.updateSystemOverride', null, null, target.romId);
         } else {
           this.executor.execute(
             'metadata.insertSystemOverride',

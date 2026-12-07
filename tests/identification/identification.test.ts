@@ -160,10 +160,7 @@ test('identification persists verified matching, empty ZIP, and a cache usable o
       0
     );
     const hashed = await fingerprintReader.readFile(path.join(source, 'test.nes'));
-    assert.deepEqual(
-      store.identification.cachedFingerprint('rom', hashed.size, hashed.modifiedMs),
-      hashed
-    );
+    assert.deepEqual(store.identification.cachedFingerprint('rom', hashed.size, hashed.modifiedMs), hashed);
     assert.equal((await service.identifyCollection(source)).verified, 1);
   }));
 

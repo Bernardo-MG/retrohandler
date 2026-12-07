@@ -45,11 +45,7 @@ class SqliteIdentificationRepository implements IdentificationRepository {
     return this.executor.findAll<LibraryEntry>('identification.entriesForIdentification', source);
   }
 
-  public cachedFingerprint(
-    romId: string,
-    size: number,
-    modifiedMs: number
-  ): FileFingerprint | null {
+  public cachedFingerprint(romId: string, size: number, modifiedMs: number): FileFingerprint | null {
     const row = this.executor.findOne<FingerprintRow>(
       'identification.cachedFingerprint',
       romId,

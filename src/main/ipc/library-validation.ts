@@ -61,12 +61,7 @@ function isIntegerInRange(value: unknown, min: number, max: number): value is nu
 }
 
 function isTarget(value: unknown): value is RomTarget {
-  return (
-    isRecord(value) &&
-    isText(value.romId, 128) &&
-    value.romId.length > 0 &&
-    !value.romId.includes('\0')
-  );
+  return isRecord(value) && isText(value.romId, 128) && value.romId.length > 0 && !value.romId.includes('\0');
 }
 
 function parseTargets(values: unknown[]): RomTarget[] {

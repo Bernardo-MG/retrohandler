@@ -123,9 +123,7 @@ test('Libretro reads directory listings when the index is unavailable', async ()
 test('Libretro reports catalogue outages and loads catalogues after recovery', async () => {
   let available = false;
   const catalogue = new LibretroCatalogue(
-    new HttpClient(async () =>
-      available ? new Response('Game.png\n') : new Response(null, { status: 404 })
-    )
+    new HttpClient(async () => (available ? new Response('Game.png\n') : new Response(null, { status: 404 })))
   );
   await assert.rejects(catalogue.filenames('Nintendo - Game Boy'), /catalogue unavailable.*GitHub/);
   available = true;

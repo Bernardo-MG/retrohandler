@@ -31,11 +31,7 @@ export interface RomRepository {
 export interface IdentificationRepository {
   importDat(dat: ParsedDat): { name: string; count: number };
   entriesForIdentification(source: string): LibraryEntry[];
-  cachedFingerprint(
-    romId: string,
-    size: number,
-    modifiedMs: number
-  ): FileFingerprint | null;
+  cachedFingerprint(romId: string, size: number, modifiedMs: number): FileFingerprint | null;
   matchFingerprint(hashes: FileFingerprint): FingerprintMatch;
   saveIdentification(results: readonly IdentificationResult[]): void;
 }
