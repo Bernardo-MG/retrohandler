@@ -2,7 +2,6 @@ import type { ExportOptions, ExportReceipt } from '../../../../contracts/plugins
 import type { ImageCache } from '../../../components/images';
 import type { Exporter } from '../../capabilities/exporter';
 import type { ExportInputPreparer } from '../../export';
-import type { PreparedExport } from '../../export/prepared-export';
 import { RetroPieExport } from './retropie-export';
 import { RetroPiePlatformResolver } from './retropie-platform-resolver';
 import { retroPieIdentity } from '../../identities';
@@ -16,19 +15,14 @@ export class RetroPieExporter implements Exporter {
 
   constructor(
     private readonly input: ExportInputPreparer,
-    private readonly artwork: Pick<ImageCache, 'locate' | 'maxImageBytes'>,
+    private readonly artwork: Pick<ImageCache, 'read' | 'maxImageBytes'>,
     private readonly createPlatformResolver: PlatformResolverFactory = (overrides) =>
       new RetroPiePlatformResolver(overrides)
   ) {}
 
   public async execute(options: ExportOptions): Promise<ExportReceipt> {
-    const prepared = await this.prepareExport(options);
-    return prepared.execute();
-  }
-
-  private async prepareExport(options: ExportOptions): Promise<PreparedExport> {
     const { entries, destination } = await this.input.prepare(options);
     const platforms = this.createPlatformResolver(options.overrides);
-    return new RetroPieExport(this.artwork, destination, platforms, options, entries).prepare();
+    return new RetroPieExport(this.artwork, destination, platforms, options, entries).execute();
   }
 }

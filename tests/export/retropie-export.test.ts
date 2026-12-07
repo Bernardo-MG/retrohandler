@@ -154,8 +154,6 @@ test('existing destination ROM is preserved and referenced without overwrite', a
       new ExportInputPreparer(lib),
       createTestImageCache(path.join(src, 'artwork'))
     );
-    const plan = (await exporter['prepareExport'](options(dst))).plan;
-    assert.deepEqual(plan.conflicts, []);
     assert.deepEqual(await exporter.execute(options(dst)), { copied: 1, warnings: [], skippedRoms: 0 });
     assert.equal(await readFile(path.join(dst, 'roms', 'nes', 'A.zip'), 'utf8'), 'keep');
     assert.match(await readFile(path.join(dst, 'roms', 'nes', 'gamelist.xml'), 'utf8'), /A.zip/);
@@ -171,9 +169,9 @@ test('duplicate names from different collections are reported as warnings', asyn
       new ExportInputPreparer(library([entry(src, 'Same.zip'), entry(other, 'Same.zip')])),
       createTestImageCache(path.join(root, 'art'))
     );
-    const plan = (await exporter['prepareExport'](options(dst))).plan;
-    assert.ok(plan.warnings.some((x) => x.includes('Filename collision')));
-    assert.equal(plan.files.filter((x) => x.kind === 'rom').length, 1);
+    const receipt = await exporter.execute(options(dst));
+    assert.ok(receipt.warnings?.some((x) => x.includes('Filename collision')));
+    assert.equal(receipt.skippedRoms, 1);
   }));
 
 test('unknown platform can be configured, and overlapping destination rejected', async () =>
@@ -184,13 +182,12 @@ test('unknown platform can be configured, and overlapping destination rejected',
       new ExportInputPreparer(lib),
       createTestImageCache(path.join(src, 'art'))
     );
-    const plan = (await exporter['prepareExport'](options(dst))).plan;
-    assert.ok(plan.warnings.some((x) => x.includes('Unmapped')));
-    const mapped = (await exporter['prepareExport']({
+    await assert.rejects(exporter.execute(options(dst)), /Unmapped/);
+    const mapped = await exporter.execute({
       ...options(dst),
       overrides: { 'Needs identification': 'nes' }
-    })).plan;
-    assert.equal(mapped.warnings.length, 0);
+    });
+    assert.equal(mapped.warnings?.length, 0);
     await assert.rejects(exporter.execute(options(path.join(src, 'export'))), /overlaps/);
   }));
 
@@ -206,9 +203,10 @@ test('export preparation paginates large libraries instead of exporting only the
       new ExportInputPreparer(library(items)),
       createTestImageCache(path.join(src, 'artwork'))
     );
-    const plan = (await exporter['prepareExport'](options(dst))).plan;
-    assert.equal(plan.files.filter((file) => file.kind === 'rom').length, 205);
-    assert.equal(plan.warnings.length, 0);
+    const receipt = await exporter.execute(options(dst));
+    assert.equal(receipt.skippedRoms, 0);
+    assert.equal(receipt.warnings?.length, 0);
+    assert.equal((await readFile(path.join(dst, 'roms', 'nes', 'gamelist.xml'), 'utf8')).match(/<game>/g)?.length, 205);
   }));
 
 test('unsafe relative paths cannot escape the ROM source directory', async () =>
@@ -218,9 +216,7 @@ test('unsafe relative paths cannot escape the ROM source directory', async () =>
       new ExportInputPreparer(library([entry(src, '../outside.zip')])),
       createTestImageCache(path.join(src, 'artwork'))
     );
-    const plan = (await exporter['prepareExport'](options(dst))).plan;
-    assert.ok(plan.warnings.some((message) => message.includes('Unsafe source')));
-    assert.equal(plan.files.length, 0);
+    await assert.rejects(exporter.execute(options(dst)), /Unsafe source/);
   }));
 
 test('export uses effective per-ROM metadata system rather than scanner system', async () =>
@@ -233,10 +229,8 @@ test('export uses effective per-ROM metadata system rather than scanner system',
       new ExportInputPreparer(library([game])),
       createTestImageCache(path.join(src, 'artwork'))
     );
-    const plan = (await exporter['prepareExport'](options(dst))).plan;
-    assert.equal(plan.warnings.length, 0);
-    assert.ok(plan.files.some((f) => f.relativeDestination === 'roms/snes/Unidentified.zip'));
-    await exporter.execute(options(dst));
+    const receipt = await exporter.execute(options(dst));
+    assert.equal(receipt.warnings?.length, 0);
     await assert.rejects(readFile(path.join(dst, 'roms', 'snes', 'Unidentified.zip')));
     assert.match(await readFile(path.join(dst, 'roms', 'snes', 'gamelist.xml'), 'utf8'), /Unidentified.zip/);
   }));
@@ -250,9 +244,6 @@ test('export skips unmapped games and writes gamelist only for mapped ROMs', asy
       new ExportInputPreparer(lib),
       createTestImageCache(path.join(src, 'artwork'))
     );
-    const plan = (await exporter['prepareExport'](options(dst))).plan;
-    assert.equal(plan.files.filter((f) => f.kind === 'rom').length, 1);
-    assert.ok(plan.warnings.some((w) => w.includes('Unmapped system')));
     const receipt = await exporter.execute(options(dst));
     assert.equal(receipt.copied, 1);
     assert.equal(receipt.skippedRoms, 1);
@@ -275,9 +266,8 @@ test('skipped duplicate names are excluded from gamelist', async () =>
       new ExportInputPreparer(lib),
       createTestImageCache(path.join(root, 'artwork'))
     );
-    const plan = (await exporter['prepareExport'](options(dst))).plan;
-    assert.ok(plan.warnings.some((w) => w.includes('Filename collision')));
-    await exporter.execute(options(dst));
+    const receipt = await exporter.execute(options(dst));
+    assert.ok(receipt.warnings?.some((w) => w.includes('Filename collision')));
     const xml = await readFile(path.join(dst, 'roms', 'nes', 'gamelist.xml'), 'utf8');
     assert.equal((xml.match(/<game>/g) ?? []).length, 1);
   }));
@@ -290,8 +280,6 @@ test('when all systems are unmapped there is nothing to export', async () =>
       new ExportInputPreparer(lib),
       createTestImageCache(path.join(src, 'artwork'))
     );
-    const plan = (await exporter['prepareExport'](options(dst))).plan;
-    assert.equal(plan.files.length, 0);
     await assert.rejects(exporter.execute(options(dst)), /No exportable ROMs/);
   }));
 
@@ -302,10 +290,8 @@ test('export preparation rejects reserved destination names without rejecting th
       new ExportInputPreparer(library([entry(src, 'Game.zip')])),
       createTestImageCache(path.join(root, 'artwork'))
     );
-    const plan = (await exporter['prepareExport']({
-      ...options(dst),
-      overrides: { 'Nintendo Entertainment System': 'con' }
-    })).plan;
-    assert.equal(plan.files.length, 0);
-    assert.ok(plan.warnings.some((warning) => warning.includes('Unsupported destination path: roms/con/')));
+    await assert.rejects(
+      exporter.execute({ ...options(dst), overrides: { 'Nintendo Entertainment System': 'con' } }),
+      /Unsupported destination path: roms\/con\//
+    );
   }));

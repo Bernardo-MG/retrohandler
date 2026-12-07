@@ -104,7 +104,7 @@ test('overlapping destinations are rejected before creating the platform resolve
     assert.equal(called, false);
   }));
 
-test('RetroPie export prepares references separately from executable operations', async () =>
+test('RetroPie export writes gamelists without reading or copying ROMs', async () =>
   fixture(async (root, source, destination) => {
     const entries = [game(source, 'Game.zip')];
     const operation = new RetroPieExport(
@@ -114,21 +114,10 @@ test('RetroPie export prepares references separately from executable operations'
       optionsFor(destination),
       entries
     );
-    const [prepared, independent] = await Promise.all([operation.prepare(), operation.prepare()]);
-    assert.deepEqual(independent.plan, prepared.plan);
-    assert.deepEqual(independent.operations, prepared.operations);
-    assert.deepEqual(
-      prepared.plan.files.map((file) => file.kind),
-      ['rom', 'gamelist']
-    );
-    assert.deepEqual(
-      prepared.operations.map((operation) => operation.relativeDestination),
-      ['roms/nes/gamelist.xml']
-    );
-    assert.equal(prepared.plan.skippedRoms, 0);
-    assert.equal(prepared.plan.files[0].size, entries[0].bytes);
+    assert.deepEqual(await operation.execute(), { copied: 1, warnings: [], skippedRoms: 0 });
+    assert.match(await readFile(path.join(destination, 'roms/nes/gamelist.xml'), 'utf8'), /Game.zip/);
     assert.deepEqual(await readdir(source), []);
-    await assert.rejects(readdir(destination));
+    await assert.rejects(readFile(path.join(destination, 'roms/nes/Game.zip')));
   }));
 
 test('one exporter can prepare and execute independent destinations without a component lock', async () =>
