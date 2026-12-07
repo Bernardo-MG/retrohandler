@@ -13,11 +13,12 @@ export class LibretroPlatformResolver {
     mappings: Readonly<Partial<Record<string, string>>> = defaultMappings
   ): string | null {
     const resolved = catalogue.lookup(system);
-    const platform = resolved
-      ? Object.hasOwn(mappings, resolved.id)
-        ? mappings[resolved.id]
-        : undefined
-      : LibretroPlatformResolver.findByPlatformName(system, catalogue, mappings);
+    if (resolved) {
+      const platform = Object.hasOwn(mappings, resolved.id) ? mappings[resolved.id] : undefined;
+      return LibretroPlatformResolver.isValidPlatform(platform) ? platform : null;
+    }
+
+    const platform = LibretroPlatformResolver.findByPlatformName(system, catalogue, mappings);
     return LibretroPlatformResolver.isValidPlatform(platform) ? platform : null;
   }
 
@@ -27,13 +28,17 @@ export class LibretroPlatformResolver {
     mappings: Readonly<Partial<Record<string, string>>>
   ): string | undefined {
     const key = SystemCatalogue.normalizeName(system);
-    const matches = catalogue
-      .list()
-      .filter(({ id }) => Object.hasOwn(mappings, id))
-      .map(({ id }) => mappings[id])
-      .filter(
-        (name): name is string => typeof name === 'string' && SystemCatalogue.normalizeName(name) === key
-      );
-    return matches.length === 1 ? matches[0] : undefined;
+    let match: string | undefined;
+    for (const { id } of catalogue.list()) {
+      const name = Object.hasOwn(mappings, id) ? mappings[id] : undefined;
+      if (typeof name !== 'string' || SystemCatalogue.normalizeName(name) !== key) {
+        continue;
+      }
+      if (match !== undefined) {
+        return undefined;
+      }
+      match = name;
+    }
+    return match;
   }
 }

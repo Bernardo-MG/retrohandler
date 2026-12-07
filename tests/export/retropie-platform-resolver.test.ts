@@ -16,3 +16,13 @@ test('RetroPie system mapping respects own overrides and rejects invalid destina
     assert.equal(new RetroPiePlatformResolver({ [system]: invalid }).resolveSystem(system), undefined);
   }
 });
+
+test('RetroPie mappings and overrides remain snapshots for one export', () => {
+  const mappings = { nes: 'nes' };
+  const overrides = { Unknown: 'custom' };
+  const resolver = new RetroPiePlatformResolver(overrides, undefined, mappings);
+  mappings.nes = 'changed';
+  overrides.Unknown = 'changed';
+  assert.equal(resolver.resolveSystem('nes'), 'nes');
+  assert.equal(resolver.resolveSystem('Unknown'), 'custom');
+});

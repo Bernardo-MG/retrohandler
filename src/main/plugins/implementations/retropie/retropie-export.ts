@@ -27,28 +27,26 @@ export class RetroPieExport {
 
   public async execute(): Promise<ExportReceipt> {
     const { gamesBySystem, warnings, skippedRoms } = this.collectGames();
-    let copied = 0;
+    const receipt = { copied: 0, warnings, skippedRoms };
     const backups: string[] = [];
     try {
       for (const [system, games] of gamesBySystem) {
-        const artwork = await this.exportArtwork(system, games, warnings, () => copied++);
+        const artwork = await this.exportArtwork(system, games, receipt);
         if (await this.writeGameList(system, artwork, backups)) {
-          copied++;
+          receipt.copied++;
         }
       }
     } catch (error) {
-      if (copied || backups.length) {
+      if (receipt.copied || backups.length) {
         throw new Error(
-          `Export stopped after ${copied} file(s) written. Backups: ${backups.join(', ') || 'none'}. ${String(error)}`
+          `Export stopped after ${receipt.copied} file(s) written. Backups: ${backups.join(', ') || 'none'}. ${String(error)}`
         );
       }
       throw error;
     }
     return {
-      copied,
-      ...(backups.length ? { backups } : {}),
-      warnings,
-      skippedRoms
+      ...receipt,
+      ...(backups.length ? { backups } : {})
     };
   }
 
@@ -92,8 +90,7 @@ export class RetroPieExport {
   private async exportArtwork(
     system: string,
     games: readonly RetroPieGame[],
-    warnings: string[],
-    onWrite: () => void
+    receipt: { copied: number; warnings: string[] }
   ): Promise<readonly RetroPieGame[]> {
     if (!this.options.includeArtwork) {
       return games;
@@ -103,14 +100,14 @@ export class RetroPieExport {
     for (const id of ids) {
       const image = await this.artwork.read(id).catch(() => null);
       if (image === null) {
-        warnings.push(`Cached artwork unavailable: ${id}`);
+        receipt.warnings.push(`Cached artwork unavailable: ${id}`);
         continue;
       }
       const target = path.posix.join(retroPiePaths.system(system), retroPiePaths.artwork(id));
       const previous = await this.destination.readFile(target, this.artwork.maxImageBytes);
       if (previous === null) {
         await this.writer.createExclusive(await this.destination.ensureParentDirectory(target), image.body);
-        onWrite();
+        receipt.copied++;
       } else if (!previous.equals(image.body)) {
         throw new Error(`Existing artwork differs from cached artwork: ${target}`);
       }

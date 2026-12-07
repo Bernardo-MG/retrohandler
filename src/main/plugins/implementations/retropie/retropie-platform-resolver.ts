@@ -17,8 +17,13 @@ export class RetroPiePlatformResolver {
   }
 
   public resolveSystem(system: string): string | undefined {
+    if (system in this.overrides) {
+      const folder = this.overrides[system];
+      return isExportFolderMapping(folder) ? folder : undefined;
+    }
+
     const id = this.catalogue.lookup(system)?.id;
-    const folder = system in this.overrides ? this.overrides[system] : id ? this.mappings[id] : undefined;
+    const folder = id ? this.mappings[id] : undefined;
     return isExportFolderMapping(folder) ? folder : undefined;
   }
 }
