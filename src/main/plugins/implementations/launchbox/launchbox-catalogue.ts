@@ -33,7 +33,10 @@ export class LaunchBoxCatalogue implements MetadataCatalogueManager {
     private readonly http: HttpClient
   ) {}
 
-  public async importFile(file: string, control: CatalogueOperationControl): Promise<MetadataCatalogueResult> {
+  public async importFile(
+    file: string,
+    control: CatalogueOperationControl
+  ): Promise<MetadataCatalogueResult> {
     throwIfCancelled(control.signal, 'LaunchBox import cancelled.');
     this.repository.beginLaunchBoxImport();
     try {

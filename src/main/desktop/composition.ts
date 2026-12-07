@@ -181,7 +181,8 @@ export function registerDesktopFeatures(core: ReturnType<typeof createCore>): vo
   const libretro = new LibretroProvider(
     artwork,
     new LibretroCatalogue(http),
-    (system) => LibretroPlatformResolver.resolve(system, systems.catalogue(), plugins.libretro.snapshot().mappings),
+    (system) =>
+      LibretroPlatformResolver.resolve(system, systems.catalogue(), plugins.libretro.snapshot().mappings),
     new LibretroTitleMatcher(new RomFormats(() => systems.catalogue()))
   );
   artworkProviders.register(libretro);

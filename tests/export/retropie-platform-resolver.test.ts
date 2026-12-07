@@ -24,10 +24,9 @@ test('RetroPie system mapping respects own overrides and rejects invalid destina
     }),
     { warning: 'Unmapped system: Unknown' }
   );
-  assert.deepEqual(
-    new RetroPiePlatformResolver({}).resolveRom({ ...entry, system: 'constructor' }),
-    { warning: 'Unmapped system: constructor' }
-  );
+  assert.deepEqual(new RetroPiePlatformResolver({}).resolveRom({ ...entry, system: 'constructor' }), {
+    warning: 'Unmapped system: constructor'
+  });
   assert.deepEqual(
     new RetroPiePlatformResolver({ 'Nintendo Entertainment System': 'con' }).resolveRom(entry),
     { system: 'con', filename: 'Game.zip', relativeDestination: 'roms/con/Game.zip' }

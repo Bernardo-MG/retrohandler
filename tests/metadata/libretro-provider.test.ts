@@ -304,9 +304,7 @@ test('Libretro exact downloads reject invalid bodies while previews skip them', 
     await assert.rejects(catalogue.download(platform, filename, 4), message);
     assert.equal(await catalogue.download(platform, filename, 4, 'preview'), null);
   }
-  const unavailable = new LibretroCatalogue(
-    new HttpClient(async () => new Response(null, { status: 503 }))
-  );
+  const unavailable = new LibretroCatalogue(new HttpClient(async () => new Response(null, { status: 503 })));
   await assert.rejects(unavailable.download(platform, filename, 4), /artwork HTTP 503/);
   await assert.rejects(unavailable.download(platform, filename, 4, 'preview'), /image HTTP 503/);
 });

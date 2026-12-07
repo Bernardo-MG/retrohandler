@@ -16,5 +16,8 @@ test('LaunchBox uses the same normalized title for storage and ranking', () => {
     { ...candidates[1], slug: null },
     { ...candidates[0], slug: null }
   ]);
-  assert.deepEqual(candidates.map(({ id }) => id), [3, 2, 1]);
+  assert.deepEqual(
+    candidates.map(({ id }) => id),
+    [3, 2, 1]
+  );
 });

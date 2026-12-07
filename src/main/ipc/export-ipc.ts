@@ -26,20 +26,17 @@ export function registerExportIpc(
   }
 
   ipcMain.handle(channels.chooseExportFolder, chooseDestination);
-  ipcMain.handle(
-    channels.runExport,
-    async (_event, exporterId: unknown, raw: unknown) => {
-      const id = parseRegistryId(exporterId);
-      const options = parseExportOptions(raw);
-      if (exporting) {
-        throw new Error('Another configuration export is running.');
-      }
-      exporting = true;
-      try {
-        return await requireExporter(id).execute(options);
-      } finally {
-        exporting = false;
-      }
+  ipcMain.handle(channels.runExport, async (_event, exporterId: unknown, raw: unknown) => {
+    const id = parseRegistryId(exporterId);
+    const options = parseExportOptions(raw);
+    if (exporting) {
+      throw new Error('Another configuration export is running.');
     }
-  );
+    exporting = true;
+    try {
+      return await requireExporter(id).execute(options);
+    } finally {
+      exporting = false;
+    }
+  });
 }

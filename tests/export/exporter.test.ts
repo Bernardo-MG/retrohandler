@@ -93,13 +93,10 @@ test('one exporter can prepare and execute independent destinations without a co
     const options = optionsFor(destination);
     const otherOptions = optionsFor(path.join(root, 'other-destination'));
     // Application-level scheduling belongs to the caller. The destinations do not overlap.
-    assert.deepEqual(
-      await Promise.all([
-        exporter.execute(options),
-        exporter.execute(otherOptions)
-      ]),
-      [{ copied: 1, warnings: [], skippedRoms: 0 }, { copied: 1, warnings: [], skippedRoms: 0 }]
-    );
+    assert.deepEqual(await Promise.all([exporter.execute(options), exporter.execute(otherOptions)]), [
+      { copied: 1, warnings: [], skippedRoms: 0 },
+      { copied: 1, warnings: [], skippedRoms: 0 }
+    ]);
     assert.deepEqual(await exporter.execute(options), { copied: 0, warnings: [], skippedRoms: 0 });
   }));
 
@@ -222,7 +219,10 @@ test('concurrent exports from one RetroPie exporter keep their layout and files 
     assert.deepEqual(first.warnings, []);
     assert.deepEqual(second.warnings, []);
     assert.match(await readFile(path.join(destination, 'roms/first/gamelist.xml'), 'utf8'), /First\.zip/);
-    assert.match(await readFile(path.join(otherDestination, 'roms/second/gamelist.xml'), 'utf8'), /Second\.zip/);
+    assert.match(
+      await readFile(path.join(otherDestination, 'roms/second/gamelist.xml'), 'utf8'),
+      /Second\.zip/
+    );
     await assert.rejects(readFile(path.join(destination, 'roms/first/First.zip')));
     await assert.rejects(readFile(path.join(otherDestination, 'roms/second/Second.zip')));
   }));

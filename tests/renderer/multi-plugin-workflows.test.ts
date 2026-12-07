@@ -123,7 +123,10 @@ test('switching exporters discards previous overrides and exports directly', asy
   assert.deepEqual(controller.getSnapshot().overrides, {});
   controller.changeMapping('NES', 'second');
   await controller.run(entry.source);
-  assert.deepEqual(runs.map(([id]) => id), ['first', 'second']);
+  assert.deepEqual(
+    runs.map(([id]) => id),
+    ['first', 'second']
+  );
   assert.deepEqual(runs[0][1].overrides, { NES: 'first' });
   assert.deepEqual(runs[1][1].overrides, { NES: 'second' });
   controller.selectExporter('');

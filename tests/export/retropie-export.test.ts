@@ -206,7 +206,10 @@ test('export preparation paginates large libraries instead of exporting only the
     const receipt = await exporter.execute(options(dst));
     assert.equal(receipt.skippedRoms, 0);
     assert.equal(receipt.warnings?.length, 0);
-    assert.equal((await readFile(path.join(dst, 'roms', 'nes', 'gamelist.xml'), 'utf8')).match(/<game>/g)?.length, 205);
+    assert.equal(
+      (await readFile(path.join(dst, 'roms', 'nes', 'gamelist.xml'), 'utf8')).match(/<game>/g)?.length,
+      205
+    );
   }));
 
 test('unsafe relative paths cannot escape the ROM source directory', async () =>

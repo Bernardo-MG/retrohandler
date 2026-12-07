@@ -192,7 +192,10 @@ test('malformed, unsupported and ambiguous existing XML block writes', async () 
 test('direct export merges current destination metadata and backs up the latest XML', async () =>
   fixture(async (f) => {
     await writeFile(f.xml, doc(oldGame()));
-    const exporter = new RetroPieExporter(new ExportInputPreparer(library([f.entry])), createTestImageCache(f.cache));
+    const exporter = new RetroPieExporter(
+      new ExportInputPreparer(library([f.entry])),
+      createTestImageCache(f.cache)
+    );
     const changed = doc(oldGame().replace('Old name', 'New name'));
     await writeFile(f.xml, changed);
     const receipt = await exporter.execute(f.options);
@@ -281,7 +284,6 @@ test('offline catalogue ROMs remain referenced and omitted artwork is not a skip
     assert.match(await readFile(f.xml, 'utf8'), /Missing\.zip/);
     await assert.rejects(readFile(path.join(f.source, 'Missing.zip')));
   }));
-
 
 test('direct export reports partial writes when a later system has invalid XML', async () =>
   fixture(async (f) => {

@@ -1,4 +1,7 @@
-import type { MappingConfigurationSnapshot, MappingValueKind } from '../../../contracts/plugins/configuration';
+import type {
+  MappingConfigurationSnapshot,
+  MappingValueKind
+} from '../../../contracts/plugins/configuration';
 import type { PluginConfiguration } from './plugin-configuration';
 import { JsonConfigurationFile } from '../../components/filesystem/json-configuration-file';
 

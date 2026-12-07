@@ -32,16 +32,20 @@ test('destination validation rejects protected roots and resolves paths without 
     await assert.rejects(readdir(destination));
   }));
 
-test('destination writes reject redirected parent directories', { skip: process.platform === 'win32' }, async () =>
-  fixture(async (root, destination) => {
-    const scope = new FileDestination(destination);
-    const outside = path.join(root, 'outside');
-    await mkdir(outside);
-    await mkdir(destination);
-    await symlink(outside, path.join(destination, 'assets'), 'dir');
-    await assert.rejects(scope.ensureParentDirectory('assets/data.json'), /redirected/);
-    assert.deepEqual(await readdir(outside), []);
-  }));
+test(
+  'destination writes reject redirected parent directories',
+  { skip: process.platform === 'win32' },
+  async () =>
+    fixture(async (root, destination) => {
+      const scope = new FileDestination(destination);
+      const outside = path.join(root, 'outside');
+      await mkdir(outside);
+      await mkdir(destination);
+      await symlink(outside, path.join(destination, 'assets'), 'dir');
+      await assert.rejects(scope.ensureParentDirectory('assets/data.json'), /redirected/);
+      assert.deepEqual(await readdir(outside), []);
+    })
+);
 
 test('portable destination policy rejects invalid segments and owns case-insensitive collision keys', async () =>
   fixture(async (_, destination) => {

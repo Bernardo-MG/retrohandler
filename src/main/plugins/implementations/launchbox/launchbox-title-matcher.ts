@@ -16,11 +16,9 @@ export class LaunchBoxTitleMatcher {
   ) {
     this.normalizedTitle = LaunchBoxTitleMatcher.normalizeTitle(query.title);
     const id = catalogue.lookup(query.platform)?.id;
-    const configured = id && Object.hasOwn(mappings, id) ? mappings[id] ?? [] : [];
+    const configured = id && Object.hasOwn(mappings, id) ? (mappings[id] ?? []) : [];
     this.platforms = new Set(
-      [query.platform, ...configured]
-        .map((platform) => this.normalizePlatform(platform))
-        .filter(Boolean)
+      [query.platform, ...configured].map((platform) => this.normalizePlatform(platform)).filter(Boolean)
     );
   }
 

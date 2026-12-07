@@ -90,9 +90,7 @@ export class LibretroCatalogue {
     } catch (error) {
       errors.push(`GitHub: ${String(error)}`);
     }
-    throw new Error(
-      `Libretro artwork catalogue unavailable for ${platform} (${errors.join('; ')}).`
-    );
+    throw new Error(`Libretro artwork catalogue unavailable for ${platform} (${errors.join('; ')}).`);
   }
 
   /** Collect bounded, unique filenames from the raw or URI-encoded catalogue. */

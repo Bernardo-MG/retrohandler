@@ -18,7 +18,9 @@ test('LaunchBox metadata provider needs only read access and sees published cata
     searchLaunchBox: (query, system) => {
       assert.equal(query, 'Game');
       assert.equal(system, 'NES');
-      return [{ id: game.id, title: game.title, platform: game.platform, released: game.released, slug: null }];
+      return [
+        { id: game.id, title: game.title, platform: game.platform, released: game.released, slug: null }
+      ];
     },
     getLaunchBoxGame: (id) => (id === game.id ? game : null)
   });

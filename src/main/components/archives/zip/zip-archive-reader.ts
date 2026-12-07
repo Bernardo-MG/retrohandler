@@ -23,7 +23,11 @@ export class ZipArchiveReader implements ArchiveFormatReader {
       return false;
     }
     try {
-      return await this.withCentralDirectory(filename, (directory) => directory.supportsEntries(signal), signal);
+      return await this.withCentralDirectory(
+        filename,
+        (directory) => directory.supportsEntries(signal),
+        signal
+      );
     } catch (error) {
       throwIfCancelled(signal);
       if (error instanceof UnsupportedZipFeatureError) {
@@ -35,14 +39,18 @@ export class ZipArchiveReader implements ArchiveFormatReader {
 
   public async list(filename: string, signal?: AbortSignal): Promise<ArchiveEntry[]> {
     throwIfCancelled(signal);
-    return this.withCentralDirectory(filename, (directory) => {
-      throwIfCancelled(signal);
-      return Array.from(directory.entries(), (entry) => ({
-        name: entry.name,
-        size: entry.size,
-        directory: entry.name.endsWith('/')
-      }));
-    }, signal);
+    return this.withCentralDirectory(
+      filename,
+      (directory) => {
+        throwIfCancelled(signal);
+        return Array.from(directory.entries(), (entry) => ({
+          name: entry.name,
+          size: entry.size,
+          directory: entry.name.endsWith('/')
+        }));
+      },
+      signal
+    );
   }
 
   public async open(filename: string, entryName: string, signal?: AbortSignal): Promise<Readable> {
@@ -50,8 +58,9 @@ export class ZipArchiveReader implements ArchiveFormatReader {
     if (entryName.endsWith('/')) {
       throw new Error('Cannot open a ZIP directory.');
     }
-    const entry = await this.withCentralDirectory(filename, (directory, handle) =>
-      this.readLocalHeader(handle, directory.selectEntry(entryName), directory.offset),
+    const entry = await this.withCentralDirectory(
+      filename,
+      (directory, handle) => this.readLocalHeader(handle, directory.selectEntry(entryName), directory.offset),
       signal
     );
     throwIfCancelled(signal);
