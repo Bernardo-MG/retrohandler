@@ -27,6 +27,7 @@ test('required lookup preserves identity and supports contextual errors', () => 
   assert.equal(registry.require('first'), entry);
   assert.throws(() => registry.require('missing'), /Unknown registry entry: missing/);
   assert.throws(() => registry.require('missing', 'Missing configuration.'), /Missing configuration/);
+  assert.throws(() => registry.require('constructor'), /Unknown registry entry/);
 });
 
 test('registry identities are ordered detached projections, not executable entries', () => {

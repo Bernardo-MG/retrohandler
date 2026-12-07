@@ -17,7 +17,7 @@ test('metadata and artwork contracts have explicit owners instead of shared re-e
   const root = path.resolve(__dirname, '../../../src');
   const shared = readFileSync(path.join(root, 'shared.ts'), 'utf8');
   const sharedTree = ts.createSourceFile('shared.ts', shared, ts.ScriptTarget.Latest, true);
-  const relocated = [
+  const ownedContracts = [
     'MetadataFields',
     'GameMetadata',
     'GameMetadataInput',
@@ -32,11 +32,10 @@ test('metadata and artwork contracts have explicit owners instead of shared re-e
   ];
   for (const statement of sharedTree.statements) {
     if (ts.isInterfaceDeclaration(statement) || ts.isTypeAliasDeclaration(statement)) {
-      assert.ok(!relocated.includes(statement.name.text), statement.name.text);
+      assert.ok(!ownedContracts.includes(statement.name.text), statement.name.text);
     }
-    assert.ok(!ts.isExportDeclaration(statement), 'shared.ts must not re-export relocated contracts');
+    assert.ok(!ts.isExportDeclaration(statement), 'shared.ts must not re-export owned contracts');
   }
-  assert.doesNotMatch(shared, /\bMetadataTarget\b/);
   const providers = readFileSync(path.join(root, 'main/plugins/capabilities/metadata-provider.ts'), 'utf8');
   assert.doesNotMatch(providers, /\bGameMetadataInput\b/);
 });

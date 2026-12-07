@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import ts from 'typescript';
@@ -32,16 +32,10 @@ test('generic capability workflows do not select built-in providers or exporters
     visit(source);
   }
   assert.deepEqual(violations, []);
-  assert.equal(existsSync(path.join(root, 'main/metadata')), false);
-  assert.equal(existsSync(path.join(root, 'main/metadata/metadata-service.ts')), false);
 });
 
 test('export mappings use plugin configuration rather than a built-in transport endpoint', () => {
-  assert.equal(Object.hasOwn(channels, 'getRetroPieMappings'), false);
-  assert.equal(
-    Object.values(channels).some((channel: string) => channel === 'export:retropie-mappings'),
-    false
-  );
+  assert.ok(Object.values(channels).every((channel) => !/(?:retropie|libretro|launchbox)/i.test(channel)));
   assert.equal(channels.getPluginConfiguration, 'plugins:get-configuration');
 });
 
@@ -82,8 +76,6 @@ test('metadata catalogue operations use explicit transport without concrete inte
     /launchbox|libretro|retropie/i.test(readFileSync(path.join(root, file), 'utf8'))
   );
   assert.deepEqual(violations, []);
-  assert.equal(existsSync(path.join(root, 'main/plugins/plugin-action-service.ts')), false);
-  assert.equal(existsSync(path.join(root, 'main/metadata/metadata-catalogue-service.ts')), false);
   assert.equal(Object.hasOwn(channels, 'runPluginAction'), false);
   assert.equal(Object.hasOwn(channels, 'cancelPluginAction'), false);
   assert.equal(Object.hasOwn(channels, 'onPluginActionProgress'), false);
@@ -92,7 +84,6 @@ test('metadata catalogue operations use explicit transport without concrete inte
   assert.equal(channels.importMetadataCatalogue, 'metadata:catalogue-import');
   assert.equal(channels.cancelMetadataCatalogueUpdate, 'metadata:catalogue-cancel');
   assert.equal(channels.onMetadataCatalogueProgress, 'metadata:catalogue-progress');
-  assert.equal(existsSync(path.join(root, 'main/ipc/capability-discovery-ipc.ts')), false);
 });
 
 test('metadata presentation exposes catalogue operations rather than generic plugin action dispatch', () => {
@@ -110,13 +101,6 @@ test('metadata presentation exposes catalogue operations rather than generic plu
 });
 
 test('capability discovery and configuration access do not use aggregate plugin management', () => {
-  for (const former of [
-    'plugin-management-service.ts',
-    'capability-discovery.ts',
-    'plugin-configuration-access.ts'
-  ]) {
-    assert.equal(existsSync(path.join(root, 'main/plugins', former)), false);
-  }
   assert.equal(Object.hasOwn(channels, 'listPlugins'), false);
   assert.equal(channels.listPluginConfigurations, 'plugins:list-configurations');
   assert.equal(channels.listExporters, 'plugins:list-exporters');

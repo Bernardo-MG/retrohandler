@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { LibretroTitleMatcher } from '../../src/main/plugins/implementations/libretro/libretro-title-matcher';
-
 import { RomFormats } from '../../src/main/rom/rom-formats';
 import { SystemCatalogue } from '../../src/main/systems';
 
@@ -50,4 +49,23 @@ test('Libretro recognizes configured ROM and archive extensions, preserving unkn
     systems: [{ id: 'custom', name: 'Custom', manufacturer: null, extensions: ['.custom'] }]
   });
   assert.equal(custom.candidates(['Game.CUSTOM'])[0], 'Game');
+});
+
+test('Libretro bounds candidate names and catalogue matches', () => {
+  const names = Array.from({ length: 40 }, (_, index) => `Game ${index}.nes`);
+  assert.deepEqual(
+    matcher.candidates(names),
+    names.slice(0, 24).map((name) => name.slice(0, -4))
+  );
+  assert.deepEqual(matcher.candidates(['Game (USA).zip', 'Game (USA).zip']), [
+    'Game (USA)',
+    'Game (Europe)',
+    'Game (Japan)',
+    'Game (USA, Europe)',
+    'Game (World)',
+    'Game'
+  ]);
+  const catalogue = names.map((name) => name.replace('.nes', '.png'));
+  assert.equal(matcher.match(catalogue, { title: 'Game' }).length, 32);
+  assert.deepEqual(matcher.match(catalogue, { title: 'G' }), []);
 });

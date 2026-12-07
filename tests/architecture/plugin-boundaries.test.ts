@@ -30,13 +30,11 @@ test('shared.ts does not own or re-export plugin infrastructure', () => {
     source,
     /\b(?:ExportOptions|ExportFile|ExportPlan|ExportReceipt|isExportFolderMapping)\b/
   );
-  assert.equal(existsSync(path.join(mainRoot, 'export')), false);
 });
 
 test('plugin contracts are separate from implementation packages', () => {
   const sourceRoot = path.dirname(mainRoot);
   const contractsRoot = path.join(sourceRoot, 'contracts', 'plugins');
-  assert.equal(existsSync(path.join(sourceRoot, 'plugins')), false);
   for (const name of [
     'configuration.ts',
     'metadata.ts',
@@ -92,37 +90,31 @@ function sourceFiles(directory: string): string[] {
 
 test('built-in configuration construction belongs to the desktop composition layer', () => {
   assert.ok(existsSync(configurations));
-  assert.equal(existsSync(path.join(pluginsRoot, 'builtin-configurations.ts')), false);
 });
 
 test('concrete plugins are isolated and reached only through public entry points', () => {
   for (const directory of packages) {
     assert.ok(existsSync(path.join(directory, 'index.ts')));
   }
-  for (const former of ['metadata/launchbox', 'metadata/libretro', 'export/retropie']) {
-    assert.equal(existsSync(path.join(mainRoot, former)), false);
-  }
   const violations: string[] = [];
   for (const file of sourceFiles(mainRoot)) {
     const references = ts.preProcessFile(readFileSync(file, 'utf8'), true, true).importedFiles;
     for (const { fileName: reference } of references) {
-      if (!reference.startsWith('.')) {
-        continue;
-      }
-      const target = path.resolve(path.dirname(file), reference);
-      const plugin = packages.find((directory) => inside(directory, target));
-      if (!plugin || inside(plugin, file)) {
-        continue;
-      }
-      const allowed =
-        file === composition ||
-        file === configurations ||
-        (file === launchBoxRepository && plugin === packages[0]);
-      // Configuration definitions can be loaded without initializing provider modules.
-      const configurationEntry =
-        file === configurations && target === path.join(plugin, `${path.basename(plugin)}-configuration`);
-      if (!allowed || (target !== plugin && !configurationEntry)) {
-        violations.push(`${path.relative(mainRoot, file)}: ${reference}`);
+      if (reference.startsWith('.')) {
+        const target = path.resolve(path.dirname(file), reference);
+        const plugin = packages.find((directory) => inside(directory, target));
+        if (plugin && !inside(plugin, file)) {
+          const allowed =
+            file === composition ||
+            file === configurations ||
+            (file === launchBoxRepository && plugin === packages[0]);
+          // Configuration definitions can be loaded without initializing provider modules.
+          const configurationEntry =
+            file === configurations && target === path.join(plugin, `${path.basename(plugin)}-configuration`);
+          if (!allowed || (target !== plugin && !configurationEntry)) {
+            violations.push(`${path.relative(mainRoot, file)}: ${reference}`);
+          }
+        }
       }
     }
   }

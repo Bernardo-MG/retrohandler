@@ -3,13 +3,14 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { MappingConfiguration } from '../../src/main/plugins/configuration/mapping-configuration';
 import { createBuiltinConfigurations } from '../../src/main/desktop/builtin-configurations';
 import { RetroPiePlatformResolver } from '../../src/main/plugins/implementations/retropie/retropie-platform-resolver';
 import { LibretroPlatformResolver } from '../../src/main/plugins/implementations/libretro/libretro-platform-resolver';
 import { LaunchBoxTitleMatcher } from '../../src/main/plugins/implementations/launchbox/launchbox-title-matcher';
 import { SystemCatalogue } from '../../src/main/systems';
 import { mappingValues } from '../../src/renderer/features/plugins/plugin-management-model';
+
+const system = { id: 'custom', name: 'Custom', manufacturer: null, extensions: ['.abc'] };
 
 function fixture(run: (root: string) => void): void {
   const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-plugins-'));
@@ -20,49 +21,68 @@ function fixture(run: (root: string) => void): void {
   }
 }
 
-test('built-in configuration components use a shared component with typed defaults', () =>
+test('built-in plugins provide default system mappings without creating configuration files', () =>
   fixture((root) => {
     const configurations = createBuiltinConfigurations(root);
-    assert.ok(configurations.retropie instanceof MappingConfiguration);
-    assert.ok(configurations.launchbox instanceof MappingConfiguration);
-    assert.ok(configurations.libretro instanceof MappingConfiguration);
     const folder: string = configurations.retropie.snapshot().mappings.nes;
     const platforms: readonly string[] = configurations.launchbox.snapshot().mappings.nes;
     const artwork: string = configurations.libretro.snapshot().mappings.nes;
     assert.equal(folder, 'nes');
     assert.deepEqual(platforms, ['Nintendo Entertainment System']);
     assert.equal(artwork, 'Nintendo - Nintendo Entertainment System');
+    for (const configuration of Object.values(configurations)) {
+      assert.equal(configuration.snapshot().warning, null);
+    }
+    assert.equal(existsSync(path.join(root, 'plugins')), false);
   }));
 
-const system = { id: 'custom', name: 'Custom', manufacturer: null, extensions: ['.abc'] };
 test('plugin configurations persist independently and reset to defaults', () =>
   fixture((root) => {
     const stores = createBuiltinConfigurations(root);
-    stores.retropie.save({ nes: 'custom' });
-    assert.equal(createBuiltinConfigurations(root).retropie.snapshot().mappings.nes, 'custom');
+    stores.retropie.save({ custom: ' custom-folder ' });
     assert.equal(stores.libretro.snapshot().mappings.nes, 'Nintendo - Nintendo Entertainment System');
-    assert.throws(() => stores.retropie.save({ nes: '../escape' }), /Invalid RetroPie/);
-    assert.equal(stores.retropie.snapshot().mappings.nes, 'custom');
+    stores.launchbox.save({ custom: [' Custom platform ', 'Alias'] });
+    stores.libretro.save({ custom: ' Custom Platform ' });
+    const loaded = createBuiltinConfigurations(root);
+    assert.deepEqual({ ...loaded.retropie.snapshot().mappings }, { custom: 'custom-folder' });
+    assert.deepEqual({ ...loaded.launchbox.snapshot().mappings }, { custom: ['Custom platform', 'Alias'] });
+    assert.deepEqual({ ...loaded.libretro.snapshot().mappings }, { custom: 'Custom Platform' });
+    assert.ok(Object.isFrozen(loaded.launchbox.snapshot().mappings.custom));
+    assert.ok(Object.isFrozen(loaded.libretro.snapshot().mappings));
+
     assert.equal(stores.retropie.reset().mappings.nes, 'nes');
-    stores.launchbox.save({ custom: ['Custom platform'] });
-    assert.deepEqual(createBuiltinConfigurations(root).launchbox.snapshot().mappings.custom, [
-      'Custom platform'
-    ]);
-    stores.libretro.save({ custom: 'Custom Platform' });
-    assert.equal(createBuiltinConfigurations(root).libretro.snapshot().mappings.custom, 'Custom Platform');
+    assert.equal(stores.libretro.snapshot().mappings.custom, 'Custom Platform');
+    assert.deepEqual(stores.launchbox.snapshot().mappings.custom, ['Custom platform', 'Alias']);
+    assert.deepEqual(stores.launchbox.reset().mappings.nes, ['Nintendo Entertainment System']);
+    assert.equal(stores.libretro.reset().mappings.nes, 'Nintendo - Nintendo Entertainment System');
+    const reloaded = createBuiltinConfigurations(root);
+    for (const configuration of Object.values(reloaded)) {
+      assert.equal(configuration.snapshot().mappings.custom, undefined);
+    }
+    assert.deepEqual(reloaded.retropie.snapshot(), stores.retropie.snapshot());
+    assert.deepEqual(reloaded.launchbox.snapshot(), stores.launchbox.snapshot());
+    assert.deepEqual(reloaded.libretro.snapshot(), stores.libretro.snapshot());
   }));
 
 test('plugin-specific validation rejects unsafe mapping keys and values', () =>
   fixture((root) => {
     const stores = createBuiltinConfigurations(root);
-    assert.throws(() => stores.retropie.save(JSON.parse('{"__proto__":"nes"}')));
-    assert.throws(() => stores.retropie.save({ nes: '../escape' }));
+    assert.throws(() => stores.retropie.save(JSON.parse('{"__proto__":"nes"}')), /Invalid mapping/);
+    for (const value of ['', '../escape', 'NES', 'a'.repeat(51), ['nes']]) {
+      assert.throws(() => stores.retropie.save({ nes: value }), /Invalid RetroPie/);
+    }
     assert.equal(stores.retropie.save({ nes: 'con' }).mappings.nes, 'con');
-    assert.throws(() => stores.libretro.save({ nes: '../escape' }));
-    assert.throws(() => stores.launchbox.save({ nes: [123] }));
-    assert.equal('parse' in stores.launchbox, false);
-    assert.ok(Object.isFrozen(stores.launchbox.save({ nes: ['NES'] }).mappings.nes));
-    assert.ok(Object.isFrozen(stores.libretro.save({ nes: 'NES' }).mappings));
+    assert.equal(stores.retropie.save({ nes: 'a'.repeat(50) }).mappings.nes, 'a'.repeat(50));
+    for (const value of ['', '../escape', 'Game%20Boy', 'a'.repeat(201), ['NES']]) {
+      assert.throws(() => stores.libretro.save({ nes: value }), /Invalid Libretro/);
+    }
+    assert.equal(stores.libretro.save({ nes: 'a'.repeat(200) }).mappings.nes, 'a'.repeat(200));
+    for (const value of ['NES', [''], [123], Array(1), ['a'.repeat(257)], ['Bad\u0000Name']]) {
+      assert.throws(() => stores.launchbox.save({ nes: value }), /Invalid LaunchBox/);
+    }
+    const aliases = ['a'.repeat(256)];
+    assert.deepEqual(stores.launchbox.save({ nes: aliases }).mappings.nes, aliases);
+    assert.ok(Object.isFrozen(stores.launchbox.snapshot().mappings.nes));
   }));
 
 test('catalogue and mapping editors enforce the same system identifiers', () =>
@@ -79,32 +99,51 @@ test('catalogue and mapping editors enforce the same system identifiers', () =>
     assert.equal(mappingValues([{ key: 0, systemId: id, value: 'nes' }], 'string')[id], 'nes');
   }));
 
-test('fresh installations load defaults without creating files or changing the system catalogue', () =>
+test('plugin configuration saves do not modify the system catalogue', () =>
   fixture((root) => {
-    const stores = createBuiltinConfigurations(root);
-    assert.equal(stores.retropie.snapshot().mappings.nes, 'nes');
-    assert.equal(stores.libretro.snapshot().mappings.nes, 'Nintendo - Nintendo Entertainment System');
-    assert.deepEqual(stores.launchbox.snapshot().mappings.nes, ['Nintendo Entertainment System']);
-    assert.equal(existsSync(path.join(root, 'plugins')), false);
     const file = path.join(root, 'systems.json');
     const clean = JSON.stringify({ systems: [system] });
     writeFileSync(file, clean);
-    createBuiltinConfigurations(root);
+    const stores = createBuiltinConfigurations(root);
     stores.retropie.save({ custom: 'custom-folder' });
+    stores.launchbox.save({ custom: ['Custom platform'] });
+    stores.libretro.save({ custom: 'Custom Art' });
     assert.equal(readFileSync(file, 'utf8'), clean);
   }));
 
-test('malformed plugin files are preserved and read-only', () =>
+test('empty mapping configurations disable default mappings until reset', () =>
   fixture((root) => {
-    const store = createBuiltinConfigurations(root).retropie;
-    store.reset();
-    const file = path.join(root, 'plugins', 'retropie.json');
-    writeFileSync(file, '{invalid');
-    const invalid = createBuiltinConfigurations(root).retropie;
-    assert.ok(invalid.snapshot().warning);
-    assert.equal(invalid.snapshot().mappings.nes, 'nes');
-    assert.throws(() => invalid.reset());
-    assert.equal(readFileSync(file, 'utf8'), '{invalid');
+    const stores = createBuiltinConfigurations(root);
+    for (const configuration of Object.values(stores)) {
+      assert.deepEqual(Object.keys(configuration.save({}).mappings), []);
+    }
+    const loaded = createBuiltinConfigurations(root);
+    for (const configuration of Object.values(loaded)) {
+      assert.deepEqual(Object.keys(configuration.snapshot().mappings), []);
+      assert.equal(configuration.snapshot().warning, null);
+      assert.ok(Object.keys(configuration.reset().mappings).length > 0);
+    }
+    assert.deepEqual(stores.launchbox.save({ nes: [] }).mappings.nes, []);
+  }));
+
+test('invalid configuration files provide read-only defaults and preserve their contents', () =>
+  fixture((root) => {
+    const stores = createBuiltinConfigurations(root);
+    for (const configuration of Object.values(stores)) {
+      configuration.reset();
+    }
+    for (const content of ['{invalid', '{"nes":42}']) {
+      for (const id of ['retropie', 'launchbox', 'libretro'] as const) {
+        const file = path.join(root, 'plugins', `${id}.json`);
+        writeFileSync(file, content);
+        const invalid = createBuiltinConfigurations(root)[id];
+        assert.match(invalid.snapshot().warning ?? '', /Could not load/);
+        assert.deepEqual(invalid.snapshot().mappings, stores[id].snapshot().mappings);
+        assert.throws(() => invalid.save({}), /Could not load/);
+        assert.throws(() => invalid.reset(), /Could not load/);
+        assert.equal(readFileSync(file, 'utf8'), content);
+      }
+    }
   }));
 
 test('persisted mappings are used by integrations and unresolved system IDs remain inactive', () =>

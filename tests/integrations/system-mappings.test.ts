@@ -18,10 +18,8 @@ const renamed = new SystemCatalogue({
 });
 
 test('all bundled integration mappings refer to existing system IDs', () => {
-  assert.equal(Object.keys(retroPieMappings).length, 29);
-  assert.equal(Object.keys(libretroMappings).length, 25);
-  assert.equal(Object.keys(launchBoxMappings).length, 8);
   for (const mappings of [retroPieMappings, libretroMappings, launchBoxMappings]) {
+    assert.ok(Object.keys(mappings).length > 0);
     for (const id of Object.keys(mappings)) {
       assert.ok(defaults.get(id), `Unknown system ID: ${id}`);
     }

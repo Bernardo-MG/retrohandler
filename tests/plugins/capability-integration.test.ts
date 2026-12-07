@@ -8,7 +8,7 @@ import { metadataIpc } from '../helpers/metadata-ipc';
 import type { MetadataProvider } from '../../src/main/plugins/capabilities/metadata-provider';
 import type { ArtworkProvider } from '../../src/main/plugins/capabilities/artwork-provider';
 import type { MetadataRepository } from '../../src/main/contracts/persistence';
-import type { PluginConfiguration } from '../../src/main/plugins/configuration/plugin-configuration';
+import type { CoverChoice } from '../../src/contracts/plugins/artwork';
 
 const target = { romId: 'rom' };
 const search = { query: 'Game', system: 'NES' };
@@ -39,12 +39,12 @@ function artworkProvider(id: string): ArtworkProvider {
   return {
     id,
     name: id,
-    findCover: async () => artworkId,
+    findCover: async () => (id === 'art-only' ? artworkId : null),
     searchCovers: async () => [{ title: id, artworkId }]
   };
 }
 
-test('independent providers can use the same opaque candidate ID without mixing identities', async () => {
+test('metadata candidate IDs are scoped to their provider', async () => {
   const metadata = new Registry<MetadataProvider>();
   metadata.register(metadataProvider('first'));
   metadata.register(metadataProvider('second'));
@@ -87,29 +87,33 @@ test('independent providers can use the same opaque candidate ID without mixing 
   await assert.rejects(invoke(channels.applyMetadataCandidate, 'first', target, 'missing'), /not found/);
 });
 
-test('discovery and execution preserve independent capability registries', async () => {
+test('metadata and artwork capabilities are discovered and executed independently', async () => {
   const metadata = new Registry<MetadataProvider>();
   const artwork = new Registry<ArtworkProvider>();
-  const exporters = new Registry<{ id: string; name: string }>();
-  const configurations = new Registry<PluginConfiguration>();
-  assert.deepEqual(metadata.identities(), []);
-  assert.deepEqual(artwork.identities(), []);
-  assert.deepEqual(exporters.identities(), []);
   metadata.register(metadataProvider('combined'));
   artwork.register(artworkProvider('combined'));
   artwork.register(artworkProvider('art-only'));
-  assert.deepEqual(metadata.identities(), [{ id: 'combined', name: 'combined' }]);
-  assert.deepEqual(artwork.identities(), [
+  const invoke = metadataIpc({
+    metadataProviders: metadata,
+    artwork,
+    repository: { saveMetadata: () => assert.fail('Unexpected metadata save') }
+  });
+  assert.deepEqual(await invoke(channels.listMetadataProviders), [{ id: 'combined', name: 'combined' }]);
+  assert.deepEqual(await invoke(channels.listArtworkProviders), [
     { id: 'combined', name: 'combined' },
     { id: 'art-only', name: 'art-only' }
   ]);
-  assert.deepEqual(exporters.identities(), []);
-  assert.equal(metadata.get('art-only'), undefined);
-  assert.equal(exporters.get('combined'), undefined);
-  const query = { ...search, region: 'Custom Territory' };
-  assert.equal((await artwork.require('combined').searchCovers(query))[0].title, 'combined');
-  assert.equal((await artwork.require('art-only').searchCovers(query))[0].title, 'art-only');
-  assert.equal(await artwork.require('art-only').findCover({ system: 'NES', names: ['Game'] }), artworkId);
-  assert.throws(() => artwork.require('missing'), /Unknown registry entry/);
-  assert.throws(() => configurations.require('art-only'), /Unknown registry entry/);
+  for (const id of ['combined', 'art-only']) {
+    assert.deepEqual(
+      await invoke<CoverChoice[]>(channels.searchCovers, id, 'NES', 'Game', 'Custom Territory'),
+      [{ title: id, artworkId }]
+    );
+  }
+  assert.equal(await invoke(channels.findArtwork, 'combined', 'NES', ['Game']), null);
+  assert.equal(await invoke(channels.findArtwork, 'art-only', 'NES', ['Game']), artworkId);
+  await assert.rejects(
+    invoke(channels.searchMetadata, 'art-only', 'Game', 'NES'),
+    /Unknown metadata provider/
+  );
+  await assert.rejects(invoke(channels.findArtwork, 'missing', 'NES', ['Game']), /Unknown artwork provider/);
 });

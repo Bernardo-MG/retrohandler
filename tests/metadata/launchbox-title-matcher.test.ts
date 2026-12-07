@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { LaunchBoxTitleMatcher } from '../../src/main/plugins/implementations/launchbox/launchbox-title-matcher';
 
-test('LaunchBox uses the same normalized title for storage and ranking', () => {
+test('LaunchBox ranks normalized exact titles and matching platforms first', () => {
   const matcher = new LaunchBoxTitleMatcher({ title: '  A\t Game ', platform: 'NES' });
   assert.equal(LaunchBoxTitleMatcher.normalizeTitle(' A\n GAME '), 'a game');
   assert.equal(matcher.normalizedTitle, 'a game');
@@ -20,4 +20,19 @@ test('LaunchBox uses the same normalized title for storage and ranking', () => {
     candidates.map(({ id }) => id),
     [3, 2, 1]
   );
+});
+
+test('LaunchBox returns at most twenty candidates ordered by title and ID for equal scores', () => {
+  const matcher = new LaunchBoxTitleMatcher({ title: 'Game', platform: 'NES' });
+  const candidates = Array.from({ length: 25 }, (_, index) => ({
+    id: 25 - index,
+    title: 'Game',
+    platform: 'NES',
+    released: ''
+  }));
+  assert.deepEqual(
+    matcher.rank(candidates).map(({ id }) => id),
+    Array.from({ length: 20 }, (_, i) => i + 1)
+  );
+  assert.deepEqual(matcher.rank([]), []);
 });

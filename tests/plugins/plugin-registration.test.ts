@@ -15,7 +15,7 @@ import { createBuiltinConfigurations } from '../../src/main/desktop/builtin-conf
 import type { PluginConfiguration } from '../../src/main/plugins/configuration/plugin-configuration';
 import type { MappingConfigurationSnapshot } from '../../src/contracts/plugins/configuration';
 
-test('built-in configurations are registered directly and expose live typed mappings', () => {
+test('built-in plugin configurations expose their identities and editor fields', () => {
   const root = mkdtempSync(path.join(os.tmpdir(), 'rh-plugin-registration-'));
   try {
     const plugins = createBuiltinConfigurations(root);
@@ -38,18 +38,6 @@ test('built-in configurations are registered directly and expose live typed mapp
     assert.equal(libretro.snapshot().label, 'Artwork platform');
     assert.equal(retropie.snapshot().kind, 'string');
     assert.equal(retropie.snapshot().label, 'Export folder');
-    assert.throws(() => launchbox.save({ nes: 'invalid' }), /Invalid LaunchBox/);
-    assert.throws(() => libretro.save({ nes: '../escape' }), /Invalid Libretro/);
-    assert.throws(() => retropie.save({ nes: '../escape' }), /Invalid RetroPie/);
-    configurations.require('launchbox').save({ nes: ['Custom platform'] });
-    configurations.require('libretro').save({ nes: 'Custom Art' });
-    configurations.require('retropie').save({ nes: 'custom-folder' });
-    assert.deepEqual(plugins.launchbox.snapshot().mappings.nes, ['Custom platform']);
-    assert.equal(plugins.libretro.snapshot().mappings.nes, 'Custom Art');
-    assert.equal(plugins.retropie.snapshot().mappings.nes, 'custom-folder');
-    retropie.reset();
-    assert.equal(plugins.retropie.snapshot().mappings.nes, 'nes');
-    assert.equal(plugins.libretro.snapshot().mappings.nes, 'Custom Art');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

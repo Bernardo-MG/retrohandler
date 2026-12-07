@@ -308,7 +308,7 @@ test('when all systems are unmapped there is nothing to export', async () =>
     await assert.rejects(exporter.execute(options(dst)), /No exportable ROMs/);
   }));
 
-test('gamelist writes still reject reserved destination directory names', async () =>
+test('gamelist writes reject reserved destination directory names', async () =>
   fixture(async (root, src, dst) => {
     await writeFile(path.join(src, 'Game.zip'), 'data');
     const exporter = new RetroPieExporter(

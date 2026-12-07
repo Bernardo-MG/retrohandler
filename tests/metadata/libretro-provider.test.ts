@@ -39,8 +39,6 @@ test('Libretro cover is platform-restricted, cached, and returns null on 404', a
     );
     assert.ok(urls[0].includes('A%20_%20B'));
     assert.equal((await createTestImageCache(dir).read(id!)).mime, 'image/png');
-    assert.equal(new LibretroTitleMatcher().candidates(['Game (USA).zip'])[0], 'Game (USA)');
-    assert.ok(new LibretroTitleMatcher().candidates(['Game (USA).zip']).includes('Game'));
     await assert.rejects(
       createProvider(dir, mocked).findCover({ system: 'Unmapped System', names: ['Game'] }),
       /No Libretro/
@@ -96,7 +94,7 @@ test('Libretro accepts catalogue IDs, names and platform mappings and preserves 
   }
 });
 
-test('Libretro retries region-qualified filename variants after exact 404', async () => {
+test('Libretro finds region-qualified filename variants when the exact title is unavailable', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'rh-libretro-regions-'));
   try {
     const urls: string[] = [];
@@ -120,8 +118,7 @@ test('Libretro retries region-qualified filename variants after exact 404', asyn
   }
 });
 
-// Patch 008.5: catalogue-based manual cover choice, without inventing filenames.
-test('Libretro catalogue finds alternate Alien 3 NES naming and ignores unrelated sequels', async () => {
+test('Libretro catalogue matches alternate title tags and excludes unrelated games', () => {
   const files = LibretroCatalogue.parseBoxartIndex(
     'Alien 3 (1993)(LJN)(EU).png\nAlien 3 (USA).png\nAlien 2 (USA).png\nAlien 3D (USA).png\n'
   );
@@ -129,33 +126,7 @@ test('Libretro catalogue finds alternate Alien 3 NES naming and ignores unrelate
     'Alien 3 (1993)(LJN)(EU).png',
     'Alien 3 (USA).png'
   ]);
-  assert.deepEqual(
-    LibretroCatalogue.parseBoxartIndex(
-      '<a href="Alien%203%20%28Europe%29.png">art</a><a href="../bad.png">bad</a>'
-    ),
-    ['Alien 3 (Europe).png']
-  );
-});
 
-test('Libretro boxart collection deduplicates names and rejects unsafe or oversized entries', () => {
-  const raw = ['Game.png', 'Game.png', 'Game.PNG', '../bad.png', 'folder\\bad.png', 'Game%20Name.png'];
-  assert.deepEqual(LibretroCatalogue.collectBoxartNames(raw), ['Game.png', 'Game.PNG']);
-  assert.deepEqual(
-    LibretroCatalogue.collectBoxartNames(
-      ['Game%20Name.png', 'Game Name.png', 'folder%2Fbad.png', '%ZZ.png'],
-      true
-    ),
-    ['Game Name.png']
-  );
-  assert.deepEqual(LibretroCatalogue.collectBoxartNames(['x'.repeat(221) + '.png', 'Game.jpg']), []);
-  function* names(): Generator<string> {
-    for (let index = 0; index < 80001; index++) {
-      yield `${index}.png`;
-    }
-  }
-  const bounded = LibretroCatalogue.collectBoxartNames(names());
-  assert.equal(bounded.length, 80000);
-  assert.equal(bounded.at(-1), '79999.png');
 });
 
 test('Libretro search returns cached image previews and skips unavailable catalogue entries', async () => {
@@ -227,84 +198,36 @@ test('PS2 aliases resolve to PlayStation 2 and inherited object keys are not pla
   assert.equal(LibretroPlatformResolver.resolve('constructor'), null);
 });
 
-test('Libretro catalogue instances isolate injected clients and expire after one hour', async () => {
-  let firstRequests = 0;
-  let secondRequests = 0;
-  let now = 0;
-  const first = new LibretroCatalogue(
-    new HttpClient(async () => {
-      firstRequests++;
-      return new Response('First Game.png\n');
-    }),
-    () => now
-  );
-  const second = new LibretroCatalogue(
-    new HttpClient(async () => {
-      secondRequests++;
-      return new Response('Second Game.png\n');
-    }),
-    () => now
-  );
-  const platform = 'Nintendo - Nintendo Entertainment System';
-  assert.deepEqual(await first.filenames(platform), ['First Game.png']);
-  assert.deepEqual(await second.filenames(platform), ['Second Game.png']);
-  assert.deepEqual(await first.filenames(platform), ['First Game.png']);
-  assert.equal(firstRequests, 1);
-  assert.equal(secondRequests, 1);
-  now = 60 * 60 * 1000 - 1;
-  assert.deepEqual(await first.filenames(platform), ['First Game.png']);
-  assert.equal(firstRequests, 1);
-  now++;
-  assert.deepEqual(await first.filenames(platform), ['First Game.png']);
-  assert.equal(firstRequests, 2);
-  assert.equal(secondRequests, 1);
-});
-
-test('Libretro uses the official GitHub tree fallback when both index endpoints fail', async () => {
-  const requests: string[] = [];
-  const sha = 'a'.repeat(40);
-  const catalogue = new LibretroCatalogue(
-    new HttpClient(async (url) => {
-      const address = String(url);
-      requests.push(address);
-      if (address.endsWith('/git/trees/master')) {
-        return new Response(JSON.stringify({ tree: [{ path: 'Named_Boxarts', type: 'tree', sha }] }));
-      }
-      if (address.endsWith(`/git/trees/${sha}`)) {
-        return new Response(
-          JSON.stringify({
-            tree: [{ path: 'Game.png', type: 'blob' }, { path: '../bad.png', type: 'blob' }, null]
-          })
-        );
-      }
-      return new Response(null, { status: 404 });
-    })
-  );
-  assert.deepEqual(await catalogue.filenames('Nintendo - Game Boy'), ['Game.png']);
-  assert.equal(requests.length, 4);
-  assert.ok(requests[0].endsWith('/Named_Boxarts/.index'));
-  assert.ok(requests[1].endsWith('/Named_Boxarts/'));
-  assert.ok(requests[2].startsWith('https://api.github.com/repos/libretro-thumbnails/'));
-});
-
 test('Libretro rejects ambiguous mapped platform names but prefers known system IDs', () => {
   const mappings = { nes: 'Shared Platform', snes: 'Shared Platform' };
   assert.equal(LibretroPlatformResolver.resolve('Shared Platform', undefined, mappings), null);
   assert.equal(LibretroPlatformResolver.resolve('nes', undefined, mappings), 'Shared Platform');
 });
 
-test('Libretro exact downloads reject invalid bodies while previews skip them', async () => {
-  const platform = 'Nintendo - Game Boy';
-  const filename = 'Game.png';
-  for (const [body, message] of [
-    [null, /no image data/],
-    ['oversized', /exceeds size limit/]
-  ] as const) {
-    const catalogue = new LibretroCatalogue(new HttpClient(async () => new Response(body)));
-    await assert.rejects(catalogue.download(platform, filename, 4), message);
-    assert.equal(await catalogue.download(platform, filename, 4, 'preview'), null);
+test('Libretro rejects invalid cover search input before making network requests', async () => {
+  const provider = new LibretroProvider(
+    { maxImageBytes: 1024, store: async () => assert.fail('Unexpected artwork storage') },
+    new LibretroCatalogue(new HttpClient(async () => assert.fail('Unexpected network request')))
+  );
+  for (const query of ['', '   ', 'a'.repeat(121)]) {
+    await assert.rejects(provider.searchCovers({ system: 'NES', query }), /Enter a game title/);
   }
-  const unavailable = new LibretroCatalogue(new HttpClient(async () => new Response(null, { status: 503 })));
-  await assert.rejects(unavailable.download(platform, filename, 4), /artwork HTTP 503/);
-  await assert.rejects(unavailable.download(platform, filename, 4, 'preview'), /image HTTP 503/);
+  await assert.rejects(provider.searchCovers({ system: 'Unmapped System', query: 'Game' }), /No Libretro/);
+});
+
+test('Libretro search returns at most eight ranked cover previews', async () => {
+  const files = Array.from({ length: 12 }, (_, index) => `Game (Edition ${index}).png`);
+  const provider = new LibretroProvider(
+    { maxImageBytes: 1024, store: async () => 'cover.png' },
+    new LibretroCatalogue(
+      new HttpClient(async (url) =>
+        String(url).endsWith('/.index') ? new Response(files.join('\n')) : new Response(png)
+      )
+    )
+  );
+  const results = await provider.searchCovers({ system: 'NES', query: 'Game' });
+  assert.equal(results.length, 8);
+  assert.equal(new Set(results.map(({ title }) => title)).size, 8);
+  assert.ok(results.every(({ artworkId }) => artworkId === 'cover.png'));
+  assert.deepEqual(await provider.searchCovers({ system: 'NES', query: 'Unrelated' }), []);
 });

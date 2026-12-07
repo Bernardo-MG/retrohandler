@@ -62,9 +62,17 @@ function fixture(...entries: MetadataCatalogueManager[]) {
   };
 }
 
-test('catalogue discovery and import formats come directly from the selected provider', async () => {
+test('catalogue operations use the selected provider and its input format', async () => {
   const first = provider('first');
-  const f = fixture(first, provider('second'));
+  const second: MetadataCatalogueManager = {
+    ...provider('second'),
+    fileFormat: { name: 'JSON', extensions: ['json'] },
+    async importFile(file) {
+      assert.equal(file, '/games.json');
+      return { count: 4 };
+    }
+  };
+  const f = fixture(first, second);
   const sender = new Sender(1);
   const list = (await f.invoke(sender, channels.listMetadataCatalogueProviders)) as {
     id: string;
@@ -79,14 +87,19 @@ test('catalogue discovery and import formats come directly from the selected pro
   assert.deepEqual(await f.invoke(sender, channels.importMetadataCatalogue, 'first', 'a'), {
     count: 3
   });
+  f.setChooser(async () => ({ canceled: false, filePaths: ['/games.json'] }));
+  assert.deepEqual(await f.invoke(sender, channels.importMetadataCatalogue, 'second', 'b'), { count: 4 });
+  assert.deepEqual(await f.invoke(sender, channels.downloadMetadataCatalogue, 'first', 'c'), { count: 1 });
+  assert.deepEqual(await f.invoke(sender, channels.downloadMetadataCatalogue, 'second', 'd'), { count: 2 });
   assert.deepEqual(f.dialogCalls, [
-    [{ properties: ['openFile'], filters: [{ name: 'XML', extensions: ['xml'] }] }]
+    [{ properties: ['openFile'], filters: [{ name: 'XML', extensions: ['xml'] }] }],
+    [{ properties: ['openFile'], filters: [{ name: 'JSON', extensions: ['json'] }] }]
   ]);
   await assert.rejects(
     f.invoke(sender, channels.importMetadataCatalogue, 'missing', 'b'),
     /Unknown metadata/
   );
-  assert.equal(f.dialogCalls.length, 1);
+  assert.equal(f.dialogCalls.length, 2);
 });
 
 test('provider reservation spans file selection and is released on cancellation', async () => {

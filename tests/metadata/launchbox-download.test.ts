@@ -196,7 +196,7 @@ test('LaunchBox accepts a bounded official HTTPS redirect', async () => {
   ]);
 });
 
-test('a failed download does not prevent subsequent manual catalogue imports', async () => {
+test('manual imports replace a catalogue even after a download failure', async () => {
   const db = fakeStore();
   const root = await mkdtemp(path.join(os.tmpdir(), 'retrohandler-update-retry-'));
   try {
@@ -213,7 +213,7 @@ test('a failed download does not prevent subsequent manual catalogue imports', a
       { count: 1 }
     );
     assert.deepEqual(progress, [{ phase: 'import', processed: 1, total: null, unit: 'records' }]);
-    assert.deepEqual(await launchBox.importFile(filename, control()), { count: 1 });
+    assert.equal(db.games()[0]?.title, 'Retro Test');
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -259,4 +259,15 @@ test('unavailable XML rolls back staging and leaves published metadata readable'
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test('empty manual catalogues are rejected without replacing published games', async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'retrohandler-empty-xml-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const filename = path.join(root, 'Metadata.xml');
+  await writeFile(filename, '<LaunchBox/>');
+  const db = fakeStore();
+  const catalogue = createCatalogue(db.store, async () => assert.fail('Manual imports must not use HTTP.'));
+  await assert.rejects(catalogue.importFile(filename, control()), /No LaunchBox games found/);
+  assert.equal(db.games()[0]?.title, 'Original');
 });
