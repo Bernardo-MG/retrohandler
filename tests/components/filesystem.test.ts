@@ -159,3 +159,15 @@ test('temporary directories are removed on success and failure', async () => {
   );
   assert.equal(await statIfExists(failedFolder), null);
 });
+
+test('atomic synchronous writes create parents and replace bytes without temporary leftovers', async () =>
+  fixture(async (root) => {
+    const directory = path.join(root, 'config');
+    const file = path.join(directory, 'settings.json');
+    FileWriter.writeAtomicSync(file, 'original');
+    assert.equal(await readFile(file, 'utf8'), 'original');
+    FileWriter.writeAtomicSync(file, Buffer.from([0, 255]));
+    assert.deepEqual(await readFile(file), Buffer.from([0, 255]));
+    assert.throws(() => FileWriter.writeAtomicSync(directory, 'invalid'), /not a regular file/);
+    assert.deepEqual(await readdir(directory), ['settings.json']);
+  }));

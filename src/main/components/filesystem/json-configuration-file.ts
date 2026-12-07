@@ -1,6 +1,6 @@
 import { lstatSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { writeAtomicFile } from './atomic-file-writer';
+import { FileWriter } from './file-writer';
 
 /** Owns JSON file access and its size policy, not the configuration schema. */
 export class JsonConfigurationFile {
@@ -36,6 +36,6 @@ export class JsonConfigurationFile {
     if (Buffer.byteLength(data) > this.maxBytes) {
       throw new Error('Configuration exceeds the size limit.');
     }
-    writeAtomicFile(this.filePath, data);
+    FileWriter.writeAtomicSync(this.filePath, data);
   }
 }
