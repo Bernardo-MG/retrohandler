@@ -33,20 +33,10 @@ test('all bundled integration mappings refer to existing system IDs', () => {
 
 test('RetroPie layout and renderer use the same explicit mappings by stable ID', () => {
   const platforms = new RetroPiePlatformResolver({}, renamed);
-  const entry = { system: 'Renamed console', filename: 'Game.sfc' };
-  assert.deepEqual(platforms.resolveRom(entry), {
-    system: 'snes',
-    filename: 'Game.sfc',
-    relativeDestination: 'roms/snes/Game.sfc'
-  });
-  const custom = { ...entry, system: 'Custom system' };
-  assert.deepEqual(platforms.resolveRom(custom), { warning: 'Unmapped system: Custom system' });
+  assert.equal(platforms.resolveSystem('Renamed console'), 'snes');
+  assert.equal(platforms.resolveSystem('Custom system'), undefined);
   const configured = new RetroPiePlatformResolver({}, renamed, { custom: 'new-folder' });
-  assert.deepEqual(configured.resolveRom(custom), {
-    system: 'new-folder',
-    filename: 'Game.sfc',
-    relativeDestination: 'roms/new-folder/Game.sfc'
-  });
+  assert.equal(configured.resolveSystem('Custom system'), 'new-folder');
   assert.deepEqual(
     mappingRows(['Renamed console', 'Custom system'], {}, renamed.snapshot(), retroPieMappings),
     [

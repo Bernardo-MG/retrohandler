@@ -2,6 +2,8 @@ import path from 'node:path';
 import type { ExportOptions, ExportReceipt } from '../../../../contracts/plugins/export';
 import type { LibraryEntry } from '../../../../shared';
 import { FileWriter } from '../../../components/filesystem/file-writer';
+import { isFilenameSegment } from '../../../components/filesystem/filename';
+import { hasInvalidXmlChars } from '../../../components/xml/xml-text';
 import { portablePathKey } from '../../../components/filesystem/paths';
 import type { FileDestination } from '../../../components/file-operations/file-destination';
 import { isImageId, type ImageCache } from '../../../components/images';
@@ -55,20 +57,25 @@ export class RetroPieExport {
     const references = new Set<string>();
     const warnings: string[] = [];
     for (const entry of this.games) {
-      const rom = this.platforms.resolveRom(entry);
-      if ('warning' in rom) {
-        warnings.push(rom.warning);
+      const system = this.platforms.resolveSystem(entry.system);
+      if (!system) {
+        warnings.push(`Unmapped system: ${entry.system}`);
         continue;
       }
-      const key = portablePathKey(rom.relativeDestination);
+      if (!isFilenameSegment(entry.filename) || hasInvalidXmlChars(entry.filename)) {
+        warnings.push(`Unsupported filename: ${entry.filename}`);
+        continue;
+      }
+      const reference = path.posix.join(retroPiePaths.system(system), entry.filename);
+      const key = portablePathKey(reference);
       if (references.has(key)) {
-        warnings.push(`Filename collision: ${rom.relativeDestination}`);
+        warnings.push(`Filename collision: ${reference}`);
         continue;
       }
       references.add(key);
-      const games = gamesBySystem.get(rom.system) ?? [];
-      games.push({ entry, filename: rom.filename, image: null });
-      gamesBySystem.set(rom.system, games);
+      const games = gamesBySystem.get(system) ?? [];
+      games.push({ entry, image: null });
+      gamesBySystem.set(system, games);
     }
     if (!references.size) {
       throw new Error(`No exportable ROMs. ${warnings.slice(0, 40).join('; ')}`.trim());

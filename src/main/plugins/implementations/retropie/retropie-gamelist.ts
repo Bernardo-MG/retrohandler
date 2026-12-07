@@ -5,7 +5,6 @@ import { retroPiePaths } from './retropie-paths';
 
 export type RetroPieGame = {
   entry: LibraryEntry;
-  filename: string;
   image: string | null;
 };
 
@@ -56,10 +55,10 @@ export class RetroPieGameList {
     );
   }
 
-  private toGameListEntry({ entry, filename, image }: RetroPieGame): GameListEntry {
+  private toGameListEntry({ entry, image }: RetroPieGame): GameListEntry {
     const metadata = entry.metadata;
     return {
-      path: `./${filename}`,
+      path: `./${entry.filename}`,
       name: metadata?.title?.trim() || entry.identifiedTitle?.trim() || entry.name,
       description: metadata?.description,
       image: image ? `./${retroPiePaths.artwork(image)}` : null,
@@ -74,7 +73,7 @@ export class RetroPieGameList {
     return new Set(
       games
         .filter(({ entry }) => !entry.metadata?.title?.trim() && !entry.identifiedTitle?.trim())
-        .map((game) => game.filename)
+        .map((game) => game.entry.filename)
     );
   }
 }

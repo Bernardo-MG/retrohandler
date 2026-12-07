@@ -67,7 +67,7 @@ async function fixture(fn: (root: string, source: string, destination: string) =
 
 test('gamelist contains escaped metadata and relative image paths', () => {
   const xml = gamelist
-    .generateOrMerge([{ entry: entry('/roms', 'foo.zip'), filename: 'foo.zip', image: 'a.png' }], null)
+    .generateOrMerge([{ entry: entry('/roms', 'foo.zip'), image: 'a.png' }], null)
     .toString('utf8');
   assert.match(xml, /<name>Hello &amp; &lt;World&gt;<\/name>/);
   assert.match(xml, /<desc>Line &lt;1&gt; &amp; next<\/desc>/);
@@ -81,7 +81,7 @@ test('release year and year-month are exported as valid EmulationStation dates',
   const render = (released: string) => {
     game.metadata = { ...game.metadata!, released };
     return gamelist
-      .generateOrMerge([{ entry: game, filename: 'Game.zip', image: null }], null)
+      .generateOrMerge([{ entry: game, image: null }], null)
       .toString('utf8');
   };
   assert.match(render('1992'), /<releasedate>19920101T000000<\/releasedate>/);
@@ -107,7 +107,7 @@ test('invalid or impossible release dates are omitted', () => {
   ]) {
     game.metadata = { ...game.metadata!, released };
     const xml = gamelist
-      .generateOrMerge([{ entry: game, filename: 'Game.zip', image: null }], null)
+      .generateOrMerge([{ entry: game, image: null }], null)
       .toString('utf8');
     assert.doesNotMatch(xml, /<releasedate>/, `invalid date: ${released}`);
   }
@@ -319,4 +319,19 @@ test('gamelist writes still reject reserved destination directory names', async 
       exporter.execute({ ...options(dst), overrides: { 'Nintendo Entertainment System': 'con' } }),
       /Invalid export destination path/
     );
+  }));
+
+test('export preserves stored ROM filenames regardless of archive format', async () =>
+  fixture(async (_, src, dst) => {
+    const names = ['Game.7Z', 'Game.rar', 'Game & More.zip'];
+    const exporter = new RetroPieExporter(
+      new ExportInputPreparer(library(names.map((name) => entry(src, name)))),
+      createTestImageCache(path.join(src, 'artwork'))
+    );
+    assert.deepEqual(await exporter.execute(options(dst)), { copied: 1, warnings: [], skippedRoms: 0 });
+    const xml = await readFile(path.join(dst, 'roms', 'nes', 'gamelist.xml'), 'utf8');
+    assert.ok(xml.includes('<path>./Game.7Z</path>'));
+    assert.ok(xml.includes('<path>./Game.rar</path>'));
+    assert.ok(xml.includes('<path>./Game &amp; More.zip</path>'));
+    assert.deepEqual(await readdir(src), []);
   }));

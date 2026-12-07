@@ -154,11 +154,7 @@ test('library pagination rejects oversized or stalled results', async () =>
 
 test('RetroPie layout consistently resolves references and target paths for the same system', () => {
   const platforms = new RetroPiePlatformResolver({ Custom: 'custom' });
-  assert.deepEqual(platforms.resolveRom({ system: 'Custom', filename: 'Game.zip' }), {
-    system: 'custom',
-    filename: 'Game.zip',
-    relativeDestination: 'roms/custom/Game.zip'
-  });
+  assert.equal(platforms.resolveSystem('Custom'), 'custom');
   assert.equal(
     path.posix.join(retroPiePaths.system('custom'), retroPiePaths.artwork('cover.png')),
     'roms/custom/images/cover.png'
