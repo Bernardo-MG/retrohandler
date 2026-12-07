@@ -79,7 +79,7 @@ export async function readRegular(file: string, maxBytes: number): Promise<Buffe
 }
 
 async function readObservedBytes(handle: FileHandle, observedSize: number): Promise<Buffer> {
-  // Read at most the approved file size plus one byte, even if it grows.
+  // Read at most the observed file size plus one byte, even if it grows.
   const buffer = Buffer.alloc(observedSize + 1);
   let count = 0;
   while (count < buffer.length) {

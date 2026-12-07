@@ -18,9 +18,9 @@ test('destination validation rejects protected roots and resolves paths without 
   fixture(async (root, destination) => {
     const scope = new FileDestination(path.join(destination, '.'));
     assert.equal(scope.root, destination);
-    assert.equal(await scope.assertSafeParent('assets/a.bin'), path.join(destination, 'assets', 'a.bin'));
+    assert.equal(await scope.readFile('assets/a.bin', 100), null);
     assert.equal(scope.relativePathOf(path.join(destination, 'assets', 'a.bin')), 'assets/a.bin');
-    await assert.rejects(scope.assertSafeParent('../escape.bin'), /Invalid export destination path/);
+    await assert.rejects(scope.readFile('../escape.bin', 100), /Invalid export destination path/);
     assert.throws(
       () => scope.relativePathOf(path.join(root, 'outside.bin')),
       /Invalid export destination path/
@@ -42,15 +42,15 @@ test(
       await mkdir(outside);
       await mkdir(destination);
       await symlink(outside, path.join(destination, 'assets'), 'dir');
+      await assert.rejects(scope.readFile('assets/data.json', 100), /redirected/);
       await assert.rejects(scope.ensureParentDirectory('assets/data.json'), /redirected/);
       assert.deepEqual(await readdir(outside), []);
     })
 );
 
-test('portable destination policy rejects invalid segments and owns case-insensitive collision keys', async () =>
+test('portable destination policy rejects invalid segments during reads and writes', async () =>
   fixture(async (_, destination) => {
     const scope = new FileDestination(destination);
-    assert.equal(scope.collisionKey('roms/nes/Game.zip'), scope.collisionKey('ROMS/NES/game.ZIP'));
     for (const invalid of [
       'con/a.bin',
       'assets/PRN.txt',
@@ -69,8 +69,8 @@ test('portable destination policy rejects invalid segments and owns case-insensi
       'COM¹.txt',
       'CONIN$'
     ]) {
-      assert.equal(scope.supportsRelativePath(invalid), false);
-      await assert.rejects(scope.assertSafeParent(invalid), /Invalid export destination path/);
+      await assert.rejects(scope.readFile(invalid, 100), /Invalid export destination path/);
+      await assert.rejects(scope.ensureParentDirectory(invalid), /Invalid export destination path/);
     }
     await assert.rejects(scope.ensureParentDirectory('NUL.txt'), /Invalid export destination path/);
     await assert.rejects(readdir(destination));

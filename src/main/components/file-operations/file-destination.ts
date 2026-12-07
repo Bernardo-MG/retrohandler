@@ -41,23 +41,10 @@ export class FileDestination {
     }
   }
 
-  public supportsRelativePath(relativePath: string): boolean {
-    return relativePath.split('/').every(isPortableFilename);
-  }
-
-  /** Exports may be copied to case-insensitive removable media even on Linux. */
-  public collisionKey(relativePath: string): string {
-    return portablePathKey(this.resolvePath(relativePath));
-  }
-
-  public async assertSafeParent(relativePath: string): Promise<string> {
+  public async readFile(relativePath: string, maxBytes: number): Promise<Buffer | null> {
     const target = this.resolvePath(relativePath);
     await assertSafeDirectory(path.dirname(target));
-    return target;
-  }
-
-  public async readFile(relativePath: string, maxBytes: number): Promise<Buffer | null> {
-    return readRegular(await this.assertSafeParent(relativePath), maxBytes);
+    return readRegular(target, maxBytes);
   }
 
   public async ensureParentDirectory(relativePath: string): Promise<string> {
@@ -74,7 +61,7 @@ export class FileDestination {
   }
 
   private resolvePath(relativePath: string): string {
-    if (!this.supportsRelativePath(relativePath)) {
+    if (!relativePath.split('/').every(isPortableFilename)) {
       throw new Error('Invalid export destination path.');
     }
     const target = path.join(this.root, ...relativePath.split('/'));

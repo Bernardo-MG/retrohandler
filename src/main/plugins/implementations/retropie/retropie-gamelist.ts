@@ -43,7 +43,11 @@ export class RetroPieGameList {
     const xml = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(previousContent);
     const existing = GameListDocument.parse(xml);
     const merger = new GameListMerger((value) => RetroPieGameList.normalizeGameReference(value, this.system));
-    const fallbackTitles = this.pathsWithFallbackTitles(games);
+    const fallbackTitles = new Set(
+      games
+        .filter(({ entry }) => !entry.metadata?.title?.trim() && !entry.identifiedTitle?.trim())
+        .map(({ entry }) => entry.filename)
+    );
     return Buffer.from(
       merger.merge(existing, generated, {
         shouldPreserveField: ({ normalizedPath, incoming, existing: fields }) =>
@@ -67,13 +71,5 @@ export class RetroPieGameList {
       publisher: metadata?.publisher,
       genre: metadata?.genre
     };
-  }
-
-  private pathsWithFallbackTitles(games: readonly RetroPieGame[]): ReadonlySet<string> {
-    return new Set(
-      games
-        .filter(({ entry }) => !entry.metadata?.title?.trim() && !entry.identifiedTitle?.trim())
-        .map((game) => game.entry.filename)
-    );
   }
 }

@@ -143,7 +143,7 @@ export class RetroPieExport {
       await this.writer.replaceWithBackup({
         targetPath,
         newContent: bytes,
-        approvedContent: previous,
+        previousContent: previous,
         maxBytes: MAX_XML_BYTES,
         onBackup: (file) => backups.push(this.destination.relativePathOf(file))
       });

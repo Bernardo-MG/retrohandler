@@ -110,7 +110,7 @@ test('replacement preserves the exact previous bytes in a reported backup', asyn
     await writer.replaceWithBackup({
       targetPath: file,
       newContent: after,
-      approvedContent: before,
+      previousContent: before,
       maxBytes: 100,
       onBackup: (backup) => backups.push(backup)
     });
@@ -124,14 +124,14 @@ test('replacement preserves the exact previous bytes in a reported backup', asyn
 test('replacement rechecks the destination after backup and reports partial progress', async () =>
   fixture(async (root) => {
     const file = path.join(root, 'file');
-    const approved = Buffer.from('old');
+    const previous = Buffer.from('old');
     await writeFile(file, 'new'); // Same length but different content.
     const backups: string[] = [];
     await assert.rejects(
       writer.replaceWithBackup({
         targetPath: file,
         newContent: Buffer.from('replacement'),
-        approvedContent: approved,
+        previousContent: previous,
         maxBytes: 100,
         onBackup: (backup) => backups.push(backup)
       }),
@@ -139,7 +139,7 @@ test('replacement rechecks the destination after backup and reports partial prog
     );
     assert.equal(await readFile(file, 'utf8'), 'new');
     assert.equal(backups.length, 1);
-    assert.deepEqual(await readFile(backups[0]), approved);
+    assert.deepEqual(await readFile(backups[0]), previous);
     assert.equal((await readdir(root)).filter((name) => name.endsWith('.tmp')).length, 0);
   }));
 

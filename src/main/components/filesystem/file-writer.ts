@@ -7,7 +7,7 @@ import { assertSafeDirectory } from './paths';
 type FileReplacement = {
   targetPath: string;
   newContent: Buffer;
-  approvedContent: Buffer;
+  previousContent: Buffer;
   maxBytes: number;
   onBackup: (file: string) => void;
 };
@@ -37,9 +37,9 @@ export class FileWriter {
     }
   }
 
-  /** Back up the approved bytes before replacing a file. Report the backup even if replacement fails. */
+  /** Back up the previously read bytes before replacing a file. Report the backup even if replacement fails. */
   public async replaceWithBackup(replacement: FileReplacement): Promise<void> {
-    const { targetPath, newContent, approvedContent, maxBytes, onBackup } = replacement;
+    const { targetPath, newContent, previousContent, maxBytes, onBackup } = replacement;
     const folder = path.dirname(targetPath);
     await assertSafeDirectory(folder);
     const suffix = randomUUID();
@@ -47,11 +47,11 @@ export class FileWriter {
     const temp = path.join(folder, `.replacement-${suffix}.tmp`);
     await this.createExclusive(temp, newContent);
     try {
-      await this.createExclusive(backup, approvedContent);
+      await this.createExclusive(backup, previousContent);
       onBackup(backup);
       await assertSafeDirectory(folder);
       const current = await readRegular(targetPath, maxBytes);
-      if (current === null || !current.equals(approvedContent)) {
+      if (current === null || !current.equals(previousContent)) {
         throw new Error(`File changed before replacement: ${targetPath}`);
       }
       await rename(temp, targetPath);

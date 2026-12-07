@@ -18,8 +18,8 @@ export class ExportInputPreparer {
     options: ExportOptions
   ): Promise<{ entries: LibraryEntry[]; destination: FileDestination }> {
     this.validateOptions(options);
-    const entries = await this.readSelectedEntries(options.source);
     const destination = new FileDestination(options.destination);
+    const entries = await this.readSelectedEntries(options.source);
     const protectedRoots = entries.map((entry) => entry.source);
     // Protect the selected collection even when it contains no indexed files.
     if (options.source) {
@@ -30,9 +30,6 @@ export class ExportInputPreparer {
   }
 
   private validateOptions(options: ExportOptions): void {
-    if (!path.isAbsolute(options.destination)) {
-      throw new Error('Choose an absolute destination folder.');
-    }
     if (options.source !== null && (!path.isAbsolute(options.source) || options.source.length > 4096)) {
       throw new Error('Invalid collection.');
     }
