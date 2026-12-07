@@ -32,7 +32,7 @@ test('export infrastructure does not depend on Electron, IPC or the RetroPie str
   const files = [...sourceFiles(exportRoot), ...sourceFiles(retropieRoot)];
   assert.equal(existsSync(path.join(exportRoot, 'export-service.ts')), false);
   assert.equal(existsSync(path.join(exportRoot, 'export-execution-guard.ts')), false);
-  assert.ok(files.includes(path.join(exportRoot, 'prepared-export.ts')));
+  assert.equal(existsSync(path.join(exportRoot, 'prepared-export.ts')), false);
   const exporter = path.join(retropieRoot, 'retropie-exporter.ts');
   assert.ok(files.includes(exporter));
   assert.equal(existsSync(path.join(mainRoot, 'components', 'concurrency', 'exclusive-operation.ts')), false);
@@ -83,7 +83,10 @@ test('reusable export components do not depend on application models or packages
   const componentsRoot = path.join(mainRoot, 'components');
   const utilsRoot = path.join(mainRoot, 'utils');
   const files = sourceFiles(componentsRoot);
-  assert.ok(files.includes(path.join(componentsRoot, 'file-operations', 'file-operation-planner.ts')));
+  assert.ok(files.includes(path.join(componentsRoot, 'file-operations', 'file-destination.ts')));
+  for (const obsolete of ['file-operation.ts', 'file-operation-planner.ts', 'file-operation-executor.ts']) {
+    assert.equal(existsSync(path.join(componentsRoot, 'file-operations', obsolete)), false);
+  }
   assert.equal(existsSync(path.join(componentsRoot, 'file-operations', 'file-operation-hash.ts')), false);
   assert.ok(files.includes(path.join(componentsRoot, 'emulationstation', 'gamelist-document.ts')));
   const violations = files.flatMap((file) =>

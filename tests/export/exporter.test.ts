@@ -7,8 +7,6 @@ import type { LibraryEntry } from '../../src/shared';
 import type { ExportOptions } from '../../src/contracts/plugins/export';
 import { ExportInputPreparer, type ExportLibrary } from '../../src/main/plugins/export';
 import { FileDestination } from '../../src/main/components/file-operations/file-destination';
-import { FileOperationPlanner } from '../../src/main/components/file-operations/file-operation-planner';
-import { PreparedExport, type ExportEntry } from '../../src/main/plugins/export/prepared-export';
 import { RetroPieExport } from '../../src/main/plugins/implementations/retropie/retropie-export';
 import { RetroPiePlatformResolver } from '../../src/main/plugins/implementations/retropie/retropie-platform-resolver';
 import { retroPiePaths } from '../../src/main/plugins/implementations/retropie/retropie-paths';
@@ -50,41 +48,6 @@ async function fixture(
     await rm(root, { recursive: true, force: true });
   }
 }
-
-test('a prepared filesystem export supports independent output without approval', async () =>
-  fixture(async (_, source, destination) => {
-    const entries = [game(source, 'Game.zip')];
-    const options = optionsFor(destination);
-    const input = await new ExportInputPreparer(libraryFor(entries)).prepare(options);
-    assert.deepEqual(input.entries, entries);
-    assert.equal(input.destination.root, destination);
-    const operation = await new FileOperationPlanner(input.destination).planGeneratedFile({
-      relativeDestination: 'index.json',
-      maxBytes: 100,
-      generate: () => Buffer.from('{}')
-    });
-    const exportEntries: ExportEntry[] = [
-      { source: path.join(source, 'Game.zip'), relativeDestination: 'Game.zip', size: 4, kind: 'rom' },
-      { kind: 'gamelist', operation }
-    ];
-    const prepared = PreparedExport.fromEntries(
-      input.destination,
-      exportEntries,
-      [],
-      [],
-      1
-    );
-    const plan = prepared.plan;
-    assert.equal(plan.destination, destination);
-    assert.equal(plan.bytes, 2);
-    assert.equal(operation.relativeDestination, 'index.json');
-    assert.equal(plan.files[1].size, 2);
-    assert.equal(plan.files[1].action, 'create');
-    await assert.rejects(readdir(destination));
-    assert.deepEqual(await prepared.execute(), { copied: 1, warnings: [], skippedRoms: 0 });
-    assert.equal(await readFile(path.join(destination, 'index.json'), 'utf8'), '{}');
-    await assert.rejects(readFile(path.join(destination, 'Game.zip')));
-  }));
 
 test('overlapping destinations are rejected before creating the platform resolver', async () =>
   fixture(async (root, source) => {
@@ -160,59 +123,6 @@ test('the exporter can retry after a preparation failure', async () =>
     await assert.rejects(readdir(destination));
     fail = false;
     assert.deepEqual(await exporter.execute(options), { copied: 1, warnings: [], skippedRoms: 0 });
-  }));
-
-test('export finalization derives preview entries and rejects duplicate destinations', async () =>
-  fixture(async (_, source, destination) => {
-    const scope = new FileDestination(destination);
-    const operation = await new FileOperationPlanner(scope).planGeneratedFile({
-      relativeDestination: 'index.json',
-      maxBytes: 100,
-      generate: () => Buffer.from('new')
-    });
-    const rom = {
-      source: path.join(source, 'Game.zip'),
-      relativeDestination: 'Game.zip',
-      size: 4,
-      kind: 'rom' as const
-    };
-    const entries: ExportEntry[] = [rom, { kind: 'gamelist', operation }];
-    const prepare = (items: readonly ExportEntry[]) =>
-      PreparedExport.fromEntries(scope, items, [], [], 1);
-    const prepared = prepare(entries);
-    assert.deepEqual(prepared.operations, [operation]);
-    assert.deepEqual(prepared.plan.files, [
-      rom,
-      { source: '', relativeDestination: 'index.json', size: 3, kind: 'gamelist', action: 'create' }
-    ]);
-    const conflict = {
-      kind: 'gamelist' as const,
-      source: '',
-      relativeDestination: 'blocked.xml',
-      size: 0,
-      conflict: 'Existing destination conflict'
-    };
-    const blocked = prepare([rom, conflict]);
-    assert.deepEqual(blocked.operations, []);
-    assert.deepEqual(blocked.plan.conflicts, ['blocked.xml: Existing destination conflict']);
-    await assert.rejects(
-      blocked.execute(),
-      /Resolve destination conflicts/
-    );
-    assert.throws(
-      () => prepare([...entries, { ...rom, relativeDestination: 'game.zip' }]),
-      /Duplicate export destination/
-    );
-    assert.throws(
-      () => prepare([...entries, { kind: 'gamelist', operation }]),
-      /Duplicate export destination/
-    );
-    // Malformed entries must not bypass runtime checks.
-    const invalidRom = { ...rom, operation } as unknown as ExportEntry;
-    assert.throws(() => prepare([invalidRom]), /ROM reference cannot be an export operation/);
-    const missingWrite = { ...rom, kind: 'gamelist' } as unknown as ExportEntry;
-    assert.throws(() => prepare([missingWrite, conflict]), /Export operation missing/);
-    await assert.rejects(readdir(destination));
   }));
 
 test('library pagination uses actual returned counts and never skips short pages', async () =>
