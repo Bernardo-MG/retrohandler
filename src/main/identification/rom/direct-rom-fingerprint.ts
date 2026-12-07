@@ -18,11 +18,9 @@ export class DirectRomFingerprint implements RomFingerprintStrategy {
   }
 
   public async fingerprint(file: RomSource, signal?: AbortSignal): Promise<FileFingerprint> {
-    const cached = this.cache.cachedFingerprint(
-      file.target.id,
-      file.stats.size,
-      file.stats.mtimeMs
+    const { size, mtimeMs } = file.stats;
+    return (
+      this.cache.cachedFingerprint(file.target.id, size, mtimeMs) ?? this.reader.readFile(file.filename, signal)
     );
-    return cached ?? (await this.reader.readFile(file.filename, signal));
   }
 }

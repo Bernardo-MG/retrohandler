@@ -14,7 +14,8 @@ export class RomFingerprintReader {
 
   public async read(target: RomSourceTarget, signal?: AbortSignal): Promise<FileFingerprint | null> {
     throwIfCancelled(signal);
-    const strategy = this.strategyFor(path.extname(target.filename).toLowerCase());
+    const extension = path.extname(target.filename).toLowerCase();
+    const strategy = this.strategies.find((candidate) => candidate.supports(extension));
     if (!strategy) {
       return null;
     }
@@ -24,9 +25,5 @@ export class RomFingerprintReader {
     await file.assertUnchanged();
     throwIfCancelled(signal);
     return fingerprint;
-  }
-
-  private strategyFor(extension: string): RomFingerprintStrategy | undefined {
-    return this.strategies.find((strategy) => strategy.supports(extension));
   }
 }
