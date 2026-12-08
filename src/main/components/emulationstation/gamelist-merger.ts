@@ -61,10 +61,10 @@ export class GameListMerger {
       const normalizedPath = this.resolvePath(reference);
       if (normalizedPath === null) {
         unresolvedBasenames.add(portablePathKey(path.posix.basename(reference.trim().replace(/\\/g, '/'))));
-        continue;
+      } else {
+        const key = portablePathKey(normalizedPath);
+        recordsByPath.set(key, recordsByPath.has(key) ? null : { path: normalizedPath, record });
       }
-      const key = portablePathKey(normalizedPath);
-      recordsByPath.set(key, recordsByPath.has(key) ? null : { path: normalizedPath, record });
     }
     return { recordsByPath, unresolvedBasenames };
   }
@@ -81,20 +81,22 @@ export class GameListMerger {
   ): boolean {
     let changed = false;
     for (const field of Array.from(incoming.children)) {
-      if (field.tagName === 'path') continue;
-      const matches = Array.from(record.children).filter((old) => old.tagName === field.tagName);
-      if (options.shouldPreserveField?.({ normalizedPath, incoming: field, existing: matches })) continue;
-      if (matches.length > 1) {
-        throw new Error(`Ambiguous metadata field ${field.tagName} for ${normalizedPath}`);
-      }
-      const [old] = matches;
-      if (!old) {
-        record.appendChild(record.ownerDocument!.createTextNode('\n    '));
-        record.appendChild(record.ownerDocument!.importNode(field, true));
-        changed = true;
-      } else if (old.textContent !== field.textContent) {
-        old.textContent = field.textContent;
-        changed = true;
+      if (field.tagName !== 'path') {
+        const matches = Array.from(record.children).filter((old) => old.tagName === field.tagName);
+        if (!options.shouldPreserveField?.({ normalizedPath, incoming: field, existing: matches })) {
+          if (matches.length > 1) {
+            throw new Error(`Ambiguous metadata field ${field.tagName} for ${normalizedPath}`);
+          }
+          const [old] = matches;
+          if (!old) {
+            record.appendChild(record.ownerDocument!.createTextNode('\n    '));
+            record.appendChild(record.ownerDocument!.importNode(field, true));
+            changed = true;
+          } else if (old.textContent !== field.textContent) {
+            old.textContent = field.textContent;
+            changed = true;
+          }
+        }
       }
     }
     return changed;

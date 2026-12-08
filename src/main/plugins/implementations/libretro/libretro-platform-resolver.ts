@@ -31,13 +31,12 @@ export class LibretroPlatformResolver {
     let match: string | undefined;
     for (const { id } of catalogue.list()) {
       const name = Object.hasOwn(mappings, id) ? mappings[id] : undefined;
-      if (typeof name !== 'string' || SystemCatalogue.normalizeName(name) !== key) {
-        continue;
+      if (typeof name === 'string' && SystemCatalogue.normalizeName(name) === key) {
+        if (match !== undefined) {
+          return undefined;
+        }
+        match = name;
       }
-      if (match !== undefined) {
-        return undefined;
-      }
-      match = name;
     }
     return match;
   }

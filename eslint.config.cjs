@@ -16,6 +16,7 @@ module.exports = [
     rules: {
       ...js.configs.recommended.rules,
       ...typescript.configs.recommended.rules,
+      'no-continue': 'error',
       'no-undef': 'off', // TypeScript checks names, including ambient declarations.
       'no-control-regex': 'off', // Control-character validation is intentional.
       'no-useless-escape': 'warn',

@@ -71,7 +71,7 @@ const query = (): LibraryQuery => ({
   limit: 20
 });
 
-test('SQLite saves and restores a collection across DB reopen', { skip: !DatabaseSync }, async () => {
+test('SQLite saves and restores ROMs and their source across database reopen', { skip: !DatabaseSync }, async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'retrohandler-db-'));
   const file = path.join(root, 'app', 'library.sqlite');
   try {

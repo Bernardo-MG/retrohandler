@@ -34,7 +34,7 @@ test('completed scan is persisted', async () => {
   }
 });
 
-test('cancellation does not replace a saved collection', async () => {
+test('cancellation does not replace a saved ROM source scan', async () => {
   const root = await fixture();
   try {
     const store = new RecordingStore();

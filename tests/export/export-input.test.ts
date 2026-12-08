@@ -52,7 +52,7 @@ test('export input protects every indexed directory across short pages', async (
 test('one input preparer reads current library contents for every preparation', async () => {
   const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'rh-export-input-')));
   try {
-    const source = path.join(root, 'collection');
+    const source = path.join(root, 'source');
     await mkdir(source);
     const entry = game(source);
     let entries: LibraryEntry[] = [];

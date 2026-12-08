@@ -33,7 +33,7 @@ const preferences: LibraryPreferences = {
   view: 'grid'
 };
 
-function collection(rootPath: string, gameCount: number): RomSourceInfo {
+function romSource(rootPath: string, gameCount: number): RomSourceInfo {
   return { rootPath, systemId: 'nes', gameCount, scannedAt: '2026-01-01', ignored: 0, warningCount: 0 };
 }
 function game(source = 'C:/roms', filename = 'game.nes'): LibraryEntry {
@@ -77,7 +77,7 @@ test('library query uses the debounced search and does not send view preferences
 });
 
 test('library statistics report ROM counts and directory counts per system', () => {
-  const romSources = [collection('C:/roms', 4), collection('D:/games', 10)];
+  const romSources = [romSource('C:/roms', 4), romSource('D:/games', 10)];
   const systems = [
     { systemId: 'nes', count: 3 },
     { systemId: 'snes', count: 1 }
@@ -97,7 +97,7 @@ test('library statistics report ROM counts and directory counts per system', () 
 test('metadata details refresh by ROM ID', () => {
   const selected = game();
   const updated = { ...selected, name: 'Updated' };
-  const other = { ...game('D:/games'), name: 'Other collection' };
+  const other = { ...game('D:/games'), name: 'Other source' };
   assert.equal(latestDetails({ items: [other, updated], total: 2 }, selected), updated);
   assert.equal(latestDetails({ items: [other], total: 1 }, selected), selected);
   assert.equal(latestDetails({ items: [], total: 0 }, null), null);

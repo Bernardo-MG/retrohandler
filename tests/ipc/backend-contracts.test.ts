@@ -39,7 +39,7 @@ function registry(): RendererJobs {
 }
 
 function waitForCancellation(signal: AbortSignal): Promise<void> {
-  return new Promise((resolve, reject) => {
+  return new Promise((_resolve, reject) => {
     function abort(): void {
       reject(Object.assign(new Error('Cancelled.'), { name: 'AbortError' }));
     }

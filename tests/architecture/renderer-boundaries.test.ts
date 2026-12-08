@@ -147,38 +147,40 @@ test('controllers and models do not import view components or CSS', () => {
   assert.deepEqual(violations, []);
 });
 
-test('all renderer modules parse and their relative imports resolve after moving features', () => {
+test('all renderer modules parse and their relative imports resolve', () => {
   const violations: string[] = [];
   for (const file of sourceFiles(root)) {
     for (const reference of imports(file)) {
-      if (!reference.startsWith('.')) continue;
-      const target = path.resolve(path.dirname(file), reference);
-      if (
-        ![
-          target,
-          `${target}.ts`,
-          `${target}.tsx`,
-          path.join(target, 'index.ts'),
-          path.join(target, 'index.tsx')
-        ].some((candidate) => existsSync(candidate))
-      ) {
-        violations.push(referenceName(file, `missing ${reference}`));
+      if (reference.startsWith('.')) {
+        const target = path.resolve(path.dirname(file), reference);
+        if (
+          ![
+            target,
+            `${target}.ts`,
+            `${target}.tsx`,
+            path.join(target, 'index.ts'),
+            path.join(target, 'index.tsx')
+          ].some((candidate) => existsSync(candidate))
+        ) {
+          violations.push(referenceName(file, `missing ${reference}`));
+        }
       }
     }
-    if (file.endsWith('.d.ts')) continue;
-    const { diagnostics } = ts.transpileModule(readFileSync(file, 'utf8'), {
-      fileName: file,
-      compilerOptions: {
-        target: ts.ScriptTarget.ES2022,
-        module: ts.ModuleKind.ESNext,
-        jsx: ts.JsxEmit.ReactJSX,
-        isolatedModules: true
-      },
-      reportDiagnostics: true
-    });
-    for (const diagnostic of diagnostics ?? []) {
-      if (diagnostic.category === ts.DiagnosticCategory.Error) {
-        violations.push(referenceName(file, ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n')));
+    if (!file.endsWith('.d.ts')) {
+      const { diagnostics } = ts.transpileModule(readFileSync(file, 'utf8'), {
+        fileName: file,
+        compilerOptions: {
+          target: ts.ScriptTarget.ES2022,
+          module: ts.ModuleKind.ESNext,
+          jsx: ts.JsxEmit.ReactJSX,
+          isolatedModules: true
+        },
+        reportDiagnostics: true
+      });
+      for (const diagnostic of diagnostics ?? []) {
+        if (diagnostic.category === ts.DiagnosticCategory.Error) {
+          violations.push(referenceName(file, ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n')));
+        }
       }
     }
   }
@@ -199,19 +201,20 @@ test('framework-independent controllers cannot reach React, Electron, DOM global
     for (const reference of imports(file)) {
       if (!reference.startsWith('.')) {
         violations.push(referenceName(file, `external dependency ${reference}`));
-        continue;
-      }
-      const target = path.resolve(path.dirname(file), reference);
-      if (sharedModules.has(target)) continue;
-      if (
-        !inside(root, target) ||
-        target === api.slice(0, -3) ||
-        /(?:^|[/\\])use[A-Z]/.test(target) ||
-        !existsSync(`${target}.ts`)
-      ) {
-        violations.push(referenceName(file, `integration dependency ${reference}`));
       } else {
-        inspect(`${target}.ts`);
+        const target = path.resolve(path.dirname(file), reference);
+        if (!sharedModules.has(target)) {
+          if (
+            !inside(root, target) ||
+            target === api.slice(0, -3) ||
+            /(?:^|[/\\])use[A-Z]/.test(target) ||
+            !existsSync(`${target}.ts`)
+          ) {
+            violations.push(referenceName(file, `integration dependency ${reference}`));
+          } else {
+            inspect(`${target}.ts`);
+          }
+        }
       }
     }
   }

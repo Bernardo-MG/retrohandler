@@ -101,7 +101,7 @@ export class LibretroCatalogue {
         try {
           value = decodeURIComponent(value);
         } catch {
-          continue;
+          value = '';
         }
       }
       if (value.toLowerCase().endsWith('.png') && value.length <= 220 && isSafeUrlPathSegment(value)) {

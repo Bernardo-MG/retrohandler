@@ -63,7 +63,7 @@ test('the fingerprint matcher preserves priority and ambiguity rules', () => {
   assert.equal(matchFingerprintCandidates([sha1, { ...sha1, game: 'Conflict' }]).status, 'ambiguous');
 });
 
-test('source containment works even when the collection is a filesystem root', async () =>
+test('source containment works even when the ROM source is a filesystem root', async () =>
   temporary(async (root) => {
     const file = path.join(root, 'game.nes');
     await writeFile(file, data);
@@ -89,15 +89,15 @@ test('source validation rejects a replacement with the same size and mtime', asy
     await assert.rejects(original.assertUnchanged(), /changed during identification/);
   }));
 
-test('source validation rejects links escaping the collection', async (t) =>
+test('source validation rejects links escaping the ROM source', async (t) =>
   temporary(async (root) => {
     const outside = path.join(root, 'outside.nes');
-    const collection = path.join(root, 'collection');
+    const romSource = path.join(root, 'source');
     const { mkdir } = await import('node:fs/promises');
-    await mkdir(collection);
+    await mkdir(romSource);
     await writeFile(outside, data);
     try {
-      await symlink(outside, path.join(collection, 'linked.nes'), 'file');
+      await symlink(outside, path.join(romSource, 'linked.nes'), 'file');
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'EPERM') {
         t.skip('Symbolic links are unavailable.');
@@ -106,7 +106,7 @@ test('source validation rejects links escaping the collection', async (t) =>
       throw error;
     }
     await assert.rejects(
-      RomSource.resolve({ id: 'linked', source: collection, folder: collection, filename: 'linked.nes' }),
+      RomSource.resolve({ id: 'linked', source: romSource, folder: romSource, filename: 'linked.nes' }),
       /regular file/
     );
   }));
@@ -237,17 +237,16 @@ test('identification and its reusable components do not import Electron, IPC or 
   for (const file of [...domainFiles, ...componentFiles]) {
     for (const reference of imports(file)) {
       assert.notEqual(reference, 'electron', file);
-      if (!reference.startsWith('.')) {
-        continue;
-      }
-      const target = path.resolve(path.dirname(file), reference);
-      assert.ok(!target.startsWith(path.join(mainRoot, 'database') + path.sep), `${file}: ${reference}`);
-      assert.ok(!target.startsWith(path.join(mainRoot, 'ipc') + path.sep), `${file}: ${reference}`);
-      if (componentFiles.includes(file)) {
-        assert.ok(
-          target.startsWith(components + path.sep) || target.startsWith(utils + path.sep),
-          `${file}: ${reference}`
-        );
+      if (reference.startsWith('.')) {
+        const target = path.resolve(path.dirname(file), reference);
+        assert.ok(!target.startsWith(path.join(mainRoot, 'database') + path.sep), `${file}: ${reference}`);
+        assert.ok(!target.startsWith(path.join(mainRoot, 'ipc') + path.sep), `${file}: ${reference}`);
+        if (componentFiles.includes(file)) {
+          assert.ok(
+            target.startsWith(components + path.sep) || target.startsWith(utils + path.sep),
+            `${file}: ${reference}`
+          );
+        }
       }
     }
   }

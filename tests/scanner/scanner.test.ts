@@ -12,14 +12,14 @@ const roots: string[] = [];
 afterEach(async () => {
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
 });
-async function collection() {
+async function romSource() {
   const root = await mkdtemp(path.join(os.tmpdir(), 'retrohandler-test-'));
   roots.push(root);
   return realpath(root);
 }
 
 test('scan indexes only ROMs for the selected system and assigns archives to it', async () => {
-  const root = await collection();
+  const root = await romSource();
   const folder = path.join(root, 'snes');
   await mkdir(folder);
   for (const filename of ['anything.gb', 'example.GBA', 'example.zip']) {
@@ -35,14 +35,14 @@ test('scan indexes only ROMs for the selected system and assigns archives to it'
 });
 
 test('empty directories are associated with the selected system', async () => {
-  const root = await collection();
+  const root = await romSource();
   const result = await scanner.scan(root, 'nes');
   assert.equal(result.systemId, 'nes');
   assert.deepEqual(result.games, []);
 });
 
 test('scans reject unknown systems', async () => {
-  const root = await collection();
+  const root = await romSource();
   await assert.rejects(scanner.scan(root, 'unknown-system'), /Unknown system/);
 });
 
@@ -51,7 +51,7 @@ test('provisional titles remove bracketed tags', () => {
 });
 
 test('scan stores original filenames, absolute folders and stable source-scoped IDs', async () => {
-  const root = await collection();
+  const root = await romSource();
   await mkdir(path.join(root, 'nes'));
   await writeFile(path.join(root, 'nes', 'Example (USA).nes'), Buffer.from([1, 2, 3]));
   await writeFile(path.join(root, 'nes', 'notes.txt'), 'ignore me');
@@ -76,8 +76,8 @@ test('scan stores original filenames, absolute folders and stable source-scoped 
 });
 
 test('scanner does not follow symbolic links', async () => {
-  const root = await collection();
-  const outside = await collection();
+  const root = await romSource();
+  const outside = await romSource();
   await writeFile(path.join(outside, 'outside.nes'), 'content');
   try {
     await symlink(outside, path.join(root, 'linked'), process.platform === 'win32' ? 'junction' : 'dir');
@@ -91,12 +91,12 @@ test('scanner does not follow symbolic links', async () => {
 });
 
 test('scanner reports an invalid path', async () => {
-  const root = await collection();
+  const root = await romSource();
   await assert.rejects(scanner.scan(path.join(root, 'missing'), 'nes'));
 });
 
 test('progress reports traversal', async () => {
-  const root = await collection();
+  const root = await romSource();
   await mkdir(path.join(root, 'snes'));
   await writeFile(path.join(root, 'snes', 'Example.sfc'), 'rom');
   const progress: number[] = [];
@@ -108,7 +108,7 @@ test('progress reports traversal', async () => {
 });
 
 test('aborted scans stop before enumerating files', async () => {
-  const root = await collection();
+  const root = await romSource();
   await writeFile(path.join(root, 'Game.nes'), 'rom');
   const controller = new AbortController();
   controller.abort();
@@ -116,7 +116,7 @@ test('aborted scans stop before enumerating files', async () => {
 });
 
 test('progress callback can cancel a running scan', async () => {
-  const root = await collection();
+  const root = await romSource();
   await writeFile(path.join(root, 'Game.nes'), 'rom');
   const controller = new AbortController();
   await assert.rejects(
@@ -129,7 +129,7 @@ test('progress callback can cancel a running scan', async () => {
 });
 
 test('scanner ignores files outside the selected system formats', async () => {
-  const root = await collection();
+  const root = await romSource();
   for (const filename of ['Game.txt', 'Game.png', 'Game.pdf', 'Game.xyz', 'Game.sfc', 'Game.nes']) {
     await writeFile(path.join(root, filename), 'rom');
   }
@@ -142,7 +142,7 @@ test('scanner ignores files outside the selected system formats', async () => {
 });
 
 test('cue sheets consolidate referenced BIN tracks but retain unrelated BIN files', async () => {
-  const root = await collection();
+  const root = await romSource();
   await mkdir(path.join(root, 'psx'));
   await writeFile(
     path.join(root, 'psx', 'Game.cue'),
@@ -157,7 +157,7 @@ test('cue sheets consolidate referenced BIN tracks but retain unrelated BIN file
 });
 
 test('GDI descriptors consolidate referenced Dreamcast tracks', async () => {
-  const root = await collection();
+  const root = await romSource();
   await mkdir(path.join(root, 'dreamcast'));
   await writeFile(
     path.join(root, 'dreamcast', 'Game.gdi'),
@@ -171,7 +171,7 @@ test('GDI descriptors consolidate referenced Dreamcast tracks', async () => {
 });
 
 test('unreadable descriptor is reported without stopping inventory', async () => {
-  const root = await collection();
+  const root = await romSource();
   await writeFile(path.join(root, 'Bad.cue'), Buffer.alloc(1024 * 1024 + 1));
   await writeFile(path.join(root, 'Good.chd'), 'rom');
   const result = await scanner.scan(root, 'psx');
@@ -181,7 +181,7 @@ test('unreadable descriptor is reported without stopping inventory', async () =>
 });
 
 test('cancellation at the final progress notification rejects the scan', async () => {
-  const root = await collection();
+  const root = await romSource();
   await writeFile(path.join(root, 'Game.nes'), 'rom');
   const controller = new AbortController();
   let reports = 0;
@@ -197,7 +197,7 @@ test('cancellation at the final progress notification rejects the scan', async (
 });
 
 test('hidden directories are skipped and depth limits produce warnings', async () => {
-  const root = await collection();
+  const root = await romSource();
   await mkdir(path.join(root, '.hidden'));
   await writeFile(path.join(root, '.hidden', 'Hidden.nes'), 'rom');
   let nested = root;
@@ -213,7 +213,7 @@ test('hidden directories are skipped and depth limits produce warnings', async (
 });
 
 test('descriptor references cannot suppress tracks in another directory', async () => {
-  const root = await collection();
+  const root = await romSource();
   await mkdir(path.join(root, 'sub'));
   await writeFile(path.join(root, 'Game.cue'), 'FILE "sub/track.bin" BINARY\nFILE "sub\\track.bin" BINARY\n');
   await writeFile(path.join(root, 'sub', 'track.bin'), 'rom');

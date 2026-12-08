@@ -102,7 +102,7 @@ test('built-in catalogs are discovered from packaged SQL resources', () => {
   const registry = new QueryRegistry();
   registry.loadDirectory(path.join(__dirname, '../../src/main/database/queries'));
   assert.match(registry.sql('metadata.getAssignments'), /SELECT/i);
-  assert.throws(() => registry.sql('legacy.addCollectionLabel'), /Unknown SQL statement/);
+  assert.throws(() => registry.sql('custom.missing'), /Unknown SQL statement/);
   assert.match(registry.sql('schema.readVersion'), /PRAGMA user_version/i);
 });
 

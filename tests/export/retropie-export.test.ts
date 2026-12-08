@@ -131,7 +131,7 @@ test('direct export writes XML but never copies ROMs', async () =>
     assert.equal((await readFile(path.join(src, 'Game.zip'))).toString(), 'data');
   }));
 
-test('an offline collection can export gamelists using catalogue entries only', async () =>
+test('an offline ROM source can export gamelists using catalogue entries only', async () =>
   fixture(async (_, src, dst) => {
     await rm(src, { recursive: true });
     const exporter = new RetroPieExporter(

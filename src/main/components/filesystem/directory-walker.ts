@@ -41,9 +41,7 @@ export class DirectoryWalker {
           throwIfCancelled(options.signal);
           if (current.depth >= this.maxDepth) {
             options.onWarning?.(directory, new Error('Maximum scan depth reached.'));
-            continue;
-          }
-          if (!path.basename(directory).startsWith('.')) {
+          } else if (!path.basename(directory).startsWith('.')) {
             pending.push({ directory, depth: current.depth + 1 });
           }
         }
@@ -84,14 +82,13 @@ export class DirectoryWalker {
     const subdirectories: string[] = [];
     for await (const entry of await opendir(directory)) {
       throwIfCancelled(signal);
-      if (entry.isSymbolicLink()) {
-        continue;
-      }
-      const filename = path.join(directory, entry.name);
-      if (entry.isFile()) {
-        files.push(filename);
-      } else if (entry.isDirectory()) {
-        subdirectories.push(filename);
+      if (!entry.isSymbolicLink()) {
+        const filename = path.join(directory, entry.name);
+        if (entry.isFile()) {
+          files.push(filename);
+        } else if (entry.isDirectory()) {
+          subdirectories.push(filename);
+        }
       }
     }
     await assertUnredirectedPath(root, directory);

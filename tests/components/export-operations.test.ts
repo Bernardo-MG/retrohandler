@@ -29,7 +29,7 @@ test('destination validation rejects protected roots and resolves paths without 
     await scope.validateAgainst([path.join(root, 'source')]);
     await scope.validateWritable('assets/a.bin');
     await assert.rejects(scope.validateAgainst([root]), /overlaps/);
-    await assert.rejects(scope.validateAgainst([path.join(destination, 'collection')]), /overlaps/);
+    await assert.rejects(scope.validateAgainst([path.join(destination, 'source')]), /overlaps/);
     await assert.rejects(readdir(destination));
   }));
 

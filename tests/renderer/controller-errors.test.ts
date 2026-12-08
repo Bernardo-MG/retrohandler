@@ -7,7 +7,7 @@ import { LibraryController } from '../../src/renderer/features/library/LibraryCo
 import { MetadataController } from '../../src/renderer/features/metadata/MetadataController';
 import { SettingsController } from '../../src/renderer/features/settings/SettingsController';
 
-const collection: RomSourceInfo = {
+const romSource: RomSourceInfo = {
   rootPath: '/roms',
   systemId: 'nes',
   scannedAt: '',
@@ -17,8 +17,8 @@ const collection: RomSourceInfo = {
 };
 const entry: LibraryEntry = {
   id: 'rom',
-  source: collection.rootPath,
-  folder: collection.rootPath,
+  source: romSource.rootPath,
+  folder: romSource.rootPath,
   filename: 'game.nes',
   name: 'Game',
   systemId: 'nes', sourceSystemId: 'nes',
@@ -69,7 +69,7 @@ describe('LibraryController', () => {
     );
     controller.selectSystem('nes');
 
-    await controller.remove(collection.rootPath);
+    await controller.remove(romSource.rootPath);
 
     assert.equal(controller.getSnapshot().preferences.systemId, 'nes');
     assert.equal(controller.getSnapshot().revision, 0);

@@ -145,7 +145,7 @@ function assertSchema(file: string): void {
   });
 }
 
-test('ROM locations and collection membership are independent; rescans preserve ID-based metadata', () =>
+test('ROM locations and source membership are independent; rescans preserve ID-based metadata', () =>
   fixture((file) => {
     withRepositories(file, ({ romSources, roms, metadata: store, identification }) => {
       romSources.saveScan(scan);

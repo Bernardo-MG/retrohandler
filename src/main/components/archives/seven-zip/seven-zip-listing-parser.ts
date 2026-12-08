@@ -12,11 +12,10 @@ export function parse7ZipListing(output: string): ArchiveEntry[] {
   const entries: ArchiveEntry[] = [];
   for (const block of content.split(/\r?\n\s*\r?\n/)) {
     const entry = parseEntry(block);
-    if (!entry) {
-      continue;
+    if (entry) {
+      entries.push(entry);
+      assertArchiveEntryCount(entries.length, DEFAULT_MAX_ARCHIVE_ENTRIES);
     }
-    entries.push(entry);
-    assertArchiveEntryCount(entries.length, DEFAULT_MAX_ARCHIVE_ENTRIES);
   }
   return entries;
 }

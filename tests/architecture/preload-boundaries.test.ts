@@ -26,15 +26,14 @@ test('preload modules depend only on shared contracts and other preload modules'
   for (const file of sourceFiles(preloadRoot)) {
     const imports = ts.preProcessFile(readFileSync(file, 'utf8'), true, true).importedFiles;
     for (const item of imports) {
-      if (item.fileName === 'electron' && file === entry) {
-        continue;
+      if (item.fileName !== 'electron' || file !== entry) {
+        assert.ok(item.fileName.startsWith('.'), `${file}: unexpected external dependency ${item.fileName}`);
+        const target = path.resolve(path.dirname(file), item.fileName);
+        assert.ok(
+          allowed.includes(target) || target.startsWith(`${preloadRoot}${path.sep}`),
+          `${file}: unexpected dependency ${item.fileName}`
+        );
       }
-      assert.ok(item.fileName.startsWith('.'), `${file}: unexpected external dependency ${item.fileName}`);
-      const target = path.resolve(path.dirname(file), item.fileName);
-      assert.ok(
-        allowed.includes(target) || target.startsWith(`${preloadRoot}${path.sep}`),
-        `${file}: unexpected dependency ${item.fileName}`
-      );
     }
   }
 });

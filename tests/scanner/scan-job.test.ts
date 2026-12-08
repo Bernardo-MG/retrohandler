@@ -8,7 +8,7 @@ import { createDefaultSystemCatalogue } from '../../src/main/systems';
 const system = createDefaultSystemCatalogue().get('nes')!;
 
 test('scan job records completed files and reports consistent counters at the progress interval', () => {
-  const root = path.resolve('collection');
+  const root = path.resolve('source');
   const progress: ScanProgress[] = [];
   const job = new ScanJob(root, system, { onProgress: (update) => progress.push(update) });
   job.visitDirectory();

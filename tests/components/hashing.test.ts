@@ -12,14 +12,14 @@ test('SHA-256 hashes empty and non-empty content', () => {
   );
 });
 
-test('ROM identity preserves collection scope, UTF-8 encoding and tuple boundaries', () => {
-  const collection = 'Café';
+test('ROM identity uses source scope, UTF-8 encoding and tuple boundaries', () => {
+  const romSource = 'Café';
   const folder = 'ゲーム';
   const filename = 'game.nes';
   const expected = createHash('sha256')
-    .update(JSON.stringify([collection, folder, filename]))
+    .update(JSON.stringify([romSource, folder, filename]))
     .digest('hex');
-  assert.equal(romId(collection, folder, filename), expected);
-  assert.notEqual(romId(collection, folder, filename), romId('other', folder, filename));
+  assert.equal(romId(romSource, folder, filename), expected);
+  assert.notEqual(romId(romSource, folder, filename), romId('other', folder, filename));
   assert.notEqual(romId('ab', 'c', filename), romId('a', 'bc', filename));
 });

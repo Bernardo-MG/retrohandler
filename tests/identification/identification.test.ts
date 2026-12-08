@@ -163,7 +163,7 @@ test('identification persists verified matching, empty ZIP, and a cache usable o
   }));
 
 test('conflicting DAT games are ambiguous and cancellation never replaces saved matches', async () =>
-  fixture(async (source, store) => {
+  fixture(async (_source, store) => {
     store.identification.importDat(datReader.parse(xml(['One', 'Two'])));
     const service = identificationService(store.identification);
     assert.equal((await service.identifySystem('nes')).ambiguous, 1);

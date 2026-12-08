@@ -32,7 +32,7 @@ function deferred<T>() {
   });
   return { promise, resolve, reject };
 }
-function collection(rootPath = '/roms'): RomSourceInfo {
+function romSource(rootPath = '/roms'): RomSourceInfo {
   return { rootPath, systemId: 'nes', scannedAt: '', gameCount: 3, ignored: 0, warningCount: 0 };
 }
 function game(source = '/roms'): LibraryEntry {
@@ -269,7 +269,7 @@ function libraryApi(
   > = {}
 ) {
   return {
-    listRomSources: async () => [collection()],
+    listRomSources: async () => [romSource()],
     listSystems: async () => [{ systemId: 'nes', count: 3 }],
     queryLibrary: async () => ({ items: [game()], total: 1 }),
     removeRomSource: async () => {},
