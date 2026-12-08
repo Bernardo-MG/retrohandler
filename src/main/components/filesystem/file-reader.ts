@@ -1,6 +1,7 @@
 import { constants, lstatSync, type Stats } from 'node:fs';
-import { lstat, open, type FileHandle } from 'node:fs/promises';
+import { lstat, open } from 'node:fs/promises';
 import path from 'node:path';
+import { readAtMost } from './binary-reader';
 import { RegularFileIdentity } from './regular-file-identity';
 
 // Only a missing file counts as absent. Permission errors, links and other
@@ -61,7 +62,8 @@ export async function readRegular(file: string, maxBytes: number): Promise<Buffe
     if (!opened.isFile() || !RegularFileIdentity.sameFile(opened, before) || opened.size > maxBytes) {
       throw new Error(`File changed: ${file}`);
     }
-    const bytes = await readObservedBytes(handle, opened.size);
+    // Read one extra byte to detect growth without retaining an unbounded file.
+    const bytes = await readAtMost(handle, opened.size + 1, 0);
     const after = await handle.stat();
     const named = await statIfExists(file);
     if (
@@ -76,18 +78,4 @@ export async function readRegular(file: string, maxBytes: number): Promise<Buffe
   } finally {
     await handle.close();
   }
-}
-
-async function readObservedBytes(handle: FileHandle, observedSize: number): Promise<Buffer> {
-  // Read at most the observed file size plus one byte, even if it grows.
-  const buffer = Buffer.alloc(observedSize + 1);
-  let count = 0;
-  while (count < buffer.length) {
-    const { bytesRead } = await handle.read(buffer, count, buffer.length - count, count);
-    if (!bytesRead) {
-      break;
-    }
-    count += bytesRead;
-  }
-  return buffer.subarray(0, count);
 }

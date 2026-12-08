@@ -2,10 +2,16 @@ import { createWriteStream } from 'node:fs';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { throwIfCancelled } from '../../utils/cancellation';
-import { DownloadSizeLimiter, type DownloadOptions } from './download-size-limiter';
+import { verificationStream } from '../streams/verification-stream';
 import { ResponseBodyError } from './response-body-error';
 
 const REDIRECT_STATUS_CODES = new Set([301, 302, 303, 307, 308]);
+
+type DownloadOptions = {
+  maxBytes: number;
+  signal?: AbortSignal;
+  onProgress?: (processed: number, total: number | null) => void;
+};
 
 type RedirectOptions = {
   signal?: AbortSignal;
@@ -60,10 +66,7 @@ export class HttpClient {
         if (done) {
           break;
         }
-        size += value.byteLength;
-        if (size > maxBytes) {
-          throw new ResponseBodyError('too-large');
-        }
+        size = this.countBytes(size, value.byteLength, maxBytes);
         chunks.push(Buffer.from(value));
       }
       return Buffer.concat(chunks, size);
@@ -83,14 +86,27 @@ export class HttpClient {
   public async download(response: Response, destination: string, options: DownloadOptions): Promise<number> {
     const body = await this.checkedBody(response, options.maxBytes);
     const expected = Number(response.headers.get('content-length'));
-    const limiter = new DownloadSizeLimiter(options, expected > 0 ? expected : null);
+    const total = expected > 0 ? expected : null;
+    let processed = 0;
+    const limiter = verificationStream((chunk) => {
+      processed = this.countBytes(processed, chunk.length, options.maxBytes);
+      options.onProgress?.(processed, total);
+    });
     await pipeline(
       Readable.fromWeb(body as import('node:stream/web').ReadableStream),
-      limiter.stream,
+      limiter,
       createWriteStream(destination, { flags: 'wx' }),
       { signal: options.signal }
     );
-    return limiter.processedBytes;
+    return processed;
+  }
+
+  private countBytes(processed: number, chunkBytes: number, maxBytes: number): number {
+    const size = processed + chunkBytes;
+    if (size > maxBytes) {
+      throw new ResponseBodyError('too-large');
+    }
+    return size;
   }
 
   private async checkedBody(response: Response, maxBytes: number): Promise<ReadableStream<Uint8Array>> {

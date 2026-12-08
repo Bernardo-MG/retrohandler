@@ -52,6 +52,64 @@ test('bounded streaming downloads respect actual limits and exclusive creation',
   }
 });
 
+test('streaming download reports accepted bytes and the advertised total', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'rh-http-progress-'));
+  try {
+    const client = new HttpClient();
+    for (const total of [5, null]) {
+      const updates: Array<[number, number | null]> = [];
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(Buffer.from('ab'));
+          controller.enqueue(Buffer.from('cde'));
+          controller.close();
+        }
+      });
+      const headers = new Headers();
+      if (total !== null) {
+        headers.set('content-length', String(total));
+      }
+      const file = path.join(root, `download-${total}`);
+      const size = await client.download(new Response(body, { headers }), file, {
+        maxBytes: 5,
+        onProgress: (processed, expected) => updates.push([processed, expected])
+      });
+      assert.equal(size, 5);
+      assert.equal(await readFile(file, 'utf8'), 'abcde');
+      assert.deepEqual(updates, [
+        [2, total],
+        [5, total]
+      ]);
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('oversized download chunks are rejected before reporting progress', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'rh-http-limit-'));
+  try {
+    const updates: number[] = [];
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(Buffer.from('ab'));
+        controller.enqueue(Buffer.from('cde'));
+        controller.close();
+      }
+    });
+    await assert.rejects(
+      new HttpClient().download(new Response(body), path.join(root, 'download'), {
+        maxBytes: 4,
+        onProgress: (processed) => updates.push(processed)
+      }),
+      isOversized
+    );
+    assert.deepEqual(updates, [2]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test('redirect transport follows relative locations and validates every requested URL', async () => {
   const requests: string[] = [];
   const client = new HttpClient(async (url, options) => {
