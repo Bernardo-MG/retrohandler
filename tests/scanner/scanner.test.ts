@@ -6,6 +6,7 @@ import path from 'node:path';
 import { afterEach, test } from 'node:test';
 import { RomScanner } from '../../src/main/scanner';
 import { titleFromName } from '../../src/main/scanner/naming';
+import { createDefaultSystemCatalogue, SystemCatalogue } from '../../src/main/systems';
 
 const scanner = new RomScanner();
 const roots: string[] = [];
@@ -44,6 +45,23 @@ test('empty directories are associated with the selected system', async () => {
 test('scans reject unknown systems', async () => {
   const root = await romSource();
   await assert.rejects(scanner.scan(root, 'unknown-system'), /Unknown system/);
+});
+
+test('a scanner uses the current catalogue for each scan', async () => {
+  const root = await romSource();
+  await writeFile(path.join(root, 'Game.nes'), 'rom');
+  await writeFile(path.join(root, 'Game.custom'), 'rom');
+  let catalogue = createDefaultSystemCatalogue();
+  const scanner = new RomScanner(() => catalogue);
+  assert.deepEqual((await scanner.scan(root, 'nes')).games.map((game) => game.filename), ['Game.nes']);
+  const definition = catalogue.snapshot();
+  catalogue = new SystemCatalogue({
+    ...definition,
+    systems: definition.systems.map((system) =>
+      system.id === 'nes' ? { ...system, extensions: ['.custom'] } : system
+    )
+  });
+  assert.deepEqual((await scanner.scan(root, 'nes')).games.map((game) => game.filename), ['Game.custom']);
 });
 
 test('provisional titles remove bracketed tags', () => {

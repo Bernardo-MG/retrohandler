@@ -103,9 +103,7 @@ export function createCore(root: string) {
     const romSources = createRomSourceRepository(database);
     const metadata = createMetadataRepository(database);
     const roms = createRomRepository(database);
-    const scanner = new FileSystemLibraryService(romSources, {
-      scan: (folder, systemId, options) => new RomScanner(systems.catalogue()).scan(folder, systemId, options)
-    });
+    const scanner = new FileSystemLibraryService(romSources, new RomScanner(catalogue));
     const settings = new SettingsStore(new JsonConfigurationFile(path.join(root, 'settings.json')));
     registerSystemsIpc(systems);
     const artwork = new ImageCache(path.join(root, 'artwork'), {

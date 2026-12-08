@@ -34,10 +34,8 @@ test('image cache accepts supported signatures and preserves content for reuse',
     const cache = createTestImageCache(root);
     const id = await cache.store(jpeg);
     assert.match(id, /^[a-f0-9]{64}\.jpg$/);
-    assert.equal((await cache.locate(id))?.path, path.join(root, id));
     await assert.rejects(cache.read('../../evil.jpg'), /Invalid image ID/);
     assert.deepEqual(await createTestImageCache(root).read(id), { body: jpeg, mime: 'image/jpeg' });
-    assert.deepEqual(await cache.locate(id), { path: path.join(root, id), size: jpeg.length });
     await assert.rejects(cache.store(Buffer.from('bad')), /supported image/);
     await assert.rejects(cache.read(asset('a')), /Invalid cached image/);
   }));
@@ -47,8 +45,6 @@ test('image cache verifies content addresses and repairs a replaced image when s
     const cache = createTestImageCache(root);
     const id = await cache.store(jpeg);
     await writeFile(path.join(root, id), Buffer.from([0xff, 0xd8, 0xff, 0x02]));
-    // Location metadata alone is not a content validation result.
-    assert.equal((await cache.locate(id))?.size, jpeg.length);
     await assert.rejects(cache.read(id), /Invalid cached image/);
     assert.equal(await cache.store(jpeg), id);
     assert.deepEqual((await cache.read(id)).body, jpeg);
@@ -58,7 +54,6 @@ test('image cache verifies content addresses and repairs a replaced image when s
     } finally {
       await handle.close();
     }
-    assert.equal(await cache.locate(id), null);
     await assert.rejects(cache.read(id), /Invalid cached image/);
   }));
 
@@ -78,7 +73,6 @@ test('image cache rejects linked files without changing their targets', async (t
       }
       throw error;
     }
-    assert.equal(await cache.locate(id), null);
     await assert.rejects(cache.read(id), /Invalid cached image/);
     assert.deepEqual(await readFile(external), jpeg);
   }));

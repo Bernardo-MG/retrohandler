@@ -13,7 +13,7 @@ const MAX_DEPTH = 15;
 /** Read-only scanner. All mutable progress and results belong to a single scan job. */
 export class RomScanner {
   constructor(
-    private readonly catalogue: SystemCatalogue = createDefaultSystemCatalogue(),
+    private readonly catalogue: () => SystemCatalogue = createDefaultSystemCatalogue,
     private readonly walker = new DirectoryWalker(MAX_DEPTH),
     private readonly descriptors = new DiscDescriptorReader(),
     private readonly classifier = new RomClassifier()
@@ -21,7 +21,7 @@ export class RomScanner {
 
   public async scan(folder: string, systemId: string, options: ScanOptions = {}): Promise<ScanResult> {
     throwIfCancelled(options.signal, 'Scan cancelled.');
-    const system = this.catalogue.get(systemId);
+    const system = this.catalogue().get(systemId);
     if (!system) {
       throw new Error(`Unknown system: ${systemId}`);
     }
