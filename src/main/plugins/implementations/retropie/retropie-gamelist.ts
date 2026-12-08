@@ -10,15 +10,15 @@ export type RetroPieGame = {
 
 /** Convert library metadata to a RetroPie gamelist and preserve existing metadata. */
 export class RetroPieGameList {
-  constructor(private readonly system: string) {}
+  constructor(private readonly systemId: string) {}
 
   // Match local system-relative paths and standard RetroPie home-directory paths.
   // Do not infer that a game in a different subdirectory is the same ROM.
-  public static normalizeGameReference(value: string, system: string): string | null {
+  public static normalizeGameReference(value: string, systemId: string): string | null {
     let reference = value.trim();
     const absolute = /^(?:~|\/home\/[^/]+)\/RetroPie\/roms\/([^/]+)\/(.*)$/.exec(reference);
     if (absolute) {
-      if (absolute[1] !== system) {
+      if (absolute[1] !== systemId) {
         return null;
       }
       reference = absolute[2];
@@ -42,7 +42,9 @@ export class RetroPieGameList {
     }
     const xml = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(previousContent);
     const existing = GameListDocument.parse(xml);
-    const merger = new GameListMerger((value) => RetroPieGameList.normalizeGameReference(value, this.system));
+    const merger = new GameListMerger((value) =>
+      RetroPieGameList.normalizeGameReference(value, this.systemId)
+    );
     const fallbackTitles = new Set(
       games
         .filter(({ entry }) => !entry.metadata?.title?.trim() && !entry.identifiedTitle?.trim())

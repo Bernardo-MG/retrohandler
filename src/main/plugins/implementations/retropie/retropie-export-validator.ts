@@ -19,20 +19,20 @@ export class RetroPieExportValidator implements ExportValidator {
 
   public validate(entries: readonly LibraryEntry[], overrides: Readonly<Record<string, string>>) {
     const platforms = this.createPlatformResolver(overrides);
-    const references = new Map<string, { system: string; entries: LibraryEntry[] }>();
+    const references = new Map<string, { systemId: string; entries: LibraryEntry[] }>();
     const warnings: string[] = [];
     for (const entry of entries) {
-      const system = platforms.resolveSystem(entry.systemId);
-      if (!system) {
+      const systemId = platforms.resolveSystem(entry.systemId);
+      if (!systemId) {
         warnings.push(`Unmapped system: ${entry.systemId}`);
-      } else if (!isPortableFilename(system)) {
-        throw new Error(`Invalid export destination path: ${system}`);
+      } else if (!isPortableFilename(systemId)) {
+        throw new Error(`Invalid export destination path: ${systemId}`);
       } else if (!isFilenameSegment(entry.filename) || hasInvalidXmlChars(entry.filename)) {
         warnings.push(`Unsupported filename: ${entry.filename}`);
       } else {
-        const romPath = path.posix.join(retroPiePaths.system(system), entry.filename);
+        const romPath = path.posix.join(retroPiePaths.system(systemId), entry.filename);
         const key = portablePathKey(romPath);
-        const group = references.get(key) ?? { system, entries: [] };
+        const group = references.get(key) ?? { systemId, entries: [] };
         group.entries.push(entry);
         references.set(key, group);
       }
@@ -43,7 +43,7 @@ export class RetroPieExportValidator implements ExportValidator {
 
     const collisions: ExportValidation['collisions'] = [];
     for (const [romPath, group] of references) {
-      const target = path.posix.join(retroPiePaths.system(group.system), retroPiePaths.gamelist);
+      const target = path.posix.join(retroPiePaths.system(group.systemId), retroPiePaths.gamelist);
       if (references.has(portablePathKey(target))) {
         throw new Error(`Duplicate export destination: ${target}`);
       }
@@ -68,7 +68,7 @@ export class RetroPieExportValidator implements ExportValidator {
   }
 
   /** Reserve the artwork directory before execution, without reading the cache. */
-  public validateSystem({ directory, entries, includeArtwork }: SystemExport): void {
+  public validateSystem({ systemId, entries, includeArtwork }: SystemExport): void {
     const { artworkDirectory } = retroPiePaths;
     if (
       includeArtwork &&
@@ -76,7 +76,7 @@ export class RetroPieExportValidator implements ExportValidator {
       entries.some((entry) => portablePathKey(entry.filename) === portablePathKey(artworkDirectory))
     ) {
       throw new Error(
-        `Duplicate export destination: ${path.posix.join(retroPiePaths.system(directory), artworkDirectory)}`
+        `Duplicate export destination: ${path.posix.join(retroPiePaths.system(systemId), artworkDirectory)}`
       );
     }
   }

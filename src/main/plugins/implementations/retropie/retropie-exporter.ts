@@ -36,12 +36,12 @@ export class RetroPieExporter implements Exporter {
   }
 
   private async stageArtwork(
-    { destination, directory, entries }: SystemExport,
+    { destination, systemId, entries }: SystemExport,
     batch: FileBatch,
     warnings: string[]
   ): Promise<Set<string>> {
     const availableArtworks = new Set<string>();
-    const root = retroPiePaths.system(directory);
+    const root = retroPiePaths.system(systemId);
     const ids = new Set(
       entries.map((entry) => entry.metadata?.artworkId).filter((id) => id !== null && id !== undefined)
     );
@@ -64,7 +64,7 @@ export class RetroPieExporter implements Exporter {
   }
 
   private async stageGamelist(
-    { destination, directory, entries }: SystemExport,
+    { destination, systemId, entries }: SystemExport,
     batch: FileBatch,
     availableArtworks: ReadonlySet<string>
   ): Promise<void> {
@@ -72,9 +72,9 @@ export class RetroPieExporter implements Exporter {
       const id = entry.metadata?.artworkId;
       return { entry, image: id && availableArtworks.has(id) ? id : null };
     });
-    const target = path.posix.join(retroPiePaths.system(directory), retroPiePaths.gamelist);
+    const target = path.posix.join(retroPiePaths.system(systemId), retroPiePaths.gamelist);
     const previous = await destination.readFile(target, MAX_XML_BYTES);
-    const content = new RetroPieGameList(directory).generateOrMerge(games, previous);
+    const content = new RetroPieGameList(systemId).generateOrMerge(games, previous);
     await batch.add({ path: target, content, previous, maxBytes: MAX_XML_BYTES });
   }
 }

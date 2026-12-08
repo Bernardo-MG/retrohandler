@@ -78,7 +78,7 @@ test('RetroPie exporter accepts a single system without a library or platform re
     });
     const receipt = await exporter.export({
       destination: new FileDestination(destination),
-      directory: 'custom',
+      systemId: 'custom',
       entries: [entry(source, 'Game.zip', firstId)],
       includeArtwork: false
     });

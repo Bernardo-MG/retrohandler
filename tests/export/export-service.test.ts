@@ -56,8 +56,8 @@ test('export service resolves every collision before invoking a single-system ex
     const fourth = entry(source, 'fourth', 'Later.gb', 'gb');
     const calls: string[] = [];
     const workflow = service([first, second, third, fourth], async (system) => {
-      calls.push(`start:${system.directory}`);
-      if (system.directory === 'nes') {
+      calls.push(`start:${system.systemId}`);
+      if (system.systemId === 'nes') {
         assert.deepEqual(system.entries, [second, third]);
       } else {
         assert.deepEqual(system.entries, [fourth]);
@@ -65,8 +65,8 @@ test('export service resolves every collision before invoking a single-system ex
       assert.equal(system.destination.root, options.destination);
       assert.equal(system.includeArtwork, false);
       await Promise.resolve();
-      calls.push(`end:${system.directory}`);
-      return { copied: system.entries.length, warnings: [`Written ${system.directory}`] };
+      calls.push(`end:${system.systemId}`);
+      return { copied: system.entries.length, warnings: [`Written ${system.systemId}`] };
     });
     const review = await workflow.prepare({ ...options, overrides: { snes: 'nes' } });
     assert.equal(review.validation.exportableRoms, 3);
@@ -75,7 +75,7 @@ test('export service resolves every collision before invoking a single-system ex
     assert.throws(() => workflow.plan(review, { 'roms/nes/same.zip': 'missing' }), /Invalid ROM selection/);
     assert.deepEqual(calls, []);
     const plan = workflow.plan(review, { 'roms/nes/same.zip': second.id });
-    assert.deepEqual(plan.systems.map((system) => system.directory), ['nes', 'gb']);
+    assert.deepEqual(plan.systems.map((system) => system.systemId), ['nes', 'gb']);
     assert.deepEqual(calls, []);
     await assert.rejects(readdir(options.destination), { code: 'ENOENT' });
     assert.deepEqual(await workflow.execute(plan), {
@@ -118,9 +118,9 @@ test('partial system failures aggregate previously completed systems and stop ex
       entry(source, 'third', 'Third.gb', 'gb')
     ];
     const calls: string[] = [];
-    const workflow = service(entries, async ({ directory }) => {
-      calls.push(directory);
-      if (directory === 'snes') {
+    const workflow = service(entries, async ({ systemId }) => {
+      calls.push(systemId);
+      if (systemId === 'snes') {
         throw new SystemExportError(
           { copied: 1, backups: ['roms/snes/partial.bak'] },
           new Error('Write failed')

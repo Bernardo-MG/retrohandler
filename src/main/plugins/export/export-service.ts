@@ -64,13 +64,13 @@ export class ExportService {
         selected = choice;
         warnings.push(`Filename collision: ${romPath} (${group.entries.length - 1} ROMs skipped)`);
       }
-      const games = groups.get(group.system) ?? [];
+      const games = groups.get(group.systemId) ?? [];
       games.push(selected);
-      groups.set(group.system, games);
+      groups.set(group.systemId, games);
     }
-    const systems = Array.from(groups, ([directory, entries]) => ({
+    const systems = Array.from(groups, ([systemId, entries]) => ({
       destination,
-      directory,
+      systemId,
       entries,
       includeArtwork
     }));
@@ -100,7 +100,7 @@ export class ExportService {
         if (completedSystems || receipt.copied || backups.length) {
           throw new Error(
             `Export stopped after ${receipt.copied} file(s) written and ${completedSystems} system(s) completed. ` +
-              `Failed system: ${system.directory}. Backups: ${backups.join(', ') || 'none'}. ${String(error)}`,
+              `Failed system: ${system.systemId}. Backups: ${backups.join(', ') || 'none'}. ${String(error)}`,
             { cause: error }
           );
         }

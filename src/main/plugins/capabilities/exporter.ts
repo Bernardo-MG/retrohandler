@@ -5,7 +5,7 @@ import type { FileDestination } from '../../components/file-operations/file-dest
 
 export interface SystemExport {
   readonly destination: FileDestination;
-  readonly directory: string;
+  readonly systemId: string;
   readonly entries: readonly LibraryEntry[];
   readonly includeArtwork: boolean;
 }
@@ -16,7 +16,7 @@ export interface Exporter extends RegistryIdentity {
 
 export interface ExportValidator {
   validate(entries: readonly LibraryEntry[], overrides: Readonly<Record<string, string>>): {
-    references: ReadonlyMap<string, { system: string; entries: readonly LibraryEntry[] }>;
+    references: ReadonlyMap<string, { systemId: string; entries: readonly LibraryEntry[] }>;
     validation: ExportValidation;
   };
   validateSystem(system: SystemExport): void;
