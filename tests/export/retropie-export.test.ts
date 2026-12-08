@@ -341,6 +341,41 @@ test('export writes only the selected ROM for each conflicting destination', asy
     assert.doesNotMatch(xml, /First game/);
   }));
 
+test('systems mapped to the same destination share one gamelist and resolve collisions globally', async () =>
+  fixture(async (root, src, dst) => {
+    const first = entry(src, 'one/Same.zip', 'nes');
+    const second = entry(src, 'two/Same.zip', 'snes');
+    const third = entry(src, 'Other.zip', 'snes');
+    first.metadata = { ...first.metadata!, title: 'First game' };
+    second.metadata = { ...second.metadata!, title: 'Selected game' };
+    const exporter = new RetroPieExporter(
+      new ExportInputPreparer(library([first, second, third]), { listRomSources: () => [] }),
+      createTestImageCache(path.join(root, 'artwork'))
+    );
+    const preparation = await exporter.prepare({ ...options(dst), overrides: { snes: 'nes' } });
+    assert.equal(preparation.validation.exportableRoms, 2);
+    assert.equal(preparation.validation.skippedRoms, 1);
+    assert.deepEqual(
+      preparation.validation.collisions.map(({ path, candidates }) => ({
+        path,
+        ids: candidates.map(({ id }) => id)
+      })),
+      [{ path: 'roms/nes/same.zip', ids: [first.id, second.id] }]
+    );
+    await assert.rejects(preparation.resolve({}), /Resolve all filename collisions/);
+    await assert.rejects(readdir(dst), { code: 'ENOENT' });
+    const execute = await preparation.resolve({ 'roms/nes/same.zip': second.id });
+    const receipt = await execute();
+    assert.equal(receipt.copied, 1);
+    assert.equal(receipt.skippedRoms, 1);
+    const xml = await readFile(path.join(dst, 'roms', 'nes', 'gamelist.xml'), 'utf8');
+    assert.equal((xml.match(/<game>/g) ?? []).length, 2);
+    assert.match(xml, /<name>Selected game<\/name>/);
+    assert.match(xml, /Other\.zip/);
+    assert.doesNotMatch(xml, /First game/);
+    assert.deepEqual(await readdir(path.join(dst, 'roms')), ['nes']);
+  }));
+
 test('preparation accepts exactly one valid choice for every collision', async () =>
   fixture(async (root, src, dst) => {
     const first = entry(src, 'one/Same.zip');
@@ -408,7 +443,7 @@ test('when all systems are unmapped there is nothing to export', async () =>
     await assert.rejects(exportConfiguration(exporter, options(dst)), /No exportable ROMs/);
   }));
 
-test('preparation rejects reserved destination directory names', async () =>
+test('system preparation rejects reserved destination directory names', async () =>
   fixture(async (root, src, dst) => {
     await writeFile(path.join(src, 'Game.zip'), 'data');
     const exporter = new RetroPieExporter(
@@ -417,7 +452,8 @@ test('preparation rejects reserved destination directory names', async () =>
     );
     const request = { ...options(dst), overrides: { nes: 'con' } };
     const preparation = await exporter.prepare(request);
-    await assert.rejects(preparation.resolve({}), /Invalid export destination path/);
+    const execute = await preparation.resolve({});
+    await assert.rejects(execute(), /Invalid export destination path/);
     await assert.rejects(readdir(dst), { code: 'ENOENT' });
   }));
 

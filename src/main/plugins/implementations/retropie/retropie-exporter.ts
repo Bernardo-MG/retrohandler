@@ -15,7 +15,7 @@ import type { ExportInputPreparer } from '../../export';
 import { retroPieIdentity } from '../../identities';
 
 const MAX_XML_BYTES = 32 * 1024 * 1024;
-const MAX_PREPARED_BYTES = 256 * 1024 * 1024;
+const MAX_PREPARED_SYSTEM_BYTES = 256 * 1024 * 1024;
 
 type RomReferences = ReadonlyMap<string, { system: string; entries: LibraryEntry[] }>;
 type PlannedFile = {
@@ -24,7 +24,10 @@ type PlannedFile = {
   previous: Buffer | null;
   maxBytes: number;
 };
-type FilePlan = { files: PlannedFile[]; bytes: number };
+type PreparedSystem = {
+  gamelist: PlannedFile;
+  artwork: readonly PlannedFile[];
+};
 
 type PlatformResolverFactory = (overrides: Readonly<Record<string, string>>) => RetroPiePlatformResolver;
 
@@ -51,11 +54,8 @@ export class RetroPieExporter implements Exporter {
       validation,
       resolve: async (selections) => {
         const { gamesBySystem, warnings } = this.selectGames(references, validation, selections);
-        const files = await this.prepareFiles(destination, gamesBySystem, includeArtwork, warnings);
-        return async () => {
-          await this.input.validateDestination(destination, entries);
-          return this.execute(destination, files, warnings, validation.skippedRoms);
-        };
+        return () =>
+          this.execute(destination, entries, gamesBySystem, includeArtwork, warnings, validation.skippedRoms);
       }
     };
   }
@@ -138,35 +138,38 @@ export class RetroPieExporter implements Exporter {
     return { gamesBySystem, warnings };
   }
 
-  private async prepareFiles(
+  private async prepareSystem(
     destination: FileDestination,
-    gamesBySystem: ReadonlyMap<string, readonly RetroPieGame[]>,
+    system: string,
+    games: readonly RetroPieGame[],
     includeArtwork: boolean,
     warnings: string[]
-  ): Promise<readonly PlannedFile[]> {
-    const plan: FilePlan = { files: [], bytes: 0 };
-    for (const [system, games] of gamesBySystem) {
-      const withArtwork = includeArtwork
-        ? await this.prepareArtwork(destination, system, games, warnings, plan)
-        : games;
-      const target = path.posix.join(retroPiePaths.system(system), retroPiePaths.gamelist);
-      const previous = await destination.readFile(target, MAX_XML_BYTES);
-      const content = new RetroPieGameList(system).generateOrMerge(withArtwork, previous);
-      if (content.length > MAX_XML_BYTES) {
-        throw new Error(`Generated file exceeds size limit: ${target}`);
-      }
-      await this.addFile(destination, plan, { path: target, content, previous, maxBytes: MAX_XML_BYTES });
+  ): Promise<PreparedSystem> {
+    const prepared = includeArtwork
+      ? await this.prepareArtwork(destination, system, games, warnings)
+      : { games, artwork: [], bytes: 0 };
+    const target = path.posix.join(retroPiePaths.system(system), retroPiePaths.gamelist);
+    const previous = await destination.readFile(target, MAX_XML_BYTES);
+    const content = new RetroPieGameList(system).generateOrMerge(prepared.games, previous);
+    if (content.length > MAX_XML_BYTES) {
+      throw new Error(`Generated file exceeds size limit: ${target}`);
     }
-    return plan.files;
+    const { file: gamelist } = await this.prepareFile(
+      destination,
+      { path: target, content, previous, maxBytes: MAX_XML_BYTES },
+      prepared.bytes
+    );
+    return { gamelist, artwork: prepared.artwork };
   }
 
   private async prepareArtwork(
     destination: FileDestination,
     system: string,
     games: readonly RetroPieGame[],
-    warnings: string[],
-    plan: FilePlan
-  ): Promise<readonly RetroPieGame[]> {
+    warnings: string[]
+  ) {
+    const artwork: PlannedFile[] = [];
+    let bytes = 0;
     const ids = new Set(
       games.map((game) => game.entry.metadata?.artworkId).filter((id) => id !== null && id !== undefined)
     );
@@ -187,74 +190,98 @@ export class RetroPieExporter implements Exporter {
         if (previous !== null && !previous.equals(image.body)) {
           throw new Error(`Existing artwork differs from cached artwork: ${target}`);
         }
-        await this.addFile(destination, plan, { path: target, content: image.body, previous, maxBytes });
+        const prepared = await this.prepareFile(
+          destination,
+          { path: target, content: image.body, previous, maxBytes },
+          bytes
+        );
+        artwork.push(prepared.file);
+        bytes = prepared.bytes;
         available.add(id);
       }
     }
-    return games.map((game) => {
+    const withArtwork = games.map((game) => {
       const id = game.entry.metadata?.artworkId;
       return { ...game, image: id && available.has(id) ? id : null };
     });
+    return { games: withArtwork, artwork, bytes };
   }
 
-  private async addFile(destination: FileDestination, plan: FilePlan, file: PlannedFile): Promise<void> {
+  private async prepareFile(destination: FileDestination, file: PlannedFile, usedBytes: number) {
     const { previous, content } = file;
     const unchanged = previous !== null && previous.equals(content);
-    const bytes = plan.bytes + (previous?.length ?? 0) + (unchanged ? 0 : content.length);
-    if (bytes > MAX_PREPARED_BYTES) {
-      throw new Error('Prepared export exceeds the 256 MiB memory limit. Export fewer ROMs.');
+    const bytes = usedBytes + (previous?.length ?? 0) + (unchanged ? 0 : content.length);
+    if (bytes > MAX_PREPARED_SYSTEM_BYTES) {
+      throw new Error(`Prepared system exceeds the 256 MiB memory limit: ${file.path}.`);
     }
     if (!unchanged) {
       await destination.validateWritable(file.path);
     }
     // Reuse the snapshot buffer for unchanged files; execution can then skip those writes.
-    plan.files.push({ ...file, content: unchanged ? previous : content });
-    plan.bytes = bytes;
+    return { file: { ...file, content: unchanged ? previous : content }, bytes };
   }
 
   private async execute(
     destination: FileDestination,
-    files: readonly PlannedFile[],
-    warnings: string[],
+    entries: readonly LibraryEntry[],
+    gamesBySystem: ReadonlyMap<string, readonly RetroPieGame[]>,
+    includeArtwork: boolean,
+    warnings: readonly string[],
     skippedRoms: number
   ): Promise<ExportReceipt> {
-    // These are filesystem safety checks, not a second validation of the ROM list.
-    // Detect a stale output snapshot before writing any file.
+    const receipt = { copied: 0, warnings: [...warnings], skippedRoms };
+    const backups: string[] = [];
+    let completedSystems = 0;
+    for (const [system, games] of gamesBySystem) {
+      try {
+        const prepared = await this.prepareSystem(destination, system, games, includeArtwork, receipt.warnings);
+        await this.input.validateDestination(destination, entries);
+        await this.exportSystem(destination, prepared, receipt, backups);
+        completedSystems++;
+      } catch (error) {
+        if (completedSystems || receipt.copied || backups.length) {
+          throw new Error(
+            `Export stopped after ${receipt.copied} file(s) written and ${completedSystems} system(s) completed. ` +
+              `Failed system: ${system}. Backups: ${backups.join(', ') || 'none'}. ${String(error)}`,
+            { cause: error }
+          );
+        }
+        throw error;
+      }
+    }
+    return { ...receipt, ...(backups.length ? { backups } : {}) };
+  }
+
+  private async exportSystem(
+    destination: FileDestination,
+    prepared: PreparedSystem,
+    receipt: Pick<ExportReceipt, 'copied'>,
+    backups: string[]
+  ): Promise<void> {
+    const files = [...prepared.artwork, prepared.gamelist];
+    // Detect a stale output snapshot before writing any file in the system.
     for (const file of files) {
       const current = await destination.readFile(file.path, file.maxBytes);
       if (file.previous === null ? current !== null : !current?.equals(file.previous)) {
         throw new Error(`File changed before export: ${file.path}`);
       }
     }
-    const receipt = { copied: 0, warnings, skippedRoms };
-    const backups: string[] = [];
-    try {
-      for (const file of files) {
-        if (file.content !== file.previous) {
-          const targetPath = await destination.ensureParentDirectory(file.path);
-          if (file.previous === null) {
-            await this.writer.createExclusive(targetPath, file.content);
-          } else {
-            await this.writer.replaceWithBackup({
-              targetPath,
-              newContent: file.content,
-              previousContent: file.previous,
-              maxBytes: file.maxBytes,
-              onBackup: (backup) => backups.push(destination.relativePathOf(backup))
-            });
-          }
-          receipt.copied++;
+    for (const file of files) {
+      if (file.content !== file.previous) {
+        const targetPath = await destination.ensureParentDirectory(file.path);
+        if (file.previous === null) {
+          await this.writer.createExclusive(targetPath, file.content);
+        } else {
+          await this.writer.replaceWithBackup({
+            targetPath,
+            newContent: file.content,
+            previousContent: file.previous,
+            maxBytes: file.maxBytes,
+            onBackup: (backup) => backups.push(destination.relativePathOf(backup))
+          });
         }
+        receipt.copied++;
       }
-    } catch (error) {
-      if (receipt.copied || backups.length) {
-        throw new Error(
-          `Export stopped after ${receipt.copied} file(s) written. Backups: ${backups.join(', ') || 'none'}. ${String(error)}`,
-          { cause: error }
-        );
-      }
-      throw error;
     }
-    return { ...receipt, ...(backups.length ? { backups } : {}) };
   }
 }

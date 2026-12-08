@@ -1,25 +1,28 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { exportConfiguration } from '../helpers/export-configuration';
 import type { LibraryEntry } from '../../src/shared';
+import type { ImageCache } from '../../src/main/components/images';
 import { ExportInputPreparer } from '../../src/main/plugins/export';
 import { RetroPieExporter } from '../../src/main/plugins/implementations/retropie/retropie-exporter';
 
 const firstId = `${'a'.repeat(64)}.png`;
 const secondId = `${'b'.repeat(64)}.png`;
+const thirdId = `${'c'.repeat(64)}.png`;
 const body = Buffer.from('cached artwork');
 
-function entry(source: string, filename: string, artworkId: string): LibraryEntry {
+function entry(source: string, filename: string, artworkId: string, systemId = 'nes'): LibraryEntry {
   return {
     id: filename,
     source,
     folder: source,
     filename,
     name: filename,
-    systemId: 'nes', sourceSystemId: 'nes',
+    systemId,
+    sourceSystemId: systemId,
     bytes: 4,
     metadata: {
       romId: filename,
@@ -37,6 +40,19 @@ function entry(source: string, filename: string, artworkId: string): LibraryEntr
   };
 }
 
+function createExporter(
+  entries: LibraryEntry[],
+  read: ImageCache['read'] = async () => ({ body, mime: 'image/png' })
+): RetroPieExporter {
+  return new RetroPieExporter(
+    new ExportInputPreparer(
+      { queryLibrary: () => ({ items: entries, total: entries.length }) },
+      { listRomSources: () => [] }
+    ),
+    { maxImageBytes: 1024, read }
+  );
+}
+
 async function fixture(
   run: (exporter: RetroPieExporter, source: string, destination: string) => Promise<void>
 ): Promise<void> {
@@ -46,10 +62,7 @@ async function fixture(
     const destination = path.join(root, 'destination');
     await mkdir(source);
     const entries = [entry(source, 'First.zip', firstId), entry(source, 'Second.zip', secondId)];
-    const exporter = new RetroPieExporter(
-      new ExportInputPreparer({ queryLibrary: () => ({ items: entries, total: entries.length }) }, { listRomSources: () => [] }),
-      { maxImageBytes: 1024, read: async () => ({ body, mime: 'image/png' }) }
-    );
+    const exporter = createExporter(entries);
     await run(exporter, source, destination);
   } finally {
     await rm(root, { recursive: true, force: true });
@@ -71,14 +84,19 @@ test('export counts new artwork and gamelists but not reused files', async () =>
     });
   }));
 
-test('a conflicting artwork file prevents all export writes', async () =>
+test('a conflicting artwork file prevents all writes for its system', async () =>
   fixture(async (exporter, _source, destination) => {
     const system = path.join(destination, 'roms', 'nes');
     const images = path.join(system, 'images');
     await mkdir(images, { recursive: true });
     await writeFile(path.join(images, secondId), 'conflicting artwork');
     await assert.rejects(
-      exportConfiguration(exporter, { systemId: 'nes', destination, includeArtwork: true, overrides: {} }),
+      exportConfiguration(exporter, {
+        systemId: 'nes',
+        destination,
+        includeArtwork: true,
+        overrides: {}
+      }),
       /Existing artwork differs/
     );
     await assert.rejects(readFile(path.join(images, firstId)), { code: 'ENOENT' });
@@ -86,28 +104,116 @@ test('a conflicting artwork file prevents all export writes', async () =>
     await assert.rejects(readFile(path.join(system, 'gamelist.xml')), { code: 'ENOENT' });
   }));
 
-test('output files changed after preparation prevent execution without writing other files', async () =>
-  fixture(async (exporter, _source, destination) => {
-    const preparation = await exporter.prepare({ systemId: 'nes', destination, includeArtwork: true, overrides: {} });
-    const execute = await preparation.resolve({});
+test('output files changed during system preparation prevent every write for that system', async () =>
+  fixture(async (_, source, destination) => {
     const system = path.join(destination, 'roms', 'nes');
     const images = path.join(system, 'images');
-    await mkdir(images, { recursive: true });
-    await writeFile(path.join(images, secondId), 'new external artwork');
+    const exporter = createExporter(
+      [entry(source, 'First.zip', firstId), entry(source, 'Second.zip', secondId)],
+      async (id) => {
+        if (id === secondId) {
+          await mkdir(images, { recursive: true });
+          await writeFile(path.join(images, firstId), 'new external artwork');
+        }
+        return { body, mime: 'image/png' };
+      }
+    );
+    const preparation = await exporter.prepare({
+      systemId: 'nes',
+      destination,
+      includeArtwork: true,
+      overrides: {}
+    });
+    const execute = await preparation.resolve({});
     await assert.rejects(execute(), /File changed before export/);
-    await assert.rejects(readFile(path.join(images, firstId)), { code: 'ENOENT' });
-    assert.equal(await readFile(path.join(images, secondId), 'utf8'), 'new external artwork');
+    assert.equal(await readFile(path.join(images, firstId), 'utf8'), 'new external artwork');
+    await assert.rejects(readFile(path.join(images, secondId)), { code: 'ENOENT' });
     await assert.rejects(readFile(path.join(system, 'gamelist.xml')), { code: 'ENOENT' });
   }));
 
 test('an artwork directory cannot occupy a selected ROM reference', async () =>
   fixture(async (_, source, destination) => {
     const entries = [entry(source, 'images', firstId), entry(source, 'Game.zip', secondId)];
-    const exporter = new RetroPieExporter(
-      new ExportInputPreparer({ queryLibrary: () => ({ items: entries, total: entries.length }) }, { listRomSources: () => [] }),
-      { maxImageBytes: 1024, read: async () => ({ body, mime: 'image/png' }) }
-    );
-    const preparation = await exporter.prepare({ systemId: 'nes', destination, includeArtwork: true, overrides: {} });
-    await assert.rejects(preparation.resolve({}), /Duplicate export destination: roms\/nes\/images/);
+    const exporter = createExporter(entries);
+    const preparation = await exporter.prepare({
+      systemId: 'nes',
+      destination,
+      includeArtwork: true,
+      overrides: {}
+    });
+    const execute = await preparation.resolve({});
+    await assert.rejects(execute(), /Duplicate export destination: roms\/nes\/images/);
     await assert.rejects(readFile(path.join(destination, 'roms', 'nes', 'gamelist.xml')), { code: 'ENOENT' });
+  }));
+
+test('export prepares and publishes each destination system before reading the next system artwork', async () =>
+  fixture(async (_, source, destination) => {
+    const firstSystem = path.join(destination, 'roms', 'nes');
+    const secondSystem = path.join(destination, 'roms', 'snes');
+    const reads: string[] = [];
+    let firstGamelist = '';
+    const exporter = createExporter(
+      [entry(source, 'First.zip', firstId), entry(source, 'Second.zip', secondId, 'snes')],
+      async (id) => {
+        reads.push(id);
+        if (id === secondId) {
+          firstGamelist = await readFile(path.join(firstSystem, 'gamelist.xml'), 'utf8');
+          assert.deepEqual(await readFile(path.join(firstSystem, 'images', firstId)), body);
+        }
+        return { body, mime: 'image/png' };
+      }
+    );
+    const preparation = await exporter.prepare({
+      systemId: null,
+      destination,
+      includeArtwork: true,
+      overrides: {}
+    });
+    const execute = await preparation.resolve({});
+    assert.deepEqual(reads, []);
+    await assert.rejects(readdir(destination), { code: 'ENOENT' });
+    assert.deepEqual(await execute(), { copied: 4, warnings: [], skippedRoms: 0 });
+    assert.deepEqual(reads, [firstId, secondId]);
+    assert.match(firstGamelist, /First\.zip/);
+    assert.match(await readFile(path.join(secondSystem, 'gamelist.xml'), 'utf8'), /Second\.zip/);
+    assert.deepEqual(await readFile(path.join(secondSystem, 'images', secondId)), body);
+  }));
+
+test('a later system failure reports completed files and backups and leaves subsequent systems untouched', async () =>
+  fixture(async (_, source, destination) => {
+    const firstSystem = path.join(destination, 'roms', 'nes');
+    const secondImages = path.join(destination, 'roms', 'snes', 'images');
+    await mkdir(firstSystem, { recursive: true });
+    await mkdir(secondImages, { recursive: true });
+    const originalXml = '<gameList><game><path>./First.zip</path><name>Old name</name></game></gameList>';
+    await writeFile(path.join(firstSystem, 'gamelist.xml'), originalXml);
+    await writeFile(path.join(secondImages, secondId), 'conflicting artwork');
+    const exporter = createExporter([
+      entry(source, 'First.zip', firstId),
+      entry(source, 'Second.zip', secondId, 'snes'),
+      entry(source, 'Third.zip', thirdId, 'gb')
+    ]);
+    const options = { systemId: null, destination, includeArtwork: true, overrides: {} };
+    await assert.rejects(exportConfiguration(exporter, options), (error: unknown) => {
+      assert.ok(error instanceof Error);
+      assert.match(error.message, /Export stopped after 2 file\(s\) written and 1 system\(s\) completed/);
+      assert.match(error.message, /Failed system: snes/);
+      assert.match(error.message, /Backups: roms\/nes\/gamelist\.xml\.retrohandler-[^ ]+\.bak/);
+      assert.match(error.message, /Existing artwork differs/);
+      return true;
+    });
+    assert.match(await readFile(path.join(firstSystem, 'gamelist.xml'), 'utf8'), /<name>First\.zip<\/name>/);
+    assert.deepEqual(await readFile(path.join(firstSystem, 'images', firstId)), body);
+    const backups = (await readdir(firstSystem)).filter((file) => file.endsWith('.bak'));
+    assert.equal(backups.length, 1);
+    assert.equal(await readFile(path.join(firstSystem, backups[0]), 'utf8'), originalXml);
+    assert.equal(await readFile(path.join(secondImages, secondId), 'utf8'), 'conflicting artwork');
+    await assert.rejects(readFile(path.join(destination, 'roms', 'snes', 'gamelist.xml')), { code: 'ENOENT' });
+    await assert.rejects(readdir(path.join(destination, 'roms', 'gb')), { code: 'ENOENT' });
+
+    // A completed system counts even when all of its files are already up to date.
+    await assert.rejects(
+      exportConfiguration(exporter, options),
+      /Export stopped after 0 file\(s\) written and 1 system\(s\) completed.*Backups: none/
+    );
   }));
