@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, realpath, readdir, readFile, rm, writeFile } from 'node:fs/promises';
-import os from 'node:os';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { test } from 'node:test';
+import { withTestDirectory } from '../helpers/test-directory';
 import { exportConfiguration } from '../helpers/export-configuration';
 import type { LibraryEntry } from '../../src/shared';
 import type { ExportOptions } from '../../src/contracts/plugins/export';
@@ -38,14 +38,11 @@ const game = (source: string, relativePath: string): LibraryEntry => ({
 async function fixture(
   run: (root: string, source: string, destination: string) => Promise<void>
 ): Promise<void> {
-  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'rh-exporter-')));
-  const source = path.join(root, 'source');
-  try {
+  await withTestDirectory('rh-exporter-', async (root) => {
+    const source = path.join(root, 'source');
     await mkdir(source);
     await run(root, source, path.join(root, 'destination'));
-  } finally {
-    await rm(root, { recursive: true, force: true });
-  }
+  });
 }
 
 test('overlapping destinations are rejected before creating the platform resolver', async () =>

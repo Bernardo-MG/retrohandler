@@ -1,17 +1,14 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, readdir, realpath, rm, symlink, writeFile } from 'node:fs/promises';
-import os from 'node:os';
+import { mkdir, readdir, symlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { test } from 'node:test';
+import { withTestDirectory } from '../helpers/test-directory';
 import { FileDestination } from '../../src/main/components/file-operations/file-destination';
 
 async function fixture(run: (root: string, destination: string) => Promise<void>): Promise<void> {
-  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'rh-export-destination-')));
-  try {
+  await withTestDirectory('rh-export-destination-', async (root) => {
     await run(root, path.join(root, 'destination'));
-  } finally {
-    await rm(root, { recursive: true, force: true });
-  }
+  });
 }
 
 test('destination validation rejects protected roots and resolves paths without creating directories', async () =>

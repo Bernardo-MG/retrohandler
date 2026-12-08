@@ -3,6 +3,7 @@ import { mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from 'no
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
+import { withTestDirectory } from '../helpers/test-directory';
 import { withTemporaryDirectory } from '../../src/main/components/filesystem/temporary-directory';
 import {
   readRegular,
@@ -19,15 +20,6 @@ import {
 
 const writer = new FileWriter('test');
 
-async function fixture(run: (root: string) => Promise<void>): Promise<void> {
-  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'rh-filesystem-')));
-  try {
-    await run(root);
-  } finally {
-    await rm(root, { recursive: true, force: true });
-  }
-}
-
 test('directory resolution accepts temporary aliases and missing descendants', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'rh-filesystem-alias-'));
   try {
@@ -42,7 +34,7 @@ test('directory resolution accepts temporary aliases and missing descendants', a
 });
 
 test('directory resolution rejects junctions and symbolic links in ancestors', async () =>
-  fixture(async (root) => {
+  withTestDirectory('rh-filesystem-', async (root) => {
     const link = path.join(root, 'redirect');
     await symlink(root, link, process.platform === 'win32' ? 'junction' : 'dir');
     await assert.rejects(resolveSafeDirectory(path.join(link, 'missing')), /redirected/);
@@ -50,7 +42,7 @@ test('directory resolution rejects junctions and symbolic links in ancestors', a
   }));
 
 test('safe directories allow missing ancestors and reject file ancestors', async () =>
-  fixture(async (root) => {
+  withTestDirectory('rh-filesystem-', async (root) => {
     const nested = path.join(root, 'missing', 'nested');
     await assertSafeDirectory(nested);
     await ensureSafeDirectory(nested);
@@ -61,7 +53,7 @@ test('safe directories allow missing ancestors and reject file ancestors', async
   }));
 
 test('bounded file reads distinguish absent, empty, oversized and nonregular files', async () =>
-  fixture(async (root) => {
+  withTestDirectory('rh-filesystem-', async (root) => {
     const file = path.join(root, 'file');
     assert.equal(await statIfExists(file), null);
     assert.equal(statIfExistsSync(file), null);
@@ -80,7 +72,7 @@ test(
   'linked files and redirected directories are refused',
   { skip: process.platform === 'win32' },
   async () =>
-    fixture(async (root) => {
+    withTestDirectory('rh-filesystem-', async (root) => {
       const file = path.join(root, 'file');
       const link = path.join(root, 'link');
       await writeFile(file, 'original');
@@ -93,7 +85,7 @@ test(
 );
 
 test('exclusive writes never overwrite or delete existing files', async () =>
-  fixture(async (root) => {
+  withTestDirectory('rh-filesystem-', async (root) => {
     const file = path.join(root, 'file');
     await writer.createExclusive(file, Buffer.from('original'));
     await assert.rejects(writer.createExclusive(file, Buffer.from('replacement')), /EEXIST/);
@@ -101,7 +93,7 @@ test('exclusive writes never overwrite or delete existing files', async () =>
   }));
 
 test('replacement preserves the exact previous bytes in a reported backup', async () =>
-  fixture(async (root) => {
+  withTestDirectory('rh-filesystem-', async (root) => {
     const file = path.join(root, 'file');
     const before = Buffer.from([0, 1, 2, 255]);
     const after = Buffer.from('new');
@@ -122,7 +114,7 @@ test('replacement preserves the exact previous bytes in a reported backup', asyn
   }));
 
 test('replacement rechecks the destination after backup and reports partial progress', async () =>
-  fixture(async (root) => {
+  withTestDirectory('rh-filesystem-', async (root) => {
     const file = path.join(root, 'file');
     const previous = Buffer.from('old');
     await writeFile(file, 'new'); // Same length but different content.
@@ -161,7 +153,7 @@ test('temporary directories are removed on success and failure', async () => {
 });
 
 test('atomic synchronous writes create parents and replace bytes without temporary leftovers', async () =>
-  fixture(async (root) => {
+  withTestDirectory('rh-filesystem-', async (root) => {
     const directory = path.join(root, 'config');
     const file = path.join(directory, 'settings.json');
     FileWriter.writeAtomicSync(file, 'original');

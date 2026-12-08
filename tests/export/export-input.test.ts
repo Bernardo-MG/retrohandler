@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, realpath, rm, stat } from 'node:fs/promises';
-import os from 'node:os';
+import { mkdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { test } from 'node:test';
+import { withTestDirectory } from '../helpers/test-directory';
 import type { ExportOptions } from '../../src/contracts/plugins/export';
 import type { LibraryEntry } from '../../src/shared';
 import { ExportInputPreparer, type ExportLibrary } from '../../src/main/plugins/export';
@@ -23,9 +23,8 @@ function game(source: string): LibraryEntry {
   };
 }
 
-test('export input protects every indexed directory across short pages', async () => {
-  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'rh-export-input-')));
-  try {
+test('export input protects every indexed directory across short pages', async () =>
+  withTestDirectory('rh-export-input-', async (root) => {
     const first = path.join(root, 'first');
     const second = path.join(root, 'second');
     await mkdir(first);
@@ -44,14 +43,10 @@ test('export input protects every indexed directory across short pages', async (
     await assert.rejects(preparer.prepare(optionsFor(destination)), /overlaps a ROM source/);
     assert.deepEqual(offsets, [0, 1]);
     await assert.rejects(stat(destination), { code: 'ENOENT' });
-  } finally {
-    await rm(root, { recursive: true, force: true });
-  }
-});
+  }));
 
-test('one input preparer reads current library contents for every preparation', async () => {
-  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'rh-export-input-')));
-  try {
+test('one input preparer reads current library contents for every preparation', async () =>
+  withTestDirectory('rh-export-input-', async (root) => {
     const source = path.join(root, 'source');
     await mkdir(source);
     const entry = game(source);
@@ -66,15 +61,10 @@ test('one input preparer reads current library contents for every preparation', 
     assert.deepEqual(first.entries, []);
     assert.deepEqual(second.entries, [entry]);
     assert.notEqual(first.destination, second.destination);
-  } finally {
-    await rm(root, { recursive: true, force: true });
-  }
-});
+  }));
 
-
-test('selected systems include all their directories and protect even unselected empty sources', async () => {
-  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'rh-export-system-')));
-  try {
+test('selected systems include all their directories and protect even unselected empty sources', async () =>
+  withTestDirectory('rh-export-system-', async (root) => {
     const first = path.join(root, 'first');
     const second = path.join(root, 'second');
     const empty = path.join(root, 'empty');
@@ -94,7 +84,4 @@ test('selected systems include all their directories and protect even unselected
     await assert.rejects(preparer.prepare({ ...request, destination: path.join(empty, 'export') }), /overlaps a ROM source/);
     sources.listRomSources = () => [{ rootPath: request.destination, systemId: 'snes', gameCount: 0, scannedAt: '', ignored: 0, warningCount: 0 }];
     await assert.rejects(preparer.validateDestination(prepared.destination, prepared.entries), /overlaps a ROM source/);
-  } finally {
-    await rm(root, { recursive: true, force: true });
-  }
-});
+  }));

@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import ts from 'typescript';
+import { imports, inside, sourceFiles } from '../helpers/source-inspection';
 
 const mainRoot = path.resolve(__dirname, '../../../src/main');
 const pluginsRoot = path.join(mainRoot, 'plugins');
@@ -79,21 +80,6 @@ test('plugin contracts are separate from implementation packages', () => {
   assert.deepEqual(ts.preProcessFile(defaults, true, true).importedFiles, []);
 });
 
-function inside(directory: string, file: string): boolean {
-  const relative = path.relative(directory, file);
-  return (
-    relative === '' ||
-    (!path.isAbsolute(relative) && relative !== '..' && !relative.startsWith(`..${path.sep}`))
-  );
-}
-
-function sourceFiles(directory: string): string[] {
-  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    const file = path.join(directory, entry.name);
-    return entry.isDirectory() ? sourceFiles(file) : entry.name.endsWith('.ts') ? [file] : [];
-  });
-}
-
 test('built-in configuration construction belongs to the desktop composition layer', () => {
   assert.ok(existsSync(configurations));
 });
@@ -104,8 +90,7 @@ test('concrete plugins are isolated and reached only through public entry points
   }
   const violations: string[] = [];
   for (const file of sourceFiles(mainRoot)) {
-    const references = ts.preProcessFile(readFileSync(file, 'utf8'), true, true).importedFiles;
-    for (const { fileName: reference } of references) {
+    for (const reference of imports(file)) {
       if (reference.startsWith('.')) {
         const target = path.resolve(path.dirname(file), reference);
         const plugin = packages.find((directory) => inside(directory, target));
@@ -189,13 +174,12 @@ test('plugin capability interfaces do not depend on implementations or export wo
   const implementations = path.join(pluginsRoot, 'implementations');
   const exportRoot = path.join(mainRoot, 'plugins', 'export');
   const violations = sourceFiles(capabilities).flatMap((file) =>
-    ts
-      .preProcessFile(readFileSync(file, 'utf8'), true, true)
-      .importedFiles.filter(({ fileName }) => {
+    imports(file)
+      .filter((fileName) => {
         const target = path.resolve(path.dirname(file), fileName);
         return inside(implementations, target) || inside(exportRoot, target);
       })
-      .map(({ fileName }) => `${path.relative(mainRoot, file)}: ${fileName}`)
+      .map((fileName) => `${path.relative(mainRoot, file)}: ${fileName}`)
   );
   assert.deepEqual(violations, []);
 });

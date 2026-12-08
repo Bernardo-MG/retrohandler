@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import ts from 'typescript';
+import { imports, inside, sourceFiles } from '../helpers/source-inspection';
 
 const mainRoot = path.resolve(__dirname, '../../../src/main');
 const contractsRoot = path.join(mainRoot, 'contracts');
@@ -10,25 +11,6 @@ const componentsRoot = path.join(mainRoot, 'components');
 const ipcRoot = path.join(mainRoot, 'ipc');
 const shared = path.resolve(mainRoot, '../shared');
 const sharedContracts = path.resolve(mainRoot, '../contracts');
-
-function inside(directory: string, file: string): boolean {
-  const relative = path.relative(directory, file);
-  return (
-    relative === '' ||
-    (!path.isAbsolute(relative) && relative !== '..' && !relative.startsWith(`..${path.sep}`))
-  );
-}
-
-function sourceFiles(directory: string): string[] {
-  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    const file = path.join(directory, entry.name);
-    return entry.isDirectory() ? sourceFiles(file) : /\.tsx?$/.test(entry.name) ? [file] : [];
-  });
-}
-
-function imports(file: string): string[] {
-  return ts.preProcessFile(readFileSync(file, 'utf8'), true, true).importedFiles.map((item) => item.fileName);
-}
 
 function referenceName(file: string, reference: string): string {
   return `${path.relative(mainRoot, file)}: ${reference}`;

@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import ts from 'typescript';
+import { imports, inside, sourceFiles } from '../helpers/source-inspection';
 
 const root = path.resolve(__dirname, '../../../src/renderer');
 const api = path.join(root, 'api', 'desktop-api.ts');
@@ -23,27 +24,8 @@ const sharedModules = new Set([
   path.resolve(root, '../settings/default-settings')
 ]);
 
-function sourceFiles(directory: string): string[] {
-  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    const file = path.join(directory, entry.name);
-    return entry.isDirectory() ? sourceFiles(file) : /\.tsx?$/.test(file) ? [file] : [];
-  });
-}
-
 function source(file: string): ts.SourceFile {
   return ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
-}
-
-function imports(file: string): string[] {
-  return ts.preProcessFile(readFileSync(file, 'utf8'), true, true).importedFiles.map((item) => item.fileName);
-}
-
-function inside(directory: string, target: string): boolean {
-  const relative = path.relative(directory, target);
-  return (
-    relative === '' ||
-    (!path.isAbsolute(relative) && relative !== '..' && !relative.startsWith(`..${path.sep}`))
-  );
 }
 
 function visit(node: ts.Node, inspect: (node: ts.Node) => void): void {

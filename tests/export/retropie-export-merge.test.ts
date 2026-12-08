@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, readFile, readdir, realpath, rm, symlink, writeFile } from 'node:fs/promises';
-import os from 'node:os';
+import { mkdir, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { test } from 'node:test';
+import { withTestDirectory } from '../helpers/test-directory';
 import { exportConfiguration } from '../helpers/export-configuration';
 import { ExportInputPreparer, type ExportLibrary } from '../../src/main/plugins/export';
 import { RetroPieExporter } from '../../src/main/plugins/implementations/retropie/retropie-exporter';
@@ -58,16 +58,14 @@ async function fixture(
     options: ExportOptions;
   }) => Promise<void>
 ) {
-  // Resolve the temp root for platforms where the system temp directory is an alias.
-  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'retrohandler-merge-')));
-  const source = path.join(root, 'source');
-  const destination = path.join(root, 'destination');
-  const system = path.join(destination, 'roms', 'nes');
-  const cache = path.join(root, 'cache');
-  await mkdir(source);
-  await mkdir(system, { recursive: true });
-  await writeFile(path.join(source, 'Game.zip'), 'data');
-  try {
+  await withTestDirectory('retrohandler-merge-', async (root) => {
+    const source = path.join(root, 'source');
+    const destination = path.join(root, 'destination');
+    const system = path.join(destination, 'roms', 'nes');
+    const cache = path.join(root, 'cache');
+    await mkdir(source);
+    await mkdir(system, { recursive: true });
+    await writeFile(path.join(source, 'Game.zip'), 'data');
     await fn({
       root,
       source,
@@ -83,9 +81,7 @@ async function fixture(
         overrides: {}
       }
     });
-  } finally {
-    await rm(root, { recursive: true, force: true });
-  }
+  });
 }
 
 test('merges matching metadata, preserves unrelated records and old statistics, and backs up exact bytes', async () =>

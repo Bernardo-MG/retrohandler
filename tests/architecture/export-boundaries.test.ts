@@ -1,32 +1,12 @@
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
-import ts from 'typescript';
+import { imports, inside, sourceFiles } from '../helpers/source-inspection';
 
 const mainRoot = path.resolve(__dirname, '../../../src/main');
 const exportRoot = path.join(mainRoot, 'plugins', 'export');
 const retropieRoot = path.join(mainRoot, 'plugins', 'implementations', 'retropie');
-
-function inside(directory: string, file: string): boolean {
-  const relative = path.relative(directory, file);
-  return (
-    relative === '' ||
-    (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative))
-  );
-}
-
-function sourceFiles(directory: string): string[] {
-  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    const file = path.join(directory, entry.name);
-    return entry.isDirectory() ? sourceFiles(file) : entry.name.endsWith('.ts') ? [file] : [];
-  });
-}
-
-function imports(file: string): string[] {
-  const source = readFileSync(file, 'utf8');
-  return ts.preProcessFile(source, true, true).importedFiles.map((item) => item.fileName);
-}
 
 test('export infrastructure does not depend on Electron, IPC or the RetroPie strategy', () => {
   const files = [...sourceFiles(exportRoot), ...sourceFiles(retropieRoot)];

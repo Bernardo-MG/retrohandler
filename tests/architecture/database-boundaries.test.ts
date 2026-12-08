@@ -1,20 +1,13 @@
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import ts from 'typescript';
+import { inside, sourceFiles } from '../helpers/source-inspection';
 
 const root = path.resolve(__dirname, '../../../src');
 const databaseRoot = path.join(root, 'main', 'database');
 const compositionRoot = path.join(root, 'main', 'desktop', 'composition.ts');
-
-function inside(directory: string, filename: string): boolean {
-  const relative = path.relative(directory, filename);
-  return (
-    relative === '' ||
-    (!relative.startsWith(`..${path.sep}`) && relative !== '..' && !path.isAbsolute(relative))
-  );
-}
 
 function moduleReferences(filename: string, contents: string): string[] {
   const source = ts.createSourceFile(filename, contents, ts.ScriptTarget.Latest, true);
@@ -52,16 +45,8 @@ function violations(filename: string, contents: string): string[] {
   });
 }
 
-function sourceFiles(directory: string): string[] {
-  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    const filename = path.join(directory, entry.name);
-    if (entry.isDirectory()) return sourceFiles(filename);
-    return /\.(?:[cm]?[jt]s|[jt]sx)$/.test(entry.name) ? [filename] : [];
-  });
-}
-
 test('database access and internal imports are confined to the database package', () => {
-  const files = sourceFiles(root);
+  const files = sourceFiles(root, /\.(?:[cm]?[jt]s|[jt]sx)$/);
   assert.ok(files.includes(compositionRoot));
   assert.ok(files.some((file) => inside(databaseRoot, file)));
   const issues = files.flatMap((file) =>
