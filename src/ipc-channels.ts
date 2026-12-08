@@ -49,7 +49,9 @@ export const channels = {
   onIdentificationProgress: 'identity:progress',
 
   chooseExportFolder: 'export:choose',
-  runExport: 'export:run'
+  prepareExport: 'export:prepare',
+  runExport: 'export:run',
+  discardExport: 'export:discard'
 } as const satisfies Record<keyof DesktopApi, string>;
 
 export type ProgressMethod = 'onMetadataCatalogueProgress' | 'onIdentificationProgress' | 'onScanProgress';

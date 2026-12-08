@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, readdir, realpath, rm, symlink } from 'node:fs/promises';
+import { mkdtemp, mkdir, readdir, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -27,6 +27,7 @@ test('destination validation rejects protected roots and resolves paths without 
     );
     assert.throws(() => new FileDestination('relative'), /absolute destination/);
     await scope.validateAgainst([path.join(root, 'source')]);
+    await scope.validateWritable('assets/a.bin');
     await assert.rejects(scope.validateAgainst([root]), /overlaps/);
     await assert.rejects(scope.validateAgainst([path.join(destination, 'collection')]), /overlaps/);
     await assert.rejects(readdir(destination));
@@ -44,6 +45,7 @@ test(
       await symlink(outside, path.join(destination, 'assets'), 'dir');
       await assert.rejects(scope.readFile('assets/data.json', 100), /redirected/);
       await assert.rejects(scope.ensureParentDirectory('assets/data.json'), /redirected/);
+      await assert.rejects(scope.validateWritable('assets/data.json'), /redirected/);
       assert.deepEqual(await readdir(outside), []);
     })
 );
@@ -71,7 +73,17 @@ test('portable destination policy rejects invalid segments during reads and writ
     ]) {
       await assert.rejects(scope.readFile(invalid, 100), /Invalid export destination path/);
       await assert.rejects(scope.ensureParentDirectory(invalid), /Invalid export destination path/);
+      await assert.rejects(scope.validateWritable(invalid), /Invalid export destination path/);
     }
     await assert.rejects(scope.ensureParentDirectory('NUL.txt'), /Invalid export destination path/);
     await assert.rejects(readdir(destination));
+  }));
+
+test('write preparation rejects a file occupying a required directory', async () =>
+  fixture(async (_, destination) => {
+    const scope = new FileDestination(destination);
+    await mkdir(destination);
+    await writeFile(path.join(destination, 'assets'), 'not a directory');
+    await assert.rejects(scope.validateWritable('assets/data.json'), /not a directory/);
+    assert.deepEqual(await readdir(destination), ['assets']);
   }));

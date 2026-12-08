@@ -62,11 +62,12 @@ test('export IPC resolves exporters directly and only uses public infrastructure
   assert.doesNotMatch(source, /ExportService/);
 });
 
-test('export capability exposes execution without filesystem planning types', () => {
+test('export capability exposes preparation and execution without filesystem planning types', () => {
   const file = path.join(mainRoot, 'plugins', 'capabilities', 'exporter.ts');
   const source = readFileSync(file, 'utf8');
   assert.doesNotMatch(source, /\bpreview\(|ExportPlan|fingerprint/i);
-  assert.match(source, /\bexecute\(/);
+  assert.match(source, /\bprepare\(/);
+  assert.match(source, /\bresolve\(/);
   assert.doesNotMatch(
     source,
     /ExportDefinition|ExportDraft|ExportEntry|FileOperation|FileDestination|ExportTargetOptions/
@@ -113,7 +114,7 @@ test('RetroPie resolves systems separately from ROM reference collection', () =>
   assert.match(resolver, /class RetroPiePlatformResolver/);
   assert.match(resolver, /public resolveSystem\(/);
   assert.doesNotMatch(resolver, /resolveRom|LibraryEntry|archive-formats|node:path/);
-  assert.match(exporter, /public async execute\(/);
+  assert.match(exporter, /public async prepare\(/);
   assert.doesNotMatch(exporter, /inspectContainedFile/);
   assert.match(exporter, /\.resolveSystem\(/);
 });

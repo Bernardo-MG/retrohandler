@@ -101,16 +101,18 @@ test('missing provider selections do not invoke capability APIs or prevent manua
   assert.equal(controller.getSnapshot().error, '');
 });
 
-test('switching exporters discards previous overrides and exports directly', async () => {
-  const runs: Parameters<DesktopApi['runExport']>[] = [];
+test('switching exporters uses independent export mappings', async () => {
+  const runs: Parameters<DesktopApi['prepareExport']>[] = [];
   const controller = new ExportController(
     {
       listSystems: async () => [],
       chooseExportFolder: async () => null,
-      runExport: async (id, options) => {
+      prepareExport: async (id, options) => {
         runs.push([id, options]);
-        return { copied: 0 };
-      }
+        return { preparationId: id, exportableRoms: 1, skippedRoms: 0, warnings: [], collisions: [] };
+      },
+      runExport: async () => ({ copied: 0 }),
+      discardExport: async () => {}
     },
     entry.source,
     { destination: '/export', includeArtwork: false, overrides: { NES: 'first' }, exporterId: 'first' }

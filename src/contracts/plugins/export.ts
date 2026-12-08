@@ -7,6 +7,22 @@ export interface ExportOptions {
   includeArtwork: boolean;
   overrides: Record<string, string>;
 }
+
+export interface ExportValidation {
+  exportableRoms: number;
+  skippedRoms: number;
+  warnings: string[];
+  collisions: {
+    path: string;
+    candidates: { id: string; source: string; path: string }[];
+  }[];
+}
+
+/** A main-process preparation awaiting execution or collision resolution. */
+export interface ExportReview extends ExportValidation {
+  preparationId: string;
+}
+
 export interface ExportReceipt {
   copied: number;
   backups?: string[];
@@ -17,7 +33,9 @@ export interface ExportReceipt {
 export interface ExporterApi {
   listExporters(): Promise<RegistryIdentity[]>;
   chooseExportFolder(): Promise<string | null>;
-  runExport(exporterId: string, options: ExportOptions): Promise<ExportReceipt>;
+  prepareExport(exporterId: string, options: ExportOptions): Promise<ExportReview>;
+  runExport(preparationId: string, selections: Record<string, string>): Promise<ExportReceipt>;
+  discardExport(preparationId: string): Promise<void>;
 }
 
 /** Syntax of system-folder mappings; destination filesystem rules are checked during export. */

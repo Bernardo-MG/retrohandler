@@ -424,17 +424,23 @@ test('collection actions require confirmation and use independent editable snaps
   assert.equal(controller.getSnapshot().saving, false);
 });
 
-test('export runs directly with current options and reports completion', async () => {
+test('export prepares current options automatically and reports completion', async () => {
   const generated: ExportOptions[] = [];
   const controller = new ExportController(
     {
       listSystems: async () => [{ system: 'NES', count: 1 }],
       chooseExportFolder: async () => '/export',
-      runExport: async (exporterId, options) => {
+      prepareExport: async (exporterId, options) => {
         assert.equal(exporterId, 'retropie');
         generated.push(options);
+        return { preparationId: 'prepared', exportableRoms: 1, skippedRoms: 1, warnings: [], collisions: [] };
+      },
+      runExport: async (id, selections) => {
+        assert.equal(id, 'prepared');
+        assert.deepEqual(selections, {});
         return { copied: 1, backups: ['backup'], warnings: ['Skipped game'], skippedRoms: 1 };
-      }
+      },
+      discardExport: async () => {}
     },
     '/roms',
     defaultSettings().export

@@ -66,7 +66,7 @@ test('one instance can register independently in multiple capability registries'
     getCandidate: async () => null,
     findCover: async () => null,
     searchCovers: async () => [],
-    execute: async () => {
+    prepare: async () => {
       throw new Error('Not called');
     }
   };

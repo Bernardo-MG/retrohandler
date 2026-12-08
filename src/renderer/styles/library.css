@@ -1080,6 +1080,18 @@ td:first-child {
   overflow-wrap: anywhere;
 }
 
+.export-preview label {
+  display: grid;
+  gap: 5px;
+  margin-top: 12px;
+  min-width: 0;
+}
+
+.export-preview select {
+  width: 100%;
+  min-width: 0;
+}
+
 @media (max-width: 650px) {
   .export-mappings {
     grid-template-columns: 1fr;

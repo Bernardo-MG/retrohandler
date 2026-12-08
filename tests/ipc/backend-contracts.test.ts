@@ -10,7 +10,7 @@ import {
   parseSystemOverride
 } from '../../src/main/ipc/library-validation';
 import { isCollectionPath, isJobId, isOneOf, isRecord } from '../../src/main/ipc/validation';
-import { parseExportOptions } from '../../src/main/ipc/export-validation';
+import { parseCollisionSelections, parseExportOptions } from '../../src/main/ipc/export-validation';
 
 class Sender extends EventEmitter implements JobSender {
   destroyed = false;
@@ -258,5 +258,28 @@ test('export request validation rejects prototype keys and unsafe system mapping
     { ['x'.repeat(257)]: 'nes' }
   ]) {
     assert.throws(() => parseExportOptions({ ...input, overrides }), /Invalid system mapping/);
+  }
+});
+
+test('export collision selections accept explicit ROM IDs and reject invalid selections', () => {
+  const selection = { 'roms/nes/game.zip': 'rom-id' };
+  assert.deepEqual(
+    { ...parseCollisionSelections(selection) },
+    selection
+  );
+  for (const collisionSelections of [
+    null,
+    [],
+    JSON.parse('{"__proto__":"rom-id"}'),
+    { constructor: 'rom-id' },
+    { 'roms/nes/game.zip': '' },
+    { 'roms/nes/game.zip': 1 },
+    { 'roms/nes/game.zip': 'x'.repeat(257) },
+    { '': 'rom-id' }
+  ]) {
+    assert.throws(
+      () => parseCollisionSelections(collisionSelections),
+      /Invalid export collision selections/
+    );
   }
 });

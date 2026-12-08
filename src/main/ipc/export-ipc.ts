@@ -1,8 +1,9 @@
-import type { Dialog, IpcMain } from 'electron';
+import { randomUUID } from 'node:crypto';
+import type { Dialog, IpcMain, WebContents } from 'electron';
 import { channels } from '../../ipc-channels';
 import type { RegistryView } from '../components/registry';
-import type { Exporter } from '../plugins/capabilities';
-import { parseExportOptions } from './export-validation';
+import type { Exporter, ExportPreparation } from '../plugins/capabilities';
+import { parseCollisionSelections, parseExportOptions } from './export-validation';
 import { parseRegistryId } from './validation';
 
 export function registerExportIpc(
@@ -10,11 +11,36 @@ export function registerExportIpc(
   ipcMain: Pick<IpcMain, 'handle'>,
   dialog: Pick<Dialog, 'showOpenDialog'>
 ): void {
-  // The renderer prevents overlapping exports; IPC also protects shared destination writes.
+  // Retain at most one captured selection. Only its originating renderer may consume it.
+  let pending: {
+    id: string;
+    sender: WebContents;
+    preparation: ExportPreparation;
+    onDestroyed: () => void;
+  } | null = null;
   let exporting = false;
+
+  function clearPending(): void {
+    if (pending) {
+      pending.sender.removeListener('destroyed', pending.onDestroyed);
+      pending = null;
+    }
+  }
 
   function requireExporter(id: string): Exporter {
     return exporters.require(id, `Unknown exporter: ${id}.`);
+  }
+
+  async function exclusive<T>(operation: () => Promise<T>): Promise<T> {
+    if (exporting) {
+      throw new Error('Another configuration export is running.');
+    }
+    exporting = true;
+    try {
+      return await operation();
+    } finally {
+      exporting = false;
+    }
   }
 
   async function chooseDestination(): Promise<string | null> {
@@ -27,17 +53,45 @@ export function registerExportIpc(
 
   ipcMain.handle(channels.listExporters, () => exporters.identities());
   ipcMain.handle(channels.chooseExportFolder, chooseDestination);
-  ipcMain.handle(channels.runExport, async (_event, exporterId: unknown, raw: unknown) => {
-    const id = parseRegistryId(exporterId);
-    const options = parseExportOptions(raw);
-    if (exporting) {
-      throw new Error('Another configuration export is running.');
-    }
-    exporting = true;
-    try {
-      return await requireExporter(id).execute(options);
-    } finally {
-      exporting = false;
+  ipcMain.handle(channels.prepareExport, (event, exporterId: unknown, raw: unknown) =>
+    exclusive(async () => {
+      const exporter = requireExporter(parseRegistryId(exporterId));
+      const options = parseExportOptions(raw);
+      clearPending();
+      const preparation = await exporter.prepare(options);
+      const sender = event.sender;
+      if (sender.isDestroyed()) {
+        throw new Error('Export window is unavailable.');
+      }
+      const id = randomUUID();
+      const onDestroyed = () => {
+        if (pending?.id === id) {
+          clearPending();
+        }
+      };
+      pending = { id, sender, preparation, onDestroyed };
+      sender.once('destroyed', onDestroyed);
+      return { ...preparation.validation, preparationId: id };
+    })
+  );
+  ipcMain.handle(channels.runExport, (event, id: unknown, raw: unknown) =>
+    exclusive(async () => {
+      if (!pending || pending.id !== id || pending.sender.id !== event.sender.id) {
+        throw new Error('Export preparation is missing or no longer active. Start the export again.');
+      }
+      const { preparation } = pending;
+      clearPending();
+      const selections = parseCollisionSelections(raw);
+      const execute = await preparation.resolve(selections);
+      if (event.sender.isDestroyed()) {
+        throw new Error('Export window is unavailable.');
+      }
+      return execute();
+    })
+  );
+  ipcMain.handle(channels.discardExport, (event, id: unknown) => {
+    if (pending && pending.id === id && pending.sender.id === event.sender.id) {
+      clearPending();
     }
   });
 }

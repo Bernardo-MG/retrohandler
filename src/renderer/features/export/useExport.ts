@@ -22,7 +22,19 @@ export function useExport({ source, onClose, preferences, onPreferencesChange }:
   const [controller, state] = useControllerState(
     () => new ExportController(desktopApi(), source, preferences)
   );
-  const { destination, includeArtwork, overrides, systems, completed, busy, error, done } = state;
+  const {
+    destination,
+    includeArtwork,
+    overrides,
+    systems,
+    review,
+    collisionSelections,
+    completed,
+    busy,
+    error,
+    done
+  } = state;
+  useEffect(() => controller.dispose, [controller]);
   const exporter = exporters.find((plugin) => plugin.id === state.exporterId) ?? exporters[0];
   const exporterId = exporter?.id ?? '';
   const [configurationController, configuration] = useControllerState(
@@ -70,6 +82,7 @@ export function useExport({ source, onClose, preferences, onPreferencesChange }:
     source,
     onClose: () => {
       if (!controller.getSnapshot().busy) {
+        controller.discardPreparation();
         onClose();
       }
     },
@@ -85,6 +98,9 @@ export function useExport({ source, onClose, preferences, onPreferencesChange }:
     configurationWarning: configurationMatches ? configuration.warning : null,
     retryConfiguration: () => setConfigurationAttempt((attempt) => attempt + 1),
     mappings: configurationReady ? mappingRows(systems, overrides, catalogue, configuration.mappings) : [],
+    review,
+    collisionSelections,
+    selectCollisionRom: controller.selectCollisionRom,
     completed,
     busy,
     error,

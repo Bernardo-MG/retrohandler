@@ -35,3 +35,26 @@ function parseOverrides(input: Record<string, unknown>): Record<string, string> 
   }
   return overrides;
 }
+
+export function parseCollisionSelections(input: unknown): Record<string, string> {
+  if (!isRecord(input)) {
+    throw new Error('Invalid export collision selections.');
+  }
+  const selections: Record<string, string> = Object.create(null);
+  for (const [key, value] of Object.entries(input)) {
+    if (
+      !key ||
+      key.length > 4096 ||
+      key.includes('\0') ||
+      ['__proto__', 'constructor', 'prototype'].includes(key) ||
+      typeof value !== 'string' ||
+      !value ||
+      value.length > 256 ||
+      value.includes('\0')
+    ) {
+      throw new Error('Invalid export collision selections.');
+    }
+    selections[key] = value;
+  }
+  return selections;
+}

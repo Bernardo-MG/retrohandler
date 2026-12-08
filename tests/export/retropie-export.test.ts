@@ -3,6 +3,7 @@ import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promis
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
+import { exportConfiguration } from '../helpers/export-configuration';
 import type { LibraryEntry } from '../../src/shared';
 import type { ExportOptions } from '../../src/contracts/plugins/export';
 import { ExportInputPreparer, type ExportLibrary } from '../../src/main/plugins/export';
@@ -17,7 +18,7 @@ const entry = (
   relativePath: string,
   system = 'Nintendo Entertainment System'
 ): LibraryEntry => ({
-  id: relativePath,
+  id: path.resolve(source, relativePath),
   name: 'A & B <Game>',
   system,
   source,
@@ -25,7 +26,7 @@ const entry = (
   filename: path.basename(relativePath),
   bytes: 4,
   metadata: {
-    romId: relativePath,
+    romId: path.resolve(source, relativePath),
     title: 'Hello & <World>',
     description: 'Line <1> & next',
     released: '1992-03-04',
@@ -118,7 +119,11 @@ test('direct export writes XML but never copies ROMs', async () =>
       createTestImageCache(path.join(src, 'artwork'))
     );
     await assert.rejects(readdir(dst));
-    assert.deepEqual(await exporter.execute(options(dst)), { copied: 1, warnings: [], skippedRoms: 0 });
+    assert.deepEqual(await exportConfiguration(exporter, options(dst)), {
+      copied: 1,
+      warnings: [],
+      skippedRoms: 0
+    });
     await assert.rejects(readFile(path.join(dst, 'roms', 'nes', 'Game.zip')));
     const xml = await readFile(path.join(dst, 'roms', 'nes', 'gamelist.xml'));
     assert.match(xml.toString('utf8'), /\.\/Game.zip/);
@@ -132,7 +137,7 @@ test('an offline collection can export gamelists using catalogue entries only', 
       new ExportInputPreparer(library([entry(src, 'Offline.zip')])),
       createTestImageCache(path.join(src, 'artwork'))
     );
-    const receipt = await exporter.execute({ ...options(dst), source: src });
+    const receipt = await exportConfiguration(exporter, { ...options(dst), source: src });
     assert.deepEqual(receipt, { copied: 1, warnings: [], skippedRoms: 0 });
     assert.match(await readFile(path.join(dst, 'roms', 'nes', 'gamelist.xml'), 'utf8'), /Offline\.zip/);
     await assert.rejects(readdir(src));
@@ -149,24 +154,47 @@ test('existing destination ROM is preserved and referenced without overwrite', a
       new ExportInputPreparer(lib),
       createTestImageCache(path.join(src, 'artwork'))
     );
-    assert.deepEqual(await exporter.execute(options(dst)), { copied: 1, warnings: [], skippedRoms: 0 });
+    assert.deepEqual(await exportConfiguration(exporter, options(dst)), {
+      copied: 1,
+      warnings: [],
+      skippedRoms: 0
+    });
     assert.equal(await readFile(path.join(dst, 'roms', 'nes', 'A.zip'), 'utf8'), 'keep');
     assert.match(await readFile(path.join(dst, 'roms', 'nes', 'gamelist.xml'), 'utf8'), /A.zip/);
   }));
 
-test('duplicate names from different collections are reported as warnings', async () =>
+test('preparation lists conflicts across folders and collections without writing files', async () =>
   fixture(async (root, src, dst) => {
     const other = path.join(root, 'second');
-    await mkdir(other);
-    await writeFile(path.join(src, 'Same.zip'), 'aaaa');
-    await writeFile(path.join(other, 'Same.zip'), 'bbbb');
+    const entries = [
+      entry(src, 'one/Same.zip'),
+      entry(src, 'two/same.ZIP'),
+      entry(other, 'Same.zip'),
+      entry(src, 'Same.zip', 'Super Nintendo'),
+      entry(src, 'Unknown.zip', 'Needs identification')
+    ];
     const exporter = new RetroPieExporter(
-      new ExportInputPreparer(library([entry(src, 'Same.zip'), entry(other, 'Same.zip')])),
-      createTestImageCache(path.join(root, 'art'))
+      new ExportInputPreparer(library(entries)),
+      { maxImageBytes: 1024, read: async () => assert.fail('Unresolved selection must not read artwork') }
     );
-    const receipt = await exporter.execute(options(dst));
-    assert.ok(receipt.warnings?.some((x) => x.includes('Filename collision')));
-    assert.equal(receipt.skippedRoms, 1);
+    const request = { ...options(dst), includeArtwork: true };
+    const preparation = await exporter.prepare(request);
+    const { validation } = preparation;
+    assert.equal(validation.exportableRoms, 2);
+    assert.equal(validation.skippedRoms, 3);
+    assert.deepEqual(validation.warnings, ['Unmapped system: Needs identification']);
+    assert.deepEqual(validation.collisions, [
+      {
+        path: 'roms/nes/same.zip',
+        candidates: entries.slice(0, 3).map((rom) => ({
+          id: rom.id,
+          source: rom.source,
+          path: path.join(rom.folder, rom.filename)
+        }))
+      }
+    ]);
+    await assert.rejects(preparation.resolve({}), /Resolve all filename collisions/);
+    await assert.rejects(readdir(dst), { code: 'ENOENT' });
   }));
 
 test('unknown platform can be configured, and overlapping destination rejected', async () =>
@@ -177,13 +205,13 @@ test('unknown platform can be configured, and overlapping destination rejected',
       new ExportInputPreparer(lib),
       createTestImageCache(path.join(src, 'art'))
     );
-    await assert.rejects(exporter.execute(options(dst)), /Unmapped/);
-    const mapped = await exporter.execute({
+    await assert.rejects(exporter.prepare(options(dst)), /Unmapped/);
+    const mapped = await exportConfiguration(exporter, {
       ...options(dst),
       overrides: { 'Needs identification': 'nes' }
     });
     assert.equal(mapped.warnings?.length, 0);
-    await assert.rejects(exporter.execute(options(path.join(src, 'export'))), /overlaps/);
+    await assert.rejects(exporter.prepare(options(path.join(src, 'export'))), /overlaps/);
   }));
 
 test('export preparation paginates large libraries instead of exporting only the visible page', async () =>
@@ -198,7 +226,7 @@ test('export preparation paginates large libraries instead of exporting only the
       new ExportInputPreparer(library(items)),
       createTestImageCache(path.join(src, 'artwork'))
     );
-    const receipt = await exporter.execute(options(dst));
+    const receipt = await exportConfiguration(exporter, options(dst));
     assert.equal(receipt.skippedRoms, 0);
     assert.equal(receipt.warnings?.length, 0);
     assert.equal(
@@ -214,7 +242,11 @@ test('ROM references use catalogue filenames without inspecting source paths', a
       new ExportInputPreparer(library([entry(src, '../outside.zip')])),
       createTestImageCache(path.join(src, 'artwork'))
     );
-    assert.deepEqual(await exporter.execute(options(dst)), { copied: 1, warnings: [], skippedRoms: 0 });
+    assert.deepEqual(await exportConfiguration(exporter, options(dst)), {
+      copied: 1,
+      warnings: [],
+      skippedRoms: 0
+    });
     assert.match(
       await readFile(path.join(dst, 'roms', 'nes', 'gamelist.xml'), 'utf8'),
       /<path>\.\/outside\.zip<\/path>/
@@ -231,13 +263,21 @@ test('ROM references preserve filenames that are not portable across filesystems
       createTestImageCache(path.join(src, 'artwork'))
     );
     const optionsForExport = options(dst);
-    assert.deepEqual(await exporter.execute(optionsForExport), { copied: 1, warnings: [], skippedRoms: 0 });
+    assert.deepEqual(await exportConfiguration(exporter, optionsForExport), {
+      copied: 1,
+      warnings: [],
+      skippedRoms: 0
+    });
     const xml = await readFile(path.join(dst, 'roms', 'nes', 'gamelist.xml'), 'utf8');
     for (const filename of filenames) {
       assert.ok(xml.includes(`<path>./${filename}</path>`));
     }
     assert.deepEqual(await readdir(path.join(dst, 'roms', 'nes')), ['gamelist.xml']);
-    assert.deepEqual(await exporter.execute(optionsForExport), { copied: 0, warnings: [], skippedRoms: 0 });
+    assert.deepEqual(await exportConfiguration(exporter, optionsForExport), {
+      copied: 0,
+      warnings: [],
+      skippedRoms: 0
+    });
   }));
 
 test('export uses effective per-ROM metadata system rather than scanner system', async () =>
@@ -250,7 +290,7 @@ test('export uses effective per-ROM metadata system rather than scanner system',
       new ExportInputPreparer(library([game])),
       createTestImageCache(path.join(src, 'artwork'))
     );
-    const receipt = await exporter.execute(options(dst));
+    const receipt = await exportConfiguration(exporter, options(dst));
     assert.equal(receipt.warnings?.length, 0);
     await assert.rejects(readFile(path.join(dst, 'roms', 'snes', 'Unidentified.zip')));
     assert.match(await readFile(path.join(dst, 'roms', 'snes', 'gamelist.xml'), 'utf8'), /Unidentified.zip/);
@@ -265,7 +305,7 @@ test('export skips unmapped games and writes gamelist only for mapped ROMs', asy
       new ExportInputPreparer(lib),
       createTestImageCache(path.join(src, 'artwork'))
     );
-    const receipt = await exporter.execute(options(dst));
+    const receipt = await exportConfiguration(exporter, options(dst));
     assert.equal(receipt.copied, 1);
     assert.equal(receipt.skippedRoms, 1);
     assert.ok(receipt.warnings?.some((w) => w.includes('Unmapped system')));
@@ -276,21 +316,84 @@ test('export skips unmapped games and writes gamelist only for mapped ROMs', asy
     assert.equal(await readFile(path.join(src, 'Unmapped.zip'), 'utf8'), 'unknown');
   }));
 
-test('skipped duplicate names are excluded from gamelist', async () =>
+test('export writes only the selected ROM for each conflicting destination', async () =>
   fixture(async (root, src, dst) => {
     const other = path.join(root, 'other');
-    await mkdir(other);
-    await writeFile(path.join(src, 'Same.zip'), 'first');
-    await writeFile(path.join(other, 'Same.zip'), 'second');
-    const lib = library([entry(src, 'Same.zip'), entry(other, 'Same.zip')]);
+    const first = entry(src, 'Same.zip');
+    const second = entry(other, 'Same.zip');
+    first.metadata = { ...first.metadata!, title: 'First game' };
+    second.metadata = { ...second.metadata!, title: 'Selected game' };
     const exporter = new RetroPieExporter(
-      new ExportInputPreparer(lib),
+      new ExportInputPreparer(library([first, second])),
       createTestImageCache(path.join(root, 'artwork'))
     );
-    const receipt = await exporter.execute(options(dst));
-    assert.ok(receipt.warnings?.some((w) => w.includes('Filename collision')));
+    const request = options(dst);
+    const preparation = await exporter.prepare(request);
+    const { collisions } = preparation.validation;
+    const execute = await preparation.resolve({ [collisions[0].path]: second.id });
+    const receipt = await execute();
+    assert.equal(receipt.skippedRoms, 1);
+    assert.ok(receipt.warnings?.some((warning) => warning.includes('Filename collision')));
     const xml = await readFile(path.join(dst, 'roms', 'nes', 'gamelist.xml'), 'utf8');
     assert.equal((xml.match(/<game>/g) ?? []).length, 1);
+    assert.match(xml, /<name>Selected game<\/name>/);
+    assert.doesNotMatch(xml, /First game/);
+  }));
+
+test('preparation accepts exactly one valid choice for every collision', async () =>
+  fixture(async (root, src, dst) => {
+    const first = entry(src, 'one/Same.zip');
+    const second = entry(src, 'two/Same.zip');
+    const third = entry(src, 'one/New.zip');
+    const fourth = entry(src, 'two/New.zip');
+    const exporter = new RetroPieExporter(
+      new ExportInputPreparer(library([first, second, third, fourth])),
+      createTestImageCache(path.join(root, 'artwork'))
+    );
+    const preparation = await exporter.prepare(options(dst));
+    const same = 'roms/nes/same.zip';
+    const other = 'roms/nes/new.zip';
+    await assert.rejects(preparation.resolve({ [same]: first.id }), /Resolve all filename collisions/);
+    await assert.rejects(
+      preparation.resolve({ [same]: 'missing', [other]: third.id }),
+      /Invalid ROM selection/
+    );
+    await assert.rejects(
+      preparation.resolve({ [same]: first.id, [other]: third.id, 'roms/nes/unknown.zip': first.id }),
+      /Invalid export filename collision selection/
+    );
+    await assert.rejects(readdir(dst), { code: 'ENOENT' });
+  }));
+
+test('export uses the captured ROM selection and mappings without querying the library again', async () =>
+  fixture(async (root, src, dst) => {
+    const first = entry(src, 'one/Same.zip');
+    const second = entry(src, 'two/Same.zip');
+    second.metadata = { ...second.metadata!, title: 'Selected game' };
+    const entries = [first, second];
+    const lib = library(entries);
+    let queries = 0;
+    const exporter = new RetroPieExporter(
+      new ExportInputPreparer({
+        queryLibrary: (query) => {
+          queries++;
+          return lib.queryLibrary(query);
+        }
+      }),
+      createTestImageCache(path.join(root, 'artwork'))
+    );
+    const request = options(dst);
+    const preparation = await exporter.prepare(request);
+    entries.splice(0, entries.length, entry(src, 'New.zip'));
+    request.overrides['Nintendo Entertainment System'] = 'snes';
+    const execute = await preparation.resolve({ 'roms/nes/same.zip': second.id });
+    await assert.rejects(readdir(dst), { code: 'ENOENT' });
+    const receipt = await execute();
+    assert.equal(queries, 1);
+    assert.equal(receipt.skippedRoms, 1);
+    const xml = await readFile(path.join(dst, 'roms', 'nes', 'gamelist.xml'), 'utf8');
+    assert.match(xml, /<name>Selected game<\/name>/);
+    assert.doesNotMatch(xml, /New\.zip/);
   }));
 
 test('when all systems are unmapped there is nothing to export', async () =>
@@ -301,20 +404,19 @@ test('when all systems are unmapped there is nothing to export', async () =>
       new ExportInputPreparer(lib),
       createTestImageCache(path.join(src, 'artwork'))
     );
-    await assert.rejects(exporter.execute(options(dst)), /No exportable ROMs/);
+    await assert.rejects(exportConfiguration(exporter, options(dst)), /No exportable ROMs/);
   }));
 
-test('gamelist writes reject reserved destination directory names', async () =>
+test('preparation rejects reserved destination directory names', async () =>
   fixture(async (root, src, dst) => {
     await writeFile(path.join(src, 'Game.zip'), 'data');
     const exporter = new RetroPieExporter(
       new ExportInputPreparer(library([entry(src, 'Game.zip')])),
       createTestImageCache(path.join(root, 'artwork'))
     );
-    await assert.rejects(
-      exporter.execute({ ...options(dst), overrides: { 'Nintendo Entertainment System': 'con' } }),
-      /Invalid export destination path/
-    );
+    const request = { ...options(dst), overrides: { 'Nintendo Entertainment System': 'con' } };
+    await assert.rejects(exporter.prepare(request), /Invalid export destination path/);
+    await assert.rejects(readdir(dst), { code: 'ENOENT' });
   }));
 
 test('export preserves stored ROM filenames regardless of archive format', async () =>
@@ -324,10 +426,34 @@ test('export preserves stored ROM filenames regardless of archive format', async
       new ExportInputPreparer(library(names.map((name) => entry(src, name)))),
       createTestImageCache(path.join(src, 'artwork'))
     );
-    assert.deepEqual(await exporter.execute(options(dst)), { copied: 1, warnings: [], skippedRoms: 0 });
+    assert.deepEqual(await exportConfiguration(exporter, options(dst)), {
+      copied: 1,
+      warnings: [],
+      skippedRoms: 0
+    });
     const xml = await readFile(path.join(dst, 'roms', 'nes', 'gamelist.xml'), 'utf8');
     assert.ok(xml.includes('<path>./Game.7Z</path>'));
     assert.ok(xml.includes('<path>./Game.rar</path>'));
     assert.ok(xml.includes('<path>./Game &amp; More.zip</path>'));
     assert.deepEqual(await readdir(src), []);
+  }));
+
+test('preparation reports unsupported filenames and rejects generated file collisions', async () =>
+  fixture(async (root, src, dst) => {
+    const invalid = { ...entry(src, 'Invalid.zip'), filename: '../Invalid.zip' };
+    const entries = [entry(src, 'Valid.zip'), invalid];
+    const exporter = new RetroPieExporter(
+      new ExportInputPreparer(library(entries)),
+      createTestImageCache(path.join(root, 'artwork'))
+    );
+    const request = options(dst);
+    assert.deepEqual((await exporter.prepare(request)).validation, {
+      exportableRoms: 1,
+      skippedRoms: 1,
+      warnings: ['Unsupported filename: ../Invalid.zip'],
+      collisions: []
+    });
+    entries.push(entry(src, 'GAMELIST.XML'));
+    await assert.rejects(exporter.prepare(request), /Duplicate export destination/);
+    await assert.rejects(readdir(dst), { code: 'ENOENT' });
   }));

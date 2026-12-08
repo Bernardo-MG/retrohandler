@@ -3,6 +3,7 @@ import { mkdtemp, mkdir, realpath, readdir, readFile, rm, writeFile } from 'node
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
+import { exportConfiguration } from '../helpers/export-configuration';
 import type { LibraryEntry } from '../../src/shared';
 import type { ExportOptions } from '../../src/contracts/plugins/export';
 import { ExportInputPreparer, type ExportLibrary } from '../../src/main/plugins/export';
@@ -59,7 +60,7 @@ test('overlapping destinations are rejected before creating the platform resolve
       }
     );
     await assert.rejects(
-      exporter.execute({ ...optionsFor(path.join(source, 'export')), source }),
+      exportConfiguration(exporter, { ...optionsFor(path.join(source, 'export')), source }),
       /overlaps/
     );
     assert.equal(called, false);
@@ -72,7 +73,11 @@ test('RetroPie export writes gamelists without reading or copying ROMs', async (
       new ExportInputPreparer(libraryFor(entries)),
       createTestImageCache(path.join(root, 'cache'))
     );
-    assert.deepEqual(await exporter.execute(optionsFor(destination)), { copied: 1, warnings: [], skippedRoms: 0 });
+    assert.deepEqual(await exportConfiguration(exporter, optionsFor(destination)), {
+      copied: 1,
+      warnings: [],
+      skippedRoms: 0
+    });
     assert.match(await readFile(path.join(destination, 'roms/nes/gamelist.xml'), 'utf8'), /Game.zip/);
     assert.deepEqual(await readdir(source), []);
     await assert.rejects(readFile(path.join(destination, 'roms/nes/Game.zip')));
@@ -88,11 +93,18 @@ test('one exporter can prepare and execute independent destinations without a co
     const options = optionsFor(destination);
     const otherOptions = optionsFor(path.join(root, 'other-destination'));
     // Application-level scheduling belongs to the caller. The destinations do not overlap.
-    assert.deepEqual(await Promise.all([exporter.execute(options), exporter.execute(otherOptions)]), [
-      { copied: 1, warnings: [], skippedRoms: 0 },
-      { copied: 1, warnings: [], skippedRoms: 0 }
-    ]);
-    assert.deepEqual(await exporter.execute(options), { copied: 0, warnings: [], skippedRoms: 0 });
+    assert.deepEqual(
+      await Promise.all([exportConfiguration(exporter, options), exportConfiguration(exporter, otherOptions)]),
+      [
+        { copied: 1, warnings: [], skippedRoms: 0 },
+        { copied: 1, warnings: [], skippedRoms: 0 }
+      ]
+    );
+    assert.deepEqual(await exportConfiguration(exporter, options), {
+      copied: 0,
+      warnings: [],
+      skippedRoms: 0
+    });
   }));
 
 test('the exporter can retry after a preparation failure', async () =>
@@ -111,10 +123,14 @@ test('the exporter can retry after a preparation failure', async () =>
     );
     const options = optionsFor(destination);
     fail = true;
-    await assert.rejects(exporter.execute(options), /Preparation failed/);
+    await assert.rejects(exportConfiguration(exporter, options), /Preparation failed/);
     await assert.rejects(readdir(destination));
     fail = false;
-    assert.deepEqual(await exporter.execute(options), { copied: 1, warnings: [], skippedRoms: 0 });
+    assert.deepEqual(await exportConfiguration(exporter, options), {
+      copied: 1,
+      warnings: [],
+      skippedRoms: 0
+    });
   }));
 
 test('library pagination uses actual returned counts and never skips short pages', async () =>
@@ -194,12 +210,12 @@ test('concurrent exports from one RetroPie exporter keep their layout and files 
     );
     const otherDestination = path.join(root, 'other-destination');
     const [first, second] = await Promise.all([
-      exporter.execute({
+      exportConfiguration(exporter, {
         ...optionsFor(destination),
         source,
         overrides: { 'Nintendo Entertainment System': 'first' }
       }),
-      exporter.execute({
+      exportConfiguration(exporter, {
         ...optionsFor(otherDestination),
         source: otherSource,
         overrides: { 'Nintendo Entertainment System': 'second' }

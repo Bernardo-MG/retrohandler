@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
 import path from 'node:path';
 import { test } from 'node:test';
 import type { IpcMain, IpcMainInvokeEvent } from 'electron';
-import type { ExportOptions } from '../../src/contracts/plugins/export';
+import type { ExportOptions, ExportReview } from '../../src/contracts/plugins/export';
 import { channels } from '../../src/ipc-channels';
 import { Registry } from '../../src/main/components/registry';
 import { registerExportIpc } from '../../src/main/ipc/export-ipc';
@@ -15,16 +16,36 @@ const options: ExportOptions = {
   overrides: {}
 };
 
-function exporter(id: string, copied: number): Exporter {
+class Sender extends EventEmitter {
+  private destroyed = false;
+
+  constructor(readonly id: number) {
+    super();
+  }
+
+  public isDestroyed(): boolean {
+    return this.destroyed;
+  }
+
+  public destroy(): void {
+    this.destroyed = true;
+    this.emit('destroyed');
+  }
+}
+
+function exporter(id: string, copied: number, write = async () => ({ copied })): Exporter {
   return {
     id,
     name: id,
-    async execute(input) {
-      assert.equal(input.destination, options.destination);
-      assert.equal(input.source, options.source);
-      assert.equal(input.includeArtwork, options.includeArtwork);
-      assert.deepEqual(Object.entries(input.overrides), []);
-      return { copied };
+    async prepare(input) {
+      assert.deepEqual({ ...input, overrides: { ...input.overrides } }, options);
+      return {
+        validation: { exportableRoms: copied, skippedRoms: 0, warnings: [], collisions: [] },
+        resolve: async (selections) => {
+          assert.deepEqual({ ...selections }, {});
+          return write;
+        }
+      };
     }
   };
 }
@@ -38,64 +59,133 @@ function fixture(...entries: Exporter[]) {
     { handle: (channel, handler) => void handlers.set(channel, handler) },
     { showOpenDialog: async () => ({ canceled: false, filePaths: [options.destination] }) }
   );
-  return async (channel: string, ...args: unknown[]): Promise<unknown> => {
+  const sender = new Sender(1);
+  const other = new Sender(2);
+  async function invoke(owner: Sender, channel: string, ...args: unknown[]): Promise<unknown> {
     const handler = handlers.get(channel);
     assert.ok(handler, `Missing handler: ${channel}`);
-    return handler({} as IpcMainInvokeEvent, ...args);
+    return handler({ sender: owner } as unknown as IpcMainInvokeEvent, ...args);
+  }
+  return {
+    sender,
+    invoke: (channel: string, ...args: unknown[]) => invoke(sender, channel, ...args),
+    other: (channel: string, ...args: unknown[]) => invoke(other, channel, ...args),
+    prepare: async (id: string) => (await invoke(sender, channels.prepareExport, id, options)) as ExportReview
   };
 }
 
-test('export IPC dispatches execution to the selected exporter', async () => {
-  const invoke = fixture(exporter('first', 1), exporter('second', 2));
+test('export IPC prepares the selected exporter and executes its captured preparation once', async () => {
+  let preparations = 0;
+  const second = exporter('second', 2);
+  const { invoke, prepare } = fixture(exporter('first', 1), {
+    ...second,
+    async prepare(input) {
+      preparations++;
+      return second.prepare(input);
+    }
+  });
   assert.deepEqual(await invoke(channels.listExporters), [
     { id: 'first', name: 'first' },
     { id: 'second', name: 'second' }
   ]);
-  assert.deepEqual(await invoke(channels.runExport, 'second', options), { copied: 2 });
+  const { preparationId, ...validation } = await prepare('second');
+  assert.deepEqual(validation, { exportableRoms: 2, skippedRoms: 0, warnings: [], collisions: [] });
+  assert.equal(preparations, 1);
+  assert.deepEqual(await invoke(channels.runExport, preparationId, {}), { copied: 2 });
+  assert.equal(preparations, 1);
+  await assert.rejects(invoke(channels.runExport, preparationId, {}), /preparation is missing/);
+  await assert.rejects(invoke(channels.prepareExport, 'missing', options), /Unknown exporter/);
+  await assert.rejects(invoke(channels.prepareExport, 'first', null), /Invalid export request/);
   assert.equal(await invoke(channels.chooseExportFolder), options.destination);
-  await assert.rejects(invoke(channels.runExport, 'missing', options), /Unknown exporter/);
-  await assert.rejects(invoke(channels.runExport, 'first', null), /Invalid export request/);
-  assert.deepEqual(await invoke(channels.runExport, 'first', options), { copied: 1 });
 });
 
-test('export IPC shares one execution lock across exporters and releases it on success or failure', async () => {
+test('export IPC restricts preparations to their owner and discards cancelled preparations', async () => {
+  const { invoke, prepare, other, sender } = fixture(exporter('first', 1), exporter('second', 2));
+  const first = await prepare('first');
+  await assert.rejects(other(channels.runExport, first.preparationId, {}), /preparation is missing/);
+  await other(channels.discardExport, first.preparationId);
+  const second = await prepare('second');
+  assert.equal(sender.listenerCount('destroyed'), 1);
+  await assert.rejects(invoke(channels.runExport, first.preparationId, {}), /preparation is missing/);
+  await invoke(channels.discardExport, second.preparationId);
+  assert.equal(sender.listenerCount('destroyed'), 0);
+  await assert.rejects(invoke(channels.runExport, second.preparationId, {}), /preparation is missing/);
+  const third = await prepare('first');
+  sender.destroy();
+  await assert.rejects(invoke(channels.runExport, third.preparationId, {}), /preparation is missing/);
+  assert.equal(sender.listenerCount('destroyed'), 0);
+});
+
+test('export IPC rejects unprepared requests and invalid selections without writing', async () => {
+  let writes = 0;
+  const { invoke, prepare } = fixture(exporter('first', 1, async () => ({ copied: ++writes })));
+  await assert.rejects(invoke(channels.runExport, 'unknown', {}), /preparation is missing/);
+  const review = await prepare('first');
+  await assert.rejects(
+    invoke(channels.runExport, review.preparationId, null),
+    /Invalid export collision selections/
+  );
+  await assert.rejects(invoke(channels.runExport, review.preparationId, {}), /preparation is missing/);
+  assert.equal(writes, 0);
+});
+
+test('export IPC holds one execution lock and releases it after success or failure', async () => {
   let release!: () => void;
   const gate = new Promise<void>((resolve) => {
     release = resolve;
   });
   let calls = 0;
   let fail = true;
-  const invoke = fixture(
-    {
-      ...exporter('first', 1),
-      async execute() {
-        await gate;
-        return { copied: 1 };
-      }
-    },
-    {
-      ...exporter('second', 2),
-      async execute() {
-        calls++;
-        if (fail) throw new Error('Export failed');
-        return { copied: 2 };
-      }
-    }
+  const { invoke, prepare } = fixture(
+    exporter('first', 1, async () => {
+      await gate;
+      return { copied: 1 };
+    }),
+    exporter('second', 2, async () => {
+      calls++;
+      if (fail) throw new Error('Export failed');
+      return { copied: 2 };
+    })
   );
-  const running = invoke(channels.runExport, 'first', options);
+  const first = await prepare('first');
+  const running = invoke(channels.runExport, first.preparationId, {});
   try {
-    await assert.rejects(
-      invoke(channels.runExport, 'second', options),
-      /Another configuration export is running/
-    );
+    await assert.rejects(prepare('second'), /Another configuration export is running/);
     assert.equal(calls, 0);
   } finally {
     release();
     await running;
   }
   assert.deepEqual(await running, { copied: 1 });
-  await assert.rejects(invoke(channels.runExport, 'second', options), /Export failed/);
+  const second = await prepare('second');
+  await assert.rejects(invoke(channels.runExport, second.preparationId, {}), /Export failed/);
   fail = false;
-  assert.deepEqual(await invoke(channels.runExport, 'second', options), { copied: 2 });
+  const retry = await prepare('second');
+  assert.deepEqual(await invoke(channels.runExport, retry.preparationId, {}), { copied: 2 });
   assert.equal(calls, 2);
+});
+
+test('export IPC passes explicit choices to the captured preparation before executing', async () => {
+  const path = 'roms/nes/game.zip';
+  const candidates = [
+    { id: 'first', source: '/a', path: '/a/Game.zip' },
+    { id: 'second', source: '/b', path: '/b/Game.zip' }
+  ];
+  const { invoke, prepare } = fixture({
+    id: 'first',
+    name: 'First',
+    prepare: async () => ({
+      validation: { exportableRoms: 1, skippedRoms: 1, warnings: [], collisions: [{ path, candidates }] },
+      resolve: async (selections) => {
+        assert.deepEqual({ ...selections }, { [path]: 'second' });
+        return async () => ({ copied: 1, skippedRoms: 1 });
+      }
+    })
+  });
+  const review = await prepare('first');
+  assert.deepEqual(review.collisions, [{ path, candidates }]);
+  assert.deepEqual(await invoke(channels.runExport, review.preparationId, { [path]: 'second' }), {
+    copied: 1,
+    skippedRoms: 1
+  });
 });

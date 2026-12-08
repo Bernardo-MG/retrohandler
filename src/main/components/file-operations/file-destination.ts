@@ -1,6 +1,7 @@
-import { realpath } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { access, realpath } from 'node:fs/promises';
 import path from 'node:path';
-import { readRegular } from '../filesystem/file-reader';
+import { readRegular, statIfExists } from '../filesystem/file-reader';
 import { isPortableFilename } from '../filesystem/filename';
 import {
   assertSafeDirectory,
@@ -45,6 +46,20 @@ export class FileDestination {
     const target = this.resolvePath(relativePath);
     await assertSafeDirectory(path.dirname(target));
     return readRegular(target, maxBytes);
+  }
+
+  /** Check the nearest existing parent without creating any destination directories. */
+  public async validateWritable(relativePath: string): Promise<void> {
+    const target = this.resolvePath(relativePath);
+    let folder = await resolveSafeDirectory(path.dirname(target));
+    while (!(await statIfExists(folder))) {
+      const parent = path.dirname(folder);
+      if (parent === folder) {
+        throw new Error(`Destination directory unavailable: ${folder}`);
+      }
+      folder = parent;
+    }
+    await access(folder, constants.W_OK | constants.X_OK);
   }
 
   public async ensureParentDirectory(relativePath: string): Promise<string> {

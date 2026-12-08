@@ -22,6 +22,9 @@ function ExportPanelView({ model }: { model: ExportViewModel }) {
     configurationError,
     configurationWarning,
     retryConfiguration,
+    review,
+    collisionSelections,
+    selectCollisionRom,
     completed,
     busy,
     error,
@@ -117,12 +120,58 @@ function ExportPanelView({ model }: { model: ExportViewModel }) {
             </label>
           ))}
         </div>
+        {review && (
+          <div className="export-preview">
+            <h3>Resolve export conflicts</h3>
+            <p role="status">
+              {review.exportableRoms} exportable ROMs · {review.skippedRoms} ROMs to skip
+            </p>
+            {!!review.warnings.length && (
+              <details open>
+                <summary>ROM warnings ({review.warnings.length})</summary>
+                <ul>
+                  {review.warnings.map((warning, index) => (
+                    <li key={index}>{warning}</li>
+                  ))}
+                </ul>
+              </details>
+            )}
+            {!!review.collisions.length && (
+              <>
+                <p>Choose one ROM for each conflicting destination path.</p>
+                {review.collisions.map((collision) => (
+                  <label key={collision.path}>
+                    <code>{collision.path}</code>
+                    <select
+                      aria-label={`ROM for ${collision.path}`}
+                      value={collisionSelections[collision.path] ?? ''}
+                      disabled={busy}
+                      onChange={(event) => selectCollisionRom(collision.path, event.target.value)}
+                    >
+                      <option value="">Choose a ROM</option>
+                      {collision.candidates.map((candidate) => (
+                        <option key={candidate.id} value={candidate.id}>
+                          {candidate.path} (collection: {candidate.source})
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
+              </>
+            )}
+          </div>
+        )}
         <button
           className="primary"
-          disabled={busy || !destination || !configurationReady}
+          disabled={
+            busy ||
+            !destination ||
+            !configurationReady ||
+            !!review?.collisions.some((collision) => !collisionSelections[collision.path])
+          }
           onClick={() => void run()}
         >
-          {busy ? 'Working…' : 'Generate / update configuration'}
+          {busy ? 'Working…' : review ? 'Export selected ROMs' : 'Generate / update configuration'}
         </button>
         {error && (
           <p className="error" role="alert">
