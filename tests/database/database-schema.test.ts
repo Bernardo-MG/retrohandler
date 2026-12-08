@@ -188,7 +188,12 @@ function assertCanonical(file: string): void {
         .all()
         .some((column) => column.name === 'system_id' && column.notnull === 1)
     );
-    assert.ok(!db.prepare('PRAGMA table_info(rom_sources)').all().some((column) => column.name === 'system'));
+    assert.ok(
+      !db
+        .prepare('PRAGMA table_info(rom_sources)')
+        .all()
+        .some((column) => column.name === 'system')
+    );
     assert.equal(db.prepare('PRAGMA foreign_key_check').all().length, 0);
     assert.equal(db.prepare('PRAGMA integrity_check').get()?.integrity_check, 'ok');
   });

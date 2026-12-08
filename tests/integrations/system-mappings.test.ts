@@ -35,13 +35,10 @@ test('RetroPie layout and renderer use the same explicit mappings by stable ID',
   assert.equal(platforms.resolveSystem('custom'), undefined);
   const configured = new RetroPiePlatformResolver({}, renamed, { custom: 'new-folder' });
   assert.equal(configured.resolveSystem('custom'), 'new-folder');
-  assert.deepEqual(
-    mappingRows(['snes', 'custom'], {}, renamed.snapshot(), retroPieMappings),
-    [
-      { systemId: 'snes', name: 'Renamed console', folder: 'snes' },
-      { systemId: 'custom', name: 'Custom system', folder: '' }
-    ]
-  );
+  assert.deepEqual(mappingRows(['snes', 'custom'], {}, renamed.snapshot(), retroPieMappings), [
+    { systemId: 'snes', name: 'Renamed console', folder: 'snes' },
+    { systemId: 'custom', name: 'Custom system', folder: '' }
+  ]);
   assert.deepEqual(mappingRows(['snes'], {}, renamed.snapshot(), {}), [
     { systemId: 'snes', name: 'Renamed console', folder: '' }
   ]);

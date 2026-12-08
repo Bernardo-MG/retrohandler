@@ -71,26 +71,30 @@ const query = (): LibraryQuery => ({
   limit: 20
 });
 
-test('SQLite saves and restores ROMs and their source across database reopen', { skip: !DatabaseSync }, async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), 'retrohandler-db-'));
-  const file = path.join(root, 'app', 'library.sqlite');
-  try {
-    const first = openTestRepositories(file, testDatabase);
-    first.romSources.saveScan(result('C:\\roms', ['Game A', 'Game B']));
-    first.database.close();
-    const second = openTestRepositories(file, testDatabase);
-    const restored = second.roms.queryLibrary(query());
-    assert.deepEqual(
-      restored.items.map((game) => game.name),
-      ['Game A', 'Game B']
-    );
-    assert.equal(restored.total, 2);
-    assert.equal(second.romSources.listRomSources()[0].rootPath, 'C:\\roms');
-    second.database.close();
-  } finally {
-    await rm(root, { recursive: true, force: true });
+test(
+  'SQLite saves and restores ROMs and their source across database reopen',
+  { skip: !DatabaseSync },
+  async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'retrohandler-db-'));
+    const file = path.join(root, 'app', 'library.sqlite');
+    try {
+      const first = openTestRepositories(file, testDatabase);
+      first.romSources.saveScan(result('C:\\roms', ['Game A', 'Game B']));
+      first.database.close();
+      const second = openTestRepositories(file, testDatabase);
+      const restored = second.roms.queryLibrary(query());
+      assert.deepEqual(
+        restored.items.map((game) => game.name),
+        ['Game A', 'Game B']
+      );
+      assert.equal(restored.total, 2);
+      assert.equal(second.romSources.listRomSources()[0].rootPath, 'C:\\roms');
+      second.database.close();
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
   }
-});
+);
 
 test(
   'SQLite rescan updates and removes entries, preserving unseen files after warnings',

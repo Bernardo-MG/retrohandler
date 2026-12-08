@@ -78,11 +78,7 @@ export function AppView({ model }: { model: AppViewModel }) {
           />
         )}
         {showSettings && (
-          <SettingsPanel
-            settings={preferences.settings}
-            onClose={closeSettings}
-            onSaved={saveSettings}
-          />
+          <SettingsPanel settings={preferences.settings} onClose={closeSettings} onSaved={saveSettings} />
         )}
         <p className="footnote">
           Removing a ROM source only forgets its database entries; your original ROM files are never deleted.
@@ -221,8 +217,8 @@ function EmptyLibrary({ scan, disabled }: { scan(): Promise<void>; disabled: boo
       <div className="ready">READY TO START</div>
       <h2>Your ROM library, organized by system.</h2>
       <p>
-        Choose a system in the sidebar, then select a local or network-mounted ROM directory. RetroHandler will index
-        that system’s ROMs and remember the directory between launches.
+        Choose a system in the sidebar, then select a local or network-mounted ROM directory. RetroHandler
+        will index that system’s ROMs and remember the directory between launches.
       </p>
       <button onClick={scan} disabled={disabled} className="secondary">
         <FolderOpen size={18} /> Choose ROM directory

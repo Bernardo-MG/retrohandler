@@ -23,13 +23,15 @@ export function mappingRows(
   mappings: Readonly<Partial<Record<string, string>>> = {}
 ) {
   return systems.map((systemId) => {
-    const configured = catalogue?.systems.some(({ id }) => id === systemId) && Object.hasOwn(mappings, systemId)
-      ? mappings[systemId]
-      : undefined;
+    const configured =
+      catalogue?.systems.some(({ id }) => id === systemId) && Object.hasOwn(mappings, systemId)
+        ? mappings[systemId]
+        : undefined;
     return {
       systemId,
       name: systemName(catalogue?.systems ?? [], systemId),
-      folder: (Object.hasOwn(overrides, systemId) ? overrides[systemId] : undefined) ??
+      folder:
+        (Object.hasOwn(overrides, systemId) ? overrides[systemId] : undefined) ??
         (isExportFolderMapping(configured) ? configured : '')
     };
   });

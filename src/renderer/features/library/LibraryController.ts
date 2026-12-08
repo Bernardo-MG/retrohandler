@@ -10,13 +10,7 @@ import type { DesktopApi } from '../../../desktop-api';
 import { ControllerState } from '../../controllers/controller-state';
 import { systemPreferences, EMPTY_PAGE, libraryQuery, samePreferences } from './library-model';
 
-type LibraryApi = Pick<
-  DesktopApi,
-  | 'listRomSources'
-  | 'listSystems'
-  | 'queryLibrary'
-  | 'removeRomSource'
->;
+type LibraryApi = Pick<DesktopApi, 'listRomSources' | 'listSystems' | 'queryLibrary' | 'removeRomSource'>;
 type ReportError = (message: string) => void;
 interface LibraryState {
   preferences: LibraryPreferences;
@@ -91,11 +85,7 @@ export class LibraryController extends ControllerState<LibraryState> {
     const request = ++this.systemRequest;
     const currentRequest = () => {
       const state = this.getSnapshot();
-      return (
-        !signal.aborted &&
-        request === this.systemRequest &&
-        revision === state.revision
-      );
+      return !signal.aborted && request === this.systemRequest && revision === state.revision;
     };
     try {
       const systems = await this.api.listSystems();

@@ -5,7 +5,10 @@ import { RomClassifier } from '../../src/main/scanner/rom-classifier';
 import type { SystemDefinition } from '../../src/shared';
 
 const system: SystemDefinition = {
-  id: 'custom', name: 'Custom system', manufacturer: null, extensions: ['.bin', '.custom']
+  id: 'custom',
+  name: 'Custom system',
+  manufacturer: null,
+  extensions: ['.bin', '.custom']
 };
 const classifier = new RomClassifier();
 

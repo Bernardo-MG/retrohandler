@@ -63,7 +63,7 @@ function scan(source: string, systemId: string, items: Array<[string, number]>):
 }
 function query(overrides: Partial<LibraryQuery> = {}): LibraryQuery {
   return {
-      search: '',
+    search: '',
     systemId: null,
     sort: 'name',
     descending: false,
@@ -106,9 +106,7 @@ test('pagination across romSources is stable and sorting works', () =>
         ['Mario', 8]
       ])
     );
-    store.romSources.saveScan(
-      scan('B:/roms', 'megadrive', [['Sonic', 11]])
-    );
+    store.romSources.saveScan(scan('B:/roms', 'megadrive', [['Sonic', 11]]));
     store.romSources.saveScan(scan('C:/roms', 'nes', [['Mario', 13]]));
     assert.deepEqual(
       store.roms.queryLibrary(query()).items.map((r) => r.name),
@@ -124,9 +122,18 @@ test('pagination across romSources is stable and sorting works', () =>
     );
     assert.equal(store.roms.queryLibrary(query({ systemId: 'nes' })).total, 3);
     assert.equal(store.roms.listSystems().find((x) => x.systemId === 'nes')?.count, 3);
-    assert.deepEqual(store.roms.queryLibrary(query({ systemId: 'nes', offset: 2 })).items.map((entry) => entry.name), ['Zelda']);
-    assert.equal(store.roms.queryLibrary(query({ systemId: 'nes', search: 'Mario', identification: 'pending' })).total, 2);
-    assert.deepEqual(store.identification.entriesForIdentification('nes').map((entry) => entry.source), ['A:/roms', 'A:/roms', 'C:/roms']);
+    assert.deepEqual(
+      store.roms.queryLibrary(query({ systemId: 'nes', offset: 2 })).items.map((entry) => entry.name),
+      ['Zelda']
+    );
+    assert.equal(
+      store.roms.queryLibrary(query({ systemId: 'nes', search: 'Mario', identification: 'pending' })).total,
+      2
+    );
+    assert.deepEqual(
+      store.identification.entriesForIdentification('nes').map((entry) => entry.source),
+      ['A:/roms', 'A:/roms', 'C:/roms']
+    );
   }));
 
 test('search escapes SQL LIKE wildcards and supports platform filtering', () =>
@@ -156,7 +163,10 @@ test('removing one directory preserves the other directories and physical ROMs',
     store.romSources.saveScan(scan('C:/roms', 'snes', [['F-Zero', 1]]));
     store.romSources.removeRomSource(first);
     assert.equal(readFileSync(rom, 'utf8'), 'rom');
-    assert.deepEqual(store.roms.queryLibrary(query({ systemId: 'nes' })).items.map((entry) => entry.name), ['Zelda']);
+    assert.deepEqual(
+      store.roms.queryLibrary(query({ systemId: 'nes' })).items.map((entry) => entry.name),
+      ['Zelda']
+    );
     assert.equal(store.roms.queryLibrary(query({ systemId: 'snes' })).total, 1);
     assert.equal(store.romSources.listRomSources().length, 2);
   }));
@@ -167,14 +177,21 @@ test('multiple ROM directories belong to a system, including empty directories',
     store.romSources.saveScan(scan('B:/nes', 'nes', []));
     store.romSources.saveScan(scan('C:/snes', 'snes', [['F-Zero', 2]]));
     store.romSources.saveScan(scan('D:/gba', 'gba', []));
-    assert.deepEqual(store.roms.listSystems().map((row) => ({ ...row })), [
-      { systemId: 'gba', count: 0 }, { systemId: 'nes', count: 1 }, { systemId: 'snes', count: 1 }
-    ]);
+    assert.deepEqual(
+      store.roms.listSystems().map((row) => ({ ...row })),
+      [
+        { systemId: 'gba', count: 0 },
+        { systemId: 'nes', count: 1 },
+        { systemId: 'snes', count: 1 }
+      ]
+    );
     const reopened = openLibrary(file);
     try {
       assert.deepEqual(
         reopened.romSources.listRomSources().map(({ rootPath, systemId, gameCount }) => ({
-          rootPath, systemId, gameCount
+          rootPath,
+          systemId,
+          gameCount
         })),
         [
           { rootPath: 'D:/gba', systemId: 'gba', gameCount: 0 },
@@ -197,13 +214,18 @@ test('a ROM directory cannot be registered to another system without removing it
       /already registered for another system/
     );
     assert.equal(store.romSources.listRomSources()[0].systemId, 'nes');
-    assert.deepEqual(store.roms.queryLibrary(query()).items.map((rom) => rom.name), ['Mario']);
+    assert.deepEqual(
+      store.roms.queryLibrary(query()).items.map((rom) => rom.name),
+      ['Mario']
+    );
     store.romSources.removeRomSource(root);
     store.romSources.saveScan(scan(root, 'snes', [['F-Zero', 2]]));
     assert.equal(store.romSources.listRomSources()[0].systemId, 'snes');
-    assert.deepEqual(store.roms.queryLibrary(query()).items.map((rom) => rom.systemId), ['snes']);
+    assert.deepEqual(
+      store.roms.queryLibrary(query()).items.map((rom) => rom.systemId),
+      ['snes']
+    );
   }));
-
 
 test('browsing and filtered system assignment reject invalid filters before querying ROMs', () =>
   withStore((store) => {

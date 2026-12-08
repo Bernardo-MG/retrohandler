@@ -14,7 +14,8 @@ const entry: LibraryEntry = {
   folder: '/roms',
   filename: 'game.nes',
   name: 'Game',
-  systemId: 'nes', sourceSystemId: 'nes',
+  systemId: 'nes',
+  sourceSystemId: 'nes',
   bytes: 42
 };
 const unexpected = async (): Promise<never> => assert.fail('Unexpected API call');
@@ -136,7 +137,10 @@ it('resolves system display names by ID, including duplicate names and catalogue
   const nes = catalogue.systems.find((system) => system.id === 'nes')!;
   assert.equal(systemName(catalogue.systems, 'nes'), nes.name);
   assert.equal(systemName([{ ...nes, name: 'Renamed NES' }], 'nes'), 'Renamed NES');
-  const systems = [{ ...nes, id: 'other' }, { ...nes, name: 'Renamed NES' }];
+  const systems = [
+    { ...nes, id: 'other' },
+    { ...nes, name: 'Renamed NES' }
+  ];
   assert.equal(systemName(systems, 'other'), nes.name);
   assert.equal(systemName(systems, 'nes'), 'Renamed NES');
   assert.equal(systemName([], 'missing'), 'missing');

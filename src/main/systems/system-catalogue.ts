@@ -26,7 +26,6 @@ export class SystemCatalogue {
     return this.extensions.has(extension.toLowerCase());
   }
 
-
   /** Resolve stable IDs first, then unique catalogue names. */
   public lookup(value: string | null): SystemDefinition | undefined {
     if (value === null) {

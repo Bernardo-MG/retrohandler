@@ -51,9 +51,7 @@ class SqliteMetadataRepository implements MetadataRepository, SystemOverrideRepo
     }>('metadata.getAssignments', romId);
     const artworkId = metadata.artworkId === undefined ? (previous?.artworkId ?? null) : metadata.artworkId;
     const systemOverride =
-      metadata.systemOverride === undefined
-        ? (previous?.systemOverride ?? null)
-        : metadata.systemOverride;
+      metadata.systemOverride === undefined ? (previous?.systemOverride ?? null) : metadata.systemOverride;
     const input = { ...metadata, title: metadata.title.trim(), artworkId, systemOverride };
     this.executor.execute(
       'metadata.saveMetadata',

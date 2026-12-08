@@ -20,7 +20,8 @@ function entry(source: string, relativePath: string): LibraryEntry {
   return {
     id: relativePath,
     name: relativePath,
-    systemId: 'nes', sourceSystemId: 'nes',
+    systemId: 'nes',
+    sourceSystemId: 'nes',
     source,
     folder: path.dirname(path.join(source, relativePath)),
     filename: path.basename(relativePath),
@@ -143,7 +144,11 @@ test('identification includes every directory in the selected system', async () 
     await writeFile(path.join(root, 'first.nes'), data);
     await writeFile(path.join(other, 'second.nes'), data);
     await writeFile(path.join(other, 'third.nes'), data);
-    const { store, commits } = repository([entry(root, 'first.nes'), entry(other, 'second.nes'), { ...entry(other, 'third.nes'), systemId: 'snes' }]);
+    const { store, commits } = repository([
+      entry(root, 'first.nes'),
+      entry(other, 'second.nes'),
+      { ...entry(other, 'third.nes'), systemId: 'snes' }
+    ]);
     const service = identificationService(store, emptyArchive);
     const receipts = await Promise.all([service.identifySystem('nes'), service.identifySystem('snes')]);
     assert.deepEqual(

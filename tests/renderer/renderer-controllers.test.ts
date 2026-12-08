@@ -42,7 +42,8 @@ function game(source = '/roms'): LibraryEntry {
     folder: source,
     filename: 'game.nes',
     name: 'Game (USA)',
-    systemId: 'nes', sourceSystemId: 'nes',
+    systemId: 'nes',
+    sourceSystemId: 'nes',
     bytes: 42
   };
 }
@@ -259,13 +260,7 @@ test('identification excludes concurrent imports, routes progress and refreshes 
 
 function libraryApi(
   overrides: Partial<
-    Pick<
-      DesktopApi,
-      | 'listRomSources'
-      | 'listSystems'
-      | 'queryLibrary'
-      | 'removeRomSource'
-    >
+    Pick<DesktopApi, 'listRomSources' | 'listSystems' | 'queryLibrary' | 'removeRomSource'>
   > = {}
 ) {
   return {

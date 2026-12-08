@@ -127,7 +127,8 @@ function SettingsPanelView({ model }: { model: SettingsViewModel }) {
             </div>
             <div className="settings-line">
               <p>
-                Saved filters: {draft.library.search || 'No search'} · {draft.library.identification ?? 'All identification statuses'}
+                Saved filters: {draft.library.search || 'No search'} ·{' '}
+                {draft.library.identification ?? 'All identification statuses'}
               </p>
               <button className="secondary" onClick={clearFilters}>
                 Clear filters

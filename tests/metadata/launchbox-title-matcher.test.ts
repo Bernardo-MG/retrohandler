@@ -45,6 +45,12 @@ test('LaunchBox uses title ordering and ID to resolve equally ranked candidates'
     { id: 1, title: 'Alpha', platform: 'NES', released: '' },
     { id: 2, title: 'Aardvark', platform: 'Other', released: '' }
   ];
-  assert.deepEqual(matcher.rank(candidates).map(({ id }) => id), [1, 5, 3, 2]);
-  assert.deepEqual(candidates.map(({ id }) => id), [3, 5, 1, 2]);
+  assert.deepEqual(
+    matcher.rank(candidates).map(({ id }) => id),
+    [1, 5, 3, 2]
+  );
+  assert.deepEqual(
+    candidates.map(({ id }) => id),
+    [3, 5, 1, 2]
+  );
 });

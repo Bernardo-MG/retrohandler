@@ -29,7 +29,9 @@ export function SystemLibraryPanel({ romSources, systems, counts, selected, busy
   const total = counts.reduce((sum, row) => sum + row.count, 0);
 
   function forget(source: RomSourceInfo): void {
-    if (window.confirm(`Forget “${source.rootPath}” from RetroHandler? Your ROM files will not be deleted.`)) {
+    if (
+      window.confirm(`Forget “${source.rootPath}” from RetroHandler? Your ROM files will not be deleted.`)
+    ) {
       void remove(source.rootPath);
     }
   }
@@ -55,23 +57,27 @@ export function SystemLibraryPanel({ romSources, systems, counts, selected, busy
             onClick={() => select(id)}
           >
             <Gamepad2 size={15} />
-            <span className="system-label" title={systemName(systems, id)}>{systemName(systems, id)}</span>
+            <span className="system-label" title={systemName(systems, id)}>
+              {systemName(systems, id)}
+            </span>
             <span>{(countById.get(id) ?? 0).toLocaleString()}</span>
           </button>
-          {romSources.filter((source) => source.systemId === id).map((source) => (
-            <div className="system-directory" key={source.rootPath}>
-              <Folder size={13} />
-              <span title={source.rootPath}>{source.rootPath}</span>
-              <button
-                disabled={busy}
-                aria-label={`Remove ${source.rootPath} from library`}
-                title="Forget ROM directory (ROM files untouched)"
-                onClick={() => forget(source)}
-              >
-                <Trash2 size={13} />
-              </button>
-            </div>
-          ))}
+          {romSources
+            .filter((source) => source.systemId === id)
+            .map((source) => (
+              <div className="system-directory" key={source.rootPath}>
+                <Folder size={13} />
+                <span title={source.rootPath}>{source.rootPath}</span>
+                <button
+                  disabled={busy}
+                  aria-label={`Remove ${source.rootPath} from library`}
+                  title="Forget ROM directory (ROM files untouched)"
+                  onClick={() => forget(source)}
+                >
+                  <Trash2 size={13} />
+                </button>
+              </div>
+            ))}
         </div>
       ))}
     </section>

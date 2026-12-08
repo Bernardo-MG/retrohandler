@@ -28,10 +28,13 @@ test('scan indexes only ROMs for the selected system and assigns archives to it'
   }
   const result = await scanner.scan(root, 'gb');
   assert.equal(result.systemId, 'gb');
-  assert.deepEqual(result.games.map((game) => [game.filename, game.systemId]), [
-    ['anything.gb', 'gb'],
-    ['example.zip', 'gb']
-  ]);
+  assert.deepEqual(
+    result.games.map((game) => [game.filename, game.systemId]),
+    [
+      ['anything.gb', 'gb'],
+      ['example.zip', 'gb']
+    ]
+  );
   assert.equal(result.ignored, 1);
 });
 
@@ -53,7 +56,10 @@ test('a scanner uses the current catalogue for each scan', async () => {
   await writeFile(path.join(root, 'Game.custom'), 'rom');
   let catalogue = createDefaultSystemCatalogue();
   const scanner = new RomScanner(() => catalogue);
-  assert.deepEqual((await scanner.scan(root, 'nes')).games.map((game) => game.filename), ['Game.nes']);
+  assert.deepEqual(
+    (await scanner.scan(root, 'nes')).games.map((game) => game.filename),
+    ['Game.nes']
+  );
   const definition = catalogue.snapshot();
   catalogue = new SystemCatalogue({
     ...definition,
@@ -61,7 +67,10 @@ test('a scanner uses the current catalogue for each scan', async () => {
       system.id === 'nes' ? { ...system, extensions: ['.custom'] } : system
     )
   });
-  assert.deepEqual((await scanner.scan(root, 'nes')).games.map((game) => game.filename), ['Game.custom']);
+  assert.deepEqual(
+    (await scanner.scan(root, 'nes')).games.map((game) => game.filename),
+    ['Game.custom']
+  );
 });
 
 test('provisional titles remove bracketed tags', () => {

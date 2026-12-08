@@ -43,7 +43,8 @@ function game(source = 'C:/roms', filename = 'game.nes'): LibraryEntry {
     folder: source,
     filename,
     name: 'Example (USA) [!]',
-    systemId: 'nes', sourceSystemId: 'nes',
+    systemId: 'nes',
+    sourceSystemId: 'nes',
     bytes: 42
   };
 }

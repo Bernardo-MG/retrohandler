@@ -279,10 +279,7 @@ test('export request validation rejects prototype keys and unsafe system mapping
 
 test('export collision selections accept explicit ROM IDs and reject invalid selections', () => {
   const selection = { 'roms/nes/game.zip': 'rom-id' };
-  assert.deepEqual(
-    { ...parseCollisionSelections(selection) },
-    selection
-  );
+  assert.deepEqual({ ...parseCollisionSelections(selection) }, selection);
   for (const collisionSelections of [
     null,
     [],
@@ -293,10 +290,7 @@ test('export collision selections accept explicit ROM IDs and reject invalid sel
     { 'roms/nes/game.zip': 'x'.repeat(257) },
     { '': 'rom-id' }
   ]) {
-    assert.throws(
-      () => parseCollisionSelections(collisionSelections),
-      /Invalid export collision selections/
-    );
+    assert.throws(() => parseCollisionSelections(collisionSelections), /Invalid export collision selections/);
   }
 });
 
@@ -305,8 +299,14 @@ test('export mappings have consistent syntax in preferences, settings and export
   const input = { ...defaultSettings().export, destination };
   const valid = { nes: 'nes', 'custom-system': 'custom_1', snes: 'nul' };
   assert.deepEqual(validPreferences({ ...input, overrides: valid })?.overrides, valid);
-  assert.deepEqual(validateSettingsPatch({ export: { ...input, overrides: valid } }).export?.overrides, valid);
-  assert.deepEqual({ ...parseExportOptions({ ...input, systemId: null, overrides: valid }).overrides }, valid);
+  assert.deepEqual(
+    validateSettingsPatch({ export: { ...input, overrides: valid } }).export?.overrides,
+    valid
+  );
+  assert.deepEqual(
+    { ...parseExportOptions({ ...input, systemId: null, overrides: valid }).overrides },
+    valid
+  );
   const invalidMappings: Record<string, string>[] = [
     { constructor: 'nes' },
     { prototype: 'nes' },
@@ -322,7 +322,10 @@ test('export mappings have consistent syntax in preferences, settings and export
       () => validateSettingsPatch({ export: { ...input, overrides } }),
       /Invalid application settings/
     );
-    assert.throws(() => parseExportOptions({ ...input, systemId: null, overrides }), /Invalid system mapping/);
+    assert.throws(
+      () => parseExportOptions({ ...input, systemId: null, overrides }),
+      /Invalid system mapping/
+    );
   }
   // The renderer may omit an unfinished mapping; external input boundaries still reject it.
   const incomplete = { nes: '' };

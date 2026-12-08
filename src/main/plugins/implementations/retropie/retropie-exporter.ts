@@ -234,7 +234,13 @@ export class RetroPieExporter implements Exporter {
     let completedSystems = 0;
     for (const [system, games] of gamesBySystem) {
       try {
-        const prepared = await this.prepareSystem(destination, system, games, includeArtwork, receipt.warnings);
+        const prepared = await this.prepareSystem(
+          destination,
+          system,
+          games,
+          includeArtwork,
+          receipt.warnings
+        );
         await this.input.validateDestination(destination, entries);
         await this.exportSystem(destination, prepared, receipt, backups);
         completedSystems++;

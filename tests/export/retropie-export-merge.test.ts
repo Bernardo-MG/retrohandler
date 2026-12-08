@@ -19,7 +19,8 @@ const game = (source: string, name = 'Game.zip'): LibraryEntry => ({
   source,
   folder: source,
   filename: name,
-  systemId: 'nes', sourceSystemId: 'nes',
+  systemId: 'nes',
+  sourceSystemId: 'nes',
   bytes: 4,
   metadata: {
     romId: name,
@@ -93,7 +94,10 @@ test('merges matching metadata, preserves unrelated records and old statistics, 
     await writeFile(path.join(f.system, 'Game.zip'), 'existing ROM');
     await writeFile(path.join(f.source, 'New.zip'), 'data');
     const lib = library([f.entry, game(f.source, 'New.zip')]);
-    const exporter = new RetroPieExporter(new ExportInputPreparer(lib, { listRomSources: () => [] }), createTestImageCache(f.cache));
+    const exporter = new RetroPieExporter(
+      new ExportInputPreparer(lib, { listRomSources: () => [] }),
+      createTestImageCache(f.cache)
+    );
 
     assert.deepEqual(await readFile(f.xml), original);
     assert.deepEqual((await readdir(f.system)).sort(), ['Game.zip', 'gamelist.xml']);
@@ -185,7 +189,10 @@ test('malformed, unsupported and ambiguous existing XML block writes', async () 
     for (const xml of bad) {
       await writeFile(f.xml, xml);
       const lib = library([f.entry]);
-      const exporter = new RetroPieExporter(new ExportInputPreparer(lib, { listRomSources: () => [] }), createTestImageCache(f.cache));
+      const exporter = new RetroPieExporter(
+        new ExportInputPreparer(lib, { listRomSources: () => [] }),
+        createTestImageCache(f.cache)
+      );
 
       await assert.rejects(
         exportConfiguration(exporter, f.options),
@@ -269,7 +276,10 @@ test(
       await writeFile(external, doc(oldGame()));
       await symlink(external, f.xml);
       const lib = library([f.entry]);
-      const exporter = new RetroPieExporter(new ExportInputPreparer(lib, { listRomSources: () => [] }), createTestImageCache(f.cache));
+      const exporter = new RetroPieExporter(
+        new ExportInputPreparer(lib, { listRomSources: () => [] }),
+        createTestImageCache(f.cache)
+      );
 
       await assert.rejects(exportConfiguration(exporter, f.options), /Unsafe or oversized file/);
       await rm(f.xml);

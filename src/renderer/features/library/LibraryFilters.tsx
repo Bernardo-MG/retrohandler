@@ -9,14 +9,7 @@ interface Props {
   descending: boolean;
   setDescending: (v: boolean) => void;
 }
-export function LibraryFilters({
-  search,
-  setSearch,
-  sort,
-  setSort,
-  descending,
-  setDescending
-}: Props) {
+export function LibraryFilters({ search, setSearch, sort, setSort, descending, setDescending }: Props) {
   return (
     <div className="filters">
       <label className="search">

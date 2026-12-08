@@ -129,10 +129,7 @@ test('executor returns transaction results and rolls back batch and single state
   }));
 
 test('domain repositories share committed data and artwork references reflect removals immediately', () => {
-  const database = DatabaseConnection.open(
-    ':memory:',
-    () => adapt(new DatabaseSync(':memory:'))
-  );
+  const database = DatabaseConnection.open(':memory:', () => adapt(new DatabaseSync(':memory:')));
   try {
     const romSources = createRomSourceRepository(database);
     const roms = createRomRepository(database);
@@ -202,10 +199,7 @@ test('domain repositories share committed data and artwork references reflect re
 
 test('LaunchBox repository stages, publishes and aborts catalogue updates independently', () => {
   const defaults = createDefaultSystemCatalogue();
-  const database = DatabaseConnection.open(
-    ':memory:',
-    () => adapt(new DatabaseSync(':memory:'))
-  );
+  const database = DatabaseConnection.open(':memory:', () => adapt(new DatabaseSync(':memory:')));
   try {
     const catalogue = createLaunchBoxRepository(database, () => defaults);
     const game = {
@@ -237,10 +231,7 @@ test('repositories resolve system IDs and rank metadata using their own current 
   const native = new DatabaseSync(':memory:');
   const defaults = createDefaultSystemCatalogue();
   let current = defaults;
-  const database = DatabaseConnection.open(
-    ':memory:',
-    () => adapt(native)
-  );
+  const database = DatabaseConnection.open(':memory:', () => adapt(native));
   try {
     const systems = () => current;
     const romSources = createRomSourceRepository(database);

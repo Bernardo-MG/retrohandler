@@ -13,11 +13,7 @@ import { RetroPieGameList } from '../../src/main/plugins/implementations/retropi
 
 const gamelist = new RetroPieGameList('nes');
 
-const entry = (
-  source: string,
-  relativePath: string,
-  systemId = 'nes'
-): LibraryEntry => ({
+const entry = (source: string, relativePath: string, systemId = 'nes'): LibraryEntry => ({
   id: path.resolve(source, relativePath),
   name: 'A & B <Game>',
   systemId,
@@ -209,7 +205,7 @@ test('unknown platform can be configured, and overlapping destination rejected',
     await assert.rejects(exporter.prepare(options(dst)), /Unmapped/);
     const mapped = await exportConfiguration(exporter, {
       ...options(dst),
-      overrides: { 'unmapped': 'nes' }
+      overrides: { unmapped: 'nes' }
     });
     assert.equal(mapped.warnings?.length, 0);
     await assert.rejects(exporter.prepare(options(path.join(src, 'export'))), /overlaps/);
@@ -260,7 +256,9 @@ test('ROM references preserve filenames that are not portable across filesystems
   fixture(async (_, src, dst) => {
     const filenames = ['Mario: World.zip', 'CON.zip', 'Game?.zip'];
     const exporter = new RetroPieExporter(
-      new ExportInputPreparer(library(filenames.map((filename) => entry(src, filename))), { listRomSources: () => [] }),
+      new ExportInputPreparer(library(filenames.map((filename) => entry(src, filename))), {
+        listRomSources: () => []
+      }),
       createTestImageCache(path.join(src, 'artwork'))
     );
     const optionsForExport = options(dst);
@@ -410,12 +408,15 @@ test('export uses the captured ROM selection and mappings without querying the l
     const lib = library(entries);
     let queries = 0;
     const exporter = new RetroPieExporter(
-      new ExportInputPreparer({
-        queryLibrary: (query) => {
-          queries++;
-          return lib.queryLibrary(query);
-        }
-      }, { listRomSources: () => [] }),
+      new ExportInputPreparer(
+        {
+          queryLibrary: (query) => {
+            queries++;
+            return lib.queryLibrary(query);
+          }
+        },
+        { listRomSources: () => [] }
+      ),
       createTestImageCache(path.join(root, 'artwork'))
     );
     const request = options(dst);

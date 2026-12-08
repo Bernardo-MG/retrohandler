@@ -43,7 +43,9 @@ test('cancellation does not replace a saved ROM source scan', async () => {
     const previous = await library.scanFolder(root, 'nes');
     const controller = new AbortController();
     controller.abort();
-    await assert.rejects(library.scanFolder(root, 'nes', { signal: controller.signal }), { name: 'AbortError' });
+    await assert.rejects(library.scanFolder(root, 'nes', { signal: controller.signal }), {
+      name: 'AbortError'
+    });
     assert.deepEqual(store.scans, [previous]);
   } finally {
     await rm(root, { recursive: true, force: true });
@@ -86,10 +88,18 @@ test('library service does not persist a scan cancelled by an injected scanner',
   const scanner = {
     async scan(): Promise<ScanResult> {
       controller.abort();
-      return { source: '/games', systemId: 'nes', games: [], ignored: 0, scannedAt: new Date().toISOString() };
+      return {
+        source: '/games',
+        systemId: 'nes',
+        games: [],
+        ignored: 0,
+        scannedAt: new Date().toISOString()
+      };
     }
   };
   const library = new FileSystemLibraryService(store, scanner);
-  await assert.rejects(library.scanFolder('/games', 'nes', { signal: controller.signal }), { name: 'AbortError' });
+  await assert.rejects(library.scanFolder('/games', 'nes', { signal: controller.signal }), {
+    name: 'AbortError'
+  });
   assert.equal(store.scans.length, 0);
 });

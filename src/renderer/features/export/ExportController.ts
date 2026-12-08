@@ -55,7 +55,9 @@ export class ExportController extends ControllerState<ExportState> {
       const rows = await this.api.listSystems();
       if (active()) {
         this.update({
-          systems: rows.filter((row) => systemId === null || row.systemId === systemId).map((row) => row.systemId)
+          systems: rows
+            .filter((row) => systemId === null || row.systemId === systemId)
+            .map((row) => row.systemId)
         });
       }
     } catch (reason) {
@@ -155,7 +157,9 @@ export class ExportController extends ControllerState<ExportState> {
   }
 
   private changeOptions(
-    patch: Partial<Pick<ExportState, 'systems' | 'exporterId' | 'destination' | 'includeArtwork' | 'overrides'>>
+    patch: Partial<
+      Pick<ExportState, 'systems' | 'exporterId' | 'destination' | 'includeArtwork' | 'overrides'>
+    >
   ): void {
     this.invalidatePreparation({ ...patch, completed: null, done: '', error: '' });
   }

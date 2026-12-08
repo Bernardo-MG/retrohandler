@@ -64,7 +64,10 @@ test('configuration identities match the actual built-in capabilities', () => {
       new HttpClient()
     );
     const libretro = new LibretroProvider(artwork);
-    const retropie = new RetroPieExporter(new ExportInputPreparer({ queryLibrary: unused }, { listRomSources: () => [] }), artwork);
+    const retropie = new RetroPieExporter(
+      new ExportInputPreparer({ queryLibrary: unused }, { listRomSources: () => [] }),
+      artwork
+    );
     for (const [configuration, capability] of [
       [configurations.launchbox, launchbox],
       [configurations.launchbox, catalogue],

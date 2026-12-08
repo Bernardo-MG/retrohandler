@@ -4,12 +4,21 @@ import type { SystemDefinition } from '../../../shared';
 import { systemName } from '../../utils/system-name';
 import { useMetadata, type MetadataViewModel, type MetadataPanelProps } from './useMetadata';
 
-export function MetadataPanel({ systems, ...props }: MetadataPanelProps & { systems: readonly SystemDefinition[] }) {
+export function MetadataPanel({
+  systems,
+  ...props
+}: MetadataPanelProps & { systems: readonly SystemDefinition[] }) {
   const model = useMetadata(props);
   return <MetadataPanelView model={model} systems={systems} />;
 }
 
-function MetadataPanelView({ model, systems }: { model: MetadataViewModel; systems: readonly SystemDefinition[] }) {
+function MetadataPanelView({
+  model,
+  systems
+}: {
+  model: MetadataViewModel;
+  systems: readonly SystemDefinition[];
+}) {
   const {
     entry,
     onClose,
@@ -108,7 +117,8 @@ function MetadataPanelView({ model, systems }: { model: MetadataViewModel; syste
             </select>
           </label>
           <p className="metadata-system-hint">
-            Changing a ROM’s system moves it to that system in the library, identification and export. Its directory does not change.
+            Changing a ROM’s system moves it to that system in the library, identification and export. Its
+            directory does not change.
           </p>
           <label className="metadata-description">
             Description

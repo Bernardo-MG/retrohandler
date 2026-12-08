@@ -11,7 +11,8 @@ const entry: LibraryEntry = {
   folder: '/roms',
   filename: 'game.nes',
   name: 'Game',
-  systemId: 'nes', sourceSystemId: 'nes',
+  systemId: 'nes',
+  sourceSystemId: 'nes',
   bytes: 42
 };
 

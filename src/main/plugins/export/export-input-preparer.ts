@@ -26,7 +26,10 @@ export class ExportInputPreparer {
     return { entries, destination };
   }
 
-  public async validateDestination(destination: FileDestination, entries: readonly LibraryEntry[]): Promise<void> {
+  public async validateDestination(
+    destination: FileDestination,
+    entries: readonly LibraryEntry[]
+  ): Promise<void> {
     const roots = new Set(this.sources.listRomSources().map((source) => source.rootPath));
     for (const entry of entries) {
       roots.add(entry.source);

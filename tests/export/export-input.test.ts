@@ -16,7 +16,8 @@ function game(source: string): LibraryEntry {
     id: source,
     source,
     name: 'Game',
-    systemId: 'nes', sourceSystemId: 'nes',
+    systemId: 'nes',
+    sourceSystemId: 'nes',
     folder: source,
     filename: 'Game.zip',
     bytes: 4
@@ -51,9 +52,12 @@ test('one input preparer reads current library contents for every preparation', 
     await mkdir(source);
     const entry = game(source);
     let entries: LibraryEntry[] = [];
-    const preparer = new ExportInputPreparer({
-      queryLibrary: async () => ({ items: entries, total: entries.length })
-    }, { listRomSources: () => [] });
+    const preparer = new ExportInputPreparer(
+      {
+        queryLibrary: async () => ({ items: entries, total: entries.length })
+      },
+      { listRomSources: () => [] }
+    );
     const options = { ...optionsFor(path.join(root, 'export')), systemId: 'nes' };
     const first = await preparer.prepare(options);
     entries = [entry];
@@ -76,12 +80,34 @@ test('selected systems include all their directories and protect even unselected
         return { items: selected.slice(query.offset, query.offset + 1), total: selected.length };
       }
     };
-    const sources = { listRomSources: () => [{ rootPath: empty, systemId: 'snes', gameCount: 0, scannedAt: '', ignored: 0, warningCount: 0 }] };
+    const sources = {
+      listRomSources: () => [
+        { rootPath: empty, systemId: 'snes', gameCount: 0, scannedAt: '', ignored: 0, warningCount: 0 }
+      ]
+    };
     const preparer = new ExportInputPreparer(library, sources);
     const request = { ...optionsFor(path.join(root, 'export')), systemId: 'nes' };
     const prepared = await preparer.prepare(request);
-    assert.deepEqual(prepared.entries.map((entry) => entry.source), [first, second]);
-    await assert.rejects(preparer.prepare({ ...request, destination: path.join(empty, 'export') }), /overlaps a ROM source/);
-    sources.listRomSources = () => [{ rootPath: request.destination, systemId: 'snes', gameCount: 0, scannedAt: '', ignored: 0, warningCount: 0 }];
-    await assert.rejects(preparer.validateDestination(prepared.destination, prepared.entries), /overlaps a ROM source/);
+    assert.deepEqual(
+      prepared.entries.map((entry) => entry.source),
+      [first, second]
+    );
+    await assert.rejects(
+      preparer.prepare({ ...request, destination: path.join(empty, 'export') }),
+      /overlaps a ROM source/
+    );
+    sources.listRomSources = () => [
+      {
+        rootPath: request.destination,
+        systemId: 'snes',
+        gameCount: 0,
+        scannedAt: '',
+        ignored: 0,
+        warningCount: 0
+      }
+    ];
+    await assert.rejects(
+      preparer.validateDestination(prepared.destination, prepared.entries),
+      /overlaps a ROM source/
+    );
   }));

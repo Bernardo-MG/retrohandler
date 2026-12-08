@@ -31,7 +31,8 @@ const game = (source: string, relativePath: string): LibraryEntry => ({
   folder: path.dirname(path.resolve(source, relativePath)),
   filename: path.basename(relativePath),
   name: relativePath,
-  systemId: 'nes', sourceSystemId: 'nes',
+  systemId: 'nes',
+  sourceSystemId: 'nes',
   bytes: 4
 });
 
@@ -49,7 +50,11 @@ test('overlapping destinations are rejected before creating the platform resolve
   fixture(async (root, source) => {
     let called = false;
     const exporter = new RetroPieExporter(
-      new ExportInputPreparer(libraryFor([]), { listRomSources: () => [{ rootPath: source, systemId: 'snes', gameCount: 0, ignored: 0, warningCount: 0, scannedAt: '' }] }),
+      new ExportInputPreparer(libraryFor([]), {
+        listRomSources: () => [
+          { rootPath: source, systemId: 'snes', gameCount: 0, ignored: 0, warningCount: 0, scannedAt: '' }
+        ]
+      }),
       createTestImageCache(path.join(root, 'cache')),
       () => {
         called = true;
@@ -91,7 +96,10 @@ test('one exporter can prepare and execute independent destinations without a co
     const otherOptions = optionsFor(path.join(root, 'other-destination'));
     // Application-level scheduling belongs to the caller. The destinations do not overlap.
     assert.deepEqual(
-      await Promise.all([exportConfiguration(exporter, options), exportConfiguration(exporter, otherOptions)]),
+      await Promise.all([
+        exportConfiguration(exporter, options),
+        exportConfiguration(exporter, otherOptions)
+      ]),
       [
         { copied: 1, warnings: [], skippedRoms: 0 },
         { copied: 1, warnings: [], skippedRoms: 0 }
@@ -110,12 +118,15 @@ test('the exporter can retry after a preparation failure', async () =>
     const library = libraryFor([game(source, 'Game.zip')]);
     let fail = false;
     const exporter = new RetroPieExporter(
-      new ExportInputPreparer({
-        async queryLibrary(query) {
-          if (fail) throw new Error('Preparation failed');
-          return library.queryLibrary(query);
-        }
-      }, { listRomSources: () => [] }),
+      new ExportInputPreparer(
+        {
+          async queryLibrary(query) {
+            if (fail) throw new Error('Preparation failed');
+            return library.queryLibrary(query);
+          }
+        },
+        { listRomSources: () => [] }
+      ),
       createTestImageCache(path.join(root, 'cache'))
     );
     const options = optionsFor(destination);
@@ -140,7 +151,9 @@ test('library pagination uses actual returned counts and never skips short pages
         return { items: entries.slice(query.offset, query.offset + 2), total: entries.length };
       }
     };
-    const input = await new ExportInputPreparer(library, { listRomSources: () => [] }).prepare(optionsFor(destination));
+    const input = await new ExportInputPreparer(library, { listRomSources: () => [] }).prepare(
+      optionsFor(destination)
+    );
     assert.deepEqual(input.entries, entries);
     assert.deepEqual(offsets, [0, 2, 4]);
   }));
@@ -197,12 +210,18 @@ test('concurrent exports from one RetroPie exporter keep their layout and files 
     await writeFile(path.join(otherSource, 'Second.zip'), 'data');
     const entries = [game(source, 'First.zip'), { ...game(otherSource, 'Second.zip'), systemId: 'snes' }];
     const exporter = new RetroPieExporter(
-      new ExportInputPreparer({
-        async queryLibrary(query) {
-          const selected = entries.filter((entry) => !query.systemId || entry.systemId === query.systemId);
-          return { items: selected.slice(query.offset, query.offset + query.limit), total: selected.length };
-        }
-      }, { listRomSources: () => [] }),
+      new ExportInputPreparer(
+        {
+          async queryLibrary(query) {
+            const selected = entries.filter((entry) => !query.systemId || entry.systemId === query.systemId);
+            return {
+              items: selected.slice(query.offset, query.offset + query.limit),
+              total: selected.length
+            };
+          }
+        },
+        { listRomSources: () => [] }
+      ),
       createTestImageCache(path.join(root, 'cache'))
     );
     const otherDestination = path.join(root, 'other-destination');

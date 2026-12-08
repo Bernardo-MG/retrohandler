@@ -10,10 +10,7 @@ import type {
 export const PAGE_SIZE = 100;
 export const EMPTY_PAGE: LibraryPage = { items: [], total: 0 };
 
-export function systemPreferences(
-  current: LibraryPreferences,
-  systemId: string | null
-): LibraryPreferences {
+export function systemPreferences(current: LibraryPreferences, systemId: string | null): LibraryPreferences {
   return { ...current, systemId, search: '', identification: null };
 }
 
@@ -51,7 +48,8 @@ export function libraryStatistics(
 ) {
   const totalGames = systems.reduce((sum, row) => sum + row.count, 0);
   return {
-    selectedCount: systemId === null ? totalGames : (systems.find((row) => row.systemId === systemId)?.count ?? 0),
+    selectedCount:
+      systemId === null ? totalGames : (systems.find((row) => row.systemId === systemId)?.count ?? 0),
     systemCount: systems.length,
     directoryCount: romSources.filter((source) => systemId === null || source.systemId === systemId).length
   };

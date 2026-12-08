@@ -3,11 +3,7 @@ import type { IpcClient } from '../ipc/ipc-client';
 
 type LibraryApi = Pick<
   DesktopApi,
-  | 'listRomSources'
-  | 'queryLibrary'
-  | 'listSystems'
-  | 'removeRomSource'
-  | 'bulkAssignSystem'
+  'listRomSources' | 'queryLibrary' | 'listSystems' | 'removeRomSource' | 'bulkAssignSystem'
 >;
 
 export function createLibraryApi(client: IpcClient): LibraryApi {

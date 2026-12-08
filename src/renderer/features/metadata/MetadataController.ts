@@ -133,7 +133,11 @@ export class MetadataController extends ControllerState<MetadataState> {
       if (!providerId) {
         throw new Error('Choose a metadata provider.');
       }
-      const results = await this.api.searchMetadata(providerId, query, systemOverride || entry.sourceSystemId);
+      const results = await this.api.searchMetadata(
+        providerId,
+        query,
+        systemOverride || entry.sourceSystemId
+      );
       if (isCurrent()) {
         this.update({ results });
       }

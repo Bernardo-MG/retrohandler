@@ -125,14 +125,7 @@ function assertSchema(file: string): void {
       .prepare('PRAGMA table_info(rom_files)')
       .all()
       .map((row) => row.name);
-    assert.deepEqual(columns, [
-      'id',
-      'source_id',
-      'folder',
-      'filename',
-      'name',
-      'bytes'
-    ]);
+    assert.deepEqual(columns, ['id', 'source_id', 'folder', 'filename', 'name', 'bytes']);
     for (const table of ['rom_metadata', 'rom_identifications']) {
       const foreignKeys = db.prepare(`PRAGMA foreign_key_list(${table})`).all();
       assert.equal(foreignKeys.length, 1);
@@ -190,19 +183,28 @@ test('library and identification return stable system IDs and library filters us
       assert.equal(sources.listRomSources()[0].systemId, 'nes');
       assert.equal(roms.queryLibrary({ ...query, systemId: 'nes' }).total, 2);
       assert.equal(roms.queryLibrary(query).items[0].systemId, 'nes');
-      assert.deepEqual(roms.listSystems().map((row) => ({ ...row })), [{ systemId: 'nes', count: 2 }]);
+      assert.deepEqual(
+        roms.listSystems().map((row) => ({ ...row })),
+        [{ systemId: 'nes', count: 2 }]
+      );
       metadataRepository.bulkAssignSystem({ scope: 'selected', targets: [{ romId: firstId }] }, 'snes');
       assert.equal(roms.queryLibrary({ ...query, systemId: 'nes' }).total, 1);
       assert.equal(roms.queryLibrary({ ...query, systemId: 'snes' }).total, 1);
-      assert.deepEqual(roms.listSystems().map((row) => ({ ...row })), [
-        { systemId: 'nes', count: 1 },
-        { systemId: 'snes', count: 1 }
-      ]);
+      assert.deepEqual(
+        roms.listSystems().map((row) => ({ ...row })),
+        [
+          { systemId: 'nes', count: 1 },
+          { systemId: 'snes', count: 1 }
+        ]
+      );
       assert.deepEqual(
         identification.entriesForIdentification('nes').map((entry) => entry.systemId),
         ['nes']
       );
-      assert.deepEqual(identification.entriesForIdentification('snes').map((entry) => entry.source), [source]);
+      assert.deepEqual(
+        identification.entriesForIdentification('snes').map((entry) => entry.source),
+        [source]
+      );
     } finally {
       db.close();
     }

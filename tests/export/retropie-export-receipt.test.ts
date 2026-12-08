@@ -208,7 +208,9 @@ test('a later system failure reports completed files and backups and leaves subs
     assert.equal(backups.length, 1);
     assert.equal(await readFile(path.join(firstSystem, backups[0]), 'utf8'), originalXml);
     assert.equal(await readFile(path.join(secondImages, secondId), 'utf8'), 'conflicting artwork');
-    await assert.rejects(readFile(path.join(destination, 'roms', 'snes', 'gamelist.xml')), { code: 'ENOENT' });
+    await assert.rejects(readFile(path.join(destination, 'roms', 'snes', 'gamelist.xml')), {
+      code: 'ENOENT'
+    });
     await assert.rejects(readdir(path.join(destination, 'roms', 'gb')), { code: 'ENOENT' });
 
     // A completed system counts even when all of its files are already up to date.

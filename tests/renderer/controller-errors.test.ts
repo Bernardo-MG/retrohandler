@@ -21,7 +21,8 @@ const entry: LibraryEntry = {
   folder: romSource.rootPath,
   filename: 'game.nes',
   name: 'Game',
-  systemId: 'nes', sourceSystemId: 'nes',
+  systemId: 'nes',
+  sourceSystemId: 'nes',
   bytes: 42
 };
 
@@ -30,13 +31,7 @@ const reject = async (): Promise<never> => {
 };
 
 describe('LibraryController', () => {
-  const api: Pick<
-    DesktopApi,
-    | 'listRomSources'
-    | 'listSystems'
-    | 'queryLibrary'
-    | 'removeRomSource'
-  > = {
+  const api: Pick<DesktopApi, 'listRomSources' | 'listSystems' | 'queryLibrary' | 'removeRomSource'> = {
     listRomSources: reject,
     listSystems: reject,
     queryLibrary: reject,

@@ -190,27 +190,18 @@ test('metadata and manual system survive rescans and reopen', async () => {
     const store = openTestRepositories(file, adapter);
     assert.equal(store.roms.queryLibrary(query).items[0].metadata?.description, input.description);
     store.metadata.saveMetadata('one', { ...input, systemOverride: 'snes' });
-    assert.equal(
-      store.roms.queryLibrary(query).items.find((x) => x.name === 'one')?.systemId,
-      'snes'
-    );
+    assert.equal(store.roms.queryLibrary(query).items.find((x) => x.name === 'one')?.systemId, 'snes');
     assert.equal(store.roms.queryLibrary({ ...query, systemId: 'snes' }).total, 1);
     assert.equal(store.roms.listSystems().find((x) => x.systemId === 'snes')?.count, 1);
     store.romSources.saveScan(scan(['one', 'two']));
-    assert.equal(
-      store.roms.queryLibrary(query).items.find((x) => x.name === 'one')?.systemId,
-      'snes'
-    );
+    assert.equal(store.roms.queryLibrary(query).items.find((x) => x.name === 'one')?.systemId, 'snes');
     // Online metadata imports that omit systemOverride must not erase the manual assignment.
     store.metadata.saveMetadata('one', {
       ...input,
       title: 'Online updated',
       provider: 'launchbox'
     });
-    assert.equal(
-      store.roms.queryLibrary(query).items.find((x) => x.name === 'one')?.systemId,
-      'snes'
-    );
+    assert.equal(store.roms.queryLibrary(query).items.find((x) => x.name === 'one')?.systemId, 'snes');
     store.database.close();
     const reopened = openTestRepositories(file, adapter);
     assert.equal(
@@ -267,16 +258,10 @@ test('bulk system edits affect selected ROMs only and preserve saved metadata', 
     assert.equal(store.roms.queryLibrary({ ...query, systemId: 'snes' }).total, 2);
     assert.equal(store.roms.queryLibrary({ ...query, systemId: 'nes' }).items[0].metadata, null);
     store.romSources.saveScan(scan(['one', 'two', 'three']));
-    assert.equal(
-      store.roms.queryLibrary(query).items.find((r) => r.name === 'two')?.systemId,
-      'snes'
-    );
+    assert.equal(store.roms.queryLibrary(query).items.find((r) => r.name === 'two')?.systemId, 'snes');
     store.database.close();
     const reopened = openTestRepositories(path.join(dir, 'library.sqlite'), adapter);
-    assert.equal(
-      reopened.roms.queryLibrary(query).items.find((r) => r.name === 'two')?.systemId,
-      'snes'
-    );
+    assert.equal(reopened.roms.queryLibrary(query).items.find((r) => r.name === 'two')?.systemId, 'snes');
     assert.equal(
       reopened.metadata.bulkAssignSystem(
         {
@@ -362,9 +347,7 @@ test('system assignment affects all its directories across pages and can be clea
   const dir = await mkdtemp(path.join(os.tmpdir(), 'retrohandler-source-system-'));
   try {
     const store = openTestRepositories(path.join(dir, 'library.sqlite'), adapter);
-    store.romSources.saveScan(
-      scan(Array.from({ length: 214 }, (_, i) => `C-${String(i).padStart(3, '0')}`))
-    );
+    store.romSources.saveScan(scan(Array.from({ length: 214 }, (_, i) => `C-${String(i).padStart(3, '0')}`)));
     const otherSource = source + '-another';
     const other = scan(['Other']);
     store.romSources.saveScan({
@@ -373,24 +356,32 @@ test('system assignment affects all its directories across pages and can be clea
       games: other.games.map((game) => ({ ...game, folder: otherSource }))
     });
     const unrelated = scan(['Unrelated']);
-    store.romSources.saveScan({ ...unrelated, source: source + '-gb', systemId: 'gb', games: unrelated.games.map((game) => ({ ...game, systemId: 'gb', folder: source + '-gb' })) });
+    store.romSources.saveScan({
+      ...unrelated,
+      source: source + '-gb',
+      systemId: 'gb',
+      games: unrelated.games.map((game) => ({ ...game, systemId: 'gb', folder: source + '-gb' }))
+    });
     store.metadata.saveMetadata('C-000', { ...input, title: 'Keep this title' });
     const selection = {
       scope: 'filtered' as const,
       filter: { search: '', systemId: 'nes', identification: null }
     };
     assert.equal(store.metadata.bulkAssignSystem(selection, 'snes'), 215);
-    assert.equal(
-      store.roms.queryLibrary({ ...query, systemId: 'snes', limit: 10 }).total,
-      215
-    );
+    assert.equal(store.roms.queryLibrary({ ...query, systemId: 'snes', limit: 10 }).total, 215);
     assert.equal(store.roms.queryLibrary({ ...query, systemId: 'gb' }).items[0].systemId, 'gb');
     assert.equal(
-      store.roms.queryLibrary({ ...query, systemId: 'snes' }).items.find((row) => row.name === 'C-000')?.metadata
-        ?.title,
+      store.roms.queryLibrary({ ...query, systemId: 'snes' }).items.find((row) => row.name === 'C-000')
+        ?.metadata?.title,
       'Keep this title'
     );
-    assert.equal(store.metadata.bulkAssignSystem({ ...selection, filter: { ...selection.filter, systemId: 'snes' } }, null), 215);
+    assert.equal(
+      store.metadata.bulkAssignSystem(
+        { ...selection, filter: { ...selection.filter, systemId: 'snes' } },
+        null
+      ),
+      215
+    );
     assert.equal(store.roms.queryLibrary({ ...query, systemId: 'nes', limit: 10 }).total, 215);
     store.database.close();
   } finally {
