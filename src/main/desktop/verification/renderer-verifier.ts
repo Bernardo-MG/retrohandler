@@ -21,6 +21,18 @@ export async function verifyPackagedRenderer(): Promise<void> {
     if (!ready) {
       throw new Error('Packaged renderer or preload did not initialize.');
     }
+    const capabilitiesAvailable = await win.webContents.executeJavaScript(`Promise.all([
+      window.retrohandler.listRomSources(),
+      window.retrohandler.listSystems(),
+      window.retrohandler.listMetadataProviders(),
+      window.retrohandler.listArtworkProviders(),
+      window.retrohandler.listMetadataCatalogueProviders(),
+      window.retrohandler.listPluginConfigurations(),
+      window.retrohandler.listExporters()
+    ]).then(results => results.every(Array.isArray))`);
+    if (!capabilitiesAvailable) {
+      throw new Error('Packaged desktop capability discovery returned invalid data.');
+    }
   } finally {
     win.destroy();
   }

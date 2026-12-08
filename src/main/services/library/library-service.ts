@@ -1,5 +1,5 @@
 import type { ScanResult } from '../../../shared';
-import { RomScanner, type ScanOptions } from '../../scanner';
+import type { RomScanner, ScanOptions } from '../../scanner';
 import { throwIfCancelled } from '../../utils/cancellation';
 import type { ScanRepository } from '../../contracts/persistence';
 
@@ -7,7 +7,7 @@ import type { ScanRepository } from '../../contracts/persistence';
 export class FileSystemLibraryService {
   constructor(
     private readonly repository: ScanRepository,
-    private readonly scanner: Pick<RomScanner, 'scan'> = new RomScanner()
+    private readonly scanner: Pick<RomScanner, 'scan'>
   ) {}
 
   public async scanFolder(folder: string, systemId: string, options?: ScanOptions): Promise<ScanResult> {

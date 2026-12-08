@@ -225,3 +225,14 @@ test('desktop window preferences belong to the composed window manager', () => {
   assert.match(manager, /this\.settings\.snapshot\(\)/);
   assert.match(manager, /this\.settings\.saveWindow\(/);
 });
+
+test('normal startup and package verification use the same desktop composition', () => {
+  const desktop = path.join(mainRoot, 'desktop');
+  const application = readFileSync(path.join(desktop, 'application.ts'), 'utf8');
+  const smoke = readFileSync(path.join(desktop, 'verification/package-smoke.ts'), 'utf8');
+  for (const source of [application, smoke]) {
+    assert.match(source, /\bcreateDesktop\(/);
+    assert.doesNotMatch(source, /\bregister\w+Ipc\(/);
+  }
+  assert.doesNotMatch(smoke, /\.romSources\b/);
+});

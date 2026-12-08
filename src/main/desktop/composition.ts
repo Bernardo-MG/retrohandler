@@ -57,7 +57,6 @@ import { registerSettingsIpc } from '../settings/settings-ipc';
 import { SystemConfigurationStore } from '../systems/system-configuration-store';
 import { registerSystemsIpc } from '../ipc/systems-ipc';
 import { RomFormats } from '../rom/rom-formats';
-import type { SystemCatalogue } from '../systems';
 import { RomScanner } from '../scanner';
 
 export const ARTWORK_PROTOCOL_OPTIONS: Readonly<ImageProtocolOptions> = {
@@ -68,9 +67,8 @@ export const ARTWORK_PROTOCOL_OPTIONS: Readonly<ImageProtocolOptions> = {
 
 function createIdentificationService(
   repository: IdentificationRepository,
-  catalogue: () => SystemCatalogue
+  formats: RomFormats
 ): IdentificationService {
-  const formats = new RomFormats(catalogue);
   const reader = new FingerprintReader();
   const archives = new CompositeArchiveReader([
     new ZipArchiveReader({
@@ -86,15 +84,18 @@ function createIdentificationService(
   return new IdentificationService(repository, fingerprints, new DatReader());
 }
 
-/** One construction path for both the packaged smoke check and normal startup. */
-export function createCore(root: string) {
+/** Compose and register the same desktop capabilities for normal startup and package verification. */
+export function createDesktop(root: string) {
   const databasePath = path.join(root, 'library.sqlite');
   const systems = new SystemConfigurationStore(new JsonConfigurationFile(path.join(root, 'systems.json')));
   const catalogue = () => systems.catalogue();
+  const formats = new RomFormats(catalogue);
   const database = openDatabase(databasePath);
   try {
     const plugins = createBuiltinConfigurations(root);
+    const configurations = new Registry<PluginConfiguration<MappingConfigurationSnapshot>>();
     for (const configuration of Object.values(plugins)) {
+      configurations.register(configuration);
       const { warning } = configuration.snapshot();
       if (warning) {
         console.warn(warning);
@@ -105,85 +106,68 @@ export function createCore(root: string) {
     const roms = createRomRepository(database);
     const scanner = new FileSystemLibraryService(romSources, new RomScanner(catalogue));
     const settings = new SettingsStore(new JsonConfigurationFile(path.join(root, 'settings.json')));
-    registerSystemsIpc(systems);
     const artwork = new ImageCache(path.join(root, 'artwork'), {
       maxImageBytes: 5 * 1024 * 1024,
       retentionMs: 7 * 24 * 60 * 60 * 1000,
       temporaryRetentionMs: 24 * 60 * 60 * 1000
     });
-    registerLibraryIpc({ scanner, romSources, roms, systemOverrides: metadata });
-    registerIdentificationIpc(
-      createIdentificationService(createIdentificationRepository(database), catalogue),
-      roms,
-      ipcMain,
-      dialog
-    );
-    registerSettingsIpc(settings, databasePath, artwork, metadata);
-    return {
+    const identification = createIdentificationService(createIdentificationRepository(database), formats);
+
+    const http = new HttpClient();
+    const metadataProviders = new Registry<MetadataProvider>();
+    const artworkProviders = new Registry<ArtworkProvider>();
+    const exporters = new Registry<Exporter>();
+    const launchBoxRepository = createLaunchBoxRepository(
       database,
-      romSources,
-      roms,
-      metadata,
-      settings,
-      artwork,
-      systems,
-      plugins
-    };
+      catalogue,
+      () => plugins.launchbox.snapshot().mappings
+    );
+    // Downloaded metadata must use the restricted reader without external fallback.
+    const catalogueArchives = new ZipArchiveReader({
+      maxArchiveBytes: MAX_LAUNCHBOX_ARCHIVE_BYTES,
+      maxEntryBytes: MAX_LAUNCHBOX_XML_BYTES
+    });
+    metadataProviders.register(new LaunchBoxProvider(launchBoxRepository));
+    const metadataCatalogues = new Registry<MetadataCatalogueManager>();
+    metadataCatalogues.register(new LaunchBoxCatalogue(launchBoxRepository, catalogueArchives, http));
+    artworkProviders.register(
+      new LibretroProvider(
+        artwork,
+        new LibretroCatalogue(http),
+        (system) =>
+          LibretroPlatformResolver.resolve(system, catalogue(), plugins.libretro.snapshot().mappings),
+        new LibretroTitleMatcher(formats)
+      )
+    );
+    exporters.register(
+      new RetroPieExporter(
+        new ExportInputPreparer(roms, romSources),
+        artwork,
+        (overrides) =>
+          new RetroPiePlatformResolver(overrides, catalogue(), plugins.retropie.snapshot().mappings)
+      )
+    );
+
+    registerSystemsIpc(systems);
+    registerLibraryIpc({ scanner, romSources, roms, systemOverrides: metadata });
+    registerIdentificationIpc(identification, roms, ipcMain, dialog);
+    registerSettingsIpc(settings, databasePath, artwork, metadata);
+    registerMetadataIpc(
+      {
+        metadataProviders,
+        repository: metadata,
+        artwork: artworkProviders
+      },
+      ipcMain
+    );
+    registerExportIpc(exporters, ipcMain, dialog);
+    registerPluginConfigurationsIpc(configurations);
+    registerMetadataCatalogueIpc(metadataCatalogues, ipcMain, dialog);
+    registerImageProtocol(artwork, ARTWORK_PROTOCOL_OPTIONS);
+
+    return { database, settings };
   } catch (error) {
     database.close();
     throw error;
   }
-}
-
-export function registerDesktopFeatures(core: ReturnType<typeof createCore>): void {
-  const { database, roms, romSources, metadata, artwork, systems, plugins } = core;
-  const http = new HttpClient();
-  const metadataProviders = new Registry<MetadataProvider>();
-  const artworkProviders = new Registry<ArtworkProvider>();
-  const exporters = new Registry<Exporter>();
-  const systemCatalogue = () => systems.catalogue();
-  const configurations = new Registry<PluginConfiguration<MappingConfigurationSnapshot>>();
-  for (const configuration of Object.values(plugins)) {
-    configurations.register(configuration);
-  }
-  const catalogue = createLaunchBoxRepository(
-    database,
-    systemCatalogue,
-    () => plugins.launchbox.snapshot().mappings
-  );
-  // Downloaded metadata must use the restricted reader without external fallback.
-  const catalogueArchives = new ZipArchiveReader({
-    maxArchiveBytes: MAX_LAUNCHBOX_ARCHIVE_BYTES,
-    maxEntryBytes: MAX_LAUNCHBOX_XML_BYTES
-  });
-  metadataProviders.register(new LaunchBoxProvider(catalogue));
-  const metadataCatalogues = new Registry<MetadataCatalogueManager>();
-  metadataCatalogues.register(new LaunchBoxCatalogue(catalogue, catalogueArchives, http));
-  const libretro = new LibretroProvider(
-    artwork,
-    new LibretroCatalogue(http),
-    (system) =>
-      LibretroPlatformResolver.resolve(system, systemCatalogue(), plugins.libretro.snapshot().mappings),
-    new LibretroTitleMatcher(new RomFormats(systemCatalogue))
-  );
-  artworkProviders.register(libretro);
-  registerMetadataIpc(
-    {
-      metadataProviders,
-      repository: metadata,
-      artwork: artworkProviders
-    },
-    ipcMain
-  );
-  const exporter = new RetroPieExporter(
-    new ExportInputPreparer(roms, romSources),
-    artwork,
-    (overrides) =>
-      new RetroPiePlatformResolver(overrides, systemCatalogue(), plugins.retropie.snapshot().mappings)
-  );
-  exporters.register(exporter);
-  registerExportIpc(exporters, ipcMain, dialog);
-  registerPluginConfigurationsIpc(configurations);
-  registerMetadataCatalogueIpc(metadataCatalogues, ipcMain, dialog);
-  registerImageProtocol(artwork, ARTWORK_PROTOCOL_OPTIONS);
 }

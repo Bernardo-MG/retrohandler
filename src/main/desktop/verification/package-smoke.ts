@@ -2,13 +2,12 @@ import { app } from 'electron';
 import path from 'node:path';
 import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
-import { createCore } from '../composition';
+import { createDesktop } from '../composition';
 import { verifyPackagedRenderer } from './renderer-verifier';
 
 async function runPackageSmoke(root: string): Promise<void> {
-  const core = createCore(root);
+  const core = createDesktop(root);
   try {
-    core.romSources.listRomSources();
     await verifyPackagedRenderer();
   } finally {
     core.database.close();

@@ -1,14 +1,13 @@
 import { app, BrowserWindow, nativeTheme } from 'electron';
-import { ARTWORK_PROTOCOL_OPTIONS, createCore, registerDesktopFeatures } from './composition';
+import { ARTWORK_PROTOCOL_OPTIONS, createDesktop } from './composition';
 import { WindowManager } from './window/window-manager';
 import { preparePackageSmoke } from './verification/package-smoke';
 import { registerImageScheme } from './protocols/image-protocol';
 
 function startDesktop(): void {
-  const core = createCore(app.getPath('userData'));
+  const core = createDesktop(app.getPath('userData'));
   try {
     nativeTheme.themeSource = core.settings.snapshot().settings.appearance.theme;
-    registerDesktopFeatures(core);
     const windows = new WindowManager(core.settings);
     windows.open();
     app.on('activate', () => windows.openIfAbsent());

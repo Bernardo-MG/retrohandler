@@ -5,6 +5,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import type { ScanResult } from '../../src/shared';
 import type { ScanRepository } from '../../src/main/contracts/persistence';
+import { RomScanner } from '../../src/main/scanner';
 import { FileSystemLibraryService } from '../../src/main/services/library/library-service';
 
 class RecordingStore implements ScanRepository {
@@ -24,7 +25,7 @@ test('completed scan is persisted', async () => {
   const root = await fixture();
   try {
     const store = new RecordingStore();
-    const library = new FileSystemLibraryService(store);
+    const library = new FileSystemLibraryService(store, new RomScanner());
     const result = await library.scanFolder(root, 'nes');
     assert.equal(result.games.length, 1);
     assert.equal(result.systemId, 'nes');
@@ -38,7 +39,7 @@ test('cancellation does not replace a saved ROM source scan', async () => {
   const root = await fixture();
   try {
     const store = new RecordingStore();
-    const library = new FileSystemLibraryService(store);
+    const library = new FileSystemLibraryService(store, new RomScanner());
     const previous = await library.scanFolder(root, 'nes');
     const controller = new AbortController();
     controller.abort();
@@ -53,7 +54,7 @@ test('invalid scan path does not overwrite persisted library', async () => {
   const root = await fixture();
   try {
     const store = new RecordingStore();
-    const library = new FileSystemLibraryService(store);
+    const library = new FileSystemLibraryService(store, new RomScanner());
     const previous = await library.scanFolder(root, 'nes');
     await assert.rejects(library.scanFolder(path.join(root, 'missing'), 'nes'));
     assert.deepEqual(store.scans, [previous]);
@@ -65,11 +66,14 @@ test('invalid scan path does not overwrite persisted library', async () => {
 test('a persistence failure is reported rather than returning an unindexed scan', async () => {
   const root = await fixture();
   try {
-    const library = new FileSystemLibraryService({
-      saveScan: () => {
-        throw new Error('Storage unavailable');
-      }
-    });
+    const library = new FileSystemLibraryService(
+      {
+        saveScan: () => {
+          throw new Error('Storage unavailable');
+        }
+      },
+      new RomScanner()
+    );
     await assert.rejects(library.scanFolder(root, 'nes'), /Storage unavailable/);
   } finally {
     await rm(root, { recursive: true, force: true });
