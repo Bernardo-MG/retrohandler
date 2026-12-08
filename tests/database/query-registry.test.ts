@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
-import { PreparedStatements } from '../../src/main/database/sql/prepared-statements';
+import { QueryExecutor } from '../../src/main/database/sql/query-executor';
 import { QueryRegistry } from '../../src/main/database/sql/query-registry';
 import type { DatabaseHandle, Statement } from '../../src/main/database/sql/types';
 
@@ -76,22 +76,29 @@ test('registry validates namespaces, empty catalogs and templates', () =>
 test('prepared statements are cached per connection and use bound parameters', () =>
   fixture((file) => {
     const registry = new QueryRegistry();
-    registry.load('plugin', file('plugin.sql', '-- name: echo\nSELECT ? AS value;'));
+    registry.load('plugin', file('plugin.sql', '-- name: echo\nSELECT value FROM records WHERE id = ?;'));
     const first = new DatabaseSync(':memory:');
     const second = new DatabaseSync(':memory:');
     try {
+      first.exec("CREATE TABLE records(id INTEGER, value TEXT); INSERT INTO records VALUES (1, 'first');");
+      second.exec("CREATE TABLE records(id INTEGER, value TEXT); INSERT INTO records VALUES (1, 'second');");
+      const prepared: DatabaseSync[] = [];
       const adapter = (db: DatabaseSync): DatabaseHandle => ({
         pragma: (sql) => db.exec(`PRAGMA ${sql}`),
         exec: (sql) => db.exec(sql),
-        prepare: (sql) => db.prepare(sql) as Statement,
+        prepare: (sql) => {
+          prepared.push(db);
+          return db.prepare(sql) as Statement;
+        },
         transaction: (fn) => fn,
         close: () => db.close()
       });
-      const a = new PreparedStatements(adapter(first), registry);
-      const b = new PreparedStatements(adapter(second), registry);
-      assert.equal(a.get('plugin.echo'), a.get('plugin.echo'));
-      assert.notEqual(a.get('plugin.echo'), b.get('plugin.echo'));
-      assert.equal((a.get('plugin.echo').get("' OR 1=1") as { value: string }).value, "' OR 1=1");
+      const a = new QueryExecutor(adapter(first), registry);
+      const b = new QueryExecutor(adapter(second), registry);
+      assert.equal(a.findRequired<{ value: string }>('plugin.echo', 1).value, 'first');
+      assert.equal(a.findOne('plugin.echo', "' OR 1=1"), null);
+      assert.equal(b.findRequired<{ value: string }>('plugin.echo', 1).value, 'second');
+      assert.deepEqual(prepared, [first, second]);
     } finally {
       first.close();
       second.close();

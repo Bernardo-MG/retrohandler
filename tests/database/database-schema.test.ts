@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import type { DatabaseHandle, Statement } from '../../src/main/database/sql/types';
 import { openTestRepositories, type TestRepositories } from '../helpers/database';
 import { SCHEMA_VERSION } from '../../src/main/database/schema';
-import { PreparedStatements } from '../../src/main/database/sql/prepared-statements';
+import { QueryExecutor } from '../../src/main/database/sql/query-executor';
 import { QueryRegistry } from '../../src/main/database/sql/query-registry';
 import type { LibraryQuery, ScanResult } from '../../src/shared';
 
@@ -330,25 +330,21 @@ test('browse and bulk system assignment use identical bound filters', () =>
     });
   }));
 
-test('prepared statement cache reuses static statements and rejects incomplete templates', () =>
+test('database queries reject incomplete SQL templates', () =>
   fixture((file) => {
     useStore(file, () => undefined);
     const db = adapter(file);
     try {
       const registry = new QueryRegistry();
       registry.loadDirectory(path.join(__dirname, '../../src/main/database/queries'));
-      const statements = new PreparedStatements(db, registry);
-      assert.equal(
-        statements.get('rom-sources.listRomSources'),
-        statements.get('rom-sources.listRomSources')
-      );
-      assert.throws(() => statements.get('library.pageGames'), /requires explicit fragments/);
+      const executor = new QueryExecutor(db, registry);
+      assert.throws(() => executor.findAll('library.pageGames'), /requires explicit fragments/);
       assert.throws(() => registry.render('library.pageGames', { where: '' }), /Missing SQL fragment/);
       assert.throws(
         () => registry.render('library.countGames', { where: '', extra: '' }),
         /Invalid SQL template fragments/
       );
-      assert.equal(statements.get('rom-sources.listRomSources').all().length, 0);
+      assert.deepEqual(executor.findAll('rom-sources.listRomSources'), []);
     } finally {
       db.close();
     }

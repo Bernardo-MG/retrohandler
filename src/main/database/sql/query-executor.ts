@@ -1,4 +1,3 @@
-import { PreparedStatements } from './prepared-statements';
 import type { QueryRegistry } from './query-registry';
 import type { DatabaseHandle, Statement } from './types';
 
@@ -7,14 +6,12 @@ type Query = string | { readonly sql: string };
 
 /** Executes parameterized queries without exposing driver-specific statements to repositories. */
 export class QueryExecutor {
-  private readonly statements: PreparedStatements;
+  private readonly statements = new Map<string, Statement>();
 
   constructor(
     private readonly db: DatabaseHandle,
     private readonly registry: QueryRegistry
-  ) {
-    this.statements = new PreparedStatements(db, registry);
-  }
+  ) {}
 
   public sql(name: string): string {
     return this.registry.sql(name);
@@ -60,6 +57,18 @@ export class QueryExecutor {
   private prepare(query: Query): Statement {
     // Dynamic statements are intentionally not cached: arbitrary filter combinations
     // must not grow a connection-wide cache of prepared statements.
-    return typeof query === 'string' ? this.statements.get(query) : this.db.prepare(query.sql);
+    if (typeof query !== 'string') {
+      return this.db.prepare(query.sql);
+    }
+    let statement = this.statements.get(query);
+    if (!statement) {
+      const sql = this.registry.sql(query);
+      if (/\{\{|\}\}/.test(sql)) {
+        throw new Error(`SQL template requires explicit fragments: ${query}`);
+      }
+      statement = this.db.prepare(sql);
+      this.statements.set(query, statement);
+    }
+    return statement;
   }
 }

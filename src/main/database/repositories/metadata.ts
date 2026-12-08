@@ -11,18 +11,13 @@ import { isProviderRecordId } from '../../components/validation/provider-record-
 import { isSystemId } from '../../../contracts/system-id';
 import { DatabaseConnection } from '../database-connection';
 import { QueryExecutor } from '../sql/query-executor';
-import { isLibraryFilter, isRomTarget, type LibraryFilter } from '../../../contracts/library';
+import { isLibraryFilter, isRomTarget, type LibraryFilter, type RomTarget } from '../../../contracts/library';
 import { buildFilter } from './library-filter';
 
 type BulkTargetRow = {
   romId: string;
   name: string;
 };
-
-function buildBulkTargetsQuery(executor: QueryExecutor, filter: LibraryFilter) {
-  const { where, params } = buildFilter(executor, filter);
-  return { sql: executor.render('library.bulkTargets', { where }), params };
-}
 
 class SqliteMetadataRepository implements MetadataRepository, SystemOverrideRepository, ArtworkReferences {
   constructor(private readonly executor: QueryExecutor) {}
@@ -84,40 +79,7 @@ class SqliteMetadataRepository implements MetadataRepository, SystemOverrideRepo
       throw new Error('Invalid system assignment.');
     }
     return this.executor.transaction(() => {
-      let targets: BulkTargetRow[];
-      if (selection.scope === 'selected') {
-        if (!Array.isArray(selection.targets) || selection.targets.length > 5000) {
-          throw new Error('Too many selected ROMs.');
-        }
-        const keys = new Set<string>();
-        targets = [];
-        for (const target of selection.targets) {
-          if (!isRomTarget(target)) {
-            throw new Error('Invalid ROM target.');
-          }
-          const key = target.romId;
-          if (!keys.has(key)) {
-            keys.add(key);
-            const row = this.executor.findOne<BulkTargetRow>('roms.findTarget', target.romId);
-            if (!row) {
-              throw new Error('Selected ROM no longer exists. Refresh the library.');
-            }
-            targets.push(row);
-          }
-        }
-      } else if (selection.scope === 'filtered') {
-        const q = selection.filter;
-        if (!isLibraryFilter(q)) {
-          throw new Error('Invalid bulk filter.');
-        }
-        const { sql: targetSql, params } = buildBulkTargetsQuery(this.executor, q);
-        targets = this.executor.findAll<BulkTargetRow>({ sql: targetSql }, ...params);
-        if (targets.length > 250000) {
-          throw new Error('Too many matching ROMs; narrow the filter.');
-        }
-      } else {
-        throw new Error('Invalid bulk selection.');
-      }
+      const targets = this.resolveTargets(selection);
       for (const target of targets) {
         // Clearing does not create unnecessary metadata records.
         if (systemOverride === null) {
@@ -138,6 +100,49 @@ class SqliteMetadataRepository implements MetadataRepository, SystemOverrideRepo
   public getReferencedArtworkIds(): Set<string> {
     const rows = this.executor.findAll<{ id: string }>('metadata.referencedArtwork');
     return new Set(rows.map((row) => row.id));
+  }
+
+  private resolveTargets(selection: BulkSystemSelection): BulkTargetRow[] {
+    if (selection.scope === 'selected') {
+      return this.selectedTargets(selection.targets);
+    }
+    if (selection.scope === 'filtered') {
+      return this.filteredTargets(selection.filter);
+    }
+    throw new Error('Invalid bulk selection.');
+  }
+
+  private selectedTargets(selection: readonly RomTarget[]): BulkTargetRow[] {
+    if (!Array.isArray(selection) || selection.length > 5000) {
+      throw new Error('Too many selected ROMs.');
+    }
+    const targets = new Map<string, BulkTargetRow>();
+    for (const target of selection) {
+      if (!isRomTarget(target)) {
+        throw new Error('Invalid ROM target.');
+      }
+      if (!targets.has(target.romId)) {
+        const row = this.executor.findOne<BulkTargetRow>('roms.findTarget', target.romId);
+        if (!row) {
+          throw new Error('Selected ROM no longer exists. Refresh the library.');
+        }
+        targets.set(target.romId, row);
+      }
+    }
+    return [...targets.values()];
+  }
+
+  private filteredTargets(filter: LibraryFilter): BulkTargetRow[] {
+    if (!isLibraryFilter(filter)) {
+      throw new Error('Invalid bulk filter.');
+    }
+    const { where, params } = buildFilter(this.executor, filter);
+    const sql = this.executor.render('library.bulkTargets', { where });
+    const targets = this.executor.findAll<BulkTargetRow>({ sql }, ...params);
+    if (targets.length > 250000) {
+      throw new Error('Too many matching ROMs; narrow the filter.');
+    }
+    return targets;
   }
 }
 

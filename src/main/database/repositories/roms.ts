@@ -37,22 +37,6 @@ const SORT_COLUMNS = {
   bytes: 'library.sortBytes'
 } as const;
 
-function buildLibraryQueries(executor: QueryExecutor, query: LibraryQuery) {
-  if (!Object.hasOwn(SORT_COLUMNS, query.sort)) {
-    throw new Error('Invalid sort order.');
-  }
-  const { where, params } = buildFilter(executor, query);
-  return {
-    countSql: executor.render('library.countGames', { where }),
-    pageSql: executor.render('library.pageGames', {
-      where,
-      order: executor.sql(SORT_COLUMNS[query.sort]),
-      direction: query.descending ? 'DESC' : 'ASC'
-    }),
-    params
-  };
-}
-
 class SqliteRomRepository implements RomRepository {
   constructor(private readonly executor: QueryExecutor) {}
 
@@ -66,7 +50,16 @@ class SqliteRomRepository implements RomRepository {
     ) {
       throw new Error('Invalid library page.');
     }
-    const { countSql, pageSql, params } = buildLibraryQueries(this.executor, query);
+    if (!Object.hasOwn(SORT_COLUMNS, query.sort)) {
+      throw new Error('Invalid sort order.');
+    }
+    const { where, params } = buildFilter(this.executor, query);
+    const countSql = this.executor.render('library.countGames', { where });
+    const pageSql = this.executor.render('library.pageGames', {
+      where,
+      order: this.executor.sql(SORT_COLUMNS[query.sort]),
+      direction: query.descending ? 'DESC' : 'ASC'
+    });
     const count = this.executor.findRequired<{ total: number }>({ sql: countSql }, ...params);
     const rows = this.executor.findAll<LibraryRow>({ sql: pageSql }, ...params, query.limit, query.offset);
     return {

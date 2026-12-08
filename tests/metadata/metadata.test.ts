@@ -257,9 +257,15 @@ test('bulk system edits affect selected ROMs only and preserve saved metadata', 
     assert.equal(rows.find((r) => r.name === 'one')?.metadata?.title, 'Hand curated');
     assert.equal(rows.find((r) => r.name === 'one')?.metadata?.artworkId, `${'a'.repeat(64)}.png`);
     assert.throws(
-      () => store.metadata.bulkAssignSystem({ scope: 'selected', targets: [{ romId: 'missing' }] }, 'nes'),
+      () =>
+        store.metadata.bulkAssignSystem(
+          { scope: 'selected', targets: [{ romId: 'three' }, { romId: 'missing' }] },
+          'snes'
+        ),
       /no longer exists/
     );
+    assert.equal(store.roms.queryLibrary({ ...query, systemId: 'snes' }).total, 2);
+    assert.equal(store.roms.queryLibrary({ ...query, systemId: 'nes' }).items[0].metadata, null);
     store.romSources.saveScan(scan(['one', 'two', 'three']));
     assert.equal(
       store.roms.queryLibrary(query).items.find((r) => r.name === 'two')?.systemId,
