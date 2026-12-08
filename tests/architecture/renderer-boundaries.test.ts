@@ -129,46 +129,6 @@ test('controllers and models do not import view components or CSS', () => {
   assert.deepEqual(violations, []);
 });
 
-test('all renderer modules parse and their relative imports resolve', () => {
-  const violations: string[] = [];
-  for (const file of sourceFiles(root)) {
-    for (const reference of imports(file)) {
-      if (reference.startsWith('.')) {
-        const target = path.resolve(path.dirname(file), reference);
-        if (
-          ![
-            target,
-            `${target}.ts`,
-            `${target}.tsx`,
-            path.join(target, 'index.ts'),
-            path.join(target, 'index.tsx')
-          ].some((candidate) => existsSync(candidate))
-        ) {
-          violations.push(referenceName(file, `missing ${reference}`));
-        }
-      }
-    }
-    if (!file.endsWith('.d.ts')) {
-      const { diagnostics } = ts.transpileModule(readFileSync(file, 'utf8'), {
-        fileName: file,
-        compilerOptions: {
-          target: ts.ScriptTarget.ES2022,
-          module: ts.ModuleKind.ESNext,
-          jsx: ts.JsxEmit.ReactJSX,
-          isolatedModules: true
-        },
-        reportDiagnostics: true
-      });
-      for (const diagnostic of diagnostics ?? []) {
-        if (diagnostic.category === ts.DiagnosticCategory.Error) {
-          violations.push(referenceName(file, ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n')));
-        }
-      }
-    }
-  }
-  assert.deepEqual(violations, []);
-});
-
 test('framework-independent controllers cannot reach React, Electron, DOM globals or the preload adapter', () => {
   const files = sourceFiles(root);
   const controllers = files.filter((file) => /(?:[A-Z][A-Za-z]*Controller|controller-state)\.ts$/.test(file));

@@ -1,7 +1,7 @@
 import { channels, type ProgressMethod, type RequestMethod } from '../../ipc-channels';
 import type { DesktopApi } from '../../desktop-api';
 
-export type ProgressHandler = (event: unknown, update: unknown) => void;
+type ProgressHandler = (event: unknown, update: unknown) => void;
 
 type ProgressPayloads = {
   [K in ProgressMethod]: Parameters<Parameters<DesktopApi[K]>[0]>[0];

@@ -3,12 +3,12 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import ts from 'typescript';
+import { imports } from '../helpers/source-inspection';
 
 test('metadata IPC does not depend on concrete metadata providers', () => {
   const file = path.resolve(__dirname, '../../../src/main/ipc/metadata-ipc.ts');
-  const imports = ts.preProcessFile(readFileSync(file, 'utf8'), true, true).importedFiles;
   assert.deepEqual(
-    imports.map((item) => item.fileName).filter((reference) => /(?:launchbox|libretro)\//.test(reference)),
+    imports(file).filter((reference) => /(?:launchbox|libretro)\//.test(reference)),
     []
   );
 });

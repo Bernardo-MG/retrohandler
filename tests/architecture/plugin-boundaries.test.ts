@@ -25,8 +25,8 @@ test('shared.ts does not own or re-export plugin infrastructure', () => {
     source,
     /\b(?:listPlugins|listMetadataCatalogueProviders|downloadMetadataCatalogue|importMetadataCatalogue|cancelMetadataCatalogueUpdate|onMetadataCatalogueProgress|getPluginConfiguration|savePluginConfiguration|resetPluginConfiguration)\b/
   );
-  const imports = ts.preProcessFile(source, true, true).importedFiles;
-  assert.ok(imports.every(({ fileName }) => !fileName.split('/').includes('plugins')));
+  const references = imports(path.resolve(mainRoot, '../shared.ts'), source);
+  assert.ok(references.every((reference) => !reference.split('/').includes('plugins')));
   assert.doesNotMatch(
     source,
     /\b(?:ExportOptions|ExportFile|ExportPlan|ExportReceipt|isExportFolderMapping)\b/
@@ -76,8 +76,7 @@ test('plugin contracts are separate from implementation packages', () => {
     assert.ok(tree.statements.every((statement) => !ts.isExportDeclaration(statement)));
     assert.doesNotMatch(source, /\b(?:launchbox|libretro|retropie)\b/i);
   }
-  const defaults = readFileSync(path.join(pluginsRoot, 'defaults.ts'), 'utf8');
-  assert.deepEqual(ts.preProcessFile(defaults, true, true).importedFiles, []);
+  assert.deepEqual(imports(path.join(pluginsRoot, 'defaults.ts')), []);
 });
 
 test('built-in configuration construction belongs to the desktop composition layer', () => {

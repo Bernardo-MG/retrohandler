@@ -48,3 +48,23 @@ test('source inspection includes nested TypeScript files and honors broader exte
     assert.equal(inside(nested, entry), false);
     assert.equal(inside(root, `${root}-sibling`), false);
   }));
+
+test('module reference inspection recognizes type, runtime and re-export dependencies', () => {
+  const source = `
+    import type { Model } from './model';
+    export { value } from './value';
+    import Other = require('./other');
+    type Result = import('./result').Result;
+    const lazy = import('./lazy');
+    const native = require('./native');
+    const record = registry.require('not-a-module');
+  `;
+  assert.deepEqual(imports('entry.ts', source), [
+    './model',
+    './value',
+    './other',
+    './result',
+    './lazy',
+    './native'
+  ]);
+});

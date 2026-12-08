@@ -2,40 +2,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
-import ts from 'typescript';
-import { inside, sourceFiles } from '../helpers/source-inspection';
+import { imports, inside, sourceFiles } from '../helpers/source-inspection';
 
 const root = path.resolve(__dirname, '../../../src');
 const databaseRoot = path.join(root, 'main', 'database');
 const compositionRoot = path.join(root, 'main', 'desktop', 'composition.ts');
 
-function moduleReferences(filename: string, contents: string): string[] {
-  const source = ts.createSourceFile(filename, contents, ts.ScriptTarget.Latest, true);
-  const references: string[] = [];
-  function add(node: ts.Node | undefined): void {
-    if (node && ts.isStringLiteralLike(node)) references.push(node.text);
-  }
-  function visit(node: ts.Node): void {
-    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) add(node.moduleSpecifier);
-    if (ts.isExternalModuleReference(node)) add(node.expression);
-    if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) add(node.argument.literal);
-    if (ts.isCallExpression(node)) {
-      if (
-        node.expression.kind === ts.SyntaxKind.ImportKeyword ||
-        (ts.isIdentifier(node.expression) && node.expression.text === 'require')
-      ) {
-        add(node.arguments[0]);
-      }
-    }
-    ts.forEachChild(node, visit);
-  }
-  visit(source);
-  return references;
-}
-
 function violations(filename: string, contents: string): string[] {
   if (inside(databaseRoot, filename)) return [];
-  return moduleReferences(filename, contents).filter((reference) => {
+  return imports(filename, contents).filter((reference) => {
     if (/^(?:better-sqlite3|sqlite3|node:sqlite)(?:\/|$)/.test(reference)) return true;
     if (!reference.startsWith('.')) return false;
     const destination = path.resolve(path.dirname(filename), reference);
