@@ -1,7 +1,6 @@
 import type { SystemConfigurationSnapshot } from '../../../shared';
-import { isSystemId } from '../../../contracts/system-id';
 import { systemName } from '../../utils/system-name';
-import { isExportFolderMapping } from '../../../contracts/plugins/export';
+import { isExportFolderMapping, isExportMappings } from '../../../contracts/plugins/export';
 import type { ExportPreferences } from '../../../contracts/settings';
 
 export function normalizedOverrides(overrides: ExportPreferences['overrides']): Record<string, string> {
@@ -11,13 +10,7 @@ export function normalizedOverrides(overrides: ExportPreferences['overrides']): 
 /** Do not persist incomplete mapping edits. The backend still validates every export. */
 export function validPreferences(preferences: ExportPreferences): ExportPreferences | null {
   const overrides = normalizedOverrides(preferences.overrides);
-  if (
-    Object.entries(overrides).some(
-      ([key, value]) =>
-        !isSystemId(key) ||
-        !isExportFolderMapping(value)
-    )
-  ) {
+  if (!isExportMappings(overrides)) {
     return null;
   }
   return { ...preferences, overrides };

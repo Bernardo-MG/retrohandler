@@ -49,7 +49,13 @@ test('metadata IPC distinguishes omitted artwork from explicit clearing and vali
   ]) {
     await assert.rejects(invoke(channels.metadataSave, target, invalid), /Invalid/);
   }
-  for (const invalid of [null, { romId: '' }]) {
+  for (const invalid of [
+    null,
+    { romId: '' },
+    { romId: 2 },
+    { romId: 'x'.repeat(129) },
+    { romId: 'rom\0id' }
+  ]) {
     await assert.rejects(invoke(channels.metadataSave, invalid, fields), /Invalid metadata target/);
   }
   assert.equal(received.length, 3);

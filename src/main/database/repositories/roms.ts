@@ -1,4 +1,6 @@
-import type { IdentificationStatus, LibraryPage, LibraryQuery, SystemCount } from '../../../shared';
+import type { LibraryPage, LibraryQuery, SystemCount } from '../../../shared';
+import { isLibraryFilter, type IdentificationStatus } from '../../../contracts/library';
+import { isIntegerInRange } from '../../../contracts/validation';
 import type { RomRepository } from '../../contracts/persistence';
 import { DatabaseConnection } from '../database-connection';
 import { QueryExecutor } from '../sql/query-executor';
@@ -55,12 +57,12 @@ class SqliteRomRepository implements RomRepository {
   constructor(private readonly executor: QueryExecutor) {}
 
   public queryLibrary(query: LibraryQuery): LibraryPage {
+    if (!isLibraryFilter(query)) {
+      throw new Error('Invalid library filter.');
+    }
     if (
-      !Number.isSafeInteger(query.offset) ||
-      query.offset < 0 ||
-      !Number.isSafeInteger(query.limit) ||
-      query.limit < 1 ||
-      query.limit > 200
+      !isIntegerInRange(query.offset, 0, Number.MAX_SAFE_INTEGER) ||
+      !isIntegerInRange(query.limit, 1, 200)
     ) {
       throw new Error('Invalid library page.');
     }

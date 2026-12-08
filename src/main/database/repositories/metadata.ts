@@ -11,7 +11,8 @@ import { isProviderRecordId } from '../../components/validation/provider-record-
 import { isSystemId } from '../../../contracts/system-id';
 import { DatabaseConnection } from '../database-connection';
 import { QueryExecutor } from '../sql/query-executor';
-import { buildFilter, type LibraryFilter } from './library-filter';
+import { isLibraryFilter, isRomTarget, type LibraryFilter } from '../../../contracts/library';
+import { buildFilter } from './library-filter';
 
 type BulkTargetRow = {
   romId: string;
@@ -91,13 +92,7 @@ class SqliteMetadataRepository implements MetadataRepository, SystemOverrideRepo
         const keys = new Set<string>();
         targets = [];
         for (const target of selection.targets) {
-          if (
-            !target ||
-            typeof target.romId !== 'string' ||
-            !target.romId ||
-            target.romId.length > 128 ||
-            target.romId.includes('\0')
-          ) {
+          if (!isRomTarget(target)) {
             throw new Error('Invalid ROM target.');
           }
           const key = target.romId;
@@ -112,16 +107,7 @@ class SqliteMetadataRepository implements MetadataRepository, SystemOverrideRepo
         }
       } else if (selection.scope === 'filtered') {
         const q = selection.filter;
-        if (
-          !q ||
-          typeof q.search !== 'string' ||
-          q.search.length > 256 ||
-          (q.systemId !== null && !isSystemId(q.systemId)) ||
-          (q.identification != null &&
-            !['pending', 'verified', 'probable', 'ambiguous', 'unknown', 'unsupported', 'error'].includes(
-              q.identification
-            ))
-        ) {
+        if (!isLibraryFilter(q)) {
           throw new Error('Invalid bulk filter.');
         }
         const { sql: targetSql, params } = buildBulkTargetsQuery(this.executor, q);

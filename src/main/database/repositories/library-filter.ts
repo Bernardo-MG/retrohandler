@@ -1,7 +1,5 @@
-import type { LibraryQuery } from '../../../shared';
+import type { LibraryFilter } from '../../../contracts/library';
 import type { QueryExecutor } from '../sql/query-executor';
-
-export type LibraryFilter = Pick<LibraryQuery, 'systemId' | 'search' | 'identification'>;
 
 /** All data values are bound parameters. SQL fragments come from the catalog only. */
 export function buildFilter(
@@ -24,13 +22,6 @@ export function buildFilter(
     params.push(pattern, pattern, pattern);
   }
   if (filter.identification) {
-    if (
-      !['pending', 'verified', 'probable', 'ambiguous', 'unknown', 'unsupported', 'error'].includes(
-        filter.identification
-      )
-    ) {
-      throw new Error('Invalid identification filter.');
-    }
     if (filter.identification === 'pending') {
       clauses.push(executor.sql('library.filterPending'));
     } else {

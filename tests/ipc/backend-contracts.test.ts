@@ -9,8 +9,12 @@ import {
   parseLibraryQuery,
   parseSystemOverride
 } from '../../src/main/ipc/library-validation';
-import { isAbsoluteDirectoryPath, isJobId, isOneOf, isRecord } from '../../src/main/ipc/validation';
+import { isAbsoluteDirectoryPath, isJobId } from '../../src/main/ipc/validation';
+import { isOneOf, isRecord } from '../../src/contracts/validation';
 import { parseCollisionSelections, parseExportOptions } from '../../src/main/ipc/export-validation';
+import { validateSettingsPatch } from '../../src/main/settings/settings-validation';
+import { defaultSettings } from '../../src/settings/default-settings';
+import { validPreferences } from '../../src/renderer/features/export/export-model';
 
 class Sender extends EventEmitter implements JobSender {
   destroyed = false;
@@ -195,6 +199,8 @@ test('bulk selection validation checks both discriminated payloads', () => {
     { scope: 'selected', targets: [null] },
     { scope: 'selected', targets: [{ ...target, romId: '' }] },
     { scope: 'selected', targets: [{ ...target, romId: 2 }] },
+    { scope: 'selected', targets: [{ romId: 'x'.repeat(129) }] },
+    { scope: 'selected', targets: [{ romId: 'rom\0id' }] },
     { scope: 'filtered', filter: { ...filter, identification: 'bogus' } },
     { scope: ['filtered'], filter }
   ]) {
@@ -290,6 +296,75 @@ test('export collision selections accept explicit ROM IDs and reject invalid sel
     assert.throws(
       () => parseCollisionSelections(collisionSelections),
       /Invalid export collision selections/
+    );
+  }
+});
+
+test('export mappings have consistent syntax in preferences, settings and export requests', () => {
+  const destination = path.resolve('export');
+  const input = { ...defaultSettings().export, destination };
+  const valid = { nes: 'nes', 'custom-system': 'custom_1', snes: 'nul' };
+  assert.deepEqual(validPreferences({ ...input, overrides: valid })?.overrides, valid);
+  assert.deepEqual(validateSettingsPatch({ export: { ...input, overrides: valid } }).export?.overrides, valid);
+  assert.deepEqual({ ...parseExportOptions({ ...input, systemId: null, overrides: valid }).overrides }, valid);
+  const invalidMappings: Record<string, string>[] = [
+    { constructor: 'nes' },
+    { prototype: 'nes' },
+    { ['__proto__']: 'nes' },
+    { 'invalid system': 'nes' },
+    { nes: '../nes' },
+    { nes: 'UPPER' },
+    { nes: 'a'.repeat(51) }
+  ];
+  for (const overrides of invalidMappings) {
+    assert.equal(validPreferences({ ...input, overrides }), null);
+    assert.throws(
+      () => validateSettingsPatch({ export: { ...input, overrides } }),
+      /Invalid application settings/
+    );
+    assert.throws(() => parseExportOptions({ ...input, systemId: null, overrides }), /Invalid system mapping/);
+  }
+  // The renderer may omit an unfinished mapping; external input boundaries still reject it.
+  const incomplete = { nes: '' };
+  assert.deepEqual(validPreferences({ ...input, overrides: incomplete })?.overrides, {});
+  assert.throws(
+    () => validateSettingsPatch({ export: { ...input, overrides: incomplete } }),
+    /Invalid application settings/
+  );
+  assert.throws(
+    () => parseExportOptions({ ...input, systemId: null, overrides: incomplete }),
+    /Invalid system mapping/
+  );
+});
+
+test('library identification and sort values are accepted consistently in queries and preferences', () => {
+  const library = defaultSettings().library;
+  for (const identification of [
+    null,
+    'pending',
+    'verified',
+    'probable',
+    'ambiguous',
+    'unknown',
+    'unsupported',
+    'error'
+  ]) {
+    const request = { ...query, identification };
+    assert.equal(parseLibraryQuery(request).identification, identification);
+    assert.equal(
+      validateSettingsPatch({ library: { ...library, identification } }).library?.identification,
+      identification
+    );
+  }
+  for (const sort of ['name', 'system', 'bytes']) {
+    assert.equal(parseLibraryQuery({ ...query, sort }).sort, sort);
+    assert.equal(validateSettingsPatch({ library: { ...library, sort } }).library?.sort, sort);
+  }
+  for (const identification of ['', 'constructor', 'VERIFIED', false]) {
+    assert.throws(() => parseLibraryQuery({ ...query, identification }), /Invalid library query/);
+    assert.throws(
+      () => validateSettingsPatch({ library: { ...library, identification } }),
+      /Invalid application settings/
     );
   }
 });

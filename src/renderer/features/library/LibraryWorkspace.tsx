@@ -1,5 +1,6 @@
 import React from 'react';
-import type { IdentificationStatus, MetadataPreferences, SystemDefinition } from '../../../shared';
+import type { MetadataPreferences, SystemDefinition } from '../../../shared';
+import { IDENTIFICATION_STATUSES, type IdentificationStatus } from '../../../contracts/library';
 import { MetadataPanel } from '../metadata/MetadataPanel';
 import { LibraryFilters } from './LibraryFilters';
 import { LibraryTable } from './LibraryTable';
@@ -7,16 +8,6 @@ import { LibraryGallery } from './LibraryGallery';
 import { systemName } from '../../utils/system-name';
 import { PAGE_SIZE } from './library-model';
 import type { LibraryViewModel } from './useLibrary';
-
-const IDENTIFICATION_STATUSES: readonly IdentificationStatus[] = [
-  'pending',
-  'verified',
-  'probable',
-  'ambiguous',
-  'unknown',
-  'unsupported',
-  'error'
-];
 
 export function LibraryWorkspace({
   library,

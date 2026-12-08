@@ -1,3 +1,2 @@
 export { createDefaultSystemCatalogue } from './default-system-catalogue';
 export { SystemCatalogue } from './system-catalogue';
-export type { SystemCatalogueDefinition, SystemDefinition } from './system-definition';

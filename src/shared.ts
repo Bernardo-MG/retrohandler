@@ -1,5 +1,5 @@
 import type { GameMetadata } from './contracts/metadata';
-import type { RomTarget } from './contracts/library';
+import type { IdentificationStatus, LibraryFilter, LibrarySort, RomTarget } from './contracts/library';
 import type { ExportPreferences, MetadataPreferences } from './contracts/settings';
 
 export interface SystemDefinition {
@@ -50,14 +50,6 @@ export interface ScanUpdate {
   jobId: string;
   progress: ScanProgress;
 }
-export type IdentificationStatus =
-  | 'pending'
-  | 'verified'
-  | 'probable'
-  | 'ambiguous'
-  | 'unknown'
-  | 'unsupported'
-  | 'error';
 export interface IdentificationProgress {
   processed: number;
   total: number;
@@ -107,7 +99,7 @@ export type BulkSystemSelection =
     }
   | {
       scope: 'filtered';
-      filter: Pick<LibraryQuery, 'search' | 'systemId' | 'identification'>;
+      filter: LibraryFilter;
     };
 
 /** Preferences are stored independently of library data. */
@@ -169,11 +161,7 @@ export interface RomSourceInfo {
   ignored: number;
   warningCount: number;
 }
-export type LibrarySort = 'name' | 'system' | 'bytes';
-export interface LibraryQuery {
-  identification?: IdentificationStatus | null;
-  search: string;
-  systemId: string | null;
+export interface LibraryQuery extends LibraryFilter {
   sort: LibrarySort;
   descending: boolean;
   offset: number;

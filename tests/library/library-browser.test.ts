@@ -8,6 +8,7 @@ import type { DatabaseHandle, Statement } from '../../src/main/database/sql/type
 import { DatabaseConnection } from '../../src/main/database/database-connection';
 import { createRomSourceRepository } from '../../src/main/database/repositories/rom-sources';
 import { createRomRepository } from '../../src/main/database/repositories/roms';
+import { createMetadataRepository } from '../../src/main/database/repositories/metadata';
 import { createIdentificationRepository } from '../../src/main/database/repositories/identification';
 
 function openLibrary(file: string) {
@@ -16,7 +17,8 @@ function openLibrary(file: string) {
     database,
     romSources: createRomSourceRepository(database),
     roms: createRomRepository(database),
-    identification: createIdentificationRepository(database)
+    identification: createIdentificationRepository(database),
+    metadata: createMetadataRepository(database)
   };
 }
 type TestRepositories = ReturnType<typeof openLibrary>;
@@ -200,4 +202,25 @@ test('a ROM directory cannot be registered to another system without removing it
     store.romSources.saveScan(scan(root, 'snes', [['F-Zero', 2]]));
     assert.equal(store.romSources.listRomSources()[0].systemId, 'snes');
     assert.deepEqual(store.roms.queryLibrary(query()).items.map((rom) => rom.systemId), ['snes']);
+  }));
+
+
+test('browsing and filtered system assignment reject invalid filters before querying ROMs', () =>
+  withStore((store) => {
+    store.romSources.saveScan(scan('A:/roms', 'nes', [['Mario', 1]]));
+    const filter = { systemId: 'nes', search: '', identification: 'pending' as const };
+    for (const invalid of [
+      { ...filter, identification: '' as LibraryQuery['identification'] },
+      { ...filter, systemId: '../nes' },
+      { ...filter, search: 'x'.repeat(257) }
+    ]) {
+      assert.throws(() => store.roms.queryLibrary(query(invalid)), /Invalid library filter/);
+      assert.throws(
+        () => store.metadata.bulkAssignSystem({ scope: 'filtered', filter: invalid }, 'snes'),
+        /Invalid bulk filter/
+      );
+    }
+    assert.equal(store.roms.queryLibrary(query(filter)).total, 1);
+    assert.equal(store.metadata.bulkAssignSystem({ scope: 'filtered', filter }, 'snes'), 1);
+    assert.equal(store.roms.queryLibrary(query({ systemId: 'snes' })).total, 1);
   }));

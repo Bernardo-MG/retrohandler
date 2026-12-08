@@ -1,6 +1,5 @@
 import { DatabaseConnection } from './database-connection';
 
-export type { DatabaseConnection } from './database-connection';
 export { createRomSourceRepository } from './repositories/rom-sources';
 export { createIdentificationRepository } from './repositories/identification';
 export { createLaunchBoxRepository } from './repositories/launchbox';

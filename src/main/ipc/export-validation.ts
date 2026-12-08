@@ -1,6 +1,7 @@
-import { isExportFolderMapping, type ExportOptions } from '../../contracts/plugins/export';
+import { isExportMappings, type ExportOptions } from '../../contracts/plugins/export';
 import { isSystemId } from '../../contracts/system-id';
-import { isAbsoluteDirectoryPath, isRecord } from './validation';
+import { isRecord } from '../../contracts/validation';
+import { isAbsoluteDirectoryPath } from './validation';
 
 export function parseExportOptions(value: unknown): ExportOptions {
   if (!isRecord(value)) {
@@ -23,15 +24,9 @@ export function parseExportOptions(value: unknown): ExportOptions {
 }
 
 function parseOverrides(input: Record<string, unknown>): Record<string, string> {
-  const overrides: Record<string, string> = Object.create(null);
-  for (const [key, value] of Object.entries(input)) {
-    if (
-      !isSystemId(key) ||
-      !isExportFolderMapping(value)
-    ) {
-      throw new Error('Invalid system mapping.');
-    }
-    overrides[key] = value;
+  const overrides: Record<string, unknown> = Object.assign(Object.create(null), input);
+  if (!isExportMappings(overrides)) {
+    throw new Error('Invalid system mapping.');
   }
   return overrides;
 }

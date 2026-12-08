@@ -9,7 +9,9 @@ import type {
   WindowPreferences
 } from '../../shared';
 import { isSystemId } from '../../contracts/system-id';
-import { isExportFolderMapping } from '../../contracts/plugins/export';
+import { isExportMappings } from '../../contracts/plugins/export';
+import { IDENTIFICATION_STATUSES, LIBRARY_SORTS } from '../../contracts/library';
+import { isIntegerInRange, isOneOf } from '../../contracts/validation';
 import type { ExportPreferences, MetadataPreferences } from '../../contracts/settings';
 
 const SECTIONS = ['library', 'export', 'metadata', 'appearance'] as const;
@@ -44,10 +46,7 @@ function bool(value: unknown): boolean {
   return typeof value === 'boolean' ? value : invalid();
 }
 function oneOf<const T extends string>(value: unknown, choices: readonly T[]): T {
-  if (typeof value !== 'string' || !choices.includes(value as T)) {
-    return invalid();
-  }
-  return value as T;
+  return isOneOf(value, choices) ? value : invalid();
 }
 function absolute(value: unknown, allowEmpty = false): string {
   const name = text(value, 4096);
@@ -61,20 +60,9 @@ function library(value: unknown): LibraryPreferences {
   return {
     search: text(v.search, 256),
     systemId: v.systemId === null || isSystemId(v.systemId) ? v.systemId : invalid(),
-    sort: oneOf(v.sort, ['name', 'system', 'bytes']),
+    sort: oneOf(v.sort, LIBRARY_SORTS),
     descending: bool(v.descending),
-    identification:
-      v.identification === null
-        ? null
-        : oneOf(v.identification, [
-            'pending',
-            'verified',
-            'probable',
-            'ambiguous',
-            'unknown',
-            'unsupported',
-            'error'
-          ]),
+    identification: v.identification === null ? null : oneOf(v.identification, IDENTIFICATION_STATUSES),
     view: oneOf(v.view, ['list', 'grid'])
   };
 }
@@ -89,23 +77,13 @@ function exportPreferences(value: unknown): ExportPreferences {
     return invalid();
   }
   const raw = record(v.overrides);
-  const overrides: Record<string, string> = {};
-  if (Object.keys(raw).length > 1000) {
+  if (Object.keys(raw).length > 1000 || !isExportMappings(raw)) {
     return invalid();
-  }
-  for (const [key, val] of Object.entries(raw)) {
-    if (
-      !isSystemId(key) ||
-      !isExportFolderMapping(val)
-    ) {
-      return invalid();
-    }
-    overrides[key] = val;
   }
   return {
     destination: absolute(v.destination, true),
     includeArtwork: bool(v.includeArtwork),
-    overrides,
+    overrides: { ...raw },
     ...(typeof v.exporterId === 'string' ? { exporterId: v.exporterId } : {})
   };
 }
@@ -121,9 +99,7 @@ function appearance(value: unknown): AppearancePreferences {
   return { theme: oneOf(v.theme, ['dark', 'light', 'system']) };
 }
 function integer(value: unknown, min: number, max: number): number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max
-    ? value
-    : invalid();
+  return isIntegerInRange(value, min, max) ? value : invalid();
 }
 export function validateWindowPreferences(value: unknown): WindowPreferences {
   const v = record(value, ['bounds', 'maximized']);

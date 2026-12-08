@@ -1,6 +1,6 @@
 import React from 'react';
 import { Search } from 'lucide-react';
-import type { LibrarySort } from '../../../shared';
+import type { LibrarySort } from '../../../contracts/library';
 interface Props {
   search: string;
   setSearch: (v: string) => void;

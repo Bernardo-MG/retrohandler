@@ -1,4 +1,5 @@
 import type { RegistryIdentity } from '../registry-identity';
+import { isSystemId } from '../system-id';
 
 /** Local export never writes to ROM sources. */
 export interface ExportOptions {
@@ -41,4 +42,9 @@ export interface ExporterApi {
 /** Syntax of system-folder mappings; destination filesystem rules are checked during export. */
 export function isExportFolderMapping(value: unknown): value is string {
   return typeof value === 'string' && /^[a-z0-9][a-z0-9_-]{0,49}$/.test(value);
+}
+
+/** Mapping keys and values share the same syntax at every input boundary. */
+export function isExportMappings(value: Record<string, unknown>): value is Record<string, string> {
+  return Object.entries(value).every(([key, folder]) => isSystemId(key) && isExportFolderMapping(folder));
 }

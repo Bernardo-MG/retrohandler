@@ -1,4 +1,4 @@
-import type { SystemCatalogueDefinition, SystemDefinition } from './system-definition';
+import type { SystemCatalogueDefinition, SystemDefinition } from '../../shared';
 import { validateSystemCatalogue } from './system-validator';
 
 /** A validated catalogue snapshot indexed by stable system ID and ROM extension. */
