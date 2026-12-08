@@ -27,7 +27,6 @@ import { HttpClient } from '../components/http/http-client';
 import { Registry } from '../components/registry';
 import type {
   ArtworkProvider,
-  Exporter,
   MetadataCatalogueManager,
   MetadataProvider
 } from '../plugins/capabilities';
@@ -43,9 +42,13 @@ import {
   LibretroPlatformResolver,
   LibretroTitleMatcher
 } from '../plugins/implementations/libretro';
-import { ExportInputPreparer } from '../plugins/export';
+import { ExportInputPreparer, ExportService } from '../plugins/export';
 import { registerExportIpc } from '../ipc/export-ipc';
-import { RetroPieExporter, RetroPiePlatformResolver } from '../plugins/implementations/retropie';
+import {
+  RetroPieExporter,
+  RetroPieExportValidator,
+  RetroPiePlatformResolver
+} from '../plugins/implementations/retropie';
 import { createBuiltinConfigurations } from './builtin-configurations';
 import type { PluginConfiguration } from '../plugins/configuration/plugin-configuration';
 import type { MappingConfigurationSnapshot } from '../../contracts/plugins/configuration';
@@ -116,7 +119,7 @@ export function createDesktop(root: string) {
     const http = new HttpClient();
     const metadataProviders = new Registry<MetadataProvider>();
     const artworkProviders = new Registry<ArtworkProvider>();
-    const exporters = new Registry<Exporter>();
+    const exportServices = new Registry<ExportService>();
     const launchBoxRepository = createLaunchBoxRepository(
       database,
       catalogue,
@@ -139,12 +142,13 @@ export function createDesktop(root: string) {
         new LibretroTitleMatcher(formats)
       )
     );
-    exporters.register(
-      new RetroPieExporter(
+    exportServices.register(
+      new ExportService(
         new ExportInputPreparer(roms, romSources),
-        artwork,
-        (overrides) =>
+        new RetroPieExporter(artwork),
+        new RetroPieExportValidator((overrides) =>
           new RetroPiePlatformResolver(overrides, catalogue(), plugins.retropie.snapshot().mappings)
+        )
       )
     );
 
@@ -160,7 +164,7 @@ export function createDesktop(root: string) {
       },
       ipcMain
     );
-    registerExportIpc(exporters, ipcMain, dialog);
+    registerExportIpc(exportServices, ipcMain, dialog);
     registerPluginConfigurationsIpc(configurations);
     registerMetadataCatalogueIpc(metadataCatalogues, ipcMain, dialog);
     registerImageProtocol(artwork, ARTWORK_PROTOCOL_OPTIONS);

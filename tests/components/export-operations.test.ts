@@ -4,6 +4,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { withTestDirectory } from '../helpers/test-directory';
 import { FileDestination } from '../../src/main/components/file-operations/file-destination';
+import { FileBatch } from '../../src/main/components/file-operations/file-batch';
 
 async function fixture(run: (root: string, destination: string) => Promise<void>): Promise<void> {
   await withTestDirectory('rh-export-destination-', async (root) => {
@@ -83,4 +84,65 @@ test('write preparation rejects a file occupying a required directory', async ()
     await writeFile(path.join(destination, 'assets'), 'not a directory');
     await assert.rejects(scope.validateWritable('assets/data.json'), /not a directory/);
     assert.deepEqual(await readdir(destination), ['assets']);
+  }));
+
+test('file batches count retained snapshots, reuse unchanged files and back up changed files', async () =>
+  fixture(async (_, destination) => {
+    await mkdir(destination);
+    const original = Buffer.from('old');
+    const updated = Buffer.from('new');
+    await writeFile(path.join(destination, 'unchanged'), original);
+    await writeFile(path.join(destination, 'changed'), original);
+    const scope = new FileDestination(destination);
+    const batch = new FileBatch(scope, 9);
+    await batch.add({ path: 'unchanged', content: Buffer.from('old'), previous: original, maxBytes: 10 });
+    await batch.add({ path: 'changed', content: updated, previous: original, maxBytes: 10 });
+    await assert.rejects(
+      batch.add({ path: 'extra', content: updated, previous: null, maxBytes: 10 }),
+      /memory limit/
+    );
+    await assert.rejects(
+      batch.add({ path: 'oversized', content: updated, previous: null, maxBytes: 2 }),
+      /Generated file exceeds size limit/
+    );
+    assert.equal(batch.copied, 0);
+    assert.equal(await scope.readFile('changed', 10).then((value) => value?.toString()), 'old');
+    await batch.write();
+    assert.equal(batch.copied, 1);
+    assert.equal(batch.backups.length, 1);
+    assert.deepEqual(await scope.readFile(batch.backups[0], 10), original);
+    assert.deepEqual(await scope.readFile('changed', 10), updated);
+    assert.deepEqual(await scope.readFile('unchanged', 10), original);
+    assert.equal(await scope.readFile('extra', 10), null);
+  }));
+
+test('a changed snapshot prevents every write in a file batch', async () =>
+  fixture(async (_, destination) => {
+    await mkdir(destination);
+    const scope = new FileDestination(destination);
+    const batch = new FileBatch(scope, 100);
+    for (const name of ['first', 'second']) {
+      await batch.add({ path: name, content: Buffer.from(name), previous: null, maxBytes: 10 });
+    }
+    await writeFile(path.join(destination, 'second'), 'external');
+    await assert.rejects(batch.write(), /File changed before export: second/);
+    assert.equal(batch.copied, 0);
+    assert.equal(await scope.readFile('first', 10), null);
+    assert.deepEqual(await scope.readFile('second', 10), Buffer.from('external'));
+  }));
+
+test('file batches recheck protected roots after staging and before the first write', async () =>
+  fixture(async (root, destination) => {
+    let roots = [path.join(root, 'source')];
+    const scope = new FileDestination(destination, {
+      roots: () => roots,
+      message: 'Protected source overlap'
+    });
+    await scope.validateProtection();
+    const batch = new FileBatch(scope, 100);
+    await batch.add({ path: 'gamelist.xml', content: Buffer.from('xml'), previous: null, maxBytes: 10 });
+    roots = [destination];
+    await assert.rejects(batch.write(), /Protected source overlap/);
+    assert.equal(batch.copied, 0);
+    await assert.rejects(readdir(destination), { code: 'ENOENT' });
   }));

@@ -3,7 +3,6 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { ExportInputPreparer } from '../../src/main/plugins/export';
 import { Registry } from '../../src/main/components/registry';
 import { HttpClient } from '../../src/main/components/http/http-client';
 import { ZipArchiveReader } from '../../src/main/components/archives';
@@ -64,10 +63,7 @@ test('configuration identities match the actual built-in capabilities', () => {
       new HttpClient()
     );
     const libretro = new LibretroProvider(artwork);
-    const retropie = new RetroPieExporter(
-      new ExportInputPreparer({ queryLibrary: unused }, { listRomSources: () => [] }),
-      artwork
-    );
+    const retropie = new RetroPieExporter(artwork);
     for (const [configuration, capability] of [
       [configurations.launchbox, launchbox],
       [configurations.launchbox, catalogue],

@@ -3,14 +3,13 @@ import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { test } from 'node:test';
 import { withTestDirectory } from '../helpers/test-directory';
-import { exportConfiguration } from '../helpers/export-configuration';
+import { exportConfiguration, retroPieExportService } from '../helpers/export-configuration';
 import type { LibraryEntry } from '../../src/shared';
 import type { ExportOptions } from '../../src/contracts/plugins/export';
 import { ExportInputPreparer, type ExportLibrary } from '../../src/main/plugins/export';
 import { RetroPiePlatformResolver } from '../../src/main/plugins/implementations/retropie/retropie-platform-resolver';
 import { retroPiePaths } from '../../src/main/plugins/implementations/retropie/retropie-paths';
 import { RetroPieGameList } from '../../src/main/plugins/implementations/retropie/retropie-gamelist';
-import { RetroPieExporter } from '../../src/main/plugins/implementations/retropie/retropie-exporter';
 import { createTestImageCache } from '../helpers/image-cache';
 
 const optionsFor = (destination: string): ExportOptions => ({
@@ -49,7 +48,7 @@ async function fixture(
 test('overlapping destinations are rejected before creating the platform resolver', async () =>
   fixture(async (root, source) => {
     let called = false;
-    const exporter = new RetroPieExporter(
+    const service = retroPieExportService(
       new ExportInputPreparer(libraryFor([]), {
         listRomSources: () => [
           { rootPath: source, systemId: 'snes', gameCount: 0, ignored: 0, warningCount: 0, scannedAt: '' }
@@ -62,7 +61,7 @@ test('overlapping destinations are rejected before creating the platform resolve
       }
     );
     await assert.rejects(
-      exportConfiguration(exporter, { ...optionsFor(path.join(source, 'export')), systemId: 'nes' }),
+      exportConfiguration(service, { ...optionsFor(path.join(source, 'export')), systemId: 'nes' }),
       /overlaps/
     );
     assert.equal(called, false);
@@ -71,11 +70,11 @@ test('overlapping destinations are rejected before creating the platform resolve
 test('RetroPie export writes gamelists without reading or copying ROMs', async () =>
   fixture(async (root, source, destination) => {
     const entries = [game(source, 'Game.zip')];
-    const exporter = new RetroPieExporter(
+    const service = retroPieExportService(
       new ExportInputPreparer(libraryFor(entries), { listRomSources: () => [] }),
       createTestImageCache(path.join(root, 'cache'))
     );
-    assert.deepEqual(await exportConfiguration(exporter, optionsFor(destination)), {
+    assert.deepEqual(await exportConfiguration(service, optionsFor(destination)), {
       copied: 1,
       warnings: [],
       skippedRoms: 0
@@ -85,10 +84,10 @@ test('RetroPie export writes gamelists without reading or copying ROMs', async (
     await assert.rejects(readFile(path.join(destination, 'roms/nes/Game.zip')));
   }));
 
-test('one exporter can prepare and execute independent destinations without a component lock', async () =>
+test('one service can prepare and execute independent destinations without a component lock', async () =>
   fixture(async (root, source, destination) => {
     await writeFile(path.join(source, 'Game.zip'), 'data');
-    const exporter = new RetroPieExporter(
+    const service = retroPieExportService(
       new ExportInputPreparer(libraryFor([game(source, 'Game.zip')]), { listRomSources: () => [] }),
       createTestImageCache(path.join(root, 'cache'))
     );
@@ -97,27 +96,27 @@ test('one exporter can prepare and execute independent destinations without a co
     // Application-level scheduling belongs to the caller. The destinations do not overlap.
     assert.deepEqual(
       await Promise.all([
-        exportConfiguration(exporter, options),
-        exportConfiguration(exporter, otherOptions)
+        exportConfiguration(service, options),
+        exportConfiguration(service, otherOptions)
       ]),
       [
         { copied: 1, warnings: [], skippedRoms: 0 },
         { copied: 1, warnings: [], skippedRoms: 0 }
       ]
     );
-    assert.deepEqual(await exportConfiguration(exporter, options), {
+    assert.deepEqual(await exportConfiguration(service, options), {
       copied: 0,
       warnings: [],
       skippedRoms: 0
     });
   }));
 
-test('the exporter can retry after a preparation failure', async () =>
+test('the service can retry after a preparation failure', async () =>
   fixture(async (root, source, destination) => {
     await writeFile(path.join(source, 'Game.zip'), 'data');
     const library = libraryFor([game(source, 'Game.zip')]);
     let fail = false;
-    const exporter = new RetroPieExporter(
+    const service = retroPieExportService(
       new ExportInputPreparer(
         {
           async queryLibrary(query) {
@@ -131,10 +130,10 @@ test('the exporter can retry after a preparation failure', async () =>
     );
     const options = optionsFor(destination);
     fail = true;
-    await assert.rejects(exportConfiguration(exporter, options), /Preparation failed/);
+    await assert.rejects(exportConfiguration(service, options), /Preparation failed/);
     await assert.rejects(readdir(destination));
     fail = false;
-    assert.deepEqual(await exportConfiguration(exporter, options), {
+    assert.deepEqual(await exportConfiguration(service, options), {
       copied: 1,
       warnings: [],
       skippedRoms: 0
@@ -202,14 +201,14 @@ test('RetroPie layout consistently resolves references and target paths for the 
   assert.equal(RetroPieGameList.normalizeGameReference('nested\\Game.zip', 'custom'), null);
 });
 
-test('concurrent exports from one RetroPie exporter keep their layout and files independent', async () =>
+test('concurrent exports from one RetroPie service keep their layout and files independent', async () =>
   fixture(async (root, source, destination) => {
     const otherSource = path.join(root, 'other-source');
     await mkdir(otherSource);
     await writeFile(path.join(source, 'First.zip'), 'data');
     await writeFile(path.join(otherSource, 'Second.zip'), 'data');
     const entries = [game(source, 'First.zip'), { ...game(otherSource, 'Second.zip'), systemId: 'snes' }];
-    const exporter = new RetroPieExporter(
+    const service = retroPieExportService(
       new ExportInputPreparer(
         {
           async queryLibrary(query) {
@@ -226,12 +225,12 @@ test('concurrent exports from one RetroPie exporter keep their layout and files 
     );
     const otherDestination = path.join(root, 'other-destination');
     const [first, second] = await Promise.all([
-      exportConfiguration(exporter, {
+      exportConfiguration(service, {
         ...optionsFor(destination),
         systemId: 'nes',
         overrides: { nes: 'first' }
       }),
-      exportConfiguration(exporter, {
+      exportConfiguration(service, {
         ...optionsFor(otherDestination),
         systemId: 'snes',
         overrides: { snes: 'second' }

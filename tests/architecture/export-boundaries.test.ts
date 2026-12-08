@@ -29,29 +29,21 @@ test('export infrastructure does not depend on Electron, IPC or the RetroPie str
   assert.deepEqual(violations, []);
 });
 
-test('export IPC resolves exporters directly and only uses public infrastructure entry points', () => {
+test('export IPC uses the public export workflow without selecting plugin implementations', () => {
   const file = path.join(mainRoot, 'ipc', 'export-ipc.ts');
   const references = imports(file).filter(
     (reference) =>
       reference.startsWith('.') && inside(exportRoot, path.resolve(path.dirname(file), reference))
   );
-  assert.deepEqual(references, []);
-  assert.ok(imports(file).includes('../plugins/capabilities'));
-  const source = readFileSync(file, 'utf8');
-  assert.match(source, /RegistryView<Exporter>/);
-  assert.doesNotMatch(source, /ExportService/);
+  assert.deepEqual(references, ['../plugins/export']);
+  assert.match(readFileSync(file, 'utf8'), /ExportService/);
 });
 
-test('export capability exposes preparation and execution without filesystem planning types', () => {
+test('export capability exposes only single-system execution', () => {
   const file = path.join(mainRoot, 'plugins', 'capabilities', 'exporter.ts');
   const source = readFileSync(file, 'utf8');
-  assert.doesNotMatch(source, /\bpreview\(|ExportPlan|fingerprint/i);
-  assert.match(source, /\bprepare\(/);
-  assert.match(source, /\bresolve\(/);
-  assert.doesNotMatch(
-    source,
-    /ExportDefinition|ExportDraft|ExportEntry|FileOperation|FileDestination|ExportTargetOptions/
-  );
+  assert.match(source, /export\(system: SystemExport\)/);
+  assert.doesNotMatch(source, /\bprepare\(|\bresolve\(|ExportPreparation|ExportExecution/);
 });
 
 test('reusable export components do not depend on application models or packages', () => {
@@ -78,23 +70,26 @@ test('reusable export components do not depend on application models or packages
   assert.deepEqual(violations, []);
 });
 
-test('export input preparation is composed rather than coupled to the exporter repository', () => {
-  const input = readFileSync(path.join(exportRoot, 'export-input-preparer.ts'), 'utf8');
+test('export input preparation belongs to the service, not the exporter', () => {
+  const service = readFileSync(path.join(exportRoot, 'export-service.ts'), 'utf8');
   const exporter = readFileSync(path.join(retropieRoot, 'retropie-exporter.ts'), 'utf8');
   const composition = readFileSync(path.join(mainRoot, 'desktop', 'composition.ts'), 'utf8');
-  assert.match(input, /class ExportInputPreparer/);
-  assert.match(exporter, /private readonly input: ExportInputPreparer/);
-  assert.doesNotMatch(exporter, /ExportLibrary|prepareExportInput/);
+  assert.match(service, /private readonly input: ExportInputPreparer/);
+  assert.doesNotMatch(
+    exporter,
+    /ExportInputPreparer|ExportLibrary|PlatformResolver|collectReferences|selectGames/
+  );
   assert.match(composition, /new ExportInputPreparer\(roms, romSources\)/);
+  assert.match(composition, /new RetroPieExporter\(artwork\)/);
 });
 
-test('RetroPie resolves systems separately from ROM reference collection', () => {
+test('RetroPie resolves systems in validation, not in export execution', () => {
   const resolver = readFileSync(path.join(retropieRoot, 'retropie-platform-resolver.ts'), 'utf8');
+  const validator = readFileSync(path.join(retropieRoot, 'retropie-export-validator.ts'), 'utf8');
   const exporter = readFileSync(path.join(retropieRoot, 'retropie-exporter.ts'), 'utf8');
-  assert.match(resolver, /class RetroPiePlatformResolver/);
   assert.match(resolver, /public resolveSystem\(/);
   assert.doesNotMatch(resolver, /resolveRom|LibraryEntry|archive-formats|node:path/);
-  assert.match(exporter, /public async prepare\(/);
-  assert.doesNotMatch(exporter, /inspectContainedFile/);
-  assert.match(exporter, /\.resolveSystem\(/);
+  assert.match(validator, /\.resolveSystem\(/);
+  assert.match(exporter, /public async export\(/);
+  assert.doesNotMatch(exporter, /\.resolveSystem\(|\bprepare\(|gamesBySystem/);
 });

@@ -2,12 +2,12 @@ import { randomUUID } from 'node:crypto';
 import type { Dialog, IpcMain, WebContents } from 'electron';
 import { channels } from '../../ipc-channels';
 import type { RegistryView } from '../components/registry';
-import type { Exporter, ExportPreparation } from '../plugins/capabilities';
+import type { ExportService, ExportSelection } from '../plugins/export';
 import { parseCollisionSelections, parseExportOptions } from './export-validation';
 import { parseRegistryId } from './validation';
 
 export function registerExportIpc(
-  exporters: RegistryView<Exporter>,
+  exportServices: RegistryView<Pick<ExportService, 'id' | 'name' | 'prepare' | 'plan' | 'execute'>>,
   ipcMain: Pick<IpcMain, 'handle'>,
   dialog: Pick<Dialog, 'showOpenDialog'>
 ): void {
@@ -15,7 +15,8 @@ export function registerExportIpc(
   let pending: {
     id: string;
     sender: WebContents;
-    preparation: ExportPreparation;
+    preparation: ExportSelection;
+    service: Pick<ExportService, 'plan' | 'execute'>;
     onDestroyed: () => void;
   } | null = null;
   let exporting = false;
@@ -47,15 +48,15 @@ export function registerExportIpc(
     return chosen.canceled ? null : (chosen.filePaths[0] ?? null);
   }
 
-  ipcMain.handle(channels.listExporters, () => exporters.identities());
+  ipcMain.handle(channels.listExporters, () => exportServices.identities());
   ipcMain.handle(channels.chooseExportFolder, chooseDestination);
   ipcMain.handle(channels.prepareExport, (event, exporterId: unknown, raw: unknown) =>
     exclusive(async () => {
       const id = parseRegistryId(exporterId);
-      const exporter = exporters.require(id, `Unknown exporter: ${id}.`);
+      const service = exportServices.require(id, `Unknown exporter: ${id}.`);
       const options = parseExportOptions(raw);
       clearPending();
-      const preparation = await exporter.prepare(options);
+      const preparation = await service.prepare(options);
       const sender = event.sender;
       if (sender.isDestroyed()) {
         throw new Error('Export window is unavailable.');
@@ -66,7 +67,7 @@ export function registerExportIpc(
           clearPending();
         }
       };
-      pending = { id: preparationId, sender, preparation, onDestroyed };
+      pending = { id: preparationId, sender, preparation, service, onDestroyed };
       sender.once('destroyed', onDestroyed);
       return { ...preparation.validation, preparationId };
     })
@@ -76,14 +77,14 @@ export function registerExportIpc(
       if (!pending || pending.id !== id || pending.sender.id !== event.sender.id) {
         throw new Error('Export preparation is missing or no longer active. Start the export again.');
       }
-      const { preparation } = pending;
+      const { preparation, service } = pending;
       clearPending();
       const selections = parseCollisionSelections(raw);
-      const execute = await preparation.resolve(selections);
+      const plan = service.plan(preparation, selections);
       if (event.sender.isDestroyed()) {
         throw new Error('Export window is unavailable.');
       }
-      return execute();
+      return service.execute(plan);
     })
   );
   ipcMain.handle(channels.discardExport, (event, id: unknown) => {

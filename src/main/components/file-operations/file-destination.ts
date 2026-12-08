@@ -15,11 +15,20 @@ import {
 export class FileDestination {
   public readonly root: string;
 
-  constructor(root: string) {
+  constructor(
+    root: string,
+    private readonly protection?: { roots: () => readonly string[]; message: string }
+  ) {
     if (!path.isAbsolute(root)) {
       throw new Error('Choose an absolute destination folder.');
     }
     this.root = path.resolve(root);
+  }
+
+  public async validateProtection(): Promise<void> {
+    if (this.protection) {
+      await this.validateAgainst(this.protection.roots(), this.protection.message);
+    }
   }
 
   public async validateAgainst(

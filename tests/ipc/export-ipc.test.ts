@@ -7,7 +7,10 @@ import type { ExportOptions, ExportReview } from '../../src/contracts/plugins/ex
 import { channels } from '../../src/ipc-channels';
 import { Registry } from '../../src/main/components/registry';
 import { registerExportIpc } from '../../src/main/ipc/export-ipc';
-import type { Exporter } from '../../src/main/plugins/capabilities';
+import type { ExportService, ExportSelection } from '../../src/main/plugins/export';
+import { FileDestination } from '../../src/main/components/file-operations/file-destination';
+
+type ExportWorkflow = Pick<ExportService, 'id' | 'name' | 'prepare' | 'plan' | 'execute'>;
 
 const options: ExportOptions = {
   systemId: null,
@@ -33,25 +36,33 @@ class Sender extends EventEmitter {
   }
 }
 
-function exporter(id: string, copied: number, write = async () => ({ copied })): Exporter {
+function selection(copied: number): ExportSelection {
+  return {
+    validation: { exportableRoms: copied, skippedRoms: 0, warnings: [], collisions: [] },
+    references: new Map(),
+    destination: new FileDestination(options.destination),
+    includeArtwork: false
+  };
+}
+
+function workflow(id: string, copied: number, write = async () => ({ copied })): ExportWorkflow {
   return {
     id,
     name: id,
     async prepare(input) {
       assert.deepEqual({ ...input, overrides: { ...input.overrides } }, options);
-      return {
-        validation: { exportableRoms: copied, skippedRoms: 0, warnings: [], collisions: [] },
-        resolve: async (selections) => {
-          assert.deepEqual({ ...selections }, {});
-          return write;
-        }
-      };
-    }
+      return selection(copied);
+    },
+    plan(_, selections) {
+      assert.deepEqual({ ...selections }, {});
+      return { systems: [], warnings: [], skippedRoms: 0 };
+    },
+    execute: write
   };
 }
 
-function fixture(...entries: Exporter[]) {
-  const registry = new Registry<Exporter>();
+function fixture(...entries: ExportWorkflow[]) {
+  const registry = new Registry<ExportWorkflow>();
   entries.forEach((entry) => registry.register(entry));
   const handlers = new Map<string, Parameters<IpcMain['handle']>[1]>();
   registerExportIpc(
@@ -76,8 +87,8 @@ function fixture(...entries: Exporter[]) {
 
 test('export IPC prepares the selected exporter and executes its captured preparation once', async () => {
   let preparations = 0;
-  const second = exporter('second', 2);
-  const { invoke, prepare } = fixture(exporter('first', 1), {
+  const second = workflow('second', 2);
+  const { invoke, prepare } = fixture(workflow('first', 1), {
     ...second,
     async prepare(input) {
       preparations++;
@@ -101,8 +112,7 @@ test('export IPC prepares the selected exporter and executes its captured prepar
 
 test('export IPC rejects invalid options before invoking an exporter', async () => {
   const { invoke } = fixture({
-    id: 'first',
-    name: 'First',
+    ...workflow('first', 1),
     prepare: async () => assert.fail('Invalid options must not reach the exporter')
   });
   await assert.rejects(
@@ -116,7 +126,7 @@ test('export IPC rejects invalid options before invoking an exporter', async () 
 });
 
 test('export IPC restricts preparations to their owner and discards cancelled preparations', async () => {
-  const { invoke, prepare, other, sender } = fixture(exporter('first', 1), exporter('second', 2));
+  const { invoke, prepare, other, sender } = fixture(workflow('first', 1), workflow('second', 2));
   const first = await prepare('first');
   await assert.rejects(other(channels.runExport, first.preparationId, {}), /preparation is missing/);
   await other(channels.discardExport, first.preparationId);
@@ -134,7 +144,7 @@ test('export IPC restricts preparations to their owner and discards cancelled pr
 
 test('export IPC rejects unprepared requests and invalid selections without writing', async () => {
   let writes = 0;
-  const { invoke, prepare } = fixture(exporter('first', 1, async () => ({ copied: ++writes })));
+  const { invoke, prepare } = fixture(workflow('first', 1, async () => ({ copied: ++writes })));
   await assert.rejects(invoke(channels.runExport, 'unknown', {}), /preparation is missing/);
   const review = await prepare('first');
   await assert.rejects(
@@ -153,11 +163,11 @@ test('export IPC holds one execution lock and releases it after success or failu
   let calls = 0;
   let fail = true;
   const { invoke, prepare } = fixture(
-    exporter('first', 1, async () => {
+    workflow('first', 1, async () => {
       await gate;
       return { copied: 1 };
     }),
-    exporter('second', 2, async () => {
+    workflow('second', 2, async () => {
       calls++;
       if (fail) throw new Error('Export failed');
       return { copied: 2 };
@@ -188,15 +198,16 @@ test('export IPC passes explicit choices to the captured preparation before exec
     { id: 'second', source: '/b', path: '/b/Game.zip' }
   ];
   const { invoke, prepare } = fixture({
-    id: 'first',
-    name: 'First',
+    ...workflow('first', 1),
     prepare: async () => ({
-      validation: { exportableRoms: 1, skippedRoms: 1, warnings: [], collisions: [{ path, candidates }] },
-      resolve: async (selections) => {
-        assert.deepEqual({ ...selections }, { [path]: 'second' });
-        return async () => ({ copied: 1, skippedRoms: 1 });
-      }
-    })
+      ...selection(1),
+      validation: { exportableRoms: 1, skippedRoms: 1, warnings: [], collisions: [{ path, candidates }] }
+    }),
+    plan(_, selections) {
+      assert.deepEqual({ ...selections }, { [path]: 'second' });
+      return { systems: [], warnings: [], skippedRoms: 1 };
+    },
+    execute: async (plan) => ({ copied: 1, skippedRoms: plan.skippedRoms })
   });
   const review = await prepare('first');
   assert.deepEqual(review.collisions, [{ path, candidates }]);

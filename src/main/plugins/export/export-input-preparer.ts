@@ -20,21 +20,17 @@ export class ExportInputPreparer {
   public async prepare(
     options: ExportOptions
   ): Promise<{ entries: LibraryEntry[]; destination: FileDestination }> {
-    const destination = new FileDestination(options.destination);
+    const capturedRoots = new Set<string>();
+    const destination = new FileDestination(options.destination, {
+      roots: () => [...capturedRoots, ...this.sources.listRomSources().map((source) => source.rootPath)],
+      message: 'Export destination overlaps a ROM source.'
+    });
     const entries = await this.readSelectedEntries(options.systemId);
-    await this.validateDestination(destination, entries);
-    return { entries, destination };
-  }
-
-  public async validateDestination(
-    destination: FileDestination,
-    entries: readonly LibraryEntry[]
-  ): Promise<void> {
-    const roots = new Set(this.sources.listRomSources().map((source) => source.rootPath));
     for (const entry of entries) {
-      roots.add(entry.source);
+      capturedRoots.add(entry.source);
     }
-    await destination.validateAgainst([...roots], 'Export destination overlaps a ROM source.');
+    await destination.validateProtection();
+    return { entries, destination };
   }
 
   private async readSelectedEntries(systemId: string | null): Promise<LibraryEntry[]> {

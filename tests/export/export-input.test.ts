@@ -107,7 +107,7 @@ test('selected systems include all their directories and protect even unselected
       }
     ];
     await assert.rejects(
-      preparer.validateDestination(prepared.destination, prepared.entries),
+      prepared.destination.validateProtection(),
       /overlaps a ROM source/
     );
   }));

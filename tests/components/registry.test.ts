@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { Registry } from '../../src/main/components/registry';
 import type { MetadataProvider } from '../../src/main/plugins/capabilities/metadata-provider';
 import type { ArtworkProvider } from '../../src/main/plugins/capabilities/artwork-provider';
-import type { Exporter } from '../../src/main/plugins/capabilities/exporter';
+import type { Exporter } from '../../src/main/plugins/capabilities';
 
 test('registry lookup, ordering, duplicate rejection and snapshots', () => {
   const registry = new Registry<{ id: string; name: string }>();
@@ -66,7 +66,7 @@ test('one instance can register independently in multiple capability registries'
     getCandidate: async () => null,
     findCover: async () => null,
     searchCovers: async () => [],
-    prepare: async () => {
+    export: async () => {
       throw new Error('Not called');
     }
   };

@@ -3,9 +3,8 @@ import { mkdir, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promis
 import path from 'node:path';
 import { test } from 'node:test';
 import { withTestDirectory } from '../helpers/test-directory';
-import { exportConfiguration } from '../helpers/export-configuration';
+import { exportConfiguration, retroPieExportService } from '../helpers/export-configuration';
 import { ExportInputPreparer, type ExportLibrary } from '../../src/main/plugins/export';
-import { RetroPieExporter } from '../../src/main/plugins/implementations/retropie/retropie-exporter';
 import { GameListDocument } from '../../src/main/components/emulationstation/gamelist-document';
 import { GameListMerger } from '../../src/main/components/emulationstation/gamelist-merger';
 import { RetroPieGameList } from '../../src/main/plugins/implementations/retropie/retropie-gamelist';
@@ -94,14 +93,14 @@ test('merges matching metadata, preserves unrelated records and old statistics, 
     await writeFile(path.join(f.system, 'Game.zip'), 'existing ROM');
     await writeFile(path.join(f.source, 'New.zip'), 'data');
     const lib = library([f.entry, game(f.source, 'New.zip')]);
-    const exporter = new RetroPieExporter(
+    const service = retroPieExportService(
       new ExportInputPreparer(lib, { listRomSources: () => [] }),
       createTestImageCache(f.cache)
     );
 
     assert.deepEqual(await readFile(f.xml), original);
     assert.deepEqual((await readdir(f.system)).sort(), ['Game.zip', 'gamelist.xml']);
-    const receipt = await exportConfiguration(exporter, f.options);
+    const receipt = await exportConfiguration(service, f.options);
     assert.equal(receipt.copied, 1);
     assert.equal(receipt.backups?.length, 1);
     assert.match(receipt.backups![0], /^roms\/nes\/gamelist\.xml\.retrohandler-[a-f0-9-]+\.bak$/);
@@ -125,7 +124,7 @@ test('merges matching metadata, preserves unrelated records and old statistics, 
     assert.equal(await readFile(path.join(f.source, 'Game.zip'), 'utf8'), 'data');
     // An unchanged repeat is a no-op, not another backup or duplicate entry.
 
-    assert.deepEqual(await exportConfiguration(exporter, f.options), {
+    assert.deepEqual(await exportConfiguration(service, f.options), {
       copied: 0,
       warnings: [],
       skippedRoms: 0
@@ -138,12 +137,12 @@ test('existing scraped title and missing metadata survive when local metadata is
   fixture(async (f) => {
     f.entry.metadata = null;
     await writeFile(f.xml, doc(oldGame()));
-    const exporter = new RetroPieExporter(
+    const service = retroPieExportService(
       new ExportInputPreparer(library([f.entry]), { listRomSources: () => [] }),
       createTestImageCache(f.cache)
     );
 
-    assert.deepEqual(await exportConfiguration(exporter, f.options), {
+    assert.deepEqual(await exportConfiguration(service, f.options), {
       copied: 0,
       warnings: [],
       skippedRoms: 0
@@ -189,13 +188,13 @@ test('malformed, unsupported and ambiguous existing XML block writes', async () 
     for (const xml of bad) {
       await writeFile(f.xml, xml);
       const lib = library([f.entry]);
-      const exporter = new RetroPieExporter(
+      const service = retroPieExportService(
         new ExportInputPreparer(lib, { listRomSources: () => [] }),
         createTestImageCache(f.cache)
       );
 
       await assert.rejects(
-        exportConfiguration(exporter, f.options),
+        exportConfiguration(service, f.options),
         /Malformed|unsupported|Ambiguous|Unmapped existing/
       );
       assert.equal(await readFile(f.xml, 'utf8'), xml);
@@ -206,13 +205,13 @@ test('malformed, unsupported and ambiguous existing XML block writes', async () 
 test('direct export merges current destination metadata and backs up the latest XML', async () =>
   fixture(async (f) => {
     await writeFile(f.xml, doc(oldGame()));
-    const exporter = new RetroPieExporter(
+    const service = retroPieExportService(
       new ExportInputPreparer(library([f.entry]), { listRomSources: () => [] }),
       createTestImageCache(f.cache)
     );
     const changed = doc(oldGame().replace('Old name', 'New name'));
     await writeFile(f.xml, changed);
-    const receipt = await exportConfiguration(exporter, f.options);
+    const receipt = await exportConfiguration(service, f.options);
     assert.equal(receipt.copied, 1);
     assert.equal(receipt.backups?.length, 1);
     assert.equal(await readFile(path.join(f.destination, receipt.backups![0]), 'utf8'), changed);
@@ -229,7 +228,7 @@ test('artwork is copied once and subsequent identical images are reused', async 
     const lib = library([f.entry, second]);
     const cache = createTestImageCache(f.cache);
     let reads = 0;
-    const exporter = new RetroPieExporter(new ExportInputPreparer(lib, { listRomSources: () => [] }), {
+    const service = retroPieExportService(new ExportInputPreparer(lib, { listRomSources: () => [] }), {
       maxImageBytes: cache.maxImageBytes,
       read: (artworkId) => {
         reads++;
@@ -237,7 +236,7 @@ test('artwork is copied once and subsequent identical images are reused', async 
       }
     });
 
-    assert.deepEqual(await exportConfiguration(exporter, f.options), {
+    assert.deepEqual(await exportConfiguration(service, f.options), {
       copied: 2,
       warnings: [],
       skippedRoms: 0
@@ -248,7 +247,7 @@ test('artwork is copied once and subsequent identical images are reused', async 
     assert.equal(xml.split(`<image>./images/${id}</image>`).length - 1, 2);
     assert.equal(reads, 1);
 
-    assert.deepEqual(await exportConfiguration(exporter, f.options), {
+    assert.deepEqual(await exportConfiguration(service, f.options), {
       copied: 0,
       warnings: [],
       skippedRoms: 0
@@ -259,7 +258,7 @@ test('artwork is copied once and subsequent identical images are reused', async 
     different[different.length - 1] = 4;
     await writeFile(target, different);
 
-    await assert.rejects(exportConfiguration(exporter, f.options), /Existing artwork differs/);
+    await assert.rejects(exportConfiguration(service, f.options), /Existing artwork differs/);
     assert.deepEqual(await readFile(target), different);
   }));
 
@@ -276,17 +275,17 @@ test(
       await writeFile(external, doc(oldGame()));
       await symlink(external, f.xml);
       const lib = library([f.entry]);
-      const exporter = new RetroPieExporter(
+      const service = retroPieExportService(
         new ExportInputPreparer(lib, { listRomSources: () => [] }),
         createTestImageCache(f.cache)
       );
 
-      await assert.rejects(exportConfiguration(exporter, f.options), /Unsafe or oversized file/);
+      await assert.rejects(exportConfiguration(service, f.options), /Unsafe or oversized file/);
       await rm(f.xml);
       await rm(f.system, { recursive: true });
       await symlink(outside, f.system, 'dir');
 
-      await assert.rejects(exportConfiguration(exporter, f.options), /Directory redirected/);
+      await assert.rejects(exportConfiguration(service, f.options), /Directory redirected/);
       assert.equal(await readFile(external, 'utf8'), doc(oldGame()));
       assert.deepEqual(await readdir(outside), ['gamelist.xml']);
     })
@@ -298,30 +297,30 @@ test('offline catalogue ROMs remain referenced and omitted artwork is not a skip
     f.options.includeArtwork = true;
     const missing = game(f.source, 'Missing.zip');
     missing.metadata!.artworkId = f.entry.metadata!.artworkId;
-    const exporter = new RetroPieExporter(
+    const service = retroPieExportService(
       new ExportInputPreparer(library([f.entry, missing]), { listRomSources: () => [] }),
       createTestImageCache(f.cache)
     );
 
-    const receipt = await exportConfiguration(exporter, f.options);
+    const receipt = await exportConfiguration(service, f.options);
     assert.equal(receipt.skippedRoms, 0);
     assert.equal(receipt.warnings?.length, 1);
     assert.match(await readFile(f.xml, 'utf8'), /Missing\.zip/);
     await assert.rejects(readFile(path.join(f.source, 'Missing.zip')));
   }));
 
-test('invalid XML in any system prevents all export writes', async () =>
+test('invalid XML in a later system preserves the earlier completed system', async () =>
   fixture(async (f) => {
     const later = game(f.source, 'Later.sfc');
     later.systemId = 'snes';
     const target = path.join(f.destination, 'roms', 'snes', 'gamelist.xml');
     await mkdir(path.dirname(target), { recursive: true });
     await writeFile(target, '<invalid>');
-    const exporter = new RetroPieExporter(
+    const service = retroPieExportService(
       new ExportInputPreparer(library([f.entry, later]), { listRomSources: () => [] }),
       createTestImageCache(f.cache)
     );
-    await assert.rejects(exportConfiguration(exporter, f.options), /Malformed or unsupported gamelist XML/);
-    await assert.rejects(readFile(f.xml), { code: 'ENOENT' });
+    await assert.rejects(exportConfiguration(service, f.options), /Malformed or unsupported gamelist XML/);
+    assert.match(await readFile(f.xml, 'utf8'), /<gameList>/);
     assert.equal(await readFile(target, 'utf8'), '<invalid>');
   }));

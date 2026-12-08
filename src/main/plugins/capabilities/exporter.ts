@@ -1,17 +1,30 @@
 import type { RegistryIdentity } from '../../../contracts/registry-identity';
-import type { ExportOptions, ExportReceipt, ExportValidation } from '../../../contracts/plugins/export';
+import type { ExportReceipt, ExportValidation } from '../../../contracts/plugins/export';
+import type { LibraryEntry } from '../../../shared';
+import type { FileDestination } from '../../components/file-operations/file-destination';
 
-/** Execute an approved ROM selection, including target-specific file preparation. */
-type ExportExecution = () => Promise<ExportReceipt>;
-
-/** A captured ROM selection; resolving conflicts does not query the library again. */
-export interface ExportPreparation {
-  readonly validation: ExportValidation;
-  resolve(selections: Readonly<Record<string, string>>): Promise<ExportExecution>;
+export interface SystemExport {
+  readonly destination: FileDestination;
+  readonly directory: string;
+  readonly entries: readonly LibraryEntry[];
+  readonly includeArtwork: boolean;
 }
 
-/** An independently usable export capability. */
 export interface Exporter extends RegistryIdentity {
-  /** The request boundary has already validated options and mapping syntax. */
-  prepare(options: ExportOptions): Promise<ExportPreparation>;
+  export(system: SystemExport): Promise<ExportReceipt>;
+}
+
+export interface ExportValidator {
+  validate(entries: readonly LibraryEntry[], overrides: Readonly<Record<string, string>>): {
+    references: ReadonlyMap<string, { system: string; entries: readonly LibraryEntry[] }>;
+    validation: ExportValidation;
+  };
+  validateSystem(system: SystemExport): void;
+}
+
+/** A system write failed after changing files or creating backups. */
+export class SystemExportError extends Error {
+  constructor(readonly receipt: ExportReceipt, cause: unknown) {
+    super(cause instanceof Error ? cause.message : String(cause), { cause });
+  }
 }
