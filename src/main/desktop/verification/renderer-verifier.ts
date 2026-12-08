@@ -13,7 +13,7 @@ export async function verifyPackagedRenderer(): Promise<void> {
     const ready = await win.webContents.executeJavaScript(`new Promise(resolve => {
       let attempts = 0;
       const timer = setInterval(() => {
-        if (typeof window.retrohandler?.listCollections === 'function' && document.getElementById('root')?.firstElementChild) {
+        if (typeof window.retrohandler?.listRomSources === 'function' && document.getElementById('root')?.firstElementChild) {
           clearInterval(timer); resolve(true);
         } else if (++attempts >= 100) { clearInterval(timer); resolve(false); }
       }, 100);

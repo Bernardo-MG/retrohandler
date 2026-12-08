@@ -60,7 +60,7 @@ test('ZIP, RAR and 7z use uncompressed ROM hashes for DAT matching', async () =>
         saved = [...results];
       }
     };
-    const counts = await identificationService(store, mockArchive([romEntry])).identifyCollection(root);
+    const counts = await identificationService(store, mockArchive([romEntry])).identifySource(root);
     assert.equal(counts.verified, 3);
     assert.equal(saved.length, 3);
     assert.ok(saved.every((row) => row.fingerprint?.size === data.length));
@@ -97,7 +97,7 @@ test('archive with multiple candidate ROMs remains unsupported', async () => {
     const counts = await identificationService(
       store,
       mockArchive([romEntry, { ...romEntry, name: 'Other.nes' }])
-    ).identifyCollection(root);
+    ).identifySource(root);
     assert.equal(counts.unsupported, 1);
     assert.equal(saved[0].fingerprint, null);
   } finally {
@@ -139,7 +139,7 @@ test('cancelling during archived ROM hashing does not commit partial results', a
       }
     };
     await assert.rejects(
-      identificationService(store, reader).identifyCollection(root, { signal: controller.signal }),
+      identificationService(store, reader).identifySource(root, { signal: controller.signal }),
       { name: 'AbortError' }
     );
     assert.equal(saved, false);

@@ -1,7 +1,7 @@
 -- name: countGames
 SELECT COUNT(*) AS total
 FROM rom_files r
-JOIN collections c ON c.id = r.collection_id
+JOIN rom_sources c ON c.id = r.source_id
 LEFT JOIN rom_metadata m
   ON m.rom_id = r.id
 {{where}};
@@ -11,7 +11,7 @@ SELECT
   c.root_path AS source,
   r.id,
   r.name,
-  COALESCE(NULLIF(m.system_override, ''), r.system) AS system,
+  COALESCE(NULLIF(m.system_override, ''), c.system) AS system,
   r.folder,
   r.filename,
   r.bytes,
@@ -30,7 +30,7 @@ SELECT
   m.artwork_id AS metadataArtworkId,
   m.system_override AS metadataSystemOverride
 FROM rom_files r
-JOIN collections c ON c.id = r.collection_id
+JOIN rom_sources c ON c.id = r.source_id
 LEFT JOIN rom_identifications i
   ON i.rom_id = r.id
 LEFT JOIN rom_metadata m
@@ -40,19 +40,19 @@ ORDER BY {{order}} {{direction}}, c.root_path ASC, r.folder ASC, r.filename ASC,
 LIMIT ? OFFSET ?;
 
 -- name: listSystems
-SELECT COALESCE(NULLIF(m.system_override, ''), r.system) AS system, COUNT(*) AS count
+SELECT COALESCE(NULLIF(m.system_override, ''), c.system) AS system, COUNT(*) AS count
 FROM rom_files r
-JOIN collections c ON c.id = r.collection_id
+JOIN rom_sources c ON c.id = r.source_id
 LEFT JOIN rom_metadata m
   ON m.rom_id = r.id
 {{where}}
-GROUP BY COALESCE(NULLIF(m.system_override, ''), r.system)
+GROUP BY COALESCE(NULLIF(m.system_override, ''), c.system)
 ORDER BY system COLLATE NOCASE;
 
 -- name: bulkTargets
 SELECT r.id AS romId, r.name
 FROM rom_files r
-JOIN collections c ON c.id = r.collection_id
+JOIN rom_sources c ON c.id = r.source_id
 LEFT JOIN rom_metadata m
   ON m.rom_id = r.id
 {{where}}
@@ -63,7 +63,7 @@ LIMIT 250001;
 c.root_path = ?
 
 -- name: filterSystem
-COALESCE(NULLIF(m.system_override, ''), r.system) = ?
+COALESCE(NULLIF(m.system_override, ''), c.system) = ?
 
 -- name: filterSearch
 (r.name LIKE ? ESCAPE '!' OR r.filename LIKE ? ESCAPE '!' OR r.folder LIKE ? ESCAPE '!')
@@ -87,7 +87,7 @@ EXISTS (
 r.name COLLATE NOCASE
 
 -- name: sortSystem
-COALESCE(NULLIF(m.system_override, ''), r.system) COLLATE NOCASE
+COALESCE(NULLIF(m.system_override, ''), c.system) COLLATE NOCASE
 
 -- name: sortBytes
 r.bytes

@@ -25,8 +25,8 @@ export function useApp(initial: SettingsSnapshot) {
     !!library.details;
 
   async function scanCompleted(receipt: ScanReceipt) {
-    await library.reloadCollections();
-    library.selectCollection(receipt.source);
+    await library.reloadSources();
+    library.selectSource(receipt.source);
   }
   function openSettings() {
     if (!workspaceBlocked) {

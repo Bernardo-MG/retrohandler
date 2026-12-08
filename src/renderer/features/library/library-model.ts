@@ -1,5 +1,5 @@
 import type {
-  CollectionInfo,
+  RomSourceInfo,
   LibraryEntry,
   LibraryPage,
   LibraryPreferences,
@@ -10,7 +10,7 @@ import type {
 export const PAGE_SIZE = 100;
 export const EMPTY_PAGE: LibraryPage = { items: [], total: 0 };
 
-export function collectionPreferences(
+export function sourcePreferences(
   current: LibraryPreferences,
   selected: string | null
 ): LibraryPreferences {
@@ -46,24 +46,20 @@ export function libraryQuery(
   };
 }
 
-export function collectionSystemSelection(source: string) {
-  return { scope: 'filtered' as const, filter: { source, search: '', system: null, identification: null } };
-}
-
-export function selectedCollection(
-  collections: CollectionInfo[],
+export function selectedSource(
+  romSources: RomSourceInfo[],
   source: string | null
-): CollectionInfo | undefined {
-  return collections.find((collection) => collection.rootPath === source);
+): RomSourceInfo | undefined {
+  return romSources.find((romSource) => romSource.rootPath === source);
 }
 
 export function libraryStatistics(
-  collections: CollectionInfo[],
+  romSources: RomSourceInfo[],
   systems: SystemCount[],
   source: string | null
 ) {
-  const totalGames = collections.reduce((sum, collection) => sum + collection.gameCount, 0);
-  const selected = selectedCollection(collections, source);
+  const totalGames = romSources.reduce((sum, romSource) => sum + romSource.gameCount, 0);
+  const selected = selectedSource(romSources, source);
   const selectedCount = selected?.gameCount ?? totalGames;
   const identified = systems
     .filter((row) => row.system !== 'Needs identification')

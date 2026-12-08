@@ -3,7 +3,7 @@ import { channels } from '../../ipc-channels';
 import { registerScanIpc } from './scan-ipc';
 import type {
   BulkSystemSelection,
-  CollectionInfo,
+  RomSourceInfo,
   LibraryPage,
   LibraryQuery,
   SystemCount
@@ -11,7 +11,7 @@ import type {
 import type { FileSystemLibraryService } from '../services/library';
 import {
   parseBulkSelection,
-  parseCollection,
+  parseRomSource,
   parseLibraryQuery,
   parseSystemOverride
 } from './library-validation';
@@ -19,10 +19,10 @@ import { isText } from './validation';
 
 interface LibraryIpcDependencies {
   scanner: Pick<FileSystemLibraryService, 'scanFolder'>;
-  collections: {
-    listCollections(): CollectionInfo[];
-    renameCollection(source: string, label: string): void;
-    removeCollection(source: string): void;
+  romSources: {
+    listRomSources(): RomSourceInfo[];
+    renameRomSource(source: string, label: string): void;
+    removeRomSource(source: string): void;
   };
   roms: {
     listSystems(source: string | null): SystemCount[];
@@ -35,7 +35,7 @@ interface LibraryIpcDependencies {
 
 export function registerLibraryIpc({
   scanner,
-  collections,
+  romSources,
   roms,
   systemOverrides
 }: LibraryIpcDependencies): void {
@@ -43,20 +43,20 @@ export function registerLibraryIpc({
   ipcMain.handle(channels.bulkAssignSystem, (_event, selection: unknown, systemOverride: unknown) =>
     systemOverrides.bulkAssignSystem(parseBulkSelection(selection), parseSystemOverride(systemOverride))
   );
-  ipcMain.handle(channels.listCollections, () => collections.listCollections());
+  ipcMain.handle(channels.listRomSources, () => romSources.listRomSources());
   ipcMain.handle(channels.listSystems, (_event, source: unknown) =>
-    roms.listSystems(source === null ? null : parseCollection(source))
+    roms.listSystems(source === null ? null : parseRomSource(source))
   );
   ipcMain.handle(channels.queryLibrary, (_event, query: unknown) =>
     roms.queryLibrary(parseLibraryQuery(query))
   );
-  ipcMain.handle(channels.renameCollection, (_event, source: unknown, label: unknown) => {
+  ipcMain.handle(channels.renameRomSource, (_event, source: unknown, label: unknown) => {
     if (!isText(source, 4096) || !isText(label, 120)) {
-      throw new Error('Invalid collection rename.');
+      throw new Error('Invalid ROM source rename.');
     }
-    return collections.renameCollection(source, label);
+    return romSources.renameRomSource(source, label);
   });
-  ipcMain.handle(channels.removeCollection, (_event, source: unknown) =>
-    collections.removeCollection(parseCollection(source))
+  ipcMain.handle(channels.removeRomSource, (_event, source: unknown) =>
+    romSources.removeRomSource(parseRomSource(source))
   );
 }

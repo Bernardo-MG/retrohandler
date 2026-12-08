@@ -1,5 +1,5 @@
 import type { ScanResult } from '../../shared';
-import type { SystemCatalogue } from '../systems';
+import { createDefaultSystemCatalogue, type SystemCatalogue } from '../systems';
 import { throwIfCancelled } from '../utils/cancellation';
 import { DirectoryWalker, type DirectoryListing } from '../components/filesystem/directory-walker';
 import { assertUnredirectedPath } from '../components/filesystem/paths';
@@ -13,18 +13,19 @@ const MAX_DEPTH = 15;
 /** Read-only scanner. All mutable progress and results belong to a single scan job. */
 export class RomScanner {
   constructor(
+    private readonly catalogue: SystemCatalogue = createDefaultSystemCatalogue(),
     private readonly walker = new DirectoryWalker(MAX_DEPTH),
     private readonly descriptors = new DiscDescriptorReader(),
     private readonly classifier = new RomClassifier()
   ) {}
 
-  public static forCatalogue(catalogue: SystemCatalogue): RomScanner {
-    return new RomScanner(undefined, undefined, new RomClassifier(catalogue));
-  }
-
-  public async scan(folder: string, options: ScanOptions = {}): Promise<ScanResult> {
+  public async scan(folder: string, systemId: string, options: ScanOptions = {}): Promise<ScanResult> {
     throwIfCancelled(options.signal, 'Scan cancelled.');
-    const job = new ScanJob(await this.walker.resolveRoot(folder), options);
+    const system = this.catalogue.get(systemId);
+    if (!system) {
+      throw new Error(`Unknown system: ${systemId}`);
+    }
+    const job = new ScanJob(await this.walker.resolveRoot(folder), system, options);
     job.checkCancellation();
     job.report(job.root);
     try {
@@ -55,26 +56,25 @@ export class RomScanner {
     const tracks = new Set<string>();
     for (const filename of files) {
       job.checkCancellation();
-      if (!this.descriptors.supports(filename)) {
-        continue;
-      }
-      try {
-        await assertUnredirectedPath(job.root, filename);
-        const descriptorTracks = await this.descriptors.readTracks(filename);
-        await assertUnredirectedPath(job.root, filename);
-        for (const track of descriptorTracks) {
-          tracks.add(track);
+      if (this.descriptors.supports(filename) && this.classifier.accepts(filename, tracks, job.system)) {
+        try {
+          await assertUnredirectedPath(job.root, filename);
+          const descriptorTracks = await this.descriptors.readTracks(filename);
+          await assertUnredirectedPath(job.root, filename);
+          for (const track of descriptorTracks) {
+            tracks.add(track);
+          }
+        } catch (error) {
+          job.checkCancellation();
+          job.warn(filename, error);
         }
-      } catch (error) {
-        job.checkCancellation();
-        job.warn(filename, error);
       }
     }
     return tracks;
   }
 
   private async scanFile(filename: string, tracks: ReadonlySet<string>, job: ScanJob): Promise<void> {
-    const accepted = this.classifier.accepts(filename, tracks);
+    const accepted = this.classifier.accepts(filename, tracks, job.system);
     if (accepted) {
       await this.collectGame(filename, job);
     }
@@ -84,7 +84,7 @@ export class RomScanner {
   private async collectGame(filename: string, job: ScanJob): Promise<void> {
     let game;
     try {
-      game = await this.classifier.classify(job.root, filename);
+      game = await this.classifier.classify(job.root, filename, job.system);
     } catch (error) {
       job.checkCancellation();
       job.warn(filename, error);

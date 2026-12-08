@@ -133,7 +133,7 @@ test('export rejects stale selection arguments and clears completion after editi
   assert.equal(controller.getSnapshot().done, '');
 });
 
-test('export ignores a destination picker result after switching collections', async () => {
+test('export ignores a destination picker result after switching romSources', async () => {
   const pending = deferred<string | null>();
   const controller = fixture({ chooseExportFolder: () => pending.promise });
   const work = controller.choose();

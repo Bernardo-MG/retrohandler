@@ -47,6 +47,8 @@ function testDatabase(file: string): DatabaseHandle {
 function result(source: string, names: string[], warnings: ScanResult['warnings'] = []): ScanResult {
   return {
     source,
+    systemId: 'nes',
+    system: 'Nintendo Entertainment System',
     scannedAt: new Date().toISOString(),
     ignored: 0,
     warnings,
@@ -76,7 +78,7 @@ test('SQLite saves and restores a collection across DB reopen', { skip: !Databas
   const file = path.join(root, 'app', 'library.sqlite');
   try {
     const first = openTestRepositories(file, testDatabase);
-    first.collections.saveScan(result('C:\\roms', ['Game A', 'Game B']));
+    first.romSources.saveScan(result('C:\\roms', ['Game A', 'Game B']));
     first.database.close();
     const second = openTestRepositories(file, testDatabase);
     const restored = second.roms.queryLibrary(query('C:\\roms'));
@@ -85,7 +87,7 @@ test('SQLite saves and restores a collection across DB reopen', { skip: !Databas
       ['Game A', 'Game B']
     );
     assert.equal(restored.total, 2);
-    assert.equal(second.collections.listCollections()[0].rootPath, 'C:\\roms');
+    assert.equal(second.romSources.listRomSources()[0].rootPath, 'C:\\roms');
     second.database.close();
   } finally {
     await rm(root, { recursive: true, force: true });
@@ -99,20 +101,20 @@ test(
     const root = await mkdtemp(path.join(os.tmpdir(), 'retrohandler-db-'));
     try {
       const store = openTestRepositories(path.join(root, 'library.sqlite'), testDatabase);
-      store.collections.saveScan(result('/roms', ['A', 'B']));
-      store.collections.saveScan(
+      store.romSources.saveScan(result('/roms', ['A', 'B']));
+      store.romSources.saveScan(
         result('/roms', ['A'], [{ relativePath: 'unreadable', message: 'permission denied' }])
       );
       assert.deepEqual(
         store.roms.queryLibrary(query('/roms')).items.map((g) => g.name),
         ['A', 'B']
       );
-      store.collections.saveScan(result('/roms', ['A', 'C']));
+      store.romSources.saveScan(result('/roms', ['A', 'C']));
       assert.deepEqual(
         store.roms.queryLibrary(query('/roms')).items.map((g) => g.name),
         ['A', 'C']
       );
-      store.collections.saveScan(result('/roms', ['A', 'C']));
+      store.romSources.saveScan(result('/roms', ['A', 'C']));
       assert.equal(store.roms.queryLibrary(query('/roms')).total, 2);
       store.database.close();
     } finally {

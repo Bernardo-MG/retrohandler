@@ -10,8 +10,8 @@ export class FileSystemLibraryService {
     private readonly scanner: Pick<RomScanner, 'scan'> = new RomScanner()
   ) {}
 
-  public async scanFolder(folder: string, options?: ScanOptions): Promise<ScanResult> {
-    const result = await this.scanner.scan(folder, options);
+  public async scanFolder(folder: string, systemId: string, options?: ScanOptions): Promise<ScanResult> {
+    const result = await this.scanner.scan(folder, systemId, options);
     throwIfCancelled(options?.signal, 'Scan cancelled.');
     this.repository.saveScan(result);
     return result;

@@ -2,11 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createDefaultSystemCatalogue } from '../../src/main/systems';
 import retroPieMappings from '../../src/main/plugins/implementations/retropie/default-mappings.json';
-import type { CollectionInfo, LibraryEntry, LibraryPreferences } from '../../src/shared';
+import type { RomSourceInfo, LibraryEntry, LibraryPreferences } from '../../src/shared';
 import { defaultSettings } from '../../src/settings/default-settings';
 import {
-  collectionPreferences,
-  collectionSystemSelection,
+  sourcePreferences,
   latestDetails,
   libraryQuery,
   libraryStatistics,
@@ -35,8 +34,8 @@ const preferences: LibraryPreferences = {
   view: 'grid'
 };
 
-function collection(rootPath: string, gameCount: number): CollectionInfo {
-  return { rootPath, label: rootPath, gameCount, scannedAt: '2026-01-01', ignored: 0, warningCount: 0 };
+function collection(rootPath: string, gameCount: number): RomSourceInfo {
+  return { rootPath, systemId: 'nes', system: 'NES', label: rootPath, gameCount, scannedAt: '2026-01-01', ignored: 0, warningCount: 0 };
 }
 function game(source = 'C:/roms', filename = 'game.nes'): LibraryEntry {
   return {
@@ -50,8 +49,8 @@ function game(source = 'C:/roms', filename = 'game.nes'): LibraryEntry {
   };
 }
 
-test('changing collections clears collection-specific filters but retains sort and view', () => {
-  const changed = collectionPreferences(preferences, 'D:/games');
+test('changing romSources clears source-specific filters but retains sort and view', () => {
+  const changed = sourcePreferences(preferences, 'D:/games');
   assert.deepEqual(changed, {
     selected: 'D:/games',
     search: '',
@@ -80,20 +79,13 @@ test('library query uses the debounced search and does not send view preferences
   });
 });
 
-test('bulk collection assignment is not affected by current filters or pagination', () => {
-  assert.deepEqual(collectionSystemSelection('C:/roms'), {
-    scope: 'filtered',
-    filter: { source: 'C:/roms', search: '', system: null, identification: null }
-  });
-});
-
 test('library statistics retain selection totals and inferred-platform percentage', () => {
-  const collections = [collection('C:/roms', 4), collection('D:/games', 10)];
+  const romSources = [collection('C:/roms', 4), collection('D:/games', 10)];
   const systems = [
     { system: 'NES', count: 3 },
     { system: 'Needs identification', count: 1 }
   ];
-  assert.deepEqual(libraryStatistics(collections, systems, 'C:/roms'), {
+  assert.deepEqual(libraryStatistics(romSources, systems, 'C:/roms'), {
     totalGames: 14,
     selectedCount: 4,
     platformTotal: 2,

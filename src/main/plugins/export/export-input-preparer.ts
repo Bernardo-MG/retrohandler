@@ -9,7 +9,7 @@ export type ExportLibrary = {
 const PAGE_SIZE = 200;
 const MAX_ENTRIES = 250000;
 
-/** Prepare validated export options and protect source collections. */
+/** Prepare validated export options and protect ROM sources. */
 export class ExportInputPreparer {
   constructor(private readonly library: ExportLibrary) {}
 
@@ -19,11 +19,11 @@ export class ExportInputPreparer {
     const destination = new FileDestination(options.destination);
     const entries = await this.readSelectedEntries(options.source);
     const protectedRoots = entries.map((entry) => entry.source);
-    // Protect the selected collection even when it contains no indexed files.
+    // Protect the selected ROM source even when it contains no indexed files.
     if (options.source) {
       protectedRoots.push(options.source);
     }
-    await destination.validateAgainst(protectedRoots, 'Export destination overlaps a ROM collection.');
+    await destination.validateAgainst(protectedRoots, 'Export destination overlaps a ROM source.');
     return { entries, destination };
   }
 

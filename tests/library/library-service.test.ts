@@ -25,8 +25,9 @@ test('completed scan is persisted', async () => {
   try {
     const store = new RecordingStore();
     const library = new FileSystemLibraryService(store);
-    const result = await library.scanFolder(root);
+    const result = await library.scanFolder(root, 'nes');
     assert.equal(result.games.length, 1);
+    assert.equal(result.systemId, 'nes');
     assert.deepEqual(store.scans, [result]);
   } finally {
     await rm(root, { recursive: true, force: true });
@@ -38,10 +39,10 @@ test('cancellation does not replace a saved collection', async () => {
   try {
     const store = new RecordingStore();
     const library = new FileSystemLibraryService(store);
-    const previous = await library.scanFolder(root);
+    const previous = await library.scanFolder(root, 'nes');
     const controller = new AbortController();
     controller.abort();
-    await assert.rejects(library.scanFolder(root, { signal: controller.signal }), { name: 'AbortError' });
+    await assert.rejects(library.scanFolder(root, 'nes', { signal: controller.signal }), { name: 'AbortError' });
     assert.deepEqual(store.scans, [previous]);
   } finally {
     await rm(root, { recursive: true, force: true });
@@ -53,8 +54,8 @@ test('invalid scan path does not overwrite persisted library', async () => {
   try {
     const store = new RecordingStore();
     const library = new FileSystemLibraryService(store);
-    const previous = await library.scanFolder(root);
-    await assert.rejects(library.scanFolder(path.join(root, 'missing')));
+    const previous = await library.scanFolder(root, 'nes');
+    await assert.rejects(library.scanFolder(path.join(root, 'missing'), 'nes'));
     assert.deepEqual(store.scans, [previous]);
   } finally {
     await rm(root, { recursive: true, force: true });
@@ -69,7 +70,7 @@ test('a persistence failure is reported rather than returning an unindexed scan'
         throw new Error('Storage unavailable');
       }
     });
-    await assert.rejects(library.scanFolder(root), /Storage unavailable/);
+    await assert.rejects(library.scanFolder(root, 'nes'), /Storage unavailable/);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -81,10 +82,10 @@ test('library service does not persist a scan cancelled by an injected scanner',
   const scanner = {
     async scan(): Promise<ScanResult> {
       controller.abort();
-      return { source: '/games', games: [], ignored: 0, scannedAt: new Date().toISOString() };
+      return { source: '/games', systemId: 'nes', system: 'Nintendo Entertainment System', games: [], ignored: 0, scannedAt: new Date().toISOString() };
     }
   };
   const library = new FileSystemLibraryService(store, scanner);
-  await assert.rejects(library.scanFolder('/games', { signal: controller.signal }), { name: 'AbortError' });
+  await assert.rejects(library.scanFolder('/games', 'nes', { signal: controller.signal }), { name: 'AbortError' });
   assert.equal(store.scans.length, 0);
 });

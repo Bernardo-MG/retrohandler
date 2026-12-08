@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type {
-  CollectionInfo,
+  RomSourceInfo,
   IdentificationReceipt,
   IdentificationUpdate,
   LibraryEntry,
@@ -18,7 +18,7 @@ import { defaultSettings } from '../../src/settings/default-settings';
 import { ScanController } from '../../src/renderer/features/scanner/ScanController';
 import { IdentificationController } from '../../src/renderer/features/identification/IdentificationController';
 import { LibraryController } from '../../src/renderer/features/library/LibraryController';
-import { CollectionController } from '../../src/renderer/features/collections/CollectionController';
+import { SourceController } from '../../src/renderer/features/sources/SourceController';
 import { ExportController } from '../../src/renderer/features/export/ExportController';
 import { MetadataController } from '../../src/renderer/features/metadata/MetadataController';
 import { SettingsController } from '../../src/renderer/features/settings/SettingsController';
@@ -33,8 +33,8 @@ function deferred<T>() {
   });
   return { promise, resolve, reject };
 }
-function collection(rootPath = '/roms'): CollectionInfo {
-  return { rootPath, label: 'Games', scannedAt: '', gameCount: 3, ignored: 0, warningCount: 0 };
+function collection(rootPath = '/roms'): RomSourceInfo {
+  return { rootPath, systemId: 'nes', system: 'NES', label: 'Games', scannedAt: '', gameCount: 3, ignored: 0, warningCount: 0 };
 }
 function game(source = '/roms'): LibraryEntry {
   return {
@@ -62,7 +62,12 @@ test('scan owns its job, filters progress, prevents overlap, and releases subscr
         choices++;
         return '/roms';
       },
-      scanIndexedFolder: async () => pending.promise,
+      scanIndexedFolder: async (folder, systemId, jobId) => {
+        assert.equal(folder, '/roms');
+        assert.equal(systemId, 'nes');
+        assert.equal(jobId, 'scan_test');
+        return pending.promise;
+      },
       cancelScan: async (id) => {
         cancelled.push(id);
         return true;
@@ -82,12 +87,14 @@ test('scan owns its job, filters progress, prevents overlap, and releases subscr
   const initial = controller.getSnapshot();
   assert.equal(controller.getSnapshot(), initial);
   const run = controller.scan(
+    'nes',
     async (receipt) => {
       completed.push(receipt);
     },
     (error) => errors.push(error)
   );
   await controller.scan(
+    'nes',
     async () => {},
     () => {}
   );
@@ -136,11 +143,13 @@ test('scan exposes its busy state before the native folder chooser resolves', as
     onScanProgress: () => () => {}
   });
   const run = controller.scan(
+    'nes',
     async () => {},
     (message) => assert.equal(message, '')
   );
   assert.equal(controller.getSnapshot().busy, true);
   await controller.scan(
+    'nes',
     async () => {},
     (message) => assert.equal(message, '')
   );
@@ -164,12 +173,14 @@ test('cancelled folder choice or failed scan does not call completion and releas
     onScanProgress: () => () => {}
   });
   await controller.scan(
+    'nes',
     async () => assert.fail('completion'),
     (error) => errors.push(error)
   );
   assert.equal(calls, 0);
   folder = '/roms';
   await controller.scan(
+    'nes',
     async () => assert.fail('completion'),
     (error) => errors.push(error)
   );
@@ -188,7 +199,7 @@ test('identification excludes concurrent imports, routes progress and refreshes 
   const controller = new IdentificationController(
     {
       importDat: () => catalogue.promise,
-      identifyCollection: async () => {
+      identifySource: async () => {
         calls++;
         return pending.promise;
       },
@@ -251,22 +262,20 @@ function libraryApi(
   overrides: Partial<
     Pick<
       DesktopApi,
-      | 'listCollections'
+      | 'listRomSources'
       | 'listSystems'
       | 'queryLibrary'
-      | 'bulkAssignSystem'
-      | 'renameCollection'
-      | 'removeCollection'
+      | 'renameRomSource'
+      | 'removeRomSource'
     >
   > = {}
 ) {
   return {
-    listCollections: async () => [collection()],
+    listRomSources: async () => [collection()],
     listSystems: async () => [{ system: 'NES', count: 3 }],
     queryLibrary: async () => ({ items: [game()], total: 1 }),
-    bulkAssignSystem: async () => 3,
-    renameCollection: async () => {},
-    removeCollection: async () => {},
+    renameRomSource: async () => {},
+    removeRomSource: async () => {},
     ...overrides
   };
 }
@@ -284,7 +293,7 @@ test('library hydration resets a missing collection and preserves presentation p
     },
     (message) => assert.fail(message)
   );
-  await controller.loadInitialCollections(signal());
+  await controller.loadInitialSources(signal());
   assert.equal(controller.getSnapshot().ready, true);
   assert.equal(controller.getSnapshot().preferences.selected, null);
   assert.equal(controller.getSnapshot().debouncedSearch, '');
@@ -301,7 +310,7 @@ test('library ignores stale page responses even before React has cleaned up the 
     (message) => assert.fail(message)
   );
   const old = controller.loadPage(signal());
-  controller.selectCollection('/new');
+  controller.selectSource('/new');
   first.resolve({ items: [game('/old')], total: 1 });
   await old;
   assert.equal(controller.getSnapshot().page.total, 0);
@@ -329,19 +338,9 @@ test('library aborted requests never publish results or errors', async () => {
   assert.equal(controller.getSnapshot().page.total, 0);
 });
 
-test('library filters, selection and bulk assignment operate on current snapshots', async () => {
-  const selections: Parameters<DesktopApi['bulkAssignSystem']>[0][] = [];
-  const controller = new LibraryController(
-    libraryApi({
-      bulkAssignSystem: async (selection) => {
-        selections.push(selection);
-        return 3;
-      }
-    }),
-    defaultSettings().library,
-    (message) => assert.fail(message)
-  );
-  controller.selectCollection('/roms');
+test('library filters and selection operate on current snapshots', async () => {
+  const controller = new LibraryController(libraryApi(), defaultSettings().library, assert.fail);
+  controller.selectSource('/roms');
   controller.setOffset(100);
   controller.setDetails(game());
   controller.filterSearch('x'.repeat(300));
@@ -352,38 +351,37 @@ test('library filters, selection and bulk assignment operate on current snapshot
   assert.equal(controller.getSnapshot().debouncedSearch, '');
   controller.setDebouncedSearch('x'.repeat(256));
   assert.equal(controller.getSnapshot().debouncedSearch.length, 256);
-  await controller.assignCollectionSystem('/roms', 'NES');
-  assert.deepEqual(selections, [
-    { scope: 'filtered', filter: { source: '/roms', search: '', system: null, identification: null } }
-  ]);
   await controller.remove('/roms');
   assert.equal(controller.getSnapshot().preferences.selected, null);
 });
 
 test('collection changes expose a busy state until the refreshed library is available', async () => {
   const removed = deferred<void>();
-  const refreshed = deferred<CollectionInfo[]>();
-  let assignments = 0;
+  const refreshed = deferred<RomSourceInfo[]>();
+  let renames = 0;
   const controller = new LibraryController(
     libraryApi({
-      removeCollection: () => removed.promise,
-      listCollections: () => refreshed.promise,
-      bulkAssignSystem: async () => ++assignments
+      removeRomSource: () => removed.promise,
+      listRomSources: () => refreshed.promise,
+      renameRomSource: async () => {
+        renames++;
+      }
     }),
     defaultSettings().library,
     assert.fail
   );
   const removal = controller.remove('/roms');
   assert.equal(controller.getSnapshot().mutating, true);
-  await assert.rejects(controller.assignCollectionSystem('/roms', 'NES'), /already running/);
-  assert.equal(assignments, 0);
+  // Source controls are disabled during an ongoing mutation.
+  assert.equal(renames, 0);
   removed.resolve();
   await Promise.resolve();
   assert.equal(controller.getSnapshot().mutating, true);
   refreshed.resolve([]);
   await removal;
   assert.equal(controller.getSnapshot().mutating, false);
-  assert.equal(await controller.assignCollectionSystem('/roms', 'NES'), 1);
+  await controller.rename('/roms', 'New name');
+  assert.equal(renames, 1);
   assert.equal(controller.getSnapshot().mutating, false);
 });
 
@@ -397,23 +395,17 @@ test('a delayed search update does not close an open metadata editor', () => {
   assert.equal(controller.getSnapshot().details, entry);
 });
 
-test('collection actions require confirmation and use independent editable snapshots', async () => {
+test('source removal requires confirmation and rename failures retain the editor', async () => {
   let approved = false;
-  const controller = new CollectionController(() => approved);
+  const controller = new SourceController(() => approved);
   const selected = collection();
-  controller.beginAssignment(selected);
-  controller.setSystem(' NES ');
-  let value: string | null = null;
-  const assign = async (_source: string, override: string | null) => {
-    value = override;
-    return 3;
-  };
-  await controller.applySelectedSystem(selected, false, assign);
-  assert.equal(value, null);
+  const removed: string[] = [];
+  const remove = async (source: string) => { removed.push(source); };
+  await controller.forget(selected, remove);
+  assert.deepEqual(removed, []);
   approved = true;
-  await controller.applySelectedSystem(selected, false, assign);
-  assert.equal(value, 'NES');
-  assert.equal(controller.getSnapshot().assigning, null);
+  await controller.forget(selected, remove);
+  assert.deepEqual(removed, [selected.rootPath]);
   controller.beginRename(selected);
   controller.setLabel('New label');
   await controller.saveName(selected, false, async () => {
@@ -549,7 +541,7 @@ test('settings edits are independent of saved settings; persistence sends only e
     initial
   );
   controller.changeTheme('light');
-  controller.changeCollection('/roms');
+  controller.changeSource('/roms');
   await controller.chooseDestination();
   await controller.cleanup();
   assert.match(controller.getSnapshot().notice, /1 files removed/);

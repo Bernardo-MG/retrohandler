@@ -199,7 +199,7 @@ export class RetroPieExporter implements Exporter {
     const unchanged = previous !== null && previous.equals(content);
     const bytes = plan.bytes + (previous?.length ?? 0) + (unchanged ? 0 : content.length);
     if (bytes > MAX_PREPARED_BYTES) {
-      throw new Error('Prepared export exceeds the 256 MiB memory limit. Export smaller collections.');
+      throw new Error('Prepared export exceeds the 256 MiB memory limit. Export fewer ROMs.');
     }
     if (!unchanged) {
       await destination.validateWritable(file.path);

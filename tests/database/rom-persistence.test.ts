@@ -5,7 +5,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { DatabaseConnection } from '../../src/main/database/database-connection';
-import { createCollectionRepository } from '../../src/main/database/repositories/collections';
+import { createRomSourceRepository } from '../../src/main/database/repositories/rom-sources';
 import { createIdentificationRepository } from '../../src/main/database/repositories/identification';
 import { createMetadataRepository } from '../../src/main/database/repositories/metadata';
 import { createRomRepository } from '../../src/main/database/repositories/roms';
@@ -67,6 +67,8 @@ const metadata: GameMetadataInput = {
 };
 const scan: ScanResult = {
   source,
+  systemId: 'nes',
+  system: 'NES',
   ignored: 0,
   scannedAt: '2026-01-01',
   games: [firstFolder, secondFolder].map((folder) => ({
@@ -100,7 +102,7 @@ function withDatabase(file: string, run: (db: DatabaseSync) => void): void {
 function withRepositories(
   file: string,
   run: (store: {
-    collections: ReturnType<typeof createCollectionRepository>;
+    romSources: ReturnType<typeof createRomSourceRepository>;
     identification: ReturnType<typeof createIdentificationRepository>;
     metadata: ReturnType<typeof createMetadataRepository>;
     roms: ReturnType<typeof createRomRepository>;
@@ -110,7 +112,7 @@ function withRepositories(
   const catalogue = createDefaultSystemCatalogue();
   try {
     run({
-      collections: createCollectionRepository(db, () => catalogue),
+      romSources: createRomSourceRepository(db),
       identification: createIdentificationRepository(db),
       metadata: createMetadataRepository(db, () => catalogue),
       roms: createRomRepository(db)
@@ -129,12 +131,10 @@ function assertSchema(file: string): void {
       .map((row) => row.name);
     assert.deepEqual(columns, [
       'id',
-      'collection_id',
+      'source_id',
       'folder',
       'filename',
       'name',
-      'system',
-      'system_id',
       'bytes'
     ]);
     for (const table of ['rom_metadata', 'rom_identifications']) {
@@ -151,10 +151,10 @@ function assertSchema(file: string): void {
 
 test('ROM locations and collection membership are independent; rescans preserve ID-based metadata', () =>
   fixture((file) => {
-    withRepositories(file, ({ collections, roms, metadata: store, identification }) => {
-      collections.saveScan(scan);
+    withRepositories(file, ({ romSources, roms, metadata: store, identification }) => {
+      romSources.saveScan(scan);
       const overlapping = { ...scan.games[0], id: romId(firstFolder, firstFolder, filename) };
-      collections.saveScan({ ...scan, source: firstFolder, games: [overlapping] });
+      romSources.saveScan({ ...scan, source: firstFolder, games: [overlapping] });
       assert.equal(roms.queryLibrary(query).total, 3);
       assert.equal(new Set(roms.queryLibrary(query).items.map((game) => game.id)).size, 3);
       assert.deepEqual(
@@ -165,7 +165,7 @@ test('ROM locations and collection membership are independent; rescans preserve 
       identification.saveIdentification([
         { romId: firstId, status: 'verified', title: 'Matched', datName: 'DAT', fingerprint: hashes }
       ]);
-      collections.saveScan({ ...scan, games: [{ ...scan.games[0], bytes: 5 }, scan.games[1]] });
+      romSources.saveScan({ ...scan, games: [{ ...scan.games[0], bytes: 5 }, scan.games[1]] });
       const first = roms.queryLibrary(query).items.find((game) => game.id === firstId)!;
       assert.equal(first.filename, filename);
       assert.equal(first.folder, firstFolder);
@@ -174,7 +174,7 @@ test('ROM locations and collection membership are independent; rescans preserve 
       assert.equal(first.identificationStatus, 'verified');
       assert.equal(roms.queryLibrary(query).items.find((game) => game.id === secondId)?.metadata, null);
       assert.equal(roms.queryLibrary(query).items.find((game) => game.id === overlapping.id)?.metadata, null);
-      collections.removeCollection(source);
+      romSources.removeRomSource(source);
       assert.equal(roms.queryLibrary(query).total, 1);
       assert.equal(store.getReferencedArtworkIds().size, 0);
       assert.equal(identification.cachedFingerprint(firstId, hashes.size, hashes.modifiedMs), null);

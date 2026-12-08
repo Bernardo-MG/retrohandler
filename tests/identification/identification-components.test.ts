@@ -124,7 +124,7 @@ test('identification keeps the existing cache and progress behavior', async () =
       return { crc32: 'cbf43926', md5: 'm', sha1: 's', size, modifiedMs };
     };
     const progress: number[] = [];
-    const receipt = await identificationService(store, emptyArchive).identifyCollection(root, {
+    const receipt = await identificationService(store, emptyArchive).identifySource(root, {
       onProgress: (update) => progress.push(update.processed)
     });
     assert.equal(cacheReads, 11);
@@ -144,7 +144,7 @@ test('identification keeps results local to each independent collection', async 
     await writeFile(path.join(other, 'second.nes'), data);
     const { store, commits } = repository([entry(root, 'first.nes'), entry(other, 'second.nes')]);
     const service = identificationService(store, emptyArchive);
-    const receipts = await Promise.all([service.identifyCollection(root), service.identifyCollection(other)]);
+    const receipts = await Promise.all([service.identifySource(root), service.identifySource(other)]);
     assert.deepEqual(
       receipts.map((receipt) => receipt.verified),
       [1, 1]
@@ -166,14 +166,14 @@ test('cancellation at final progress saves nothing and permits retry', async () 
     const controller = new AbortController();
     const service = identificationService(store, emptyArchive);
     await assert.rejects(
-      service.identifyCollection(root, {
+      service.identifySource(root, {
         signal: controller.signal,
         onProgress: () => controller.abort()
       }),
       { name: 'AbortError' }
     );
     assert.equal(commits.length, 0);
-    assert.equal((await service.identifyCollection(root)).verified, 1);
+    assert.equal((await service.identifySource(root)).verified, 1);
     assert.equal(commits.length, 1);
   }));
 
@@ -193,7 +193,7 @@ test('archive replacement is refused before an entry is opened', async () =>
         return Readable.from([data]);
       }
     };
-    const result = await identificationService(store, archive).identifyCollection(root);
+    const result = await identificationService(store, archive).identifySource(root);
     assert.equal(result.errors, 1);
     assert.equal(opened, false);
     assert.equal(commits[0][0].fingerprint, null);

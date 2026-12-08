@@ -107,7 +107,7 @@ describe('Settings draft', () => {
       initial
     );
     controller.updateLibrary({ search: 'Mario', system: 'NES' });
-    controller.changeCollection('/roms');
+    controller.changeSource('/roms');
     controller.changeTheme('light');
     controller.changeArtwork(false);
     controller.clearDestination();

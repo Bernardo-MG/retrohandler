@@ -3,21 +3,21 @@ import type { IpcClient } from '../ipc/ipc-client';
 
 type LibraryApi = Pick<
   DesktopApi,
-  | 'listCollections'
+  | 'listRomSources'
   | 'queryLibrary'
   | 'listSystems'
-  | 'renameCollection'
-  | 'removeCollection'
+  | 'renameRomSource'
+  | 'removeRomSource'
   | 'bulkAssignSystem'
 >;
 
 export function createLibraryApi(client: IpcClient): LibraryApi {
   return {
-    listCollections: () => client.invoke('listCollections'),
+    listRomSources: () => client.invoke('listRomSources'),
     queryLibrary: (query) => client.invoke('queryLibrary', query),
     listSystems: (source) => client.invoke('listSystems', source),
-    renameCollection: (source, label) => client.invoke('renameCollection', source, label),
-    removeCollection: (source) => client.invoke('removeCollection', source),
+    renameRomSource: (source, label) => client.invoke('renameRomSource', source, label),
+    removeRomSource: (source) => client.invoke('removeRomSource', source),
     bulkAssignSystem: (selection, systemOverride) =>
       client.invoke('bulkAssignSystem', selection, systemOverride)
   };

@@ -2,26 +2,27 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { test } from 'node:test';
 import { RomClassifier } from '../../src/main/scanner/rom-classifier';
-import { SystemCatalogue } from '../../src/main/systems';
+import type { SystemDefinition } from '../../src/shared';
 
-const catalogue = new SystemCatalogue({
-  systems: [{ id: 'custom', name: 'Custom system', manufacturer: null, extensions: ['.bin', '.custom'] }]
-});
+const system: SystemDefinition = {
+  id: 'custom', name: 'Custom system', manufacturer: null, extensions: ['.bin', '.custom']
+};
+const classifier = new RomClassifier();
 
 test('classifier excludes referenced BIN tracks without excluding other eligible files', () => {
-  const classifier = new RomClassifier(catalogue);
   const tracks = new Set(['track.bin', 'game.custom', 'game.zip']);
-  assert.equal(classifier.accepts(path.join('disc', 'Track.BIN'), tracks), false);
-  assert.equal(classifier.accepts(path.join('disc', 'Standalone.BIN'), tracks), true);
-  assert.equal(classifier.accepts('Game.CUSTOM', tracks), true);
-  assert.equal(classifier.accepts('Game.ZIP', tracks), true);
-  assert.equal(classifier.accepts('Game.txt', tracks), false);
-  assert.equal(classifier.accepts('Track.BIN', new Set()), true);
+  assert.equal(classifier.accepts(path.join('disc', 'Track.BIN'), tracks, system), false);
+  assert.equal(classifier.accepts(path.join('disc', 'Standalone.BIN'), tracks, system), true);
+  assert.equal(classifier.accepts('Game.CUSTOM', tracks, system), true);
+  assert.equal(classifier.accepts('Game.ZIP', tracks, system), true);
+  assert.equal(classifier.accepts('Game.txt', tracks, system), false);
+  assert.equal(classifier.accepts('Track.BIN', new Set(), system), true);
 });
 
-test('classifier uses the supplied system catalogue for ROM eligibility', () => {
-  const classifier = new RomClassifier(new SystemCatalogue({ systems: [] }));
-  assert.equal(classifier.accepts('Game.custom', new Set()), false);
-  assert.equal(classifier.accepts('Game.bin', new Set()), false);
-  assert.equal(classifier.accepts('Game.7Z', new Set()), true);
+test('classifier accepts only selected system extensions and archives', () => {
+  const other: SystemDefinition = { ...system, id: 'other', extensions: ['.other'] };
+  assert.equal(classifier.accepts('Game.custom', new Set(), other), false);
+  assert.equal(classifier.accepts('Game.bin', new Set(), other), false);
+  assert.equal(classifier.accepts('Game.other', new Set(), other), true);
+  assert.equal(classifier.accepts('Game.7Z', new Set(), other), true);
 });

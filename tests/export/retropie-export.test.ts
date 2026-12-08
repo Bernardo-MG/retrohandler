@@ -163,7 +163,7 @@ test('existing destination ROM is preserved and referenced without overwrite', a
     assert.match(await readFile(path.join(dst, 'roms', 'nes', 'gamelist.xml'), 'utf8'), /A.zip/);
   }));
 
-test('preparation lists conflicts across folders and collections without writing files', async () =>
+test('preparation lists conflicts across folders and romSources without writing files', async () =>
   fixture(async (root, src, dst) => {
     const other = path.join(root, 'second');
     const entries = [

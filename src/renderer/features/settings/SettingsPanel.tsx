@@ -15,7 +15,7 @@ function SettingsPanelView({ model }: { model: SettingsViewModel }) {
     draft,
     metadataProviders,
     artworkProviders,
-    collections,
+    romSources,
     onClose,
     storage,
     storageLoading,
@@ -29,7 +29,7 @@ function SettingsPanelView({ model }: { model: SettingsViewModel }) {
     panel,
     mappings,
     updateLibrary,
-    changeCollection,
+    changeSource,
     clearFilters,
     keyDown,
     chooseDestination,
@@ -90,18 +90,18 @@ function SettingsPanelView({ model }: { model: SettingsViewModel }) {
           </section>
           <section className="settings-section">
             <h3>Library</h3>
-            <p>RetroHandler remembers the last collection, view, sort order and filters automatically.</p>
+            <p>RetroHandler remembers the last ROM source, view, sort order and filters automatically.</p>
             <div className="settings-grid">
               <label>
-                Collection{' '}
+                ROM source{' '}
                 <select
                   value={draft.library.selected ?? ''}
-                  onChange={(event) => changeCollection(event.target.value || null)}
+                  onChange={(event) => changeSource(event.target.value || null)}
                 >
-                  <option value="">All collections</option>
-                  {collections.map((collection) => (
-                    <option key={collection.rootPath} value={collection.rootPath}>
-                      {collection.label}
+                  <option value="">All ROM sources</option>
+                  {romSources.map((romSource) => (
+                    <option key={romSource.rootPath} value={romSource.rootPath}>
+                      {romSource.label}
                     </option>
                   ))}
                 </select>

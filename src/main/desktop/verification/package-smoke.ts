@@ -8,7 +8,7 @@ import { verifyPackagedRenderer } from './renderer-verifier';
 async function runPackageSmoke(root: string): Promise<void> {
   const core = createCore(root);
   try {
-    core.collections.listCollections();
+    core.romSources.listRomSources();
     await verifyPackagedRenderer();
   } finally {
     core.database.close();

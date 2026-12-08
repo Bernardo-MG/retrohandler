@@ -28,6 +28,8 @@ export type Rom = {
 };
 export type ScanResult = {
   source: string;
+  systemId: string;
+  system: string;
   games: Rom[];
   ignored: number;
   scannedAt: string;
@@ -160,9 +162,11 @@ export interface CacheCleanupReceipt {
   failedFiles: number;
 }
 
-/** SQLite-backed collection browser; values are serialized across Electron IPC. */
-export interface CollectionInfo {
+/** A registered ROM directory belonging to one system. */
+export interface RomSourceInfo {
   rootPath: string;
+  systemId: string;
+  system: string;
   label: string;
   scannedAt: string;
   gameCount: number;

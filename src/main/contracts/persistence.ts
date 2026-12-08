@@ -1,6 +1,6 @@
 import type {
   BulkSystemSelection,
-  CollectionInfo,
+  RomSourceInfo,
   IdentificationResult,
   LibraryEntry,
   LibraryPage,
@@ -17,10 +17,10 @@ export interface ScanRepository {
   saveScan(result: ScanResult): void;
 }
 
-export interface CollectionRepository extends ScanRepository {
-  listCollections(): CollectionInfo[];
-  renameCollection(source: string, label: string): void;
-  removeCollection(source: string): void;
+export interface RomSourceRepository extends ScanRepository {
+  listRomSources(): RomSourceInfo[];
+  renameRomSource(source: string, label: string): void;
+  removeRomSource(source: string): void;
 }
 
 export interface RomRepository {

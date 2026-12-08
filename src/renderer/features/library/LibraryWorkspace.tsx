@@ -33,7 +33,7 @@ export function LibraryWorkspace({
     <section className="library" inert={blocked}>
       <div className="library-header">
         <h2>
-          {selectedInfo?.label ?? 'All collections'} <span>{page.total.toLocaleString()}</span>
+          {selectedInfo?.label ?? 'All ROM sources'} <span>{page.total.toLocaleString()}</span>
         </h2>
         <label className="identity-filter">
           Identification{' '}

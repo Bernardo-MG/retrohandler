@@ -1,15 +1,17 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { CollectionInfo, LibraryEntry } from '../../src/shared';
+import type { RomSourceInfo, LibraryEntry } from '../../src/shared';
 import type { DesktopApi } from '../../src/desktop-api';
 import { defaultSettings } from '../../src/settings/default-settings';
-import { CollectionController } from '../../src/renderer/features/collections/CollectionController';
+import { SourceController } from '../../src/renderer/features/sources/SourceController';
 import { LibraryController } from '../../src/renderer/features/library/LibraryController';
 import { MetadataController } from '../../src/renderer/features/metadata/MetadataController';
 import { SettingsController } from '../../src/renderer/features/settings/SettingsController';
 
-const collection: CollectionInfo = {
+const collection: RomSourceInfo = {
   rootPath: '/roms',
+  systemId: 'nes',
+  system: 'NES',
   label: 'Games',
   scannedAt: '',
   gameCount: 1,
@@ -33,19 +35,17 @@ const reject = async (): Promise<never> => {
 describe('LibraryController', () => {
   const api: Pick<
     DesktopApi,
-    | 'listCollections'
+    | 'listRomSources'
     | 'listSystems'
     | 'queryLibrary'
-    | 'bulkAssignSystem'
-    | 'renameCollection'
-    | 'removeCollection'
+    | 'renameRomSource'
+    | 'removeRomSource'
   > = {
-    listCollections: reject,
+    listRomSources: reject,
     listSystems: reject,
     queryLibrary: reject,
-    bulkAssignSystem: reject,
-    renameCollection: reject,
-    removeCollection: reject
+    renameRomSource: reject,
+    removeRomSource: reject
   };
 
   it('finishes hydration and page loading even when the API fails', async () => {
@@ -55,7 +55,7 @@ describe('LibraryController', () => {
     );
     const signal = new AbortController().signal;
 
-    await controller.loadInitialCollections(signal);
+    await controller.loadInitialSources(signal);
     await controller.loadPage(signal);
     await controller.loadSystems(null, 0, signal);
 
@@ -63,7 +63,7 @@ describe('LibraryController', () => {
     assert.equal(controller.getSnapshot().loading, false);
     assert.equal(controller.getSnapshot().page.total, 0);
     assert.equal(errors.length, 3);
-    assert.match(errors[0], /Could not load collections/);
+    assert.match(errors[0], /Could not load ROM sources/);
     assert.ok(errors.every((error) => error.includes('Unavailable')));
   });
 
@@ -72,7 +72,7 @@ describe('LibraryController', () => {
     const controller = new LibraryController(api, defaultSettings().library, (message) =>
       errors.push(message)
     );
-    controller.selectCollection(collection.rootPath);
+    controller.selectSource(collection.rootPath);
 
     await controller.rename(collection.rootPath, 'New label');
     await controller.remove(collection.rootPath);
@@ -100,27 +100,26 @@ describe('LibraryController', () => {
   });
 });
 
-describe('CollectionController', () => {
+describe('SourceController', () => {
   it('does not remove a collection when confirmation is declined', async () => {
-    const controller = new CollectionController(() => false);
+    const controller = new SourceController(() => false);
     await controller.forget(collection, async () => assert.fail('Unexpected removal'));
     assert.equal(controller.getSnapshot().error, '');
   });
 
-  it('reports assignment failure without discarding the editor, and permits retry', async () => {
-    const controller = new CollectionController(() => true);
-    controller.beginAssignment(collection);
-    await controller.clearSystem(collection, false, reject);
+  it('reports rename failure and permits retry', async () => {
+    const controller = new SourceController(() => true);
+    controller.beginRename(collection);
+    controller.setLabel('New name');
+    await controller.saveName(collection, false, reject);
     assert.match(controller.getSnapshot().error, /Unavailable/);
-    assert.equal(controller.getSnapshot().assigning, collection.rootPath);
+    assert.equal(controller.getSnapshot().editing, collection.rootPath);
     assert.equal(controller.getSnapshot().saving, false);
-
-    await controller.clearSystem(collection, false, async (source, override) => {
+    await controller.saveName(collection, false, async (source, label) => {
       assert.equal(source, collection.rootPath);
-      assert.equal(override, null);
-      return 1;
+      assert.equal(label, 'New name');
     });
-    assert.equal(controller.getSnapshot().assigning, null);
+    assert.equal(controller.getSnapshot().editing, null);
     assert.equal(controller.getSnapshot().error, '');
   });
 });

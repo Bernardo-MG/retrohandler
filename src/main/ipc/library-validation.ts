@@ -97,9 +97,9 @@ export function parseSystemOverride(value: unknown): string | null {
   throw new Error('Invalid system.');
 }
 
-export function parseCollection(value: unknown): string {
+export function parseRomSource(value: unknown): string {
   if (!isText(value, 4096)) {
-    throw new Error('Invalid collection.');
+    throw new Error('Invalid ROM source.');
   }
   return value;
 }

@@ -5,11 +5,11 @@ import { test } from 'node:test';
 import { RendererJobs, sendProgress, type JobSender } from '../../src/main/ipc/renderer-jobs';
 import {
   parseBulkSelection,
-  parseCollection,
+  parseRomSource,
   parseLibraryQuery,
   parseSystemOverride
 } from '../../src/main/ipc/library-validation';
-import { isCollectionPath, isJobId, isOneOf, isRecord } from '../../src/main/ipc/validation';
+import { isAbsoluteDirectoryPath, isJobId, isOneOf, isRecord } from '../../src/main/ipc/validation';
 import { parseCollisionSelections, parseExportOptions } from '../../src/main/ipc/export-validation';
 
 class Sender extends EventEmitter implements JobSender {
@@ -203,10 +203,10 @@ test('bulk selection validation checks both discriminated payloads', () => {
 
 test('common IPC validators reject unsafe paths and invalid job IDs', () => {
   const root = path.resolve('roms');
-  assert.equal(isCollectionPath(root), true);
-  assert.equal(isCollectionPath(`${root}\0bad`), false);
-  assert.equal(isCollectionPath('relative'), false);
-  assert.equal(isCollectionPath(root + 'x'.repeat(4096)), false);
+  assert.equal(isAbsoluteDirectoryPath(root), true);
+  assert.equal(isAbsoluteDirectoryPath(`${root}\0bad`), false);
+  assert.equal(isAbsoluteDirectoryPath('relative'), false);
+  assert.equal(isAbsoluteDirectoryPath(root + 'x'.repeat(4096)), false);
   assert.equal(isJobId('Scan_1-2'), true);
   assert.equal(isJobId(''), false);
   assert.equal(isJobId('x'.repeat(81)), false);
@@ -217,8 +217,8 @@ test('common IPC validators reject unsafe paths and invalid job IDs', () => {
   assert.equal(parseSystemOverride('NES'), 'NES');
   assert.throws(() => parseSystemOverride(' '), /Invalid system/);
   assert.throws(() => parseSystemOverride('NES\n'), /Invalid system/);
-  assert.equal(parseCollection(root), root);
-  assert.throws(() => parseCollection(123), /Invalid collection/);
+  assert.equal(parseRomSource(root), root);
+  assert.throws(() => parseRomSource(123), /Invalid ROM source/);
 });
 
 test('export request validation shares safe path checks and returns only approved fields', () => {

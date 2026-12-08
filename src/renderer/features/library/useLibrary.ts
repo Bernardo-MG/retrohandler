@@ -3,7 +3,7 @@ import type { LibraryPreferences } from '../../../shared';
 import { desktopApi } from '../../api/desktop-api';
 import { useControllerState } from '../../hooks/useControllerState';
 import { LibraryController } from './LibraryController';
-import { latestDetails, libraryStatistics, selectedCollection } from './library-model';
+import { latestDetails, libraryStatistics, selectedSource } from './library-model';
 
 export function useLibrary(initial: LibraryPreferences, reportError: (message: string) => void) {
   const [controller, state] = useControllerState(
@@ -11,7 +11,7 @@ export function useLibrary(initial: LibraryPreferences, reportError: (message: s
   );
   const {
     preferences,
-    collections,
+    romSources,
     ready,
     page,
     systems,
@@ -25,9 +25,9 @@ export function useLibrary(initial: LibraryPreferences, reportError: (message: s
   const { selected, search, system, sort, descending, identification } = preferences;
 
   useEffect(
-    function loadInitialCollections() {
+    function loadInitialSources() {
       const request = new AbortController();
-      void controller.loadInitialCollections(request.signal);
+      void controller.loadInitialSources(request.signal);
       return () => request.abort();
     },
     [controller]
@@ -67,7 +67,7 @@ export function useLibrary(initial: LibraryPreferences, reportError: (message: s
 
   return {
     preferences,
-    collections,
+    romSources,
     ready,
     page,
     systems,
@@ -75,9 +75,9 @@ export function useLibrary(initial: LibraryPreferences, reportError: (message: s
     loading,
     mutating,
     details: latestDetails(page, details),
-    selectedInfo: selectedCollection(collections, selected),
-    statistics: libraryStatistics(collections, systems, selected),
-    selectCollection: controller.selectCollection,
+    selectedInfo: selectedSource(romSources, selected),
+    statistics: libraryStatistics(romSources, systems, selected),
+    selectSource: controller.selectSource,
     filterSearch: controller.filterSearch,
     filterSystem: controller.filterSystem,
     filterSort: controller.filterSort,
@@ -89,10 +89,9 @@ export function useLibrary(initial: LibraryPreferences, reportError: (message: s
     setDetails: controller.setDetails,
     closeDetails: controller.closeDetails,
     refresh: controller.refresh,
-    reloadCollections: controller.reloadCollections,
+    reloadSources: controller.reloadSources,
     rename: controller.rename,
-    remove: controller.remove,
-    assignCollectionSystem: controller.assignCollectionSystem
+    remove: controller.remove
   };
 }
 

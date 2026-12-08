@@ -54,6 +54,8 @@ async function fixture(fn: (source: string, store: TestRepositories) => Promise<
     await writeFile(path.join(source, 'packed.zip'), 'placeholder');
     const scan: ScanResult = {
       source,
+      systemId: 'nes',
+      system: 'NES',
       ignored: 0,
       scannedAt: new Date().toISOString(),
       games: [
@@ -68,7 +70,7 @@ async function fixture(fn: (source: string, store: TestRepositories) => Promise<
         { id: 'zip', name: 'packed', system: 'NES', folder: source, filename: 'packed.zip', bytes: 11 }
       ]
     };
-    store.collections.saveScan(scan);
+    store.romSources.saveScan(scan);
     await fn(source, store);
   } finally {
     store.database.close();
@@ -115,7 +117,7 @@ test('identification persists verified matching, empty ZIP, and a cache usable o
     const progress: number[] = [];
     const emptyArchive = { list: async () => [], open: async () => Readable.from([]) };
     const service = identificationService(store.identification, emptyArchive);
-    const results = await service.identifyCollection(source, {
+    const results = await service.identifySource(source, {
       onProgress: (p) => progress.push(p.processed)
     });
     assert.equal(results.verified, 1);
@@ -161,17 +163,17 @@ test('identification persists verified matching, empty ZIP, and a cache usable o
     );
     const hashed = await fingerprintReader.readFile(path.join(source, 'test.nes'));
     assert.deepEqual(store.identification.cachedFingerprint('rom', hashed.size, hashed.modifiedMs), hashed);
-    assert.equal((await service.identifyCollection(source)).verified, 1);
+    assert.equal((await service.identifySource(source)).verified, 1);
   }));
 
 test('conflicting DAT games are ambiguous and cancellation never replaces saved matches', async () =>
   fixture(async (source, store) => {
     store.identification.importDat(datReader.parse(xml(['One', 'Two'])));
     const service = identificationService(store.identification);
-    assert.equal((await service.identifyCollection(source)).ambiguous, 1);
+    assert.equal((await service.identifySource(source)).ambiguous, 1);
     const controller = new AbortController();
     await assert.rejects(
-      service.identifyCollection(source, { signal: controller.signal, onProgress: () => controller.abort() }),
+      service.identifySource(source, { signal: controller.signal, onProgress: () => controller.abort() }),
       { name: 'AbortError' }
     );
     const entry = store.roms

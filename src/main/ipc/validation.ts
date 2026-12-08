@@ -9,7 +9,7 @@ export function isJobId(value: unknown): value is string {
   return typeof value === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(value);
 }
 
-export function isCollectionPath(value: unknown): value is string {
+export function isAbsoluteDirectoryPath(value: unknown): value is string {
   return isText(value, 4096) && path.isAbsolute(value) && !value.includes('\0');
 }
 

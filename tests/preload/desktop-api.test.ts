@@ -46,15 +46,15 @@ const requests: [keyof DesktopApi, string, unknown[]][] = [
   ['searchCovers', 'artwork:search-covers', ['libretro', 'system', 'query', 'Custom Territory']],
   ['metadataSave', 'metadata:save', ['target', 'data']],
   ['importDat', 'dat:import', []],
-  ['identifyCollection', 'identity:run', ['source', 'jobId']],
+  ['identifySource', 'identity:run', ['source', 'jobId']],
   ['cancelIdentification', 'identity:cancel', ['jobId']],
   ['chooseRomFolder', 'roms:choose-folder', []],
-  ['scanIndexedFolder', 'roms:scan-indexed', ['folder', 'jobId']],
-  ['listCollections', 'library:collections', []],
+  ['scanIndexedFolder', 'roms:scan-indexed', ['folder', 'nes', 'jobId']],
+  ['listRomSources', 'library:rom-sources', []],
   ['queryLibrary', 'library:query', ['query']],
   ['listSystems', 'library:systems', ['source']],
-  ['renameCollection', 'library:rename', ['source', 'label']],
-  ['removeCollection', 'library:remove', ['source']],
+  ['renameRomSource', 'library:rename', ['source', 'label']],
+  ['removeRomSource', 'library:remove', ['source']],
   ['cancelScan', 'roms:cancel', ['jobId']]
 ];
 

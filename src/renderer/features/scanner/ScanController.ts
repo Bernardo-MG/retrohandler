@@ -27,6 +27,7 @@ export class ScanController extends ControllerState<ScanState> {
   }
 
   public async scan(
+    systemId: string,
     onCompleted: (receipt: ScanReceipt) => Promise<void>,
     reportError: (message: string) => void
   ): Promise<void> {
@@ -42,7 +43,7 @@ export class ScanController extends ControllerState<ScanState> {
       }
       const jobId = this.createJobId();
       this.activeJob = jobId;
-      const receipt = await this.api.scanIndexedFolder(folder, jobId);
+      const receipt = await this.api.scanIndexedFolder(folder, systemId, jobId);
       await onCompleted(receipt);
       if (receipt.warningCount) {
         reportError(`Scan completed with ${receipt.warningCount} warnings. Some files could not be read.`);

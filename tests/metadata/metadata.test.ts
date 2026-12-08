@@ -45,6 +45,8 @@ const source = '/games';
 function scan(names: string[]) {
   return {
     source,
+    systemId: 'nes',
+    system: 'NES',
     scannedAt: '2026-11-24T00:00:00Z',
     ignored: 0,
     games: names.map((name) => ({
@@ -72,14 +74,14 @@ test('metadata survives reopen/rescan, and removal cascades', async () => {
   const file = path.join(dir, 'library.sqlite');
   try {
     const store = openTestRepositories(file, adapter);
-    store.collections.saveScan(scan(['one', 'two']));
+    store.romSources.saveScan(scan(['one', 'two']));
     const saved = store.metadata.saveMetadata('one', input);
     assert.equal(saved.title, input.title);
     assert.equal(
       store.roms.queryLibrary(query).items.find((x) => x.name === 'one')?.metadata?.title,
       'Example Game'
     );
-    store.collections.saveScan(scan(['one', 'two']));
+    store.romSources.saveScan(scan(['one', 'two']));
     assert.equal(
       store.roms.queryLibrary(query).items.find((x) => x.name === 'one')?.metadata?.description,
       input.description
@@ -91,9 +93,9 @@ test('metadata survives reopen/rescan, and removal cascades', async () => {
       'Example Game'
     );
     assert.throws(() => reopened.metadata.saveMetadata('not-present', input), /not found/);
-    reopened.collections.saveScan(scan(['two']));
+    reopened.romSources.saveScan(scan(['two']));
     assert.equal(reopened.roms.queryLibrary(query).items[0].metadata, null);
-    reopened.collections.removeCollection(source);
+    reopened.romSources.removeRomSource(source);
     assert.equal(reopened.roms.queryLibrary(query).total, 0);
     reopened.database.close();
   } finally {
@@ -105,7 +107,7 @@ test('metadata writes preserve omitted artwork, replace explicit artwork and cle
   const dir = await mkdtemp(path.join(os.tmpdir(), 'retrohandler-metadata-'));
   const store = openTestRepositories(path.join(dir, 'db.sqlite'), adapter);
   try {
-    store.collections.saveScan(scan(['one']));
+    store.romSources.saveScan(scan(['one']));
     const { artworkId: _artworkId, ...withoutArtwork } = input;
     const first = store.metadata.saveMetadata('one', withoutArtwork);
     assert.equal(first.artworkId, null);
@@ -151,7 +153,7 @@ test('manual metadata validates bad input and artwork names', async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'retrohandler-metadata-'));
   try {
     const store = openTestRepositories(path.join(dir, 'db.sqlite'), adapter);
-    store.collections.saveScan(scan(['one']));
+    store.romSources.saveScan(scan(['one']));
     assert.throws(() => store.metadata.saveMetadata('one', { ...input, title: '' }), /Invalid/);
     assert.throws(
       () =>
@@ -184,7 +186,7 @@ test('metadata and manual system survive rescans and reopen', async () => {
   const file = path.join(dir, 'library.sqlite');
   try {
     const initial = openTestRepositories(file, adapter);
-    initial.collections.saveScan(scan(['one', 'two']));
+    initial.romSources.saveScan(scan(['one', 'two']));
     initial.metadata.saveMetadata('one', input);
     initial.database.close();
     const store = openTestRepositories(file, adapter);
@@ -196,7 +198,7 @@ test('metadata and manual system survive rescans and reopen', async () => {
     );
     assert.equal(store.roms.queryLibrary({ ...query, system: 'Super Nintendo' }).total, 1);
     assert.equal(store.roms.listSystems(source).find((x) => x.system === 'Super Nintendo')?.count, 1);
-    store.collections.saveScan(scan(['one', 'two']));
+    store.romSources.saveScan(scan(['one', 'two']));
     assert.equal(
       store.roms.queryLibrary(query).items.find((x) => x.name === 'one')?.system,
       'Super Nintendo'
@@ -234,7 +236,7 @@ test('bulk system edits affect selected ROMs only and preserve saved metadata', 
   const dir = await mkdtemp(path.join(os.tmpdir(), 'retrohandler-bulk-'));
   try {
     const store = openTestRepositories(path.join(dir, 'library.sqlite'), adapter);
-    store.collections.saveScan(scan(['one', 'two', 'three']));
+    store.romSources.saveScan(scan(['one', 'two', 'three']));
     store.metadata.saveMetadata('one', {
       ...input,
       title: 'Hand curated',
@@ -260,7 +262,7 @@ test('bulk system edits affect selected ROMs only and preserve saved metadata', 
       () => store.metadata.bulkAssignSystem({ scope: 'selected', targets: [{ romId: 'missing' }] }, 'NES'),
       /no longer exists/
     );
-    store.collections.saveScan(scan(['one', 'two', 'three']));
+    store.romSources.saveScan(scan(['one', 'two', 'three']));
     assert.equal(
       store.roms.queryLibrary(query).items.find((r) => r.name === 'two')?.system,
       'Super Nintendo'
@@ -296,7 +298,7 @@ test('bulk select-all matches filtered result across pages and respects identifi
   const dir = await mkdtemp(path.join(os.tmpdir(), 'retrohandler-bulk-all-'));
   try {
     const store = openTestRepositories(path.join(dir, 'library.sqlite'), adapter);
-    store.collections.saveScan(
+    store.romSources.saveScan(
       scan(Array.from({ length: 235 }, (_, i) => `Game-${String(i).padStart(3, '0')}`))
     );
     const selected = store.metadata.bulkAssignSystem(
@@ -352,17 +354,17 @@ test('bulk select-all matches filtered result across pages and respects identifi
   }
 });
 
-// A collection-wide assignment must ignore the currently visible page and filters.
+// A source-wide assignment must ignore the currently visible page and filters.
 test('collection assignment affects only that collection, across pages, and can be cleared', async () => {
-  const dir = await mkdtemp(path.join(os.tmpdir(), 'retrohandler-collection-system-'));
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'retrohandler-source-system-'));
   try {
     const store = openTestRepositories(path.join(dir, 'library.sqlite'), adapter);
-    store.collections.saveScan(
+    store.romSources.saveScan(
       scan(Array.from({ length: 215 }, (_, i) => `C-${String(i).padStart(3, '0')}`))
     );
     const otherSource = source + '-another';
     const other = scan(['Other']);
-    store.collections.saveScan({
+    store.romSources.saveScan({
       ...other,
       source: otherSource,
       games: other.games.map((game) => ({ ...game, folder: otherSource }))

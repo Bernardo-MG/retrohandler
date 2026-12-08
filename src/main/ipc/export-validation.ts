@@ -1,13 +1,13 @@
 import { isExportFolderMapping, type ExportOptions } from '../../contracts/plugins/export';
-import { isCollectionPath, isRecord } from './validation';
+import { isAbsoluteDirectoryPath, isRecord } from './validation';
 
 export function parseExportOptions(value: unknown): ExportOptions {
   if (!isRecord(value)) {
     throw new Error('Invalid export request.');
   }
   if (
-    !isCollectionPath(value.destination) ||
-    (value.source !== null && !isCollectionPath(value.source)) ||
+    !isAbsoluteDirectoryPath(value.destination) ||
+    (value.source !== null && !isAbsoluteDirectoryPath(value.source)) ||
     typeof value.includeArtwork !== 'boolean' ||
     !isRecord(value.overrides)
   ) {

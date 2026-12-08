@@ -3,17 +3,20 @@ import path from 'node:path';
 import { test } from 'node:test';
 import type { ScanProgress } from '../../src/shared';
 import { ScanJob } from '../../src/main/scanner/scan-job';
+import { createDefaultSystemCatalogue } from '../../src/main/systems';
+
+const system = createDefaultSystemCatalogue().get('nes')!;
 
 test('scan job records completed files and reports consistent counters at the progress interval', () => {
   const root = path.resolve('collection');
   const progress: ScanProgress[] = [];
-  const job = new ScanJob(root, { onProgress: (update) => progress.push(update) });
+  const job = new ScanJob(root, system, { onProgress: (update) => progress.push(update) });
   job.visitDirectory();
   for (let i = 0; i < 48; i++) {
     job.recordFile(path.join(root, `ignored-${i}.txt`), true);
   }
   const filename = path.join(root, 'game.nes');
-  job.addGame({ id: 'rom', name: 'Game', system: 'NES', folder: root, filename: 'game.nes', bytes: 1 });
+  job.addGame({ id: 'rom', name: 'Game', system: system.name, folder: root, filename: 'game.nes', bytes: 1 });
   job.recordFile(filename, false);
   assert.equal(progress.length, 0);
   const failed = path.join(root, 'failed.nes');
@@ -32,7 +35,7 @@ test('scan job records completed files and reports consistent counters at the pr
 
 test('cancellation from the final progress callback prevents a completed scan result', () => {
   const controller = new AbortController();
-  const job = new ScanJob(path.resolve('collection'), {
+  const job = new ScanJob(path.resolve('roms'), system, {
     signal: controller.signal,
     onProgress: () => controller.abort()
   });

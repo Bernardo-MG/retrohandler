@@ -1,6 +1,6 @@
 import type { RegistryIdentity } from '../registry-identity';
 
-/** Local export never writes to source collections. */
+/** Local export never writes to ROM sources. */
 export interface ExportOptions {
   source: string | null;
   destination: string;

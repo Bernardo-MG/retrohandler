@@ -1,27 +1,29 @@
 -- Initial release schema. SQLite user_version is set by schema.ts.
-CREATE TABLE collections (
+CREATE TABLE rom_sources (
   id INTEGER PRIMARY KEY,
   root_path TEXT NOT NULL UNIQUE,
+  system_id TEXT NOT NULL,
+  system TEXT NOT NULL,
   scanned_at TEXT NOT NULL,
   ignored INTEGER NOT NULL,
   warnings_json TEXT NOT NULL DEFAULT '[]',
   label TEXT
 );
 
+CREATE INDEX rom_sources_system ON rom_sources (system_id);
+
 CREATE TABLE rom_files (
   id TEXT NOT NULL PRIMARY KEY,
-  collection_id INTEGER NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+  source_id INTEGER NOT NULL REFERENCES rom_sources(id) ON DELETE CASCADE,
   folder TEXT NOT NULL,
   filename TEXT NOT NULL,
   name TEXT NOT NULL,
-  system TEXT NOT NULL,
-  system_id TEXT,
   bytes INTEGER NOT NULL,
-  UNIQUE (collection_id, folder, filename)
+  UNIQUE (source_id, folder, filename)
 );
 
-CREATE INDEX rom_files_collection_system
-  ON rom_files (collection_id, system);
+CREATE INDEX rom_files_source
+  ON rom_files (source_id);
 
 CREATE TABLE dat_sets (
   id INTEGER PRIMARY KEY,

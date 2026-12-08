@@ -1,5 +1,5 @@
 import path from 'node:path';
-import type { Rom, ScanResult, ScanWarning } from '../../shared';
+import type { Rom, ScanResult, ScanWarning, SystemDefinition } from '../../shared';
 import { throwIfCancelled } from '../utils/cancellation';
 import type { ScanOptions } from './scan-options';
 
@@ -7,7 +7,7 @@ const MAX_FILES = 250_000;
 const PROGRESS_INTERVAL = 50;
 
 function compareGames(left: Rom, right: Rom): number {
-  return left.system.localeCompare(right.system) || left.name.localeCompare(right.name);
+  return left.name.localeCompare(right.name);
 }
 
 export class ScanJob {
@@ -19,6 +19,7 @@ export class ScanJob {
 
   constructor(
     readonly root: string,
+    readonly system: SystemDefinition,
     private readonly options: ScanOptions
   ) {}
 
@@ -38,7 +39,7 @@ export class ScanJob {
     this.games.push(game);
     if (this.games.length >= MAX_FILES) {
       throw new Error(
-        `Scan limit (${MAX_FILES.toLocaleString()} files) reached. Select a smaller collection.`
+        `Scan limit (${MAX_FILES.toLocaleString()} files) reached. Select a smaller ROM directory.`
       );
     }
   }
@@ -78,6 +79,8 @@ export class ScanJob {
     this.checkCancellation();
     return {
       source: this.root,
+      systemId: this.system.id,
+      system: this.system.name,
       games: this.games,
       ignored: this.ignored,
       scannedAt: new Date().toISOString(),

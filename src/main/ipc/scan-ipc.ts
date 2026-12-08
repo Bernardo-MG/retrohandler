@@ -1,9 +1,10 @@
 import { dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { channels } from '../../ipc-channels';
+import { isSystemId } from '../../contracts/system-id';
 import type { ScanReceipt } from '../../shared';
 import type { FileSystemLibraryService } from '../services/library';
 import { RendererJobs, sendProgress } from './renderer-jobs';
-import { isCollectionPath, isJobId } from './validation';
+import { isAbsoluteDirectoryPath, isJobId } from './validation';
 
 export function registerScanIpc(scanner: Pick<FileSystemLibraryService, 'scanFolder'>): void {
   const jobs = new RendererJobs({
@@ -19,17 +20,21 @@ export function registerScanIpc(scanner: Pick<FileSystemLibraryService, 'scanFol
   async function scanIndexed(
     event: IpcMainInvokeEvent,
     folder: unknown,
+    systemId: unknown,
     jobId: unknown
   ): Promise<ScanReceipt> {
-    if (!isCollectionPath(folder)) {
+    if (!isAbsoluteDirectoryPath(folder)) {
       throw new Error('Invalid folder.');
+    }
+    if (!isSystemId(systemId)) {
+      throw new Error('Invalid system ID.');
     }
     if (!isJobId(jobId)) {
       throw new Error('Invalid scan ID.');
     }
     const sender = event.sender;
     const result = await jobs.run(sender, jobId, (signal) =>
-      scanner.scanFolder(folder, {
+      scanner.scanFolder(folder, systemId, {
         signal,
         onProgress: (progress) => sendProgress(sender, channels.onScanProgress, { jobId, progress })
       })

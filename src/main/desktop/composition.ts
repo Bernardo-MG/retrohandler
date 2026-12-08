@@ -15,7 +15,7 @@ import { FileSystemLibraryService } from '../services/library';
 import { registerImageProtocol, type ImageProtocolOptions } from './protocols/image-protocol';
 import {
   openDatabase,
-  createCollectionRepository,
+  createRomSourceRepository,
   createRomRepository,
   createIdentificationRepository,
   createMetadataRepository,
@@ -100,11 +100,11 @@ export function createCore(root: string) {
     }
     const systems = new SystemConfigurationStore(new JsonConfigurationFile(path.join(root, 'systems.json')));
     const catalogue = () => systems.catalogue();
-    const collections = createCollectionRepository(database, catalogue);
+    const romSources = createRomSourceRepository(database);
     const metadata = createMetadataRepository(database, catalogue);
     const roms = createRomRepository(database);
-    const scanner = new FileSystemLibraryService(collections, {
-      scan: (folder, options) => RomScanner.forCatalogue(systems.catalogue()).scan(folder, options)
+    const scanner = new FileSystemLibraryService(romSources, {
+      scan: (folder, systemId, options) => new RomScanner(systems.catalogue()).scan(folder, systemId, options)
     });
     const settings = new SettingsStore(new JsonConfigurationFile(path.join(root, 'settings.json')));
     registerSystemsIpc(systems);
@@ -113,17 +113,17 @@ export function createCore(root: string) {
       retentionMs: 7 * 24 * 60 * 60 * 1000,
       temporaryRetentionMs: 24 * 60 * 60 * 1000
     });
-    registerLibraryIpc({ scanner, collections, roms, systemOverrides: metadata });
+    registerLibraryIpc({ scanner, romSources, roms, systemOverrides: metadata });
     registerIdentificationIpc(
       createIdentificationService(createIdentificationRepository(database), catalogue),
-      collections,
+      romSources,
       ipcMain,
       dialog
     );
     registerSettingsIpc(settings, databasePath, artwork, metadata);
     return {
       database,
-      collections,
+      romSources,
       roms,
       metadata,
       settings,

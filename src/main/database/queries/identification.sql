@@ -17,9 +17,9 @@ INSERT INTO dat_entries (dat_id, game, filename, bytes, crc32, md5, sha1)
 VALUES (?, ?, ?, ?, ?, ?, ?);
 
 -- name: entriesForIdentification
-SELECT c.root_path AS source, r.id, r.name, r.system, r.folder, r.filename, r.bytes
+SELECT c.root_path AS source, r.id, r.name, c.system, r.folder, r.filename, r.bytes
 FROM rom_files r
-JOIN collections c ON c.id = r.collection_id
+JOIN rom_sources c ON c.id = r.source_id
 WHERE c.root_path = ?
 ORDER BY r.folder, r.filename, r.id;
 

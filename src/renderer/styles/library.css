@@ -556,24 +556,24 @@ td:first-child {
 
 /* Patch 004: collection browser and paginated controls. */
 
-.collections-panel {
+.sources-panel {
   margin-top: 26px;
   min-height: 100px;
   overflow-y: auto;
   flex: 1;
 }
 
-.collections-panel .nav-title {
+.sources-panel .nav-title {
   padding-bottom: 10px;
 }
 
-.collection-entry {
+.source-entry {
   position: relative;
   display: flex;
   align-items: center;
 }
 
-.collection-item {
+.source-item {
   width: 100%;
   background: transparent;
   color: #aebbd3;
@@ -588,25 +588,25 @@ td:first-child {
   min-width: 0;
 }
 
-.collection-item.selected {
+.source-item.selected {
   background: #302e54;
   color: #e3deff;
 }
 
-.collection-item > span:last-child {
+.source-item > span:last-child {
   margin-left: auto;
   color: #7d8ba4;
   font-size: 10px;
 }
 
-.collection-label {
+.source-label {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   flex: 1;
 }
 
-.collection-actions {
+.source-actions {
   display: none;
   position: absolute;
   right: 6px;
@@ -614,12 +614,12 @@ td:first-child {
   gap: 2px;
 }
 
-.collection-entry:hover .collection-actions,
-.collection-entry:focus-within .collection-actions {
+.source-entry:hover .source-actions,
+.source-entry:focus-within .source-actions {
   display: flex;
 }
 
-.collection-actions button,
+.source-actions button,
 .rename-form button {
   border: 0;
   border-radius: 5px;
@@ -1119,60 +1119,6 @@ td:first-child {
 
 .game-select-card .game-card {
   width: 100%;
-}
-
-/* Collection-wide system assignment (Patch 007.5). */
-
-.collection-system-editor {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 4px 2px 12px;
-  padding: 12px 8px;
-  background: #1a2335;
-  border: 1px solid #414b64;
-  border-radius: 8px;
-  font-size: 12px;
-}
-
-.collection-system-editor strong {
-  overflow-wrap: anywhere;
-}
-
-.collection-system-editor small {
-  color: #b6c3d8;
-  line-height: 1.4;
-}
-
-.collection-system-editor input {
-  width: 100%;
-  min-width: 0;
-  border: 1px solid #515d79;
-  border-radius: 6px;
-  background: #101726;
-  color: #eef1f8;
-  padding: 8px;
-}
-
-.collection-system-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.collection-system-actions button {
-  background: #2a344e;
-  color: #e8edfb;
-  border: 1px solid #48516b;
-  border-radius: 6px;
-  padding: 7px;
-  cursor: pointer;
-  font-size: 11px;
-}
-
-.collection-system-actions button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 
 /* Locally cached, platform-specific artwork previews. */

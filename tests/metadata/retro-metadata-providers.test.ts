@@ -72,8 +72,10 @@ test('LaunchBox import is searchable offline, persists and protects existing met
     );
     const dbfile = path.join(dir, 'library.sqlite');
     const store = openTestRepositories(dbfile, adapter);
-    store.collections.saveScan({
+    store.romSources.saveScan({
       source: '/games',
+      systemId: 'nes',
+      system: 'Nintendo Entertainment System',
       scannedAt: '2026-01-01',
       ignored: 0,
       games: [
@@ -152,8 +154,10 @@ test('metadata IPC applies a LaunchBox candidate while retaining artwork and the
   const root = await mkdtemp(path.join(os.tmpdir(), 'rh-metadata-ipc-'));
   const repositories = openTestRepositories(path.join(root, 'library.sqlite'), adapter);
   try {
-    repositories.collections.saveScan({
+    repositories.romSources.saveScan({
       source: '/games',
+      systemId: 'nes',
+      system: 'NES',
       scannedAt: '2026-01-01',
       ignored: 0,
       games: [{ id: '1', name: 'Local', system: 'NES', folder: '/games', filename: 'a.nes', bytes: 1 }]

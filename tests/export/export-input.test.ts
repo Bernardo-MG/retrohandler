@@ -41,7 +41,7 @@ test('export input protects every indexed collection across short pages', async 
     };
     const preparer = new ExportInputPreparer(library);
     const destination = path.join(second, 'export');
-    await assert.rejects(preparer.prepare(optionsFor(destination)), /overlaps a ROM collection/);
+    await assert.rejects(preparer.prepare(optionsFor(destination)), /overlaps a ROM source/);
     assert.deepEqual(offsets, [0, 1]);
     await assert.rejects(stat(destination), { code: 'ENOENT' });
   } finally {

@@ -69,8 +69,8 @@ function ExportPanelView({ model }: { model: ExportViewModel }) {
         </label>
         <p>
           {source
-            ? 'Generate configuration for the selected collection.'
-            : 'Generate configuration for all indexed collections.'}{' '}
+            ? 'Generate configuration for the selected ROM source.'
+            : 'Generate configuration for all indexed ROM sources.'}{' '}
           ROM files are not copied; place them separately at the referenced paths.
         </p>
         <div className="export-destination">

@@ -1,28 +1,21 @@
 import { lstat } from 'node:fs/promises';
 import path from 'node:path';
-import type { Rom } from '../../shared';
+import type { Rom, SystemDefinition } from '../../shared';
 import { romId } from '../rom/rom-identity';
-import { RomFormats } from '../rom/rom-formats';
-import { createDefaultSystemCatalogue, type SystemCatalogue } from '../systems';
+import { isArchiveExtension } from '../components/archives';
 import { assertUnredirectedPath } from '../components/filesystem/paths';
 import { titleFromName } from './naming';
 
 export class RomClassifier {
-  private readonly formats: RomFormats;
-
-  constructor(private readonly catalogue: SystemCatalogue = createDefaultSystemCatalogue()) {
-    this.formats = new RomFormats(() => catalogue);
-  }
-
-  public accepts(filename: string, tracks: ReadonlySet<string>): boolean {
+  public accepts(filename: string, tracks: ReadonlySet<string>, system: SystemDefinition): boolean {
     const extension = path.extname(filename).toLowerCase();
     if (extension === '.bin' && tracks.has(path.basename(filename).toLowerCase())) {
       return false;
     }
-    return this.formats.isScannableRom(extension);
+    return isArchiveExtension(extension) || system.extensions.includes(extension);
   }
 
-  public async classify(root: string, filename: string): Promise<Rom> {
+  public async classify(root: string, filename: string, system: SystemDefinition): Promise<Rom> {
     await assertUnredirectedPath(root, filename);
     const info = await lstat(filename);
     if (!info.isFile()) {
@@ -33,7 +26,7 @@ export class RomClassifier {
     return {
       id: romId(root, folder, basename),
       name: titleFromName(basename),
-      system: this.catalogue.systemForExtension(path.extname(basename))?.name ?? 'Needs identification',
+      system: system.name,
       folder,
       filename: basename,
       bytes: info.size

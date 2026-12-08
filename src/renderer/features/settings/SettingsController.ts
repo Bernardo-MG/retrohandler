@@ -43,7 +43,7 @@ export class SettingsController extends ControllerState<SettingsState> {
   public readonly updateLibrary = (patch: Partial<LibraryPreferences>): void => {
     this.changeDraft({ library: { ...this.getSnapshot().draft.library, ...patch } });
   };
-  public readonly changeCollection = (selected: string | null): void =>
+  public readonly changeSource = (selected: string | null): void =>
     this.updateLibrary({ selected, system: null, search: '', identification: null });
   public readonly clearFilters = (): void =>
     this.updateLibrary({ system: null, search: '', identification: null });

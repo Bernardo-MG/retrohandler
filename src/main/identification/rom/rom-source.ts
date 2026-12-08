@@ -7,7 +7,7 @@ import { RegularFileIdentity } from '../../components/filesystem/regular-file-id
 
 export type RomSourceTarget = Pick<LibraryEntry, 'id' | 'source' | 'folder' | 'filename'>;
 
-/** A regular collection file and its observed identity, for one identification attempt. */
+/** A regular ROM source file and its observed identity, for one identification attempt. */
 export class RomSource {
   private constructor(
     readonly target: RomSourceTarget,
@@ -34,12 +34,12 @@ export class RomSource {
       path.basename(target.filename) !== target.filename ||
       !childOf(root, filename)
     ) {
-      throw new Error('File is outside collection root.');
+      throw new Error('File is outside ROM source root.');
     }
     const identity = await RegularFileIdentity.observe(filename, 'File changed during identification.');
     const canonicalRoot = await realpath(root);
     if (!childOf(canonicalRoot, identity.canonicalFilename)) {
-      throw new Error('File escapes collection.');
+      throw new Error('File escapes ROM source.');
     }
     const file = new RomSource(target, identity, canonicalRoot);
     await file.assertUnchanged();

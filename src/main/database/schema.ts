@@ -26,6 +26,9 @@ export function initializeSchema(db: DatabaseHandle, executor: QueryExecutor): v
     }
 
     if (version === SCHEMA_VERSION) {
+      if (!objects.some((object) => object.name === 'rom_sources')) {
+        throw new Error('Database does not match the initial release schema. Back it up and move it aside.');
+      }
       return;
     }
 

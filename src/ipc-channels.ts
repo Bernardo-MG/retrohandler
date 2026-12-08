@@ -20,11 +20,11 @@ export const channels = {
   savePluginConfiguration: 'plugins:save-configuration',
   resetPluginConfiguration: 'plugins:reset-configuration',
 
-  listCollections: 'library:collections',
+  listRomSources: 'library:rom-sources',
   queryLibrary: 'library:query',
   listSystems: 'library:systems',
-  renameCollection: 'library:rename',
-  removeCollection: 'library:remove',
+  renameRomSource: 'library:rename',
+  removeRomSource: 'library:remove',
   bulkAssignSystem: 'library:bulk-system',
 
   chooseRomFolder: 'roms:choose-folder',
@@ -44,7 +44,7 @@ export const channels = {
   metadataSave: 'metadata:save',
 
   importDat: 'dat:import',
-  identifyCollection: 'identity:run',
+  identifySource: 'identity:run',
   cancelIdentification: 'identity:cancel',
   onIdentificationProgress: 'identity:progress',
 

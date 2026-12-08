@@ -4,9 +4,7 @@ import { mkdtemp, mkdir, realpath, rm, writeFile, symlink } from 'node:fs/promis
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, test } from 'node:test';
-import { createDefaultSystemCatalogue } from '../../src/main/systems';
 import { RomScanner } from '../../src/main/scanner';
-import { RomFormats } from '../../src/main/rom/rom-formats';
 import { titleFromName } from '../../src/main/scanner/naming';
 
 const scanner = new RomScanner();
@@ -20,35 +18,46 @@ async function collection() {
   return realpath(root);
 }
 
-test('platform inference uses configured extension hints, not folder names', async () => {
+test('scan indexes only ROMs for the selected system and assigns archives to it', async () => {
   const root = await collection();
   const folder = path.join(root, 'snes');
   await mkdir(folder);
   for (const filename of ['anything.gb', 'example.GBA', 'example.zip']) {
     await writeFile(path.join(folder, filename), 'rom');
   }
-  const result = await scanner.scan(root);
-  const systems = new Map(result.games.map((game) => [game.filename, game.system]));
-  assert.equal(systems.size, 3);
-  assert.equal(systems.get('anything.gb'), 'Game Boy');
-  assert.equal(systems.get('example.GBA'), 'Game Boy Advance');
-  assert.equal(systems.get('example.zip'), 'Needs identification');
-  const catalogue = createDefaultSystemCatalogue();
-  const formats = new RomFormats(() => catalogue);
-  assert.equal(formats.isScannableRom('.ZIP'), true);
-  assert.equal(formats.isScannableRom('.txt'), false);
+  const result = await scanner.scan(root, 'gb');
+  assert.equal(result.systemId, 'gb');
+  assert.equal(result.system, 'Game Boy');
+  assert.deepEqual(result.games.map((game) => [game.filename, game.system]), [
+    ['anything.gb', 'Game Boy'],
+    ['example.zip', 'Game Boy']
+  ]);
+  assert.equal(result.ignored, 1);
+});
+
+test('empty directories are associated with the selected system', async () => {
+  const root = await collection();
+  const result = await scanner.scan(root, 'nes');
+  assert.equal(result.systemId, 'nes');
+  assert.equal(result.system, 'Nintendo Entertainment System');
+  assert.deepEqual(result.games, []);
+});
+
+test('scans reject unknown systems', async () => {
+  const root = await collection();
+  await assert.rejects(scanner.scan(root, 'unknown-system'), /Unknown system/);
 });
 
 test('provisional titles remove bracketed tags', () => {
   assert.equal(titleFromName('Super_Mario_(USA)_[!].nes'), 'Super Mario');
 });
 
-test('scan stores original filenames, absolute folders and stable collection-scoped IDs', async () => {
+test('scan stores original filenames, absolute folders and stable source-scoped IDs', async () => {
   const root = await collection();
   await mkdir(path.join(root, 'nes'));
   await writeFile(path.join(root, 'nes', 'Example (USA).nes'), Buffer.from([1, 2, 3]));
   await writeFile(path.join(root, 'nes', 'notes.txt'), 'ignore me');
-  const result = await scanner.scan(root);
+  const result = await scanner.scan(root, 'nes');
   assert.equal(result.games.length, 1);
   assert.equal(result.ignored, 1);
   assert.equal(result.source, root);
@@ -79,13 +88,13 @@ test('scanner does not follow symbolic links', async () => {
     if ((error as NodeJS.ErrnoException).code === 'EPERM') return;
     throw error;
   }
-  const result = await scanner.scan(root);
+  const result = await scanner.scan(root, 'nes');
   assert.equal(result.games.length, 0);
 });
 
 test('scanner reports an invalid path', async () => {
   const root = await collection();
-  await assert.rejects(scanner.scan(path.join(root, 'missing')));
+  await assert.rejects(scanner.scan(path.join(root, 'missing'), 'nes'));
 });
 
 test('progress reports traversal', async () => {
@@ -93,7 +102,7 @@ test('progress reports traversal', async () => {
   await mkdir(path.join(root, 'snes'));
   await writeFile(path.join(root, 'snes', 'Example.sfc'), 'rom');
   const progress: number[] = [];
-  const result = await scanner.scan(root, { onProgress: (p) => progress.push(p.filesVisited) });
+  const result = await scanner.scan(root, 'snes', { onProgress: (p) => progress.push(p.filesVisited) });
   assert.equal(result.games.length, 1);
   assert.ok(progress.length > 0);
   assert.equal(progress.at(-1), 1);
@@ -105,7 +114,7 @@ test('aborted scans stop before enumerating files', async () => {
   await writeFile(path.join(root, 'Game.nes'), 'rom');
   const controller = new AbortController();
   controller.abort();
-  await assert.rejects(scanner.scan(root, { signal: controller.signal }), { name: 'AbortError' });
+  await assert.rejects(scanner.scan(root, 'nes', { signal: controller.signal }), { name: 'AbortError' });
 });
 
 test('progress callback can cancel a running scan', async () => {
@@ -113,7 +122,7 @@ test('progress callback can cancel a running scan', async () => {
   await writeFile(path.join(root, 'Game.nes'), 'rom');
   const controller = new AbortController();
   await assert.rejects(
-    scanner.scan(root, {
+    scanner.scan(root, 'nes', {
       signal: controller.signal,
       onProgress: () => controller.abort()
     }),
@@ -121,17 +130,17 @@ test('progress callback can cancel a running scan', async () => {
   );
 });
 
-test('scanner ignores ROM formats not assigned to a system', async () => {
+test('scanner ignores files outside the selected system formats', async () => {
   const root = await collection();
-  for (const filename of ['Game.txt', 'Game.png', 'Game.pdf', 'Game.xyz', 'Game.nes']) {
+  for (const filename of ['Game.txt', 'Game.png', 'Game.pdf', 'Game.xyz', 'Game.sfc', 'Game.nes']) {
     await writeFile(path.join(root, filename), 'rom');
   }
-  const result = await scanner.scan(root);
+  const result = await scanner.scan(root, 'nes');
   assert.deepEqual(
     result.games.map((game) => path.extname(game.filename)),
     ['.nes']
   );
-  assert.equal(result.ignored, 4);
+  assert.equal(result.ignored, 5);
 });
 
 test('cue sheets consolidate referenced BIN tracks but retain unrelated BIN files', async () => {
@@ -144,7 +153,7 @@ test('cue sheets consolidate referenced BIN tracks but retain unrelated BIN file
   await writeFile(path.join(root, 'psx', 'Game Track 01.bin'), 'track');
   await writeFile(path.join(root, 'psx', 'Game Track 02.bin'), 'track');
   await writeFile(path.join(root, 'psx', 'Standalone.bin'), 'rom');
-  const result = await scanner.scan(root);
+  const result = await scanner.scan(root, 'psx');
   assert.deepEqual(result.games.map((g) => path.extname(g.filename)).sort(), ['.bin', '.cue']);
   assert.equal(result.ignored, 2);
 });
@@ -158,7 +167,7 @@ test('GDI descriptors consolidate referenced Dreamcast tracks', async () => {
   );
   await writeFile(path.join(root, 'dreamcast', 'track01.bin'), 'track');
   await writeFile(path.join(root, 'dreamcast', 'track 02.bin'), 'track');
-  const result = await scanner.scan(root);
+  const result = await scanner.scan(root, 'dreamcast');
   assert.equal(result.games.length, 1);
   assert.equal(path.extname(result.games[0].filename), '.gdi');
 });
@@ -166,8 +175,8 @@ test('GDI descriptors consolidate referenced Dreamcast tracks', async () => {
 test('unreadable descriptor is reported without stopping inventory', async () => {
   const root = await collection();
   await writeFile(path.join(root, 'Bad.cue'), Buffer.alloc(1024 * 1024 + 1));
-  await writeFile(path.join(root, 'Good.nes'), 'rom');
-  const result = await scanner.scan(root);
+  await writeFile(path.join(root, 'Good.chd'), 'rom');
+  const result = await scanner.scan(root, 'psx');
   assert.equal(result.games.length, 2);
   assert.equal(result.warnings?.length, 1);
   assert.match(result.warnings![0].message, /exceeds 1 MiB/);
@@ -179,7 +188,7 @@ test('cancellation at the final progress notification rejects the scan', async (
   const controller = new AbortController();
   let reports = 0;
   await assert.rejects(
-    scanner.scan(root, {
+    scanner.scan(root, 'nes', {
       signal: controller.signal,
       onProgress: (progress) => {
         if (progress.gamesFound === 1 && ++reports === 2) controller.abort();
@@ -199,7 +208,7 @@ test('hidden directories are skipped and depth limits produce warnings', async (
     await mkdir(nested);
   }
   await writeFile(path.join(nested, 'TooDeep.nes'), 'rom');
-  const result = await scanner.scan(root);
+  const result = await scanner.scan(root, 'nes');
   assert.equal(result.games.length, 0);
   assert.equal(result.warnings?.length, 1);
   assert.match(result.warnings![0].message, /Maximum scan depth/);
@@ -210,6 +219,6 @@ test('descriptor references cannot suppress tracks in another directory', async 
   await mkdir(path.join(root, 'sub'));
   await writeFile(path.join(root, 'Game.cue'), 'FILE "sub/track.bin" BINARY\nFILE "sub\\track.bin" BINARY\n');
   await writeFile(path.join(root, 'sub', 'track.bin'), 'rom');
-  const result = await scanner.scan(root);
+  const result = await scanner.scan(root, 'psx');
   assert.equal(result.games.length, 2);
 });

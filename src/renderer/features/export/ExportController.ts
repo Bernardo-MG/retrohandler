@@ -21,7 +21,7 @@ interface ExportState extends ExportPreferences {
 
 export class ExportController extends ControllerState<ExportState> {
   private source: string | null;
-  private collectionRevision = 0;
+  private sourceRevision = 0;
   private systemsRequest = 0;
 
   constructor(
@@ -46,7 +46,7 @@ export class ExportController extends ControllerState<ExportState> {
   public async loadSystems(source: string | null, signal: AbortSignal): Promise<void> {
     if (source !== this.source) {
       this.source = source;
-      this.collectionRevision++;
+      this.sourceRevision++;
       this.discardPreparation();
       this.update({
         systems: [],
@@ -111,7 +111,7 @@ export class ExportController extends ControllerState<ExportState> {
   public readonly choose = (): Promise<void> =>
     this.execute(async (revision) => {
       const destination = await this.api.chooseExportFolder();
-      if (destination && revision === this.collectionRevision) {
+      if (destination && revision === this.sourceRevision) {
         this.discardPreparation();
         this.update({
           destination,
@@ -131,7 +131,7 @@ export class ExportController extends ControllerState<ExportState> {
   };
 
   public readonly dispose = (): void => {
-    this.collectionRevision++;
+    this.sourceRevision++;
     this.discardPreparation();
   };
 
@@ -156,7 +156,7 @@ export class ExportController extends ControllerState<ExportState> {
       let { review } = this.getSnapshot();
       if (!review) {
         review = await this.api.prepareExport(exporterId, options);
-        if (revision !== this.collectionRevision) {
+        if (revision !== this.sourceRevision) {
           await this.api.discardExport(review.preparationId);
           return;
         }
@@ -171,7 +171,7 @@ export class ExportController extends ControllerState<ExportState> {
       }
       this.update({ review: null, collisionSelections: {} });
       const receipt = await this.api.runExport(review.preparationId, collisionSelections);
-      if (revision === this.collectionRevision) {
+      if (revision === this.sourceRevision) {
         this.update({
           done: `Configuration generated: ${receipt.copied} files written, ${receipt.skippedRoms ?? 0} ROMs skipped. No ROMs were copied.`,
           completed: { ...receipt, destination: options.destination }
@@ -194,12 +194,12 @@ export class ExportController extends ControllerState<ExportState> {
     if (this.getSnapshot().busy) {
       return;
     }
-    const revision = this.collectionRevision;
+    const revision = this.sourceRevision;
     this.update({ busy: true, error: '' });
     try {
       await operation(revision);
     } catch (reason) {
-      if (revision === this.collectionRevision) {
+      if (revision === this.sourceRevision) {
         this.update({ error: String(reason) });
       }
     } finally {

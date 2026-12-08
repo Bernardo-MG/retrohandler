@@ -2,7 +2,7 @@ import type {
   AppSettings,
   BulkSystemSelection,
   CacheCleanupReceipt,
-  CollectionInfo,
+  RomSourceInfo,
   DatImportReceipt,
   IdentificationReceipt,
   IdentificationUpdate,
@@ -48,16 +48,16 @@ export interface DesktopApi
   searchCovers(providerId: string, system: string, query: string, region?: string): Promise<CoverChoice[]>;
   metadataSave(target: RomTarget, data: GameMetadataInput): Promise<GameMetadata>;
   importDat(): Promise<DatImportReceipt | null>;
-  identifyCollection(source: string, jobId: string): Promise<IdentificationReceipt>;
+  identifySource(source: string, jobId: string): Promise<IdentificationReceipt>;
   cancelIdentification(jobId: string): Promise<boolean>;
   onIdentificationProgress(listener: (update: IdentificationUpdate) => void): () => void;
   chooseRomFolder(): Promise<string | null>;
   cancelScan(jobId: string): Promise<boolean>;
   onScanProgress(listener: (update: ScanUpdate) => void): () => void;
-  scanIndexedFolder(folder: string, jobId: string): Promise<ScanReceipt>;
-  listCollections(): Promise<CollectionInfo[]>;
+  scanIndexedFolder(folder: string, systemId: string, jobId: string): Promise<ScanReceipt>;
+  listRomSources(): Promise<RomSourceInfo[]>;
   queryLibrary(query: LibraryQuery): Promise<LibraryPage>;
   listSystems(source: string | null): Promise<SystemCount[]>;
-  renameCollection(source: string, label: string): Promise<void>;
-  removeCollection(source: string): Promise<void>;
+  renameRomSource(source: string, label: string): Promise<void>;
+  removeRomSource(source: string): Promise<void>;
 }

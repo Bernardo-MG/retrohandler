@@ -1,7 +1,7 @@
 import { createDefaultSystemCatalogue } from '../../src/main/systems';
 import { DatabaseConnection } from '../../src/main/database/database-connection';
 import {
-  createCollectionRepository,
+  createRomSourceRepository,
   createRomRepository,
   createIdentificationRepository,
   createMetadataRepository,
@@ -16,7 +16,7 @@ export function openTestRepositories(file: string, adapter: DatabaseFactory) {
   const database = DatabaseConnection.open(file, adapter);
   return {
     database,
-    collections: createCollectionRepository(database, systems),
+    romSources: createRomSourceRepository(database),
     roms: createRomRepository(database),
     identification: createIdentificationRepository(database),
     metadata: createMetadataRepository(database, systems),

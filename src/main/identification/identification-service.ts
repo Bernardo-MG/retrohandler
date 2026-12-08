@@ -20,7 +20,7 @@ export class IdentificationService {
     return this.repository.importDat(catalogue);
   }
 
-  public async identifyCollection(
+  public async identifySource(
     source: string,
     options: IdentificationOptions = {}
   ): Promise<IdentificationReceipt> {

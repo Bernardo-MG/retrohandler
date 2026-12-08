@@ -53,7 +53,7 @@ test('identification IPC prevents overlapping DAT and identification requests un
         }
         return imported.promise;
       },
-      identifyCollection: (_source, options) => {
+      identifySource: (_source, options) => {
         identifications++;
         if (identifications === 3) {
           const signal = options?.signal;
@@ -68,8 +68,8 @@ test('identification IPC prevents overlapping DAT and identification requests un
       }
     },
     {
-      listCollections: () => [
-        { rootPath: source, label: 'Games', scannedAt: '', gameCount: 0, ignored: 0, warningCount: 0 }
+      listRomSources: () => [
+        { rootPath: source, systemId: 'nes', system: 'NES', label: 'Games', scannedAt: '', gameCount: 0, ignored: 0, warningCount: 0 }
       ]
     },
     { handle: (channel, handler) => void handlers.set(channel, handler) },
@@ -83,30 +83,30 @@ test('identification IPC prevents overlapping DAT and identification requests un
   const a = new Sender(1);
   const b = new Sender(2);
   const importing = invoke(a, channels.importDat);
-  await assert.rejects(invoke(b, channels.identifyCollection, source, 'b'), /already running/);
+  await assert.rejects(invoke(b, channels.identifySource, source, 'b'), /already running/);
   assert.equal(imports, 0);
   selection.resolve({ canceled: false, filePaths: [path.resolve('games.dat')] });
   await assert.rejects(invoke(b, channels.importDat), /already running/);
   assert.equal(imports, 1);
   imported.resolve({ name: 'DAT', count: 1 });
   assert.deepEqual(await importing, { name: 'DAT', count: 1 });
-  const identifying = invoke(a, channels.identifyCollection, source, 'a');
+  const identifying = invoke(a, channels.identifySource, source, 'a');
   await assert.rejects(invoke(b, channels.importDat), /already running/);
-  await assert.rejects(invoke(b, channels.identifyCollection, source, 'b'), /already running/);
+  await assert.rejects(invoke(b, channels.identifySource, source, 'b'), /already running/);
   assert.equal(identifications, 1);
   identified.resolve(receipt);
   assert.deepEqual(await identifying, receipt);
-  assert.deepEqual(await invoke(b, channels.identifyCollection, source, 'b'), receipt);
+  assert.deepEqual(await invoke(b, channels.identifySource, source, 'b'), receipt);
 
   choice = Promise.resolve({ canceled: true, filePaths: [] });
   assert.equal(await invoke(a, channels.importDat), null);
   choice = selection.promise;
   await assert.rejects(invoke(a, channels.importDat), /Import failed/);
 
-  const cancelled = invoke(a, channels.identifyCollection, source, 'c');
+  const cancelled = invoke(a, channels.identifySource, source, 'c');
   const rejected = assert.rejects(cancelled, /Identification cancelled/);
   assert.equal(await invoke(b, channels.cancelIdentification, 'c'), false);
   assert.equal(await invoke(a, channels.cancelIdentification, 'c'), true);
   await rejected;
-  assert.deepEqual(await invoke(b, channels.identifyCollection, source, 'd'), receipt);
+  assert.deepEqual(await invoke(b, channels.identifySource, source, 'd'), receipt);
 });

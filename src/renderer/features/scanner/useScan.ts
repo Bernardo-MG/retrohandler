@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { useSystemCatalogue } from '../../utils/suggested-systems';
 import type { ScanReceipt } from '../../../shared';
 import { desktopApi } from '../../api/desktop-api';
 import { useControllerState } from '../../hooks/useControllerState';
@@ -8,11 +9,23 @@ export function useScan(
   onCompleted: (receipt: ScanReceipt) => Promise<void>,
   reportError: (message: string) => void
 ) {
+  const catalogue = useSystemCatalogue();
+  const [systemId, setSystemId] = useState('');
+  const systems = catalogue?.systems ?? [];
+  const canScan = systems.some((system) => system.id === systemId);
   const [controller, state] = useControllerState(() => new ScanController(desktopApi()));
   useEffect(() => controller.connect(), [controller]);
   return {
     ...state,
-    scan: () => controller.scan(onCompleted, reportError),
+    systems,
+    systemId,
+    setSystemId,
+    canScan,
+    scan: async () => {
+      if (canScan) {
+        await controller.scan(systemId, onCompleted, reportError);
+      }
+    },
     cancel: () => controller.cancel(reportError)
   };
 }

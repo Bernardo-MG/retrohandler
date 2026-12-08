@@ -1,5 +1,5 @@
 import type {
-  CollectionInfo,
+  RomSourceInfo,
   LibraryEntry,
   LibraryPage,
   LibraryPreferences,
@@ -9,27 +9,25 @@ import type {
 import type { DesktopApi } from '../../../desktop-api';
 import { ControllerState } from '../../controllers/controller-state';
 import {
-  collectionPreferences,
-  collectionSystemSelection,
+  sourcePreferences,
   EMPTY_PAGE,
   libraryQuery,
   samePreferences,
-  selectedCollection
+  selectedSource
 } from './library-model';
 
 type LibraryApi = Pick<
   DesktopApi,
-  | 'listCollections'
+  | 'listRomSources'
   | 'listSystems'
   | 'queryLibrary'
-  | 'bulkAssignSystem'
-  | 'renameCollection'
-  | 'removeCollection'
+  | 'renameRomSource'
+  | 'removeRomSource'
 >;
 type ReportError = (message: string) => void;
 interface LibraryState {
   preferences: LibraryPreferences;
-  collections: CollectionInfo[];
+  romSources: RomSourceInfo[];
   ready: boolean;
   page: LibraryPage;
   systems: SystemCount[];
@@ -42,7 +40,7 @@ interface LibraryState {
 }
 
 export class LibraryController extends ControllerState<LibraryState> {
-  private collectionRequest = 0;
+  private sourceRequest = 0;
   private systemRequest = 0;
   private pageRequest = 0;
 
@@ -53,7 +51,7 @@ export class LibraryController extends ControllerState<LibraryState> {
   ) {
     super({
       preferences: initial,
-      collections: [],
+      romSources: [],
       ready: false,
       page: EMPTY_PAGE,
       systems: [],
@@ -68,30 +66,30 @@ export class LibraryController extends ControllerState<LibraryState> {
 
   public readonly refresh = (): void => this.update({ revision: this.getSnapshot().revision + 1 });
 
-  public readonly reloadCollections = async (): Promise<void> => {
-    const request = ++this.collectionRequest;
-    const collections = await this.api.listCollections();
-    if (request === this.collectionRequest) {
-      this.update({ collections, revision: this.getSnapshot().revision + 1 });
+  public readonly reloadSources = async (): Promise<void> => {
+    const request = ++this.sourceRequest;
+    const romSources = await this.api.listRomSources();
+    if (request === this.sourceRequest) {
+      this.update({ romSources, revision: this.getSnapshot().revision + 1 });
     }
   };
 
-  public async loadInitialCollections(signal: AbortSignal): Promise<void> {
-    const request = ++this.collectionRequest;
-    const currentRequest = () => !signal.aborted && request === this.collectionRequest;
+  public async loadInitialSources(signal: AbortSignal): Promise<void> {
+    const request = ++this.sourceRequest;
+    const currentRequest = () => !signal.aborted && request === this.sourceRequest;
     try {
-      const collections = await this.api.listCollections();
+      const romSources = await this.api.listRomSources();
       if (!currentRequest()) {
         return;
       }
       const { preferences } = this.getSnapshot();
-      this.update({ collections });
-      if (preferences.selected && !selectedCollection(collections, preferences.selected)) {
-        this.selectCollection(null);
+      this.update({ romSources });
+      if (preferences.selected && !selectedSource(romSources, preferences.selected)) {
+        this.selectSource(null);
       }
     } catch (reason) {
       if (currentRequest()) {
-        this.reportError(`Could not load collections: ${String(reason)}`);
+        this.reportError(`Could not load ROM sources: ${String(reason)}`);
       }
     } finally {
       if (currentRequest()) {
@@ -173,9 +171,9 @@ export class LibraryController extends ControllerState<LibraryState> {
     );
   }
 
-  public readonly selectCollection = (source: string | null): void => {
+  public readonly selectSource = (source: string | null): void => {
     this.update({
-      preferences: collectionPreferences(this.getSnapshot().preferences, source),
+      preferences: sourcePreferences(this.getSnapshot().preferences, source),
       debouncedSearch: '',
       offset: 0,
       details: null
@@ -223,17 +221,11 @@ export class LibraryController extends ControllerState<LibraryState> {
     }
   }
 
-  public readonly assignCollectionSystem = (source: string, systemOverride: string | null): Promise<number> =>
-    this.mutate(async () => {
-      const updated = await this.api.bulkAssignSystem(collectionSystemSelection(source), systemOverride);
-      await this.reloadCollections();
-      return updated;
-    });
   public readonly rename = async (source: string, label: string): Promise<void> => {
     try {
       await this.mutate(async () => {
-        await this.api.renameCollection(source, label);
-        await this.reloadCollections();
+        await this.api.renameRomSource(source, label);
+        await this.reloadSources();
       });
     } catch (reason) {
       this.reportError(String(reason));
@@ -242,11 +234,11 @@ export class LibraryController extends ControllerState<LibraryState> {
   public readonly remove = async (source: string): Promise<void> => {
     try {
       await this.mutate(async () => {
-        await this.api.removeCollection(source);
+        await this.api.removeRomSource(source);
         if (this.getSnapshot().preferences.selected === source) {
-          this.selectCollection(null);
+          this.selectSource(null);
         }
-        await this.reloadCollections();
+        await this.reloadSources();
       });
     } catch (reason) {
       this.reportError(String(reason));
@@ -255,7 +247,7 @@ export class LibraryController extends ControllerState<LibraryState> {
 
   private async mutate<T>(operation: () => Promise<T>): Promise<T> {
     if (this.getSnapshot().mutating) {
-      throw new Error('A collection change is already running.');
+      throw new Error('A ROM source change is already running.');
     }
     this.update({ mutating: true });
     try {

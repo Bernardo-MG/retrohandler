@@ -80,6 +80,8 @@ const GAME = {
 };
 const scan: ScanResult = {
   source: SOURCE,
+  systemId: 'nes',
+  system: 'NES',
   scannedAt: '2026-01-01T00:00:00Z',
   ignored: 0,
   games: [
@@ -114,8 +116,8 @@ const query = (overrides: Partial<LibraryQuery> = {}): LibraryQuery => ({
 
 function populate(file: string): void {
   useStore(file, (store) => {
-    store.collections.saveScan(scan);
-    store.collections.renameCollection(SOURCE, 'My collection');
+    store.romSources.saveScan(scan);
+    store.romSources.renameRomSource(SOURCE, 'My collection');
     store.identification.importDat({
       name: 'DAT',
       entries: [
@@ -158,14 +160,14 @@ function populate(file: string): void {
 }
 
 const TABLES = [
-  'collections',
   'dat_entries',
   'dat_sets',
   'launchbox_games',
   'launchbox_staging',
   'rom_files',
   'rom_identifications',
-  'rom_metadata'
+  'rom_metadata',
+  'rom_sources'
 ];
 
 function assertCanonical(file: string): void {
@@ -184,9 +186,9 @@ function assertCanonical(file: string): void {
     assert.ok(metadataColumns.some((column) => column.name === 'system_override'));
     assert.ok(
       db
-        .prepare('PRAGMA table_info(collections)')
+        .prepare('PRAGMA table_info(rom_sources)')
         .all()
-        .some((column) => column.name === 'label')
+        .some((column) => column.name === 'system_id' && column.notnull === 1)
     );
     assert.equal(db.prepare('PRAGMA foreign_key_check').all().length, 0);
     assert.equal(db.prepare('PRAGMA integrity_check').get()?.integrity_check, 'ok');
@@ -224,7 +226,7 @@ test('reopening the initial schema preserves records without executing schema DD
     });
     try {
       assert.equal(store.roms.queryLibrary(query()).total, 2);
-      assert.equal(store.collections.listCollections()[0].label, 'My collection');
+      assert.equal(store.romSources.listRomSources()[0].label, 'My collection');
       assert.equal(store.identification.matchFingerprint(HASHES).title, 'Matched');
       const game = store.roms.queryLibrary(query()).items.find((entry) => entry.filename === 'a.nes');
       assert.equal(game?.metadata?.artworkId, ARTWORK);
@@ -253,7 +255,7 @@ for (const version of [1, 6]) {
         assert.equal(db.prepare('SELECT value FROM saved').get()?.value, 'keep');
         assert.equal(db.prepare('PRAGMA user_version').get()?.user_version, 0);
         assert.equal(
-          db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name = 'collections'").get()?.n,
+          db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name = 'rom_sources'").get()?.n,
           0
         );
       });
@@ -270,7 +272,7 @@ test('future and unversioned nonempty databases are rejected without creating sc
       assert.equal(db.prepare('SELECT value FROM unrelated').get()?.value, 'keep');
       assert.equal(db.prepare('PRAGMA user_version').get()?.user_version, 99);
       assert.equal(
-        db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name = 'collections'").get()?.n,
+        db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name = 'rom_sources'").get()?.n,
         0
       );
     });
@@ -339,8 +341,8 @@ test('prepared statement cache reuses static statements and rejects incomplete t
       registry.loadDirectory(path.join(__dirname, '../../src/main/database/queries'));
       const statements = new PreparedStatements(db, registry);
       assert.equal(
-        statements.get('collections.listCollections'),
-        statements.get('collections.listCollections')
+        statements.get('rom-sources.listRomSources'),
+        statements.get('rom-sources.listRomSources')
       );
       assert.throws(() => statements.get('library.pageGames'), /requires explicit fragments/);
       assert.throws(() => registry.render('library.pageGames', { where: '' }), /Missing SQL fragment/);
@@ -348,7 +350,7 @@ test('prepared statement cache reuses static statements and rejects incomplete t
         () => registry.render('library.countGames', { where: '', extra: '' }),
         /Invalid SQL template fragments/
       );
-      assert.equal(statements.get('collections.listCollections').all().length, 0);
+      assert.equal(statements.get('rom-sources.listRomSources').all().length, 0);
     } finally {
       db.close();
     }
@@ -378,7 +380,7 @@ test('metadata edits, fingerprint cache, catalogue cancellation and cascade dele
       store.launchBox.abortLaunchBoxImport();
       assert.equal(store.launchBox.getLaunchBoxGame(2), null);
       assert.equal(store.launchBox.getLaunchBoxGame(1)?.title, 'Example');
-      store.collections.removeCollection(SOURCE);
+      store.romSources.removeRomSource(SOURCE);
       assert.equal(store.roms.queryLibrary(query()).total, 0);
       assert.equal(store.metadata.getReferencedArtworkIds().size, 0);
       assert.equal(store.identification.cachedFingerprint('a', HASHES.size, HASHES.modifiedMs), null);
