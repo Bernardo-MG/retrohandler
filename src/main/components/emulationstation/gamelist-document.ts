@@ -9,7 +9,7 @@ export class GameListDocument {
   private constructor(
     private readonly document: Document,
     private readonly source: string
-  ) { }
+  ) {}
 
   public static parse(xml: string): GameListDocument {
     this.validate(xml);

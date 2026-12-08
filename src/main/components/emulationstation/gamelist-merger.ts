@@ -15,7 +15,7 @@ type GameListMergeOptions = {
 
 /** Merge exported metadata while preserving unrelated XML nodes. */
 export class GameListMerger {
-  constructor(private readonly resolvePath: (value: string) => string | null) { }
+  constructor(private readonly resolvePath: (value: string) => string | null) {}
 
   public merge(
     existing: GameListDocument,
