@@ -86,6 +86,7 @@ test('progress subscriptions expose only payloads and unsubscribe only their own
     transport.emit(channel, { sender: 'private' }, payload);
     assert.deepEqual(received, [[payload], [payload]]);
     unsubscribe();
+    unsubscribe();
     transport.emit(channel, { sender: 'private' }, payload);
     assert.equal(received.length, 3);
     assert.equal(transport.listenerCount(channel), 1);

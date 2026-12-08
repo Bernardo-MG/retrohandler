@@ -47,11 +47,7 @@ export function registerScanIpc(scanner: Pick<FileSystemLibraryService, 'scanFol
     };
   }
 
-  function cancel(event: IpcMainInvokeEvent, jobId: unknown): boolean {
-    return jobs.cancel(event.sender.id, jobId);
-  }
-
   ipcMain.handle(channels.chooseRomFolder, chooseFolder);
   ipcMain.handle(channels.scanIndexedFolder, scanIndexed);
-  ipcMain.handle(channels.cancelScan, cancel);
+  ipcMain.handle(channels.cancelScan, (event, jobId: unknown) => jobs.cancel(event.sender.id, jobId));
 }

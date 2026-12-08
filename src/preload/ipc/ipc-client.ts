@@ -1,6 +1,5 @@
 import { channels, type ProgressMethod, type RequestMethod } from '../../ipc-channels';
 import type { DesktopApi } from '../../desktop-api';
-import { subscribe } from './ipc-subscription';
 
 export type ProgressHandler = (event: unknown, update: unknown) => void;
 
@@ -30,6 +29,12 @@ export class IpcClient {
     method: K,
     listener: (update: ProgressPayloads[K]) => void
   ): () => void {
-    return subscribe(this.transport, channels[method], listener);
+    const channel = channels[method];
+    // Never expose the Electron event or its sender to the isolated renderer.
+    const handler: ProgressHandler = (_event, update) => listener(update as ProgressPayloads[K]);
+    this.transport.on(channel, handler);
+    return () => {
+      this.transport.removeListener(channel, handler);
+    };
   }
 }

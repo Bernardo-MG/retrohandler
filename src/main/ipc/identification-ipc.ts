@@ -62,11 +62,9 @@ export function registerIdentificationIpc(
     }
   }
 
-  function cancel(event: IpcMainInvokeEvent, jobId: unknown): boolean {
-    return jobs.cancel(event.sender.id, jobId);
-  }
-
   ipcMain.handle(channels.importDat, importDat);
   ipcMain.handle(channels.identifySystem, run);
-  ipcMain.handle(channels.cancelIdentification, cancel);
+  ipcMain.handle(channels.cancelIdentification, (event, jobId: unknown) =>
+    jobs.cancel(event.sender.id, jobId)
+  );
 }

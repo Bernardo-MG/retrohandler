@@ -27,10 +27,6 @@ export function registerExportIpc(
     }
   }
 
-  function requireExporter(id: string): Exporter {
-    return exporters.require(id, `Unknown exporter: ${id}.`);
-  }
-
   async function exclusive<T>(operation: () => Promise<T>): Promise<T> {
     if (exporting) {
       throw new Error('Another configuration export is running.');
@@ -55,7 +51,8 @@ export function registerExportIpc(
   ipcMain.handle(channels.chooseExportFolder, chooseDestination);
   ipcMain.handle(channels.prepareExport, (event, exporterId: unknown, raw: unknown) =>
     exclusive(async () => {
-      const exporter = requireExporter(parseRegistryId(exporterId));
+      const id = parseRegistryId(exporterId);
+      const exporter = exporters.require(id, `Unknown exporter: ${id}.`);
       const options = parseExportOptions(raw);
       clearPending();
       const preparation = await exporter.prepare(options);
@@ -63,15 +60,15 @@ export function registerExportIpc(
       if (sender.isDestroyed()) {
         throw new Error('Export window is unavailable.');
       }
-      const id = randomUUID();
+      const preparationId = randomUUID();
       const onDestroyed = () => {
-        if (pending?.id === id) {
+        if (pending?.id === preparationId) {
           clearPending();
         }
       };
-      pending = { id, sender, preparation, onDestroyed };
+      pending = { id: preparationId, sender, preparation, onDestroyed };
       sender.once('destroyed', onDestroyed);
-      return { ...preparation.validation, preparationId: id };
+      return { ...preparation.validation, preparationId };
     })
   );
   ipcMain.handle(channels.runExport, (event, id: unknown, raw: unknown) =>
