@@ -14,18 +14,13 @@ const IDENTIFICATION_STATUSES = [
 ] as const;
 const SORTS = ['name', 'system', 'bytes'] as const;
 
-function isNullableText(value: unknown, limit: number): value is string | null {
-  return value === null || isText(value, limit);
-}
-
-type LibraryFilter = Pick<LibraryQuery, 'source' | 'search' | 'systemId' | 'identification'>;
+type LibraryFilter = Pick<LibraryQuery, 'search' | 'systemId' | 'identification'>;
 
 function isFilter(value: unknown): value is Record<string, unknown> & LibraryFilter {
   if (!isRecord(value)) {
     return false;
   }
   return (
-    isNullableText(value.source, 4096) &&
     isText(value.search, 256) &&
     (value.systemId === null || isSystemId(value.systemId)) &&
     (value.identification === undefined ||
@@ -46,7 +41,6 @@ export function parseLibraryQuery(value: unknown): LibraryQuery {
     throw new Error('Invalid library query.');
   }
   return {
-    source: value.source,
     search: value.search,
     systemId: value.systemId,
     identification: value.identification,

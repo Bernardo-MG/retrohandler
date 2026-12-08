@@ -41,6 +41,7 @@ export function registerScanIpc(scanner: Pick<FileSystemLibraryService, 'scanFol
     );
     return {
       source: result.source,
+      systemId: result.systemId,
       gameCount: result.games.length,
       warningCount: result.warnings?.length ?? 0
     };

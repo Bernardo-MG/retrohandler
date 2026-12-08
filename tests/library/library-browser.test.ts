@@ -1,11 +1,25 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import type { DatabaseHandle, Statement } from '../../src/main/database/sql/types';
-import { openTestRepositories, type TestRepositories } from '../helpers/database';
+import { DatabaseConnection } from '../../src/main/database/database-connection';
+import { createRomSourceRepository } from '../../src/main/database/repositories/rom-sources';
+import { createRomRepository } from '../../src/main/database/repositories/roms';
+import { createIdentificationRepository } from '../../src/main/database/repositories/identification';
+
+function openLibrary(file: string) {
+  const database = DatabaseConnection.open(file, adapter);
+  return {
+    database,
+    romSources: createRomSourceRepository(database),
+    roms: createRomRepository(database),
+    identification: createIdentificationRepository(database)
+  };
+}
+type TestRepositories = ReturnType<typeof openLibrary>;
 import type { LibraryQuery, ScanResult } from '../../src/shared';
 
 function adapter(filename: string): DatabaseHandle {
@@ -47,8 +61,7 @@ function scan(source: string, systemId: string, items: Array<[string, number]>):
 }
 function query(overrides: Partial<LibraryQuery> = {}): LibraryQuery {
   return {
-    source: null,
-    search: '',
+      search: '',
     systemId: null,
     sort: 'name',
     descending: false,
@@ -61,7 +74,7 @@ function withStore(callback: (store: TestRepositories, file: string) => void) {
   const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-browser-'));
   const file = path.join(root, 'library.sqlite');
   try {
-    const store = openTestRepositories(file, adapter);
+    const store = openLibrary(file);
     try {
       callback(store, file);
     } finally {
@@ -75,10 +88,10 @@ function withStore(callback: (store: TestRepositories, file: string) => void) {
 test('initial schema persists existing games when reopened', () =>
   withStore((store, file) => {
     store.romSources.saveScan(scan('C:/roms', 'nes', [['Zelda', 3]]));
-    assert.equal(store.romSources.listRomSources()[0].label, 'roms');
+    assert.equal(store.romSources.listRomSources()[0].rootPath, 'C:/roms');
     assert.equal(store.roms.queryLibrary(query()).total, 1);
     // Opening an existing version-1 database is safe too.
-    const reopened = openTestRepositories(file, adapter);
+    const reopened = openLibrary(file);
     assert.equal(reopened.romSources.listRomSources().length, 1);
     reopened.database.close();
   }));
@@ -107,8 +120,11 @@ test('pagination across romSources is stable and sorting works', () =>
       store.roms.queryLibrary(query({ sort: 'bytes', descending: true })).items.map((r) => r.bytes),
       [13, 12]
     );
-    assert.equal(store.roms.queryLibrary(query({ source: 'A:/roms' })).total, 2);
-    assert.equal(store.roms.listSystems(null).find((x) => x.systemId === 'nes')?.count, 3);
+    assert.equal(store.roms.queryLibrary(query({ systemId: 'nes' })).total, 3);
+    assert.equal(store.roms.listSystems().find((x) => x.systemId === 'nes')?.count, 3);
+    assert.deepEqual(store.roms.queryLibrary(query({ systemId: 'nes', offset: 2 })).items.map((entry) => entry.name), ['Zelda']);
+    assert.equal(store.roms.queryLibrary(query({ systemId: 'nes', search: 'Mario', identification: 'pending' })).total, 2);
+    assert.deepEqual(store.identification.entriesForIdentification('nes').map((entry) => entry.source), ['A:/roms', 'A:/roms', 'C:/roms']);
   }));
 
 test('search escapes SQL LIKE wildcards and supports platform filtering', () =>
@@ -126,35 +142,40 @@ test('search escapes SQL LIKE wildcards and supports platform filtering', () =>
     assert.throws(() => store.roms.queryLibrary(query({ limit: 999 })), /Invalid library page/);
   }));
 
-test('rename survives rescans; remove forgets only selected source', () =>
-  withStore((store) => {
-    store.romSources.saveScan(scan('A:/roms', 'nes', [['Mario', 1]]));
-    store.romSources.saveScan(scan('B:/roms', 'megadrive', [['Sonic', 1]]));
-    store.romSources.renameRomSource('A:/roms', 'My Classics');
-    store.romSources.saveScan(scan('A:/roms', 'nes', [['Zelda', 2]]));
-    assert.equal(
-      store.romSources.listRomSources().find((c) => c.rootPath === 'A:/roms')?.label,
-      'My Classics'
-    );
-    store.romSources.removeRomSource('A:/roms');
-    assert.equal(store.roms.queryLibrary(query()).total, 1);
-    assert.equal(store.romSources.listRomSources()[0].rootPath, 'B:/roms');
-    assert.throws(() => store.romSources.renameRomSource('missing', 'Name'), /not found/);
+test('removing one directory preserves the other directories and physical ROMs', () =>
+  withStore((store, file) => {
+    const first = path.join(path.dirname(file), 'first');
+    const second = path.join(path.dirname(file), 'second');
+    mkdirSync(first);
+    const rom = path.join(first, 'Mario.rom');
+    writeFileSync(rom, 'rom');
+    store.romSources.saveScan(scan(first, 'nes', [['Mario', 3]]));
+    store.romSources.saveScan(scan(second, 'nes', [['Zelda', 2]]));
+    store.romSources.saveScan(scan('C:/roms', 'snes', [['F-Zero', 1]]));
+    store.romSources.removeRomSource(first);
+    assert.equal(readFileSync(rom, 'utf8'), 'rom');
+    assert.deepEqual(store.roms.queryLibrary(query({ systemId: 'nes' })).items.map((entry) => entry.name), ['Zelda']);
+    assert.equal(store.roms.queryLibrary(query({ systemId: 'snes' })).total, 1);
+    assert.equal(store.romSources.listRomSources().length, 2);
   }));
-
 
 test('multiple ROM directories belong to a system, including empty directories', () =>
   withStore((store, file) => {
     store.romSources.saveScan(scan('A:/nes', 'nes', [['Mario', 1]]));
     store.romSources.saveScan(scan('B:/nes', 'nes', []));
     store.romSources.saveScan(scan('C:/snes', 'snes', [['F-Zero', 2]]));
-    const reopened = openTestRepositories(file, adapter);
+    store.romSources.saveScan(scan('D:/gba', 'gba', []));
+    assert.deepEqual(store.roms.listSystems().map((row) => ({ ...row })), [
+      { systemId: 'gba', count: 0 }, { systemId: 'nes', count: 1 }, { systemId: 'snes', count: 1 }
+    ]);
+    const reopened = openLibrary(file);
     try {
       assert.deepEqual(
         reopened.romSources.listRomSources().map(({ rootPath, systemId, gameCount }) => ({
           rootPath, systemId, gameCount
         })),
         [
+          { rootPath: 'D:/gba', systemId: 'gba', gameCount: 0 },
           { rootPath: 'A:/nes', systemId: 'nes', gameCount: 1 },
           { rootPath: 'B:/nes', systemId: 'nes', gameCount: 0 },
           { rootPath: 'C:/snes', systemId: 'snes', gameCount: 1 }

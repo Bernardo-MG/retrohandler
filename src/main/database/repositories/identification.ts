@@ -41,8 +41,8 @@ class SqliteIdentificationRepository implements IdentificationRepository {
     return { name: dat.name, count: dat.entries.length };
   }
 
-  public entriesForIdentification(source: string): LibraryEntry[] {
-    return this.executor.findAll<LibraryEntry>('identification.entriesForIdentification', source);
+  public entriesForIdentification(systemId: string): LibraryEntry[] {
+    return this.executor.findAll<LibraryEntry>('identification.entriesForIdentification', systemId);
   }
 
   public cachedFingerprint(romId: string, size: number, modifiedMs: number): FileFingerprint | null {

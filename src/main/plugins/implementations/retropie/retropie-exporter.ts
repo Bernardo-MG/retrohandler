@@ -52,7 +52,10 @@ export class RetroPieExporter implements Exporter {
       resolve: async (selections) => {
         const { gamesBySystem, warnings } = this.selectGames(references, validation, selections);
         const files = await this.prepareFiles(destination, gamesBySystem, includeArtwork, warnings);
-        return () => this.execute(destination, files, warnings, validation.skippedRoms);
+        return async () => {
+          await this.input.validateDestination(destination, entries);
+          return this.execute(destination, files, warnings, validation.skippedRoms);
+        };
       }
     };
   }

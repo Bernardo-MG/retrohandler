@@ -16,7 +16,6 @@ function SettingsPanelView({ model }: { model: SettingsViewModel }) {
     draft,
     metadataProviders,
     artworkProviders,
-    romSources,
     onClose,
     storage,
     storageLoading,
@@ -30,7 +29,6 @@ function SettingsPanelView({ model }: { model: SettingsViewModel }) {
     panel,
     mappings,
     updateLibrary,
-    changeSource,
     clearFilters,
     keyDown,
     chooseDestination,
@@ -91,22 +89,8 @@ function SettingsPanelView({ model }: { model: SettingsViewModel }) {
           </section>
           <section className="settings-section">
             <h3>Library</h3>
-            <p>RetroHandler remembers the last ROM source, view, sort order and filters automatically.</p>
+            <p>RetroHandler remembers the selected system, view, sort order and filters automatically.</p>
             <div className="settings-grid">
-              <label>
-                ROM source{' '}
-                <select
-                  value={draft.library.selected ?? ''}
-                  onChange={(event) => changeSource(event.target.value || null)}
-                >
-                  <option value="">All ROM sources</option>
-                  {romSources.map((romSource) => (
-                    <option key={romSource.rootPath} value={romSource.rootPath}>
-                      {romSource.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
               <label>
                 Library view{' '}
                 <select
@@ -143,8 +127,7 @@ function SettingsPanelView({ model }: { model: SettingsViewModel }) {
             </div>
             <div className="settings-line">
               <p>
-                Saved filters: {draft.library.search || 'No search'} · {draft.library.systemId ? systemName(systems.saved?.systems ?? [], draft.library.systemId) : 'All systems'}{' '}
-                · {draft.library.identification ?? 'All identification statuses'}
+                Saved filters: {draft.library.search || 'No search'} · {draft.library.identification ?? 'All identification statuses'}
               </p>
               <button className="secondary" onClick={clearFilters}>
                 Clear filters

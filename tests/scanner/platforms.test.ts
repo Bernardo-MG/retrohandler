@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { RomFormats } from '../../src/main/rom/rom-formats';
 import { SystemCatalogue } from '../../src/main/systems';
 
-test('shared extensions remain scannable but cannot identify a unique system', () => {
+test('shared extensions are supported without inferring a system', () => {
   const catalogue = new SystemCatalogue({
     systems: [
       { id: 'first', name: 'First', manufacturer: null, extensions: ['.one', '.shared', '.iso'] },
@@ -12,9 +12,9 @@ test('shared extensions remain scannable but cannot identify a unique system', (
     ]
   });
   const formats = new RomFormats(() => catalogue);
-  assert.equal(catalogue.systemForExtension('.ONE')?.id, 'first');
-  assert.equal(catalogue.systemForExtension('.shared'), undefined);
-  assert.equal(catalogue.systemForExtension('.unknown'), undefined);
+  assert.equal(catalogue.supportsExtension('.ONE'), true);
+  assert.equal(catalogue.supportsExtension('.shared'), true);
+  assert.equal(catalogue.supportsExtension('.unknown'), false);
   assert.equal(formats.isScannableRom('.SHARED'), true);
   assert.equal(formats.isDirectRom('.shared'), true);
   assert.equal(formats.isScannableRom('.unknown'), false);
@@ -36,6 +36,6 @@ test('ROM eligibility follows catalogue replacement while the original catalogue
   });
   assert.equal(formats.isDirectRom('.one'), false);
   assert.equal(formats.isDirectRom('.two'), true);
-  assert.equal(original.systemForExtension('.one')?.id, 'first');
-  assert.equal(original.systemForExtension('.two'), undefined);
+  assert.equal(original.supportsExtension('.one'), true);
+  assert.equal(original.supportsExtension('.two'), false);
 });

@@ -24,7 +24,7 @@ function fixture(api: Partial<ConstructorParameters<typeof ExportController>[0]>
       runExport: async () => ({ copied: 1 }),
       ...api
     },
-    '/a',
+    'nes',
     { destination: '/export', includeArtwork: false, overrides: {}, exporterId: 'first' }
   );
 }
@@ -45,7 +45,7 @@ const review = (collisions: ExportReview['collisions'] = []): ExportReview => ({
   collisions
 });
 
-test('export discards a pending export after switching away and back to the same collection', async () => {
+test('export discards a pending export after switching away and back to the same system', async () => {
   const pending = deferred<ExportReceipt>();
   const started = deferred<void>();
   const controller = fixture({
@@ -54,17 +54,17 @@ test('export discards a pending export after switching away and back to the same
       return pending.promise;
     }
   });
-  const work = controller.run('/a');
+  const work = controller.run('nes');
   await started.promise;
-  await controller.loadSystems('/b', signal());
-  await controller.loadSystems('/a', signal());
+  await controller.loadSystems('snes', signal());
+  await controller.loadSystems('nes', signal());
   pending.resolve({ copied: 1 });
   await work;
   assert.equal(controller.getSnapshot().completed, null);
   assert.equal(controller.getSnapshot().busy, false);
 });
 
-test('export ignores a rejected export from an earlier collection', async () => {
+test('export ignores a rejected export from an earlier system', async () => {
   const pending = deferred<ExportReceipt>();
   const started = deferred<void>();
   const controller = fixture({
@@ -73,16 +73,16 @@ test('export ignores a rejected export from an earlier collection', async () => 
       return pending.promise;
     }
   });
-  const work = controller.run('/a');
+  const work = controller.run('nes');
   await started.promise;
-  await controller.loadSystems('/b', signal());
+  await controller.loadSystems('snes', signal());
   pending.reject(new Error('Old export failed'));
   await work;
   assert.equal(controller.getSnapshot().error, '');
   assert.equal(controller.getSnapshot().busy, false);
 });
 
-test('export does not publish completion for a previous collection', async () => {
+test('export does not publish completion for a previous system', async () => {
   const pending = deferred<ExportReceipt>();
   const started = deferred<void>();
   const controller = fixture({
@@ -91,9 +91,9 @@ test('export does not publish completion for a previous collection', async () =>
       return pending.promise;
     }
   });
-  const work = controller.run('/a');
+  const work = controller.run('nes');
   await started.promise;
-  await controller.loadSystems('/b', signal());
+  await controller.loadSystems('snes', signal());
   pending.resolve({ copied: 1 });
   await work;
   assert.equal(controller.getSnapshot().completed, null);
@@ -101,18 +101,18 @@ test('export does not publish completion for a previous collection', async () =>
   assert.equal(controller.getSnapshot().busy, false);
 });
 
-test('export ignores older system list requests even when their collection matches again', async () => {
+test('export ignores older system list requests even when their system matches again', async () => {
   const old = deferred<SystemCount[]>();
   let calls = 0;
   const controller = fixture({
-    listSystems: () => (++calls === 1 ? old.promise : Promise.resolve([{ systemId: 'new', count: 1 }]))
+    listSystems: () => (++calls === 1 ? old.promise : Promise.resolve([{ systemId: 'nes', count: 1 }]))
   });
-  const work = controller.loadSystems('/a', signal());
-  await controller.loadSystems('/b', signal());
-  await controller.loadSystems('/a', signal());
+  const work = controller.loadSystems('nes', signal());
+  await controller.loadSystems('snes', signal());
+  await controller.loadSystems('nes', signal());
   old.resolve([{ systemId: 'old', count: 1 }]);
   await work;
-  assert.deepEqual(controller.getSnapshot().systems, ['new']);
+  assert.deepEqual(controller.getSnapshot().systems, ['nes']);
 });
 
 test('export rejects stale selection arguments and clears completion after editing options', async () => {
@@ -123,21 +123,21 @@ test('export rejects stale selection arguments and clears completion after editi
       return { copied: 1 };
     }
   });
-  await controller.run('/b');
-  await controller.run('/a', 'second');
+  await controller.run('snes');
+  await controller.run('nes', 'second');
   assert.equal(runs, 0);
-  await controller.run('/a');
+  await controller.run('nes');
   assert.ok(controller.getSnapshot().completed);
   controller.changeArtwork(true);
   assert.equal(controller.getSnapshot().completed, null);
   assert.equal(controller.getSnapshot().done, '');
 });
 
-test('export ignores a destination picker result after switching romSources', async () => {
+test('export ignores a destination picker result after switching systems', async () => {
   const pending = deferred<string | null>();
   const controller = fixture({ chooseExportFolder: () => pending.promise });
   const work = controller.choose();
-  await controller.loadSystems('/b', signal());
+  await controller.loadSystems('snes', signal());
   pending.resolve('/other-export');
   await work;
   assert.equal(controller.getSnapshot().destination, '/export');
@@ -159,16 +159,16 @@ test('export automatically prepares and resumes after every collision is resolve
       return { copied: 1, skippedRoms: 1 };
     }
   });
-  await controller.run('/a');
+  await controller.run('nes');
   assert.deepEqual(controller.getSnapshot().review?.collisions, [collision]);
   assert.deepEqual(controller.getSnapshot().collisionSelections, {});
   assert.equal(runs, 0);
-  await controller.run('/a');
+  await controller.run('nes');
   assert.match(controller.getSnapshot().error, /Resolve all filename collisions/);
   controller.selectCollisionRom(collision.path, 'invalid');
   assert.deepEqual(controller.getSnapshot().collisionSelections, {});
   controller.selectCollisionRom(collision.path, 'second');
-  await controller.run('/a');
+  await controller.run('nes');
   assert.equal(preparations, 1);
   assert.equal(runs, 1);
   assert.equal(controller.getSnapshot().completed?.skippedRoms, 1);
@@ -185,25 +185,25 @@ test('editing export options discards the captured preparation and collision sel
       discarded.push(id);
     }
   });
-  await controller.run('/a');
+  await controller.run('nes');
   assert.ok(controller.getSnapshot().review);
   controller.selectCollisionRom(collision.path, 'second');
   controller.changeArtwork(true);
   assert.equal(controller.getSnapshot().review, null);
   assert.deepEqual(controller.getSnapshot().collisionSelections, {});
-  await controller.run('/a');
+  await controller.run('nes');
   controller.changeMapping('nes', 'nes');
   assert.equal(controller.getSnapshot().review, null);
-  await controller.run('/a');
+  await controller.run('nes');
   await controller.choose();
   assert.equal(controller.getSnapshot().review, null);
-  await controller.run('/a');
+  await controller.run('nes');
   controller.selectExporter('second');
   assert.equal(controller.getSnapshot().review, null);
   assert.deepEqual(discarded, Array(4).fill('preparation'));
 });
 
-test('preparation results from a previous collection are discarded without executing', async () => {
+test('preparation results from a previous system are discarded without executing', async () => {
   const pending = deferred<ExportReview>();
   const discarded: string[] = [];
   const controller = fixture({
@@ -213,9 +213,9 @@ test('preparation results from a previous collection are discarded without execu
       discarded.push(id);
     }
   });
-  const work = controller.run('/a');
-  await controller.loadSystems('/b', signal());
-  await controller.loadSystems('/a', signal());
+  const work = controller.run('nes');
+  await controller.loadSystems('snes', signal());
+  await controller.loadSystems('nes', signal());
   pending.resolve(review());
   await work;
   assert.deepEqual(discarded, ['preparation']);
@@ -231,7 +231,7 @@ test('closing the export view discards unresolved conflicts', async () => {
       discarded.push(id);
     }
   });
-  await controller.run('/a');
+  await controller.run('nes');
   controller.dispose();
   assert.deepEqual(discarded, ['preparation']);
   assert.equal(controller.getSnapshot().review, null);
@@ -252,11 +252,11 @@ test('conflict-free exports proceed automatically and preparation failures preve
       return { copied: 1 };
     }
   });
-  await controller.run('/a');
+  await controller.run('nes');
   assert.match(controller.getSnapshot().error, /Invalid destination/);
   assert.equal(runs, 0);
   fail = false;
-  await controller.run('/a');
+  await controller.run('nes');
   assert.equal(runs, 1);
   assert.equal(controller.getSnapshot().completed?.copied, 1);
 });

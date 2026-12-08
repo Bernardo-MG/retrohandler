@@ -18,7 +18,6 @@ import { defaultSettings } from '../../src/settings/default-settings';
 import { ScanController } from '../../src/renderer/features/scanner/ScanController';
 import { IdentificationController } from '../../src/renderer/features/identification/IdentificationController';
 import { LibraryController } from '../../src/renderer/features/library/LibraryController';
-import { SourceController } from '../../src/renderer/features/sources/SourceController';
 import { ExportController } from '../../src/renderer/features/export/ExportController';
 import { MetadataController } from '../../src/renderer/features/metadata/MetadataController';
 import { SettingsController } from '../../src/renderer/features/settings/SettingsController';
@@ -34,7 +33,7 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 function collection(rootPath = '/roms'): RomSourceInfo {
-  return { rootPath, systemId: 'nes', label: 'Games', scannedAt: '', gameCount: 3, ignored: 0, warningCount: 0 };
+  return { rootPath, systemId: 'nes', scannedAt: '', gameCount: 3, ignored: 0, warningCount: 0 };
 }
 function game(source = '/roms'): LibraryEntry {
   return {
@@ -43,7 +42,7 @@ function game(source = '/roms'): LibraryEntry {
     folder: source,
     filename: 'game.nes',
     name: 'Game (USA)',
-    systemId: 'nes',
+    systemId: 'nes', sourceSystemId: 'nes',
     bytes: 42
   };
 }
@@ -114,7 +113,7 @@ test('scan owns its job, filters progress, prevents overlap, and releases subscr
   assert.equal(controller.getSnapshot().progress, progress);
   await controller.cancel((error) => errors.push(error));
   assert.deepEqual(cancelled, ['scan_test']);
-  const receipt = { source: '/roms', gameCount: 2, warningCount: 1 };
+  const receipt = { source: '/roms', systemId: 'nes', gameCount: 2, warningCount: 1 };
   pending.resolve(receipt);
   await run;
   assert.deepEqual(completed, [receipt]);
@@ -199,7 +198,7 @@ test('identification excludes concurrent imports, routes progress and refreshes 
   const controller = new IdentificationController(
     {
       importDat: () => catalogue.promise,
-      identifySource: async () => {
+      identifySystem: async () => {
         calls++;
         return pending.promise;
       },
@@ -220,7 +219,7 @@ test('identification excludes concurrent imports, routes progress and refreshes 
   const importing = controller.importDat(() => {});
   assert.equal(controller.getSnapshot().importing, true);
   await controller.identify(
-    '/roms',
+    'nes',
     () => {},
     () => {}
   );
@@ -230,7 +229,7 @@ test('identification excludes concurrent imports, routes progress and refreshes 
   assert.equal(controller.getSnapshot().importing, false);
   assert.match(controller.getSnapshot().message, /Imported 4 DAT entries/);
   const running = controller.identify(
-    '/roms',
+    'nes',
     () => refreshes++,
     () => {}
   );
@@ -265,7 +264,6 @@ function libraryApi(
       | 'listRomSources'
       | 'listSystems'
       | 'queryLibrary'
-      | 'renameRomSource'
       | 'removeRomSource'
     >
   > = {}
@@ -274,18 +272,16 @@ function libraryApi(
     listRomSources: async () => [collection()],
     listSystems: async () => [{ systemId: 'nes', count: 3 }],
     queryLibrary: async () => ({ items: [game()], total: 1 }),
-    renameRomSource: async () => {},
     removeRomSource: async () => {},
     ...overrides
   };
 }
 
-test('library hydration resets a missing collection and preserves presentation preferences', async () => {
+test('library hydration retains the selected system and presentation preferences', async () => {
   const controller = new LibraryController(
     libraryApi(),
     {
       ...defaultSettings().library,
-      selected: '/missing',
       search: 'mario',
       systemId: 'snes',
       identification: 'verified',
@@ -295,8 +291,8 @@ test('library hydration resets a missing collection and preserves presentation p
   );
   await controller.loadInitialSources(signal());
   assert.equal(controller.getSnapshot().ready, true);
-  assert.equal(controller.getSnapshot().preferences.selected, null);
-  assert.equal(controller.getSnapshot().debouncedSearch, '');
+  assert.equal(controller.getSnapshot().preferences.systemId, 'snes');
+  assert.equal(controller.getSnapshot().debouncedSearch, 'mario');
   assert.equal(controller.getSnapshot().preferences.view, 'grid');
 });
 
@@ -310,7 +306,7 @@ test('library ignores stale page responses even before React has cleaned up the 
     (message) => assert.fail(message)
   );
   const old = controller.loadPage(signal());
-  controller.selectSource('/new');
+  controller.selectSystem('snes');
   first.resolve({ items: [game('/old')], total: 1 });
   await old;
   assert.equal(controller.getSnapshot().page.total, 0);
@@ -340,7 +336,7 @@ test('library aborted requests never publish results or errors', async () => {
 
 test('library filters and selection operate on current snapshots', async () => {
   const controller = new LibraryController(libraryApi(), defaultSettings().library, assert.fail);
-  controller.selectSource('/roms');
+  controller.selectSystem('nes');
   controller.setOffset(100);
   controller.setDetails(game());
   controller.filterSearch('x'.repeat(300));
@@ -352,36 +348,35 @@ test('library filters and selection operate on current snapshots', async () => {
   controller.setDebouncedSearch('x'.repeat(256));
   assert.equal(controller.getSnapshot().debouncedSearch.length, 256);
   await controller.remove('/roms');
-  assert.equal(controller.getSnapshot().preferences.selected, null);
+  assert.equal(controller.getSnapshot().preferences.systemId, 'nes');
 });
 
-test('collection changes expose a busy state until the refreshed library is available', async () => {
+test('directory removal exposes a busy state until the refreshed library is available', async () => {
   const removed = deferred<void>();
   const refreshed = deferred<RomSourceInfo[]>();
-  let renames = 0;
+  let removals = 0;
   const controller = new LibraryController(
     libraryApi({
-      removeRomSource: () => removed.promise,
-      listRomSources: () => refreshed.promise,
-      renameRomSource: async () => {
-        renames++;
-      }
+      removeRomSource: () => {
+        removals++;
+        return removed.promise;
+      },
+      listRomSources: () => refreshed.promise
     }),
     defaultSettings().library,
-    assert.fail
+    (message) => assert.match(message, /already running/)
   );
   const removal = controller.remove('/roms');
   assert.equal(controller.getSnapshot().mutating, true);
   // Source controls are disabled during an ongoing mutation.
-  assert.equal(renames, 0);
+  await controller.remove('/other');
+  assert.equal(removals, 1);
   removed.resolve();
   await Promise.resolve();
   assert.equal(controller.getSnapshot().mutating, true);
   refreshed.resolve([]);
   await removal;
   assert.equal(controller.getSnapshot().mutating, false);
-  await controller.rename('/roms', 'New name');
-  assert.equal(renames, 1);
   assert.equal(controller.getSnapshot().mutating, false);
 });
 
@@ -393,27 +388,6 @@ test('a delayed search update does not close an open metadata editor', () => {
   controller.setDebouncedSearch('Game');
   assert.equal(controller.getSnapshot().debouncedSearch, 'Game');
   assert.equal(controller.getSnapshot().details, entry);
-});
-
-test('source removal requires confirmation and rename failures retain the editor', async () => {
-  let approved = false;
-  const controller = new SourceController(() => approved);
-  const selected = collection();
-  const removed: string[] = [];
-  const remove = async (source: string) => { removed.push(source); };
-  await controller.forget(selected, remove);
-  assert.deepEqual(removed, []);
-  approved = true;
-  await controller.forget(selected, remove);
-  assert.deepEqual(removed, [selected.rootPath]);
-  controller.beginRename(selected);
-  controller.setLabel('New label');
-  await controller.saveName(selected, false, async () => {
-    throw new Error('rename failed');
-  });
-  assert.equal(controller.getSnapshot().editing, selected.rootPath);
-  assert.match(controller.getSnapshot().error, /rename failed/);
-  assert.equal(controller.getSnapshot().saving, false);
 });
 
 test('export prepares current options automatically and reports completion', async () => {
@@ -434,15 +408,15 @@ test('export prepares current options automatically and reports completion', asy
       },
       discardExport: async () => {}
     },
-    '/roms',
+    'nes',
     defaultSettings().export
   );
   await controller.choose();
   controller.changeMapping('nes', 'NES');
-  await controller.run('/other');
-  await controller.run('/roms', 'other-exporter');
+  await controller.run('snes');
+  await controller.run('nes', 'other-exporter');
   assert.equal(generated.length, 0);
-  await controller.run('/roms');
+  await controller.run('nes');
   assert.deepEqual(generated[0].overrides, { nes: 'nes' });
   assert.deepEqual(controller.getSnapshot().completed?.backups, ['backup']);
   assert.deepEqual(controller.getSnapshot().completed?.warnings, ['Skipped game']);
@@ -541,7 +515,7 @@ test('settings edits are independent of saved settings; persistence sends only e
     initial
   );
   controller.changeTheme('light');
-  controller.changeSource('/roms');
+  controller.updateLibrary({ systemId: 'nes' });
   await controller.chooseDestination();
   await controller.cleanup();
   assert.match(controller.getSnapshot().notice, /1 files removed/);

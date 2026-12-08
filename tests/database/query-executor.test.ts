@@ -154,7 +154,6 @@ test('domain repositories share committed data and artwork references reflect re
       }))
     };
     const query: LibraryQuery = {
-      source,
       search: '',
       systemId: null,
       sort: 'name',
@@ -178,7 +177,7 @@ test('domain repositories share committed data and artwork references reflect re
     romSources.saveScan(scan);
     assert.equal(romSources.listRomSources()[0].gameCount, 2);
     assert.equal(roms.queryLibrary(query).total, 2);
-    assert.equal(identification.entriesForIdentification(source).length, 2);
+    assert.equal(identification.entriesForIdentification('nes').length, 2);
     assert.equal(
       roms.queryLibrary(query).items.find((entry) => entry.filename === 'one.nes')?.metadata,
       null

@@ -38,7 +38,7 @@ test('ZIP, RAR and 7z use uncompressed ROM hashes for DAT matching', async () =>
       entries.push({
         id: ext,
         name: 'packed',
-        systemId: 'nes',
+        systemId: 'nes', sourceSystemId: 'nes',
         bytes: 18,
         source: root,
         folder: root,
@@ -60,7 +60,7 @@ test('ZIP, RAR and 7z use uncompressed ROM hashes for DAT matching', async () =>
         saved = [...results];
       }
     };
-    const counts = await identificationService(store, mockArchive([romEntry])).identifySource(root);
+    const counts = await identificationService(store, mockArchive([romEntry])).identifySystem('nes');
     assert.equal(counts.verified, 3);
     assert.equal(saved.length, 3);
     assert.ok(saved.every((row) => row.fingerprint?.size === data.length));
@@ -79,7 +79,7 @@ test('archive with multiple candidate ROMs remains unsupported', async () => {
       folder: root,
       filename: 'bundle.zip',
       name: 'bundle',
-      systemId: 'nes',
+      systemId: 'nes', sourceSystemId: 'nes',
       bytes: 7
     };
     let saved: IdentificationResult[] = [];
@@ -97,7 +97,7 @@ test('archive with multiple candidate ROMs remains unsupported', async () => {
     const counts = await identificationService(
       store,
       mockArchive([romEntry, { ...romEntry, name: 'Other.nes' }])
-    ).identifySource(root);
+    ).identifySystem('nes');
     assert.equal(counts.unsupported, 1);
     assert.equal(saved[0].fingerprint, null);
   } finally {
@@ -115,7 +115,7 @@ test('cancelling during archived ROM hashing does not commit partial results', a
       folder: root,
       filename: 'packed.zip',
       name: 'packed',
-      systemId: 'nes',
+      systemId: 'nes', sourceSystemId: 'nes',
       bytes: 7
     };
     const controller = new AbortController();
@@ -139,7 +139,7 @@ test('cancelling during archived ROM hashing does not commit partial results', a
       }
     };
     await assert.rejects(
-      identificationService(store, reader).identifySource(root, { signal: controller.signal }),
+      identificationService(store, reader).identifySystem('nes', { signal: controller.signal }),
       { name: 'AbortError' }
     );
     assert.equal(saved, false);

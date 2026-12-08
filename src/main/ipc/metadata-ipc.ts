@@ -68,7 +68,7 @@ function assertSystemOverride(value: unknown): void {
 }
 
 function parseMetadataSearch(query: unknown, system: unknown): MetadataSearch {
-  if (!isText(query, 120) || !isText(system, 120)) {
+  if (!isText(query, 120) || !isSystemId(system)) {
     throw new Error('Invalid metadata search.');
   }
   return { query, system };
@@ -86,14 +86,14 @@ function isCoverName(value: unknown): value is string {
 }
 
 function parseCoverLookup(system: unknown, names: unknown): CoverLookup {
-  if (!isText(system, 120) || !Array.isArray(names) || names.length > 3 || !names.every(isCoverName)) {
+  if (!isSystemId(system) || !Array.isArray(names) || names.length > 3 || !names.every(isCoverName)) {
     throw new Error('Invalid artwork search.');
   }
   return { system, names };
 }
 
 function parseCoverSearch(system: unknown, query: unknown, region: unknown): CoverSearch {
-  if (!isText(system, 120) || !isText(query, 120) || (region !== undefined && !isText(region, 200))) {
+  if (!isSystemId(system) || !isText(query, 120) || (region !== undefined && !isText(region, 200))) {
     throw new Error('Invalid cover search.');
   }
   return { system, query, region };

@@ -1,5 +1,6 @@
 import type { LibraryEntry, LibraryPage, LibraryQuery } from '../../../shared';
 import type { ExportOptions } from '../../../contracts/plugins/export';
+import type { RomSourceRepository } from '../../contracts/persistence';
 import { FileDestination } from '../../components/file-operations/file-destination';
 
 export type ExportLibrary = {
@@ -11,29 +12,34 @@ const MAX_ENTRIES = 250000;
 
 /** Prepare validated export options and protect ROM sources. */
 export class ExportInputPreparer {
-  constructor(private readonly library: ExportLibrary) {}
+  constructor(
+    private readonly library: ExportLibrary,
+    private readonly sources: Pick<RomSourceRepository, 'listRomSources'>
+  ) {}
 
   public async prepare(
     options: ExportOptions
   ): Promise<{ entries: LibraryEntry[]; destination: FileDestination }> {
     const destination = new FileDestination(options.destination);
-    const entries = await this.readSelectedEntries(options.source);
-    const protectedRoots = entries.map((entry) => entry.source);
-    // Protect the selected ROM source even when it contains no indexed files.
-    if (options.source) {
-      protectedRoots.push(options.source);
-    }
-    await destination.validateAgainst(protectedRoots, 'Export destination overlaps a ROM source.');
+    const entries = await this.readSelectedEntries(options.systemId);
+    await this.validateDestination(destination, entries);
     return { entries, destination };
   }
 
-  private async readSelectedEntries(source: string | null): Promise<LibraryEntry[]> {
+  public async validateDestination(destination: FileDestination, entries: readonly LibraryEntry[]): Promise<void> {
+    const roots = new Set(this.sources.listRomSources().map((source) => source.rootPath));
+    for (const entry of entries) {
+      roots.add(entry.source);
+    }
+    await destination.validateAgainst([...roots], 'Export destination overlaps a ROM source.');
+  }
+
+  private async readSelectedEntries(systemId: string | null): Promise<LibraryEntry[]> {
     const entries: LibraryEntry[] = [];
     while (true) {
       const page = await this.library.queryLibrary({
-        source,
         search: '',
-        systemId: null,
+        systemId,
         sort: 'name',
         descending: false,
         offset: entries.length,

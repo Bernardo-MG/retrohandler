@@ -8,14 +8,14 @@ export function parseExportOptions(value: unknown): ExportOptions {
   }
   if (
     !isAbsoluteDirectoryPath(value.destination) ||
-    (value.source !== null && !isAbsoluteDirectoryPath(value.source)) ||
+    (value.systemId !== null && !isSystemId(value.systemId)) ||
     typeof value.includeArtwork !== 'boolean' ||
     !isRecord(value.overrides)
   ) {
     throw new Error('Invalid export options.');
   }
   return {
-    source: value.source,
+    systemId: value.systemId,
     destination: value.destination,
     includeArtwork: value.includeArtwork,
     overrides: parseOverrides(value.overrides)

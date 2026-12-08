@@ -57,9 +57,8 @@ function absolute(value: unknown, allowEmpty = false): string {
   return name;
 }
 function library(value: unknown): LibraryPreferences {
-  const v = record(value, ['selected', 'search', 'systemId', 'sort', 'descending', 'identification', 'view']);
+  const v = record(value, ['search', 'systemId', 'sort', 'descending', 'identification', 'view']);
   return {
-    selected: v.selected === null ? null : absolute(v.selected),
     search: text(v.search, 256),
     systemId: v.systemId === null || isSystemId(v.systemId) ? v.systemId : invalid(),
     sort: oneOf(v.sort, ['name', 'system', 'bytes']),

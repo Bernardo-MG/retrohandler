@@ -5,7 +5,6 @@ export function defaultSettings(): AppSettings {
   return {
     version: 1,
     library: {
-      selected: null,
       search: '',
       systemId: null,
       sort: 'name',

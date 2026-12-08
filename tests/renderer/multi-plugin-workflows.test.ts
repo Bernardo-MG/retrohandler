@@ -11,7 +11,7 @@ const entry: LibraryEntry = {
   folder: '/roms',
   filename: 'game.nes',
   name: 'Game',
-  systemId: 'nes',
+  systemId: 'nes', sourceSystemId: 'nes',
   bytes: 42
 };
 
@@ -114,17 +114,17 @@ test('switching exporters uses independent export mappings', async () => {
       runExport: async () => ({ copied: 0 }),
       discardExport: async () => {}
     },
-    entry.source,
+    entry.systemId,
     { destination: '/export', includeArtwork: false, overrides: { nes: 'first' }, exporterId: 'first' }
   );
-  await controller.run(entry.source, 'second');
+  await controller.run(entry.systemId, 'second');
   assert.equal(runs.length, 0);
-  await controller.run(entry.source);
+  await controller.run(entry.systemId);
   controller.selectExporter('second');
   assert.equal(controller.getSnapshot().completed, null);
   assert.deepEqual(controller.getSnapshot().overrides, {});
   controller.changeMapping('nes', 'second');
-  await controller.run(entry.source);
+  await controller.run(entry.systemId);
   assert.deepEqual(
     runs.map(([id]) => id),
     ['first', 'second']
@@ -132,7 +132,7 @@ test('switching exporters uses independent export mappings', async () => {
   assert.deepEqual(runs[0][1].overrides, { nes: 'first' });
   assert.deepEqual(runs[1][1].overrides, { nes: 'second' });
   controller.selectExporter('');
-  await controller.run(entry.source);
+  await controller.run(entry.systemId);
   assert.match(controller.getSnapshot().error, /Choose an exporter/);
   assert.equal(runs.length, 2);
 });

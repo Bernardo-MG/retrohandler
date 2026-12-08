@@ -9,18 +9,18 @@ import { ExportConfigurationController } from './ExportConfigurationController';
 import { mappingRows, validPreferences } from './export-model';
 
 export interface ExportPanelProps {
-  source: string | null;
+  systemId: string | null;
   onClose(): void;
   preferences: ExportPreferences;
   onPreferencesChange(value: ExportPreferences): void;
 }
 
-export function useExport({ source, onClose, preferences, onPreferencesChange }: ExportPanelProps) {
+export function useExport({ systemId, onClose, preferences, onPreferencesChange }: ExportPanelProps) {
   const catalogue = useSystemCatalogue();
   const discovery = useCapabilityPlugins(desktopApi().listExporters);
   const exporters = discovery.plugins;
   const [controller, state] = useControllerState(
-    () => new ExportController(desktopApi(), source, preferences)
+    () => new ExportController(desktopApi(), systemId, preferences)
   );
   const {
     destination,
@@ -62,10 +62,10 @@ export function useExport({ source, onClose, preferences, onPreferencesChange }:
   useEffect(
     function loadSystems() {
       const request = new AbortController();
-      void controller.loadSystems(source, request.signal);
+      void controller.loadSystems(systemId, request.signal);
       return () => request.abort();
     },
-    [controller, source]
+    [controller, systemId]
   );
 
   useEffect(
@@ -79,7 +79,7 @@ export function useExport({ source, onClose, preferences, onPreferencesChange }:
   );
 
   return {
-    source,
+    systemId,
     onClose: () => {
       if (!controller.getSnapshot().busy) {
         controller.discardPreparation();
@@ -108,7 +108,7 @@ export function useExport({ source, onClose, preferences, onPreferencesChange }:
     changeArtwork: controller.changeArtwork,
     changeMapping: controller.changeMapping,
     choose: controller.choose,
-    run: () => (configurationReady ? controller.run(source, exporterId) : undefined)
+    run: () => (configurationReady ? controller.run(systemId, exporterId) : undefined)
   };
 }
 

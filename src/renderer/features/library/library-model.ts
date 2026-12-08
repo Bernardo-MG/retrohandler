@@ -10,16 +10,15 @@ import type {
 export const PAGE_SIZE = 100;
 export const EMPTY_PAGE: LibraryPage = { items: [], total: 0 };
 
-export function sourcePreferences(
+export function systemPreferences(
   current: LibraryPreferences,
-  selected: string | null
+  systemId: string | null
 ): LibraryPreferences {
-  return { ...current, selected, systemId: null, search: '', identification: null };
+  return { ...current, systemId, search: '', identification: null };
 }
 
 export function samePreferences(left: LibraryPreferences, right: LibraryPreferences): boolean {
   return (
-    left.selected === right.selected &&
     left.search === right.search &&
     left.systemId === right.systemId &&
     left.sort === right.sort &&
@@ -30,13 +29,12 @@ export function samePreferences(left: LibraryPreferences, right: LibraryPreferen
 }
 
 export function libraryQuery(
-  preferences: Pick<LibraryPreferences, 'selected' | 'systemId' | 'sort' | 'descending' | 'identification'>,
+  preferences: Pick<LibraryPreferences, 'systemId' | 'sort' | 'descending' | 'identification'>,
   search: string,
   offset: number
 ): LibraryQuery {
   return {
     identification: preferences.identification,
-    source: preferences.selected,
     search,
     systemId: preferences.systemId,
     sort: preferences.sort,
@@ -46,27 +44,16 @@ export function libraryQuery(
   };
 }
 
-export function selectedSource(
-  romSources: RomSourceInfo[],
-  source: string | null
-): RomSourceInfo | undefined {
-  return romSources.find((romSource) => romSource.rootPath === source);
-}
-
 export function libraryStatistics(
   romSources: RomSourceInfo[],
   systems: SystemCount[],
-  source: string | null
+  systemId: string | null
 ) {
-  const totalGames = romSources.reduce((sum, romSource) => sum + romSource.gameCount, 0);
-  const selected = selectedSource(romSources, source);
-  const selectedCount = selected?.gameCount ?? totalGames;
-  const assigned = systems.reduce((sum, row) => sum + row.count, 0);
+  const totalGames = systems.reduce((sum, row) => sum + row.count, 0);
   return {
-    totalGames,
-    selectedCount,
-    platformTotal: systems.length,
-    identifiedPercent: selectedCount ? `${Math.round((assigned / selectedCount) * 100)}%` : '—'
+    selectedCount: systemId === null ? totalGames : (systems.find((row) => row.systemId === systemId)?.count ?? 0),
+    systemCount: systems.length,
+    directoryCount: romSources.filter((source) => systemId === null || source.systemId === systemId).length
   };
 }
 

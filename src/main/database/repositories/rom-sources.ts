@@ -1,4 +1,3 @@
-import path from 'node:path';
 import type { RomSourceInfo, ScanResult, ScanWarning } from '../../../shared';
 import type { RomSourceRepository } from '../../contracts/persistence';
 import { DatabaseConnection } from '../database-connection';
@@ -67,23 +66,11 @@ class SqliteRomSourceRepository implements RomSourceRepository {
     return rows.map((row) => ({
       rootPath: row.rootPath,
       systemId: row.systemId,
-      label: row.label || path.basename(row.rootPath) || row.rootPath,
       scannedAt: row.scannedAt,
       gameCount: row.gameCount,
       ignored: row.ignored,
       warningCount: (JSON.parse(row.warningsJson) as ScanWarning[]).length
     }));
-  }
-
-  public renameRomSource(source: string, label: string): void {
-    const newLabel = label.trim();
-    if (!newLabel || newLabel.length > 120) {
-      throw new Error('ROM source name must be 1–120 characters.');
-    }
-    const changes = this.executor.execute('rom-sources.renameRomSource', newLabel, source);
-    if (!changes) {
-      throw new Error('ROM source not found.');
-    }
   }
 
   public removeRomSource(source: string): void {

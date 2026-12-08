@@ -5,8 +5,7 @@ CREATE TABLE rom_sources (
   system_id TEXT NOT NULL,
   scanned_at TEXT NOT NULL,
   ignored INTEGER NOT NULL,
-  warnings_json TEXT NOT NULL DEFAULT '[]',
-  label TEXT
+  warnings_json TEXT NOT NULL DEFAULT '[]'
 );
 
 CREATE INDEX rom_sources_system ON rom_sources (system_id);

@@ -60,11 +60,11 @@ test('artwork IPC resolves the selected provider and forwards arbitrary regions'
     id: 'art',
     name: 'Artwork',
     findCover: async (query) => {
-      assert.deepEqual(query, { system: 'NES', names: ['Game'] });
+      assert.deepEqual(query, { system: 'nes', names: ['Game'] });
       return 'cover.png';
     },
     searchCovers: async (query) => {
-      assert.deepEqual(query, { system: 'NES', query: 'Game', region: 'Custom Territory' });
+      assert.deepEqual(query, { system: 'nes', query: 'Game', region: 'Custom Territory' });
       return [{ title: 'Game', artworkId: 'cover.png' }];
     }
   };
@@ -75,16 +75,16 @@ test('artwork IPC resolves the selected provider and forwards arbitrary regions'
   });
   assert.deepEqual(await invoke(channels.listMetadataProviders), []);
   assert.deepEqual(await invoke(channels.listArtworkProviders), [{ id: 'art', name: 'Artwork' }]);
-  assert.equal(await invoke(channels.findArtwork, 'art', 'NES', ['Game']), 'cover.png');
-  assert.deepEqual(await invoke(channels.searchCovers, 'art', 'NES', 'Game', 'Custom Territory'), [
+  assert.equal(await invoke(channels.findArtwork, 'art', 'nes', ['Game']), 'cover.png');
+  assert.deepEqual(await invoke(channels.searchCovers, 'art', 'nes', 'Game', 'Custom Territory'), [
     { title: 'Game', artworkId: 'cover.png' }
   ]);
-  await assert.rejects(invoke(channels.findArtwork, 'missing', 'NES', ['Game']), /Unknown artwork provider/);
-  await assert.rejects(invoke(channels.findArtwork, 'art', 'NES', [1]), /Invalid artwork search/);
-  await assert.rejects(invoke(channels.searchCovers, 'art', 'NES', 'Game', 1), /Invalid cover search/);
+  await assert.rejects(invoke(channels.findArtwork, 'missing', 'nes', ['Game']), /Unknown artwork provider/);
+  await assert.rejects(invoke(channels.findArtwork, 'art', 'nes', [1]), /Invalid artwork search/);
+  await assert.rejects(invoke(channels.searchCovers, 'art', 'nes', 'Game', 1), /Invalid cover search/);
   await assert.rejects(
-    invoke(channels.searchMetadata, 'missing', 'Game', 'NES'),
+    invoke(channels.searchMetadata, 'missing', 'Game', 'nes'),
     /Unknown metadata provider/
   );
-  await assert.rejects(invoke(channels.searchMetadata, 'missing', 1, 'NES'), /Invalid metadata search/);
+  await assert.rejects(invoke(channels.searchMetadata, 'missing', 1, 'nes'), /Invalid metadata search/);
 });

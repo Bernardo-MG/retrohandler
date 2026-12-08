@@ -218,15 +218,13 @@
   background: #f4f6fa;
 }
 
-:root[data-theme='light'] .sidebar,
-:root[data-theme='light'] .source-actions {
+:root[data-theme='light'] .sidebar {
   background: #e9edf5;
   border-color: #cbd4e3;
 }
 
 :root[data-theme='light'] .stat,
 :root[data-theme='light'] .library,
-:root[data-theme='light'] .source,
 :root[data-theme='light'] .scan-status,
 :root[data-theme='light'] .game-card,
 :root[data-theme='light'] .metadata-overlay .metadata-panel,
@@ -264,12 +262,11 @@
 :root[data-theme='light'] .empty-small,
 :root[data-theme='light'] .empty p,
 :root[data-theme='light'] .safe,
-:root[data-theme='light'] .source,
-:root[data-theme='light'] .source em,
+:root[data-theme='light'] .system-directory,
 :root[data-theme='light'] .library h2 span,
 :root[data-theme='light'] .nav-item,
-:root[data-theme='light'] .source-item,
-:root[data-theme='light'] .source-item > span:last-child,
+:root[data-theme='light'] .system-item,
+:root[data-theme='light'] .system-item > span:last-child,
 :root[data-theme='light'] .game-name small,
 :root[data-theme='light'] .game-card small,
 :root[data-theme='light'] .identified-title,
@@ -292,7 +289,7 @@
 }
 
 :root[data-theme='light'] .nav-item.active,
-:root[data-theme='light'] .source-item.selected,
+:root[data-theme='light'] .system-item.selected,
 :root[data-theme='light'] .settings-nav:not(:disabled):hover {
   background: #dcd5fb;
   color: #4c3692;
@@ -356,8 +353,7 @@
 }
 
 :root[data-theme='light'] .pagination button,
-:root[data-theme='light'] .source-actions button,
-:root[data-theme='light'] .rename-form button,
+:root[data-theme='light'] .system-directory button,
 :root[data-theme='light'] .view-switch button,
 :root[data-theme='light'] .metadata-edit,
 :root[data-theme='light'] .metadata-result button,

@@ -6,15 +6,14 @@ export class SystemCatalogue {
   private readonly definition: SystemCatalogueDefinition;
   private readonly byId: ReadonlyMap<string, SystemDefinition>;
 
-  private readonly byExtension = new Map<string, SystemDefinition | null>();
+  private readonly extensions = new Set<string>();
 
   constructor(definition: unknown) {
     this.definition = validateSystemCatalogue(definition);
     this.byId = new Map(this.definition.systems.map((system) => [system.id, system]));
     for (const system of this.definition.systems) {
       for (const extension of system.extensions) {
-        // A shared extension is supported, but cannot identify a unique system.
-        this.byExtension.set(extension, this.byExtension.has(extension) ? null : system);
+        this.extensions.add(extension);
       }
     }
   }
@@ -24,12 +23,9 @@ export class SystemCatalogue {
   }
 
   public supportsExtension(extension: string): boolean {
-    return this.byExtension.has(extension.toLowerCase());
+    return this.extensions.has(extension.toLowerCase());
   }
 
-  public systemForExtension(extension: string): SystemDefinition | undefined {
-    return this.byExtension.get(extension.toLowerCase()) ?? undefined;
-  }
 
   /** Resolve stable IDs first, then unique catalogue names. */
   public lookup(value: string | null): SystemDefinition | undefined {

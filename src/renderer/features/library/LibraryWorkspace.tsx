@@ -29,7 +29,7 @@ export function LibraryWorkspace({
   metadataPreferences: MetadataPreferences;
   blocked: boolean;
 }) {
-  const { preferences, selectedInfo, page, systems, offset, loading, details } = library;
+  const { preferences, page, offset, loading, details } = library;
   const { search, systemId, sort, descending, identification, view } = preferences;
   const Games = view === 'list' ? LibraryTable : LibraryGallery;
   const nameOf = (id: string) => systemName(systemDefinitions, id);
@@ -37,7 +37,7 @@ export function LibraryWorkspace({
     <section className="library" inert={blocked}>
       <div className="library-header">
         <h2>
-          {selectedInfo?.label ?? 'All ROM sources'} <span>{page.total.toLocaleString()}</span>
+          {systemId === null ? 'All systems' : nameOf(systemId)} <span>{page.total.toLocaleString()}</span>
         </h2>
         <label className="identity-filter">
           Identification{' '}
@@ -59,10 +59,6 @@ export function LibraryWorkspace({
         <LibraryFilters
           search={search}
           setSearch={library.filterSearch}
-          systemId={systemId}
-          setSystem={library.filterSystem}
-          systems={systems}
-          systemName={nameOf}
           sort={sort}
           setSort={library.filterSort}
           descending={descending}

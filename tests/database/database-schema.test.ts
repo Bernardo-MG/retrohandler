@@ -103,7 +103,6 @@ const scan: ScanResult = {
   ]
 };
 const query = (overrides: Partial<LibraryQuery> = {}): LibraryQuery => ({
-  source: null,
   systemId: null,
   search: '',
   sort: 'name',
@@ -116,7 +115,6 @@ const query = (overrides: Partial<LibraryQuery> = {}): LibraryQuery => ({
 function populate(file: string): void {
   useStore(file, (store) => {
     store.romSources.saveScan(scan);
-    store.romSources.renameRomSource(SOURCE, 'My collection');
     store.identification.importDat({
       name: 'DAT',
       entries: [
@@ -227,7 +225,7 @@ test('reopening the initial schema preserves records without executing schema DD
     });
     try {
       assert.equal(store.roms.queryLibrary(query()).total, 2);
-      assert.equal(store.romSources.listRomSources()[0].label, 'My collection');
+      assert.equal(store.romSources.listRomSources()[0].rootPath, SOURCE);
       assert.equal(store.identification.matchFingerprint(HASHES).title, 'Matched');
       const game = store.roms.queryLibrary(query()).items.find((entry) => entry.filename === 'a.nes');
       assert.equal(game?.metadata?.artworkId, ARTWORK);
@@ -312,7 +310,6 @@ test('browse and bulk system assignment use identical bound filters', () =>
     populate(file);
     useStore(file, (store) => {
       const filter = {
-        source: SOURCE,
         systemId: 'snes',
         search: '_',
         identification: 'verified' as const
@@ -327,7 +324,7 @@ test('browse and bulk system assignment use identical bound filters', () =>
         /Invalid sort order/
       );
       assert.equal(store.roms.queryLibrary(query()).total, 2);
-      assert.equal(store.roms.listSystems(SOURCE).find((row) => row.systemId === 'gb')?.count, 1);
+      assert.equal(store.roms.listSystems().find((row) => row.systemId === 'gb')?.count, 1);
       const game = store.roms.queryLibrary(query()).items.find((entry) => entry.filename === 'a.nes');
       assert.equal(game?.metadata?.artworkId, ARTWORK);
     });
@@ -363,7 +360,7 @@ test('metadata edits, fingerprint cache, catalogue cancellation and cascade dele
     useStore(file, (store) => {
       assert.deepEqual(store.identification.cachedFingerprint('a', HASHES.size, HASHES.modifiedMs), HASHES);
       assert.equal(store.identification.cachedFingerprint('a', HASHES.size, HASHES.modifiedMs + 1), null);
-      assert.equal(store.identification.entriesForIdentification(SOURCE).length, 2);
+      assert.equal(store.identification.entriesForIdentification('nes').length, 1);
       const target = { romId: 'a' };
       assert.equal(
         store.metadata.bulkAssignSystem({ scope: 'selected', targets: [target, target] }, 'gb'),

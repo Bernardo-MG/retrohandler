@@ -10,7 +10,7 @@ import {
   AlertCircle,
   CheckCircle2
 } from 'lucide-react';
-import { SourcePanel } from '../features/sources/SourcePanel';
+import { SystemLibraryPanel } from '../features/library/SystemLibraryPanel';
 import { LibraryWorkspace } from '../features/library/LibraryWorkspace';
 import { ScanStatus } from '../features/scanner/ScanStatus';
 import { IdentificationStatus } from '../features/identification/IdentificationStatus';
@@ -71,7 +71,7 @@ export function AppView({ model }: { model: AppViewModel }) {
         )}
         {showExport && (
           <ExportPanel
-            source={library.preferences.selected}
+            systemId={library.preferences.systemId}
             preferences={preferences.settings.export}
             onPreferencesChange={preferences.rememberExport}
             onClose={closeExport}
@@ -80,7 +80,6 @@ export function AppView({ model }: { model: AppViewModel }) {
         {showSettings && (
           <SettingsPanel
             settings={preferences.settings}
-            romSources={library.romSources}
             onClose={closeSettings}
             onSaved={saveSettings}
           />
@@ -124,13 +123,13 @@ function Sidebar({ model }: { model: AppViewModel }) {
       <div className="nav-item muted">
         <Server size={18} /> Deployment <span className="soon">Soon</span>
       </div>
-      <SourcePanel
+      <SystemLibraryPanel
         romSources={library.romSources}
         systems={scanner.systems}
-        selected={library.preferences.selected}
+        counts={library.systems}
+        selected={library.preferences.systemId}
         busy={workspaceBlocked}
-        select={library.selectSource}
-        rename={library.rename}
+        select={library.selectSystem}
         remove={library.remove}
       />
       <div className="sidebar-bottom">
@@ -162,38 +161,22 @@ function WorkspaceHeader({ model }: { model: AppViewModel }) {
         </button>
         <button
           className="secondary"
-          disabled={workspaceBlocked || !library.preferences.selected}
+          disabled={workspaceBlocked || !library.preferences.systemId || !library.statistics.selectedCount}
           onClick={identification.identify}
         >
-          Identify ROM source
+          Identify system ROMs
         </button>
       </div>
-      <label>
-        ROM system
-        <select
-          aria-label="ROM system"
-          disabled={workspaceBlocked}
-          value={scanner.systemId}
-          onChange={(event) => scanner.setSystemId(event.target.value)}
-        >
-          <option value="">Choose a system</option>
-          {scanner.systems.map((system) => (
-            <option key={system.id} value={system.id}>
-              {system.name}
-            </option>
-          ))}
-        </select>
-      </label>
       <button className="primary" onClick={scanner.scan} disabled={workspaceBlocked || !scanner.canScan}>
         {scanner.busy ? <RefreshCw className="spin" size={17} /> : <FolderOpen size={17} />}{' '}
-        {scanner.busy ? 'Scanning…' : 'Scan ROM folder'}
+        {scanner.busy ? 'Scanning…' : 'Scan ROM directory'}
       </button>
     </header>
   );
 }
 
 function LibrarySummary({ library }: { library: AppViewModel['library'] }) {
-  const { statistics, selectedInfo } = library;
+  const { statistics } = library;
   return (
     <>
       <section className="stats">
@@ -211,27 +194,20 @@ function LibrarySummary({ library }: { library: AppViewModel['library'] }) {
             <HardDrive />
           </div>
           <div>
-            <span>Systems in selection</span>
-            <strong>{statistics.platformTotal}</strong>
+            <span>Systems in library</span>
+            <strong>{statistics.systemCount}</strong>
           </div>
         </div>
         <div className="stat">
           <div className="stat-icon">
-            <CheckCircle2 />
+            <FolderOpen />
           </div>
           <div>
-            <span>Assigned system</span>
-            <strong>{statistics.identifiedPercent}</strong>
+            <span>Registered directories</span>
+            <strong>{statistics.directoryCount}</strong>
           </div>
         </div>
       </section>
-      {selectedInfo && (
-        <div className="source">
-          <FolderOpen size={16} />
-          <span title={selectedInfo.rootPath}>{selectedInfo.rootPath}</span>
-          <em>Scanned {new Date(selectedInfo.scannedAt).toLocaleString()}</em>
-        </div>
-      )}
     </>
   );
 }
@@ -245,7 +221,7 @@ function EmptyLibrary({ scan, disabled }: { scan(): Promise<void>; disabled: boo
       <div className="ready">READY TO START</div>
       <h2>Your ROM library, organized by system.</h2>
       <p>
-        Choose a system above, then select a local or network-mounted ROM directory. RetroHandler will index
+        Choose a system in the sidebar, then select a local or network-mounted ROM directory. RetroHandler will index
         that system’s ROMs and remember the directory between launches.
       </p>
       <button onClick={scan} disabled={disabled} className="secondary">

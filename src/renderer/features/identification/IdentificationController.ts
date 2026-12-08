@@ -4,7 +4,7 @@ import { ControllerState } from '../../controllers/controller-state';
 
 type IdentificationApi = Pick<
   DesktopApi,
-  'importDat' | 'identifySource' | 'cancelIdentification' | 'onIdentificationProgress'
+  'importDat' | 'identifySystem' | 'cancelIdentification' | 'onIdentificationProgress'
 >;
 interface IdentificationState {
   identifying: boolean;
@@ -64,7 +64,7 @@ export class IdentificationController extends ControllerState<IdentificationStat
     reportError('');
     this.update({ identifying: true, progress: null, message: '' });
     try {
-      const result = await this.api.identifySource(selected, jobId);
+      const result = await this.api.identifySystem(selected, jobId);
       this.update({
         message: `Identified ${result.verified} verified, ${result.probable} probable, ${result.ambiguous} ambiguous, ${result.unknown} unknown, ${result.unsupported} unsupported, ${result.errors} errors.`
       });

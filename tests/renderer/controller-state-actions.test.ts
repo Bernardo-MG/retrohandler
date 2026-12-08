@@ -14,7 +14,7 @@ const entry: LibraryEntry = {
   folder: '/roms',
   filename: 'game.nes',
   name: 'Game',
-  systemId: 'nes',
+  systemId: 'nes', sourceSystemId: 'nes',
   bytes: 42
 };
 const unexpected = async (): Promise<never> => assert.fail('Unexpected API call');
@@ -107,7 +107,7 @@ describe('Settings draft', () => {
       initial
     );
     controller.updateLibrary({ search: 'Mario', systemId: 'nes' });
-    controller.changeSource('/roms');
+    controller.clearFilters();
     controller.changeTheme('light');
     controller.changeArtwork(false);
     controller.clearDestination();
@@ -119,9 +119,8 @@ describe('Settings draft', () => {
     controller.cancelReset();
     const { draft, confirmReset } = controller.getSnapshot();
     assert.equal(confirmReset, false);
-    assert.equal(draft.library.selected, '/roms');
+    assert.equal(draft.library.systemId, 'nes');
     assert.equal(draft.library.search, '');
-    assert.equal(draft.library.systemId, null);
     assert.equal(draft.appearance.theme, 'light');
     assert.equal(draft.export.includeArtwork, false);
     assert.equal(draft.export.destination, '');

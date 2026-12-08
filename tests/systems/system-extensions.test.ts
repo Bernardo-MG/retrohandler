@@ -4,14 +4,10 @@ import { createDefaultSystemCatalogue, SystemCatalogue } from '../../src/main/sy
 
 const defaults = createDefaultSystemCatalogue();
 
-test('only configured extensions provide system hints', () => {
-  assert.equal(defaults.systemForExtension('.gb')?.id, 'gb');
-  assert.equal(defaults.systemForExtension('.GBA')?.id, 'gba');
-  assert.equal(defaults.systemForExtension('.iso'), undefined);
-  for (const extension of ['.bin', '.cue', '.chd', '.rom', '.wad']) {
-    assert.equal(defaults.systemForExtension(extension), undefined);
-  }
+test('configured systems declare their supported extensions', () => {
   for (const [extension, id] of [
+    ['.gb', 'gb'],
+    ['.gba', 'gba'],
     ['.ngp', 'ngp'],
     ['.ngc', 'ngpc'],
     ['.ws', 'wonderswan'],
@@ -19,22 +15,24 @@ test('only configured extensions provide system hints', () => {
     ['.gdi', 'dreamcast'],
     ['.cdi', 'dreamcast']
   ]) {
-    assert.equal(defaults.systemForExtension(extension)?.id, id);
+    assert.ok(defaults.get(id)?.extensions.includes(extension));
+    assert.equal(defaults.supportsExtension(extension), true);
   }
-  assert.equal(defaults.systemForExtension('.zip'), undefined);
+  assert.equal(defaults.supportsExtension('.unknown'), false);
 });
 
-test('custom systems are recognized and conflicting hints do not choose arbitrarily', () => {
+test('multiple systems can declare the same extension', () => {
   const nes = defaults.get('nes')!;
   const custom = { ...nes, id: 'custom', name: 'Custom', extensions: ['.custom', '.nes'] };
   const catalogue = new SystemCatalogue({ ...defaults.snapshot(), systems: [nes, custom] });
-  assert.equal(catalogue.systemForExtension('.nes'), undefined);
-  assert.equal(catalogue.systemForExtension('.custom')?.id, 'custom');
-  assert.equal(catalogue.systemForExtension('.fds')?.id, 'nes');
+  assert.ok(catalogue.get('nes')?.extensions.includes('.nes'));
+  assert.ok(catalogue.get('custom')?.extensions.includes('.nes'));
+  assert.equal(catalogue.supportsExtension('.custom'), true);
+  assert.equal(catalogue.supportsExtension('.fds'), true);
 });
 
-test('systems absent from the catalogue do not contribute hints', () => {
+test('systems absent from the catalogue do not contribute supported extensions', () => {
   const catalogue = new SystemCatalogue({ systems: [] });
-  assert.equal(catalogue.systemForExtension('.nes'), undefined);
+  assert.equal(catalogue.supportsExtension('.nes'), false);
   assert.equal(catalogue.get('nes'), undefined);
 });

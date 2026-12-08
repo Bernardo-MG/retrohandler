@@ -106,7 +106,6 @@ test('LaunchBox import is searchable offline, persists and protects existing met
     assert.equal(store.launchBox.getLaunchBoxGame(17)?.description, 'Good & old');
     assert.equal(
       store.roms.queryLibrary({
-        source: '/games',
         search: '',
         systemId: null,
         sort: 'name',

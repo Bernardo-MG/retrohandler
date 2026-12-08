@@ -17,11 +17,13 @@ INSERT INTO dat_entries (dat_id, game, filename, bytes, crc32, md5, sha1)
 VALUES (?, ?, ?, ?, ?, ?, ?);
 
 -- name: entriesForIdentification
-SELECT c.root_path AS source, r.id, r.name, c.system_id AS systemId, r.folder, r.filename, r.bytes
+SELECT c.root_path AS source, c.system_id AS sourceSystemId, r.id, r.name,
+  COALESCE(m.system_override_id, c.system_id) AS systemId, r.folder, r.filename, r.bytes
 FROM rom_files r
 JOIN rom_sources c ON c.id = r.source_id
-WHERE c.root_path = ?
-ORDER BY r.folder, r.filename, r.id;
+LEFT JOIN rom_metadata m ON m.rom_id = r.id
+WHERE COALESCE(m.system_override_id, c.system_id) = ?
+ORDER BY c.root_path, r.folder, r.filename, r.id;
 
 -- name: cachedFingerprint
 SELECT bytes, modified_ms AS modifiedMs, crc32, md5, sha1

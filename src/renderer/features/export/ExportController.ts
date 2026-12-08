@@ -20,13 +20,13 @@ interface ExportState extends ExportPreferences {
 }
 
 export class ExportController extends ControllerState<ExportState> {
-  private source: string | null;
-  private sourceRevision = 0;
+  private systemId: string | null;
+  private selectionRevision = 0;
   private systemsRequest = 0;
 
   constructor(
     private readonly api: ExportApi,
-    source: string | null,
+    systemId: string | null,
     preferences: ExportPreferences
   ) {
     super({
@@ -40,13 +40,13 @@ export class ExportController extends ControllerState<ExportState> {
       collisionSelections: {},
       completed: null
     });
-    this.source = source;
+    this.systemId = systemId;
   }
 
-  public async loadSystems(source: string | null, signal: AbortSignal): Promise<void> {
-    if (source !== this.source) {
-      this.source = source;
-      this.sourceRevision++;
+  public async loadSystems(systemId: string | null, signal: AbortSignal): Promise<void> {
+    if (systemId !== this.systemId) {
+      this.systemId = systemId;
+      this.selectionRevision++;
       this.discardPreparation();
       this.update({
         systems: [],
@@ -57,12 +57,14 @@ export class ExportController extends ControllerState<ExportState> {
     }
     const request = ++this.systemsRequest;
     try {
-      const rows = await this.api.listSystems(source);
-      if (!signal.aborted && request === this.systemsRequest && source === this.source) {
-        this.update({ systems: rows.map((row) => row.systemId) });
+      const rows = await this.api.listSystems();
+      if (!signal.aborted && request === this.systemsRequest && systemId === this.systemId) {
+        this.update({
+          systems: rows.filter((row) => systemId === null || row.systemId === systemId).map((row) => row.systemId)
+        });
       }
     } catch (reason) {
-      if (!signal.aborted && request === this.systemsRequest && source === this.source) {
+      if (!signal.aborted && request === this.systemsRequest && systemId === this.systemId) {
         this.update({ error: String(reason) });
       }
     }
@@ -111,7 +113,7 @@ export class ExportController extends ControllerState<ExportState> {
   public readonly choose = (): Promise<void> =>
     this.execute(async (revision) => {
       const destination = await this.api.chooseExportFolder();
-      if (destination && revision === this.sourceRevision) {
+      if (destination && revision === this.selectionRevision) {
         this.discardPreparation();
         this.update({
           destination,
@@ -131,7 +133,7 @@ export class ExportController extends ControllerState<ExportState> {
   };
 
   public readonly dispose = (): void => {
-    this.sourceRevision++;
+    this.selectionRevision++;
     this.discardPreparation();
   };
 
@@ -143,8 +145,8 @@ export class ExportController extends ControllerState<ExportState> {
     }
   };
 
-  public run(source: string | null, exporterId = this.getSnapshot().exporterId): Promise<void> | undefined {
-    if (source !== this.source || exporterId !== this.getSnapshot().exporterId) {
+  public run(systemId: string | null, exporterId = this.getSnapshot().exporterId): Promise<void> | undefined {
+    if (systemId !== this.systemId || exporterId !== this.getSnapshot().exporterId) {
       return;
     }
     return this.execute(async (revision) => {
@@ -152,11 +154,11 @@ export class ExportController extends ControllerState<ExportState> {
       if (!exporterId) {
         throw new Error('Choose an exporter.');
       }
-      const options = this.options(source);
+      const options = this.options(systemId);
       let { review } = this.getSnapshot();
       if (!review) {
         review = await this.api.prepareExport(exporterId, options);
-        if (revision !== this.sourceRevision) {
+        if (revision !== this.selectionRevision) {
           await this.api.discardExport(review.preparationId);
           return;
         }
@@ -171,7 +173,7 @@ export class ExportController extends ControllerState<ExportState> {
       }
       this.update({ review: null, collisionSelections: {} });
       const receipt = await this.api.runExport(review.preparationId, collisionSelections);
-      if (revision === this.sourceRevision) {
+      if (revision === this.selectionRevision) {
         this.update({
           done: `Configuration generated: ${receipt.copied} files written, ${receipt.skippedRoms ?? 0} ROMs skipped. No ROMs were copied.`,
           completed: { ...receipt, destination: options.destination }
@@ -180,10 +182,10 @@ export class ExportController extends ControllerState<ExportState> {
     });
   }
 
-  private options(source: string | null): ExportOptions {
+  private options(systemId: string | null): ExportOptions {
     const { destination, includeArtwork, overrides } = this.getSnapshot();
     return {
-      source,
+      systemId,
       destination,
       includeArtwork,
       overrides: normalizedOverrides(overrides)
@@ -194,12 +196,12 @@ export class ExportController extends ControllerState<ExportState> {
     if (this.getSnapshot().busy) {
       return;
     }
-    const revision = this.sourceRevision;
+    const revision = this.selectionRevision;
     this.update({ busy: true, error: '' });
     try {
       await operation(revision);
     } catch (reason) {
-      if (revision === this.sourceRevision) {
+      if (revision === this.selectionRevision) {
         this.update({ error: String(reason) });
       }
     } finally {

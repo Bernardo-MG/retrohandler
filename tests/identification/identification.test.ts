@@ -116,14 +116,13 @@ test('identification persists verified matching, empty ZIP, and a cache usable o
     const progress: number[] = [];
     const emptyArchive = { list: async () => [], open: async () => Readable.from([]) };
     const service = identificationService(store.identification, emptyArchive);
-    const results = await service.identifySource(source, {
+    const results = await service.identifySystem('nes', {
       onProgress: (p) => progress.push(p.processed)
     });
     assert.equal(results.verified, 1);
     assert.equal(results.unsupported, 1);
     assert.deepEqual(progress, [2]);
     const entries = store.roms.queryLibrary({
-      source,
       search: '',
       systemId: null,
       sort: 'name',
@@ -136,7 +135,6 @@ test('identification persists verified matching, empty ZIP, and a cache usable o
     assert.equal(entries.find((e) => e.filename === 'packed.zip')?.identificationStatus, 'unsupported');
     assert.equal(
       store.roms.queryLibrary({
-        source,
         search: '',
         systemId: null,
         identification: 'verified',
@@ -149,7 +147,6 @@ test('identification persists verified matching, empty ZIP, and a cache usable o
     );
     assert.equal(
       store.roms.queryLibrary({
-        source,
         search: '',
         systemId: null,
         identification: 'pending',
@@ -162,22 +159,21 @@ test('identification persists verified matching, empty ZIP, and a cache usable o
     );
     const hashed = await fingerprintReader.readFile(path.join(source, 'test.nes'));
     assert.deepEqual(store.identification.cachedFingerprint('rom', hashed.size, hashed.modifiedMs), hashed);
-    assert.equal((await service.identifySource(source)).verified, 1);
+    assert.equal((await service.identifySystem('nes')).verified, 1);
   }));
 
 test('conflicting DAT games are ambiguous and cancellation never replaces saved matches', async () =>
   fixture(async (source, store) => {
     store.identification.importDat(datReader.parse(xml(['One', 'Two'])));
     const service = identificationService(store.identification);
-    assert.equal((await service.identifySource(source)).ambiguous, 1);
+    assert.equal((await service.identifySystem('nes')).ambiguous, 1);
     const controller = new AbortController();
     await assert.rejects(
-      service.identifySource(source, { signal: controller.signal, onProgress: () => controller.abort() }),
+      service.identifySystem('nes', { signal: controller.signal, onProgress: () => controller.abort() }),
       { name: 'AbortError' }
     );
     const entry = store.roms
       .queryLibrary({
-        source,
         search: '',
         systemId: null,
         sort: 'name',

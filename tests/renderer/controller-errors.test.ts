@@ -3,7 +3,6 @@ import { describe, it } from 'node:test';
 import type { RomSourceInfo, LibraryEntry } from '../../src/shared';
 import type { DesktopApi } from '../../src/desktop-api';
 import { defaultSettings } from '../../src/settings/default-settings';
-import { SourceController } from '../../src/renderer/features/sources/SourceController';
 import { LibraryController } from '../../src/renderer/features/library/LibraryController';
 import { MetadataController } from '../../src/renderer/features/metadata/MetadataController';
 import { SettingsController } from '../../src/renderer/features/settings/SettingsController';
@@ -11,7 +10,6 @@ import { SettingsController } from '../../src/renderer/features/settings/Setting
 const collection: RomSourceInfo = {
   rootPath: '/roms',
   systemId: 'nes',
-  label: 'Games',
   scannedAt: '',
   gameCount: 1,
   ignored: 0,
@@ -23,7 +21,7 @@ const entry: LibraryEntry = {
   folder: collection.rootPath,
   filename: 'game.nes',
   name: 'Game',
-  systemId: 'nes',
+  systemId: 'nes', sourceSystemId: 'nes',
   bytes: 42
 };
 
@@ -37,13 +35,11 @@ describe('LibraryController', () => {
     | 'listRomSources'
     | 'listSystems'
     | 'queryLibrary'
-    | 'renameRomSource'
     | 'removeRomSource'
   > = {
     listRomSources: reject,
     listSystems: reject,
     queryLibrary: reject,
-    renameRomSource: reject,
     removeRomSource: reject
   };
 
@@ -56,7 +52,7 @@ describe('LibraryController', () => {
 
     await controller.loadInitialSources(signal);
     await controller.loadPage(signal);
-    await controller.loadSystems(null, 0, signal);
+    await controller.loadSystems(0, signal);
 
     assert.equal(controller.getSnapshot().ready, true);
     assert.equal(controller.getSnapshot().loading, false);
@@ -66,23 +62,22 @@ describe('LibraryController', () => {
     assert.ok(errors.every((error) => error.includes('Unavailable')));
   });
 
-  it('preserves the selected collection and revision when renaming or removal fails', async () => {
+  it('preserves the selected system and revision when directory removal fails', async () => {
     const errors: string[] = [];
     const controller = new LibraryController(api, defaultSettings().library, (message) =>
       errors.push(message)
     );
-    controller.selectSource(collection.rootPath);
+    controller.selectSystem('nes');
 
-    await controller.rename(collection.rootPath, 'New label');
     await controller.remove(collection.rootPath);
 
-    assert.equal(controller.getSnapshot().preferences.selected, collection.rootPath);
+    assert.equal(controller.getSnapshot().preferences.systemId, 'nes');
     assert.equal(controller.getSnapshot().revision, 0);
-    assert.equal(errors.length, 2);
+    assert.equal(errors.length, 1);
   });
 
-  it('clears an unavailable system filter without closing the metadata editor', async () => {
-    const initial = { ...defaultSettings().library, selected: collection.rootPath, systemId: 'nes' };
+  it('retains a selected system without ROMs and the metadata editor', async () => {
+    const initial = { ...defaultSettings().library, systemId: 'nes' };
     const controller = new LibraryController(
       { ...api, listSystems: async () => [{ systemId: 'snes', count: 1 }] },
       initial,
@@ -91,35 +86,11 @@ describe('LibraryController', () => {
     controller.setOffset(100);
     controller.setDetails(entry);
 
-    await controller.loadSystems(collection.rootPath, 0, new AbortController().signal);
+    await controller.loadSystems(0, new AbortController().signal);
 
-    assert.equal(controller.getSnapshot().preferences.systemId, null);
-    assert.equal(controller.getSnapshot().offset, 0);
+    assert.equal(controller.getSnapshot().preferences.systemId, 'nes');
+    assert.equal(controller.getSnapshot().offset, 100);
     assert.equal(controller.getSnapshot().details, entry);
-  });
-});
-
-describe('SourceController', () => {
-  it('does not remove a collection when confirmation is declined', async () => {
-    const controller = new SourceController(() => false);
-    await controller.forget(collection, async () => assert.fail('Unexpected removal'));
-    assert.equal(controller.getSnapshot().error, '');
-  });
-
-  it('reports rename failure and permits retry', async () => {
-    const controller = new SourceController(() => true);
-    controller.beginRename(collection);
-    controller.setLabel('New name');
-    await controller.saveName(collection, false, reject);
-    assert.match(controller.getSnapshot().error, /Unavailable/);
-    assert.equal(controller.getSnapshot().editing, collection.rootPath);
-    assert.equal(controller.getSnapshot().saving, false);
-    await controller.saveName(collection, false, async (source, label) => {
-      assert.equal(source, collection.rootPath);
-      assert.equal(label, 'New name');
-    });
-    assert.equal(controller.getSnapshot().editing, null);
-    assert.equal(controller.getSnapshot().error, '');
   });
 });
 

@@ -96,7 +96,7 @@ function MetadataPanelView({ model, systems }: { model: MetadataViewModel; syste
               disabled={busy}
               onChange={(event) => setSystemOverride(event.target.value)}
             >
-              <option value="">Use source system</option>
+              <option value="">Use directory system ({systemName(systems, entry.sourceSystemId)})</option>
               {systemOverride && !systems.some((system) => system.id === systemOverride) && (
                 <option value={systemOverride}>{systemOverride}</option>
               )}
@@ -108,7 +108,7 @@ function MetadataPanelView({ model, systems }: { model: MetadataViewModel; syste
             </select>
           </label>
           <p className="metadata-system-hint">
-            Use the source system or select another system for metadata and export mappings.
+            Changing a ROM’s system moves it to that system in the library, identification and export. Its directory does not change.
           </p>
           <label className="metadata-description">
             Description

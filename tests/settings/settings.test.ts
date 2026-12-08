@@ -43,7 +43,6 @@ test('library, export, metadata, appearance and window preferences survive a new
     const store = new SettingsStore(new JsonConfigurationFile(file));
     const library = {
       ...defaultSettings().library,
-      selected: path.join(root, 'roms'),
       search: 'Mario',
       systemId: 'nes',
       sort: 'bytes' as const,
@@ -122,7 +121,7 @@ test('invalid settings patches are rejected before touching the current file', (
       { appearance: { theme: 'dark', unexpected: true } },
       { library: { ...defaultSettings().library, sort: 'wrong' } },
       { library: { ...defaultSettings().library, search: 'a'.repeat(257) } },
-      { library: { ...defaultSettings().library, selected: '../roms' } },
+      { library: { ...defaultSettings().library, systemId: '../roms' } },
       { library: { ...defaultSettings().library, identification: 'made-up' } },
       { export: { ...defaultSettings().export, destination: '../outside' } },
       { export: { ...defaultSettings().export, overrides: { nes: '../outside' } } },

@@ -1,13 +1,14 @@
 import type { Dialog, IpcMain, IpcMainInvokeEvent } from 'electron';
 import { channels } from '../../ipc-channels';
 import type { IdentificationService } from '../identification';
-import type { RomSourceInfo } from '../../shared';
+import { isSystemId } from '../../contracts/system-id';
+import type { SystemCount } from '../../shared';
 import { RendererJobs, sendProgress } from './renderer-jobs';
-import { isAbsoluteDirectoryPath, isJobId } from './validation';
+import { isJobId } from './validation';
 
 export function registerIdentificationIpc(
-  identification: Pick<IdentificationService, 'importDat' | 'identifySource'>,
-  romSources: { listRomSources(): RomSourceInfo[] },
+  identification: Pick<IdentificationService, 'importDat' | 'identifySystem'>,
+  roms: { listSystems(): SystemCount[] },
   ipcMain: Pick<IpcMain, 'handle'>,
   dialog: Pick<Dialog, 'showOpenDialog'>
 ): void {
@@ -36,12 +37,12 @@ export function registerIdentificationIpc(
     }
   }
 
-  async function run(event: IpcMainInvokeEvent, source: unknown, jobId: unknown) {
-    if (!isAbsoluteDirectoryPath(source) || !isJobId(jobId)) {
+  async function run(event: IpcMainInvokeEvent, systemId: unknown, jobId: unknown) {
+    if (!isSystemId(systemId) || !isJobId(jobId)) {
       throw new Error('Invalid identification request.');
     }
-    if (!romSources.listRomSources().some((romSource) => romSource.rootPath === source)) {
-      throw new Error('ROM source not found.');
+    if (!roms.listSystems().some((system) => system.systemId === systemId)) {
+      throw new Error('System not found in the library.');
     }
     if (busy) {
       throw new Error('Identification or DAT import is already running.');
@@ -50,7 +51,7 @@ export function registerIdentificationIpc(
     busy = true;
     try {
       return await jobs.run(sender, jobId, (signal) =>
-        identification.identifySource(source, {
+        identification.identifySystem(systemId, {
           signal,
           onProgress: (progress) =>
             sendProgress(sender, channels.onIdentificationProgress, { jobId, progress })
@@ -66,6 +67,6 @@ export function registerIdentificationIpc(
   }
 
   ipcMain.handle(channels.importDat, importDat);
-  ipcMain.handle(channels.identifySource, run);
+  ipcMain.handle(channels.identifySystem, run);
   ipcMain.handle(channels.cancelIdentification, cancel);
 }

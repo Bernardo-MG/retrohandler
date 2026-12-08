@@ -232,32 +232,6 @@ button:disabled {
   letter-spacing: -0.8px;
 }
 
-.source {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  color: #a6b3ca;
-  background: #171e2d;
-  border: 1px solid #2b3448;
-  border-radius: 10px;
-  padding: 13px 16px;
-  font-size: 12px;
-  margin: 20px 0 24px;
-}
-
-.source span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.source em {
-  color: #71809d;
-  margin-left: auto;
-  white-space: nowrap;
-  font-style: normal;
-}
-
 .library {
   background: #151c2b;
   border: 1px solid #2b3448;
@@ -554,26 +528,19 @@ td:first-child {
   white-space: nowrap;
 }
 
-/* Patch 004: collection browser and paginated controls. */
-
-.sources-panel {
+.systems-panel {
   margin-top: 26px;
   min-height: 100px;
   overflow-y: auto;
+  max-height: 65vh;
   flex: 1;
 }
 
-.sources-panel .nav-title {
+.systems-panel .nav-title {
   padding-bottom: 10px;
 }
 
-.source-entry {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-
-.source-item {
+.system-item {
   width: 100%;
   background: transparent;
   color: #aebbd3;
@@ -588,62 +555,42 @@ td:first-child {
   min-width: 0;
 }
 
-.source-item.selected {
+.system-item.selected {
   background: #302e54;
   color: #e3deff;
 }
 
-.source-item > span:last-child {
+.system-item > span:last-child {
   margin-left: auto;
   color: #7d8ba4;
   font-size: 10px;
 }
 
-.source-label {
+.system-label,
+.system-directory span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   flex: 1;
+  min-width: 0;
 }
 
-.source-actions {
-  display: none;
-  position: absolute;
-  right: 6px;
-  background: #111725;
-  gap: 2px;
-}
-
-.source-entry:hover .source-actions,
-.source-entry:focus-within .source-actions {
+.system-directory {
   display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 4px 3px 16px;
+  color: #8995ad;
+  font-size: 11px;
 }
 
-.source-actions button,
-.rename-form button {
+.system-directory button {
   border: 0;
   border-radius: 5px;
   background: #293348;
   color: #aab9d4;
   padding: 5px;
-}
-
-.rename-form {
   display: flex;
-  gap: 4px;
-  width: 100%;
-  padding: 5px 0;
-}
-
-.rename-form input {
-  min-width: 0;
-  flex: 1;
-  border: 1px solid #52587a;
-  border-radius: 5px;
-  background: #101726;
-  color: white;
-  padding: 6px;
-  font-size: 12px;
 }
 
 .pagination {

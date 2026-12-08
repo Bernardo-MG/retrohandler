@@ -6,6 +6,7 @@ import { buildFilter } from './library-filter';
 
 type LibraryRow = {
   source: string;
+  sourceSystemId: string;
   id: string;
   name: string;
   systemId: string;
@@ -50,12 +51,6 @@ function buildLibraryQueries(executor: QueryExecutor, query: LibraryQuery) {
   };
 }
 
-function buildSystemsQuery(executor: QueryExecutor, source: string | null): string {
-  return executor.render('library.listSystems', {
-    where: source === null ? '' : `WHERE ${executor.sql('library.filterSource')}`
-  });
-}
-
 class SqliteRomRepository implements RomRepository {
   constructor(private readonly executor: QueryExecutor) {}
 
@@ -75,6 +70,7 @@ class SqliteRomRepository implements RomRepository {
     return {
       items: rows.map((row) => ({
         source: row.source,
+        sourceSystemId: row.sourceSystemId,
         id: row.id,
         name: row.name,
         systemId: row.systemId,
@@ -105,12 +101,8 @@ class SqliteRomRepository implements RomRepository {
     };
   }
 
-  public listSystems(source: string | null): SystemCount[] {
-    const parameters = source === null ? [] : [source];
-    return this.executor.findAll<SystemCount>(
-      { sql: buildSystemsQuery(this.executor, source) },
-      ...parameters
-    );
+  public listSystems(): SystemCount[] {
+    return this.executor.findAll<SystemCount>('library.listSystems');
   }
 }
 

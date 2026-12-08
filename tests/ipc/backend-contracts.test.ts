@@ -134,15 +134,15 @@ test('a sender destroyed during subscription cannot start work', async () => {
   assert.equal(jobs.cancel(sender.id, 'a'), false);
 });
 
-const filter = { source: null, search: '', systemId: null, identification: null };
+const filter = { search: '', systemId: null, identification: null };
 const query = { ...filter, sort: 'name', descending: false, offset: 0, limit: 20 };
 
 test('library query validation returns the public payload without unrelated properties', () => {
   assert.deepEqual(parseLibraryQuery({ ...query, unused: 123 }), query);
-  const valid = { ...query, source: '/roms', identification: 'verified', sort: 'bytes', limit: 200 };
+  const valid = { ...query, systemId: 'nes', identification: 'verified', sort: 'bytes', limit: 200 };
   assert.deepEqual(parseLibraryQuery(valid), valid);
-  const { identification: _unused, ...legacyQuery } = query;
-  assert.equal(parseLibraryQuery(legacyQuery).identification, undefined);
+  const { identification: _unused, ...queryWithoutIdentification } = query;
+  assert.equal(parseLibraryQuery(queryWithoutIdentification).identification, undefined);
 });
 
 test('library query validation rejects malformed values instead of coercing them', () => {
@@ -162,7 +162,7 @@ test('library query validation rejects malformed values instead of coercing them
     { ...query, limit: 201 },
     { ...query, limit: 1.5 },
     { ...query, search: 'x'.repeat(257) },
-    { ...query, source: undefined }
+    { ...query, systemId: undefined }
   ];
   for (const value of invalid) {
     assert.throws(() => parseLibraryQuery(value), /Invalid library query/);
@@ -225,24 +225,24 @@ test('common IPC validators reject unsafe paths and invalid job IDs', () => {
 
 test('export request validation shares safe path checks and returns only approved fields', () => {
   const destination = path.resolve('export');
-  const source = path.resolve('roms');
-  const input = { destination, source, includeArtwork: true, overrides: { nes: 'nes' } };
+  const systemId = 'nes';
+  const input = { destination, systemId, includeArtwork: true, overrides: { nes: 'nes' } };
   const result = parseExportOptions({ ...input, ignored: true });
   assert.equal(result.destination, destination);
-  assert.equal(result.source, source);
+  assert.equal(result.systemId, systemId);
   assert.equal(result.includeArtwork, true);
   assert.equal(Object.getPrototypeOf(result.overrides), null);
   assert.deepEqual({ ...result.overrides }, input.overrides);
-  assert.equal(parseExportOptions({ ...input, source: null }).source, null);
+  assert.equal(parseExportOptions({ ...input, systemId: null }).systemId, null);
   assert.equal(parseExportOptions({ ...input, overrides: { nes: 'nul' } }).overrides.nes, 'nul');
   for (const value of [
     null,
     [],
     { ...input, destination: 'relative' },
     { ...input, destination: `${destination}\0bad` },
-    { ...input, source: 'relative' },
-    { ...input, source: `${destination}\0bad` },
-    { ...input, source: path.resolve('a'.repeat(4097)) },
+    { ...input, systemId: '/roms' },
+    { ...input, systemId: `${destination}\0bad` },
+    { ...input, systemId: 'a'.repeat(4097) },
     { ...input, includeArtwork: 1 },
     { ...input, includeArtwork: 'yes' },
     { ...input, overrides: null },
@@ -254,7 +254,7 @@ test('export request validation shares safe path checks and returns only approve
 });
 
 test('export request validation rejects prototype keys and unsafe system mappings', () => {
-  const input = { source: null, destination: path.resolve('export'), includeArtwork: false };
+  const input = { systemId: null, destination: path.resolve('export'), includeArtwork: false };
   for (const overrides of [
     JSON.parse('{"__proto__":"nes"}'),
     { constructor: 'nes' },

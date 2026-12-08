@@ -107,12 +107,11 @@ export type BulkSystemSelection =
     }
   | {
       scope: 'filtered';
-      filter: Pick<LibraryQuery, 'source' | 'search' | 'systemId' | 'identification'>;
+      filter: Pick<LibraryQuery, 'search' | 'systemId' | 'identification'>;
     };
 
 /** Preferences are stored independently of library data. */
 export interface LibraryPreferences {
-  selected: string | null;
   search: string;
   systemId: string | null;
   sort: LibrarySort;
@@ -165,7 +164,6 @@ export interface CacheCleanupReceipt {
 export interface RomSourceInfo {
   rootPath: string;
   systemId: string;
-  label: string;
   scannedAt: string;
   gameCount: number;
   ignored: number;
@@ -174,7 +172,6 @@ export interface RomSourceInfo {
 export type LibrarySort = 'name' | 'system' | 'bytes';
 export interface LibraryQuery {
   identification?: IdentificationStatus | null;
-  source: string | null;
   search: string;
   systemId: string | null;
   sort: LibrarySort;
@@ -184,6 +181,7 @@ export interface LibraryQuery {
 }
 export interface LibraryEntry extends Rom {
   source: string;
+  sourceSystemId: string;
   identificationStatus?: IdentificationStatus;
   identifiedTitle?: string | null;
   datName?: string | null;
@@ -199,6 +197,7 @@ export interface SystemCount {
 }
 export interface ScanReceipt {
   source: string;
+  systemId: string;
   gameCount: number;
   warningCount: number;
 }

@@ -20,12 +20,12 @@ export class IdentificationService {
     return this.repository.importDat(catalogue);
   }
 
-  public async identifySource(
-    source: string,
+  public async identifySystem(
+    systemId: string,
     options: IdentificationOptions = {}
   ): Promise<IdentificationReceipt> {
     throwIfCancelled(options.signal, 'Identification cancelled.');
-    const entries = this.repository.entriesForIdentification(source);
+    const entries = this.repository.entriesForIdentification(systemId);
     const job = new IdentificationJob(entries.length, options.onProgress);
     for (const entry of entries) {
       throwIfCancelled(options.signal, 'Identification cancelled.');

@@ -10,7 +10,7 @@ import { registerExportIpc } from '../../src/main/ipc/export-ipc';
 import type { Exporter } from '../../src/main/plugins/capabilities';
 
 const options: ExportOptions = {
-  source: null,
+  systemId: null,
   destination: path.resolve('destination'),
   includeArtwork: false,
   overrides: {}
@@ -106,7 +106,7 @@ test('export IPC rejects invalid options before invoking an exporter', async () 
     prepare: async () => assert.fail('Invalid options must not reach the exporter')
   });
   await assert.rejects(
-    invoke(channels.prepareExport, 'first', { ...options, source: 'relative' }),
+    invoke(channels.prepareExport, 'first', { ...options, systemId: '/roms' }),
     /Invalid export options/
   );
   await assert.rejects(

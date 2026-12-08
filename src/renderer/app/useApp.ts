@@ -12,8 +12,8 @@ export function useApp(initial: SettingsSnapshot) {
   const settingsButton = useRef<HTMLButtonElement>(null);
   const library = useLibrary(initial.settings.library, setError);
   const preferences = usePreferences(initial.settings, library.preferences, library.ready, setError);
-  const scanner = useScan(scanCompleted, setError, showSettings);
-  const identification = useIdentification(library.preferences.selected, library.refresh, setError);
+  const scanner = useScan(library.preferences.systemId, scanCompleted, setError, showSettings);
+  const identification = useIdentification(library.preferences.systemId, library.refresh, setError);
   const workspaceBlocked =
     !library.ready ||
     scanner.busy ||
@@ -26,7 +26,7 @@ export function useApp(initial: SettingsSnapshot) {
 
   async function scanCompleted(receipt: ScanReceipt) {
     await library.reloadSources();
-    library.selectSource(receipt.source);
+    library.selectSystem(receipt.systemId);
   }
   function openSettings() {
     if (!workspaceBlocked) {

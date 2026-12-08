@@ -133,7 +133,7 @@ export class MetadataController extends ControllerState<MetadataState> {
       if (!providerId) {
         throw new Error('Choose a metadata provider.');
       }
-      const results = await this.api.searchMetadata(providerId, query, systemOverride || entry.systemId);
+      const results = await this.api.searchMetadata(providerId, query, systemOverride || entry.sourceSystemId);
       if (isCurrent()) {
         this.update({ results });
       }
@@ -154,7 +154,6 @@ export class MetadataController extends ControllerState<MetadataState> {
       if (isCurrent()) {
         this.update({
           form: metadata,
-          systemOverride: metadata.systemOverride ?? this.getSnapshot().systemOverride,
           results: [],
           notice: 'Metadata matched and saved.'
         });
@@ -195,7 +194,7 @@ export class MetadataController extends ControllerState<MetadataState> {
       }
       const covers = await this.api.searchCovers(
         providerId,
-        systemOverride || entry.systemId,
+        systemOverride || entry.sourceSystemId,
         coverQuery.trim(),
         detectRomRegion(entry.filename) ?? detectRomRegion(coverQuery)
       );

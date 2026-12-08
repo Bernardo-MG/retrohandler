@@ -62,9 +62,8 @@ function result(source: string, names: string[], warnings: ScanResult['warnings'
   };
 }
 
-const query = (source: string): LibraryQuery => ({
-  source,
-  systemId: null,
+const query = (): LibraryQuery => ({
+  systemId: 'nes',
   search: '',
   sort: 'name',
   descending: false,
@@ -80,7 +79,7 @@ test('SQLite saves and restores a collection across DB reopen', { skip: !Databas
     first.romSources.saveScan(result('C:\\roms', ['Game A', 'Game B']));
     first.database.close();
     const second = openTestRepositories(file, testDatabase);
-    const restored = second.roms.queryLibrary(query('C:\\roms'));
+    const restored = second.roms.queryLibrary(query());
     assert.deepEqual(
       restored.items.map((game) => game.name),
       ['Game A', 'Game B']
@@ -105,16 +104,16 @@ test(
         result('/roms', ['A'], [{ relativePath: 'unreadable', message: 'permission denied' }])
       );
       assert.deepEqual(
-        store.roms.queryLibrary(query('/roms')).items.map((g) => g.name),
+        store.roms.queryLibrary(query()).items.map((g) => g.name),
         ['A', 'B']
       );
       store.romSources.saveScan(result('/roms', ['A', 'C']));
       assert.deepEqual(
-        store.roms.queryLibrary(query('/roms')).items.map((g) => g.name),
+        store.roms.queryLibrary(query()).items.map((g) => g.name),
         ['A', 'C']
       );
       store.romSources.saveScan(result('/roms', ['A', 'C']));
-      assert.equal(store.roms.queryLibrary(query('/roms')).total, 2);
+      assert.equal(store.roms.queryLibrary(query()).total, 2);
       store.database.close();
     } finally {
       await rm(root, { recursive: true, force: true });

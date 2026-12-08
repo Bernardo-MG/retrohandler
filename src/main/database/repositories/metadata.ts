@@ -114,7 +114,6 @@ class SqliteMetadataRepository implements MetadataRepository, SystemOverrideRepo
         const q = selection.filter;
         if (
           !q ||
-          (q.source !== null && (typeof q.source !== 'string' || q.source.length > 4096)) ||
           typeof q.search !== 'string' ||
           q.search.length > 256 ||
           (q.systemId !== null && !isSystemId(q.systemId)) ||

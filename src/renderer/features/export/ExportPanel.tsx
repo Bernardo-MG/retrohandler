@@ -8,7 +8,7 @@ export function ExportPanel(props: ExportPanelProps) {
 
 function ExportPanelView({ model }: { model: ExportViewModel }) {
   const {
-    source,
+    systemId,
     onClose,
     exporters,
     exporterId,
@@ -68,9 +68,9 @@ function ExportPanelView({ model }: { model: ExportViewModel }) {
           </select>
         </label>
         <p>
-          {source
-            ? 'Generate configuration for the selected ROM source.'
-            : 'Generate configuration for all indexed ROM sources.'}{' '}
+          {systemId
+            ? 'Generate configuration for the selected system.'
+            : 'Generate configuration for all indexed systems.'}{' '}
           ROM files are not copied; place them separately at the referenced paths.
         </p>
         <div className="export-destination">
@@ -151,7 +151,7 @@ function ExportPanelView({ model }: { model: ExportViewModel }) {
                       <option value="">Choose a ROM</option>
                       {collision.candidates.map((candidate) => (
                         <option key={candidate.id} value={candidate.id}>
-                          {candidate.path} (collection: {candidate.source})
+                          {candidate.path} (ROM directory: {candidate.source})
                         </option>
                       ))}
                     </select>

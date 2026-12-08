@@ -3,13 +3,13 @@ import type { IpcClient } from '../ipc/ipc-client';
 
 type IdentificationApi = Pick<
   DesktopApi,
-  'importDat' | 'identifySource' | 'cancelIdentification' | 'onIdentificationProgress'
+  'importDat' | 'identifySystem' | 'cancelIdentification' | 'onIdentificationProgress'
 >;
 
 export function createIdentificationApi(client: IpcClient): IdentificationApi {
   return {
     importDat: () => client.invoke('importDat'),
-    identifySource: (source, jobId) => client.invoke('identifySource', source, jobId),
+    identifySystem: (systemId, jobId) => client.invoke('identifySystem', systemId, jobId),
     cancelIdentification: (jobId) => client.invoke('cancelIdentification', jobId),
     onIdentificationProgress: (listener) => client.subscribe('onIdentificationProgress', listener)
   };

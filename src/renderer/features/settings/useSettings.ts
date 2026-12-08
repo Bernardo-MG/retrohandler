@@ -1,5 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react';
-import type { AppSettings, RomSourceInfo } from '../../../shared';
+import type { AppSettings } from '../../../shared';
 import { desktopApi } from '../../api/desktop-api';
 import { useControllerState } from '../../hooks/useControllerState';
 import { useCapabilityPlugins } from '../plugins/useCapabilityPlugins';
@@ -9,12 +9,11 @@ import { usePluginManagement } from '../plugins/usePluginManagement';
 
 export interface SettingsPanelProps {
   settings: AppSettings;
-  romSources: RomSourceInfo[];
   onClose(): void;
   onSaved(settings: AppSettings): void;
 }
 
-export function useSettings({ settings, romSources, onClose, onSaved }: SettingsPanelProps) {
+export function useSettings({ settings, onClose, onSaved }: SettingsPanelProps) {
   const [controller, state] = useControllerState(() => new SettingsController(desktopApi(), settings));
   const panel = useRef<HTMLElement>(null);
   const systems = useSystemManagement();
@@ -77,13 +76,11 @@ export function useSettings({ settings, romSources, onClose, onSaved }: Settings
     plugins,
     metadataProviders: metadataDiscovery.plugins,
     artworkProviders: artworkDiscovery.plugins,
-    romSources,
     onClose: close,
     panel,
     keyDown,
     mappings: Object.entries(state.draft.export.overrides).sort(([a], [b]) => a.localeCompare(b)),
     updateLibrary: controller.updateLibrary,
-    changeSource: controller.changeSource,
     clearFilters: controller.clearFilters,
     chooseDestination: controller.chooseDestination,
     removeMapping: controller.removeMapping,

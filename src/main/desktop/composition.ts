@@ -116,7 +116,7 @@ export function createCore(root: string) {
     registerLibraryIpc({ scanner, romSources, roms, systemOverrides: metadata });
     registerIdentificationIpc(
       createIdentificationService(createIdentificationRepository(database), catalogue),
-      romSources,
+      roms,
       ipcMain,
       dialog
     );
@@ -138,7 +138,7 @@ export function createCore(root: string) {
 }
 
 export function registerDesktopFeatures(core: ReturnType<typeof createCore>): void {
-  const { database, roms, metadata, artwork, systems, plugins } = core;
+  const { database, roms, romSources, metadata, artwork, systems, plugins } = core;
   const http = new HttpClient();
   const metadataProviders = new Registry<MetadataProvider>();
   const artworkProviders = new Registry<ArtworkProvider>();
@@ -178,7 +178,7 @@ export function registerDesktopFeatures(core: ReturnType<typeof createCore>): vo
     ipcMain
   );
   const exporter = new RetroPieExporter(
-    new ExportInputPreparer(roms),
+    new ExportInputPreparer(roms, romSources),
     artwork,
     (overrides) =>
       new RetroPiePlatformResolver(overrides, systemCatalogue(), plugins.retropie.snapshot().mappings)

@@ -19,18 +19,17 @@ export interface ScanRepository {
 
 export interface RomSourceRepository extends ScanRepository {
   listRomSources(): RomSourceInfo[];
-  renameRomSource(source: string, label: string): void;
   removeRomSource(source: string): void;
 }
 
 export interface RomRepository {
   queryLibrary(query: LibraryQuery): LibraryPage;
-  listSystems(source: string | null): SystemCount[];
+  listSystems(): SystemCount[];
 }
 
 export interface IdentificationRepository {
   importDat(dat: ParsedDat): { name: string; count: number };
-  entriesForIdentification(source: string): LibraryEntry[];
+  entriesForIdentification(systemId: string): LibraryEntry[];
   cachedFingerprint(romId: string, size: number, modifiedMs: number): FileFingerprint | null;
   matchFingerprint(hashes: FileFingerprint): FingerprintMatch;
   saveIdentification(results: readonly IdentificationResult[]): void;

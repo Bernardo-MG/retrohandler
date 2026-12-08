@@ -11,7 +11,7 @@ import type { MetadataRepository } from '../../src/main/contracts/persistence';
 import type { CoverChoice } from '../../src/contracts/plugins/artwork';
 
 const target = { romId: 'rom' };
-const search = { query: 'Game', system: 'NES' };
+const search = { query: 'Game', system: 'nes' };
 const candidateId = 'catalogue:game-42';
 const artworkId = `${'a'.repeat(64)}.png`;
 
@@ -105,15 +105,15 @@ test('metadata and artwork capabilities are discovered and executed independentl
   ]);
   for (const id of ['combined', 'art-only']) {
     assert.deepEqual(
-      await invoke<CoverChoice[]>(channels.searchCovers, id, 'NES', 'Game', 'Custom Territory'),
+      await invoke<CoverChoice[]>(channels.searchCovers, id, 'nes', 'Game', 'Custom Territory'),
       [{ title: id, artworkId }]
     );
   }
-  assert.equal(await invoke(channels.findArtwork, 'combined', 'NES', ['Game']), null);
-  assert.equal(await invoke(channels.findArtwork, 'art-only', 'NES', ['Game']), artworkId);
+  assert.equal(await invoke(channels.findArtwork, 'combined', 'nes', ['Game']), null);
+  assert.equal(await invoke(channels.findArtwork, 'art-only', 'nes', ['Game']), artworkId);
   await assert.rejects(
-    invoke(channels.searchMetadata, 'art-only', 'Game', 'NES'),
+    invoke(channels.searchMetadata, 'art-only', 'Game', 'nes'),
     /Unknown metadata provider/
   );
-  await assert.rejects(invoke(channels.findArtwork, 'missing', 'NES', ['Game']), /Unknown artwork provider/);
+  await assert.rejects(invoke(channels.findArtwork, 'missing', 'nes', ['Game']), /Unknown artwork provider/);
 });

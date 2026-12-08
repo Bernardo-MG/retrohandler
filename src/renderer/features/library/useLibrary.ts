@@ -3,7 +3,7 @@ import type { LibraryPreferences } from '../../../shared';
 import { desktopApi } from '../../api/desktop-api';
 import { useControllerState } from '../../hooks/useControllerState';
 import { LibraryController } from './LibraryController';
-import { latestDetails, libraryStatistics, selectedSource } from './library-model';
+import { latestDetails, libraryStatistics } from './library-model';
 
 export function useLibrary(initial: LibraryPreferences, reportError: (message: string) => void) {
   const [controller, state] = useControllerState(
@@ -22,7 +22,7 @@ export function useLibrary(initial: LibraryPreferences, reportError: (message: s
     debouncedSearch,
     revision
   } = state;
-  const { selected, search, systemId, sort, descending, identification } = preferences;
+  const { search, systemId, sort, descending, identification } = preferences;
 
   useEffect(
     function loadInitialSources() {
@@ -39,10 +39,10 @@ export function useLibrary(initial: LibraryPreferences, reportError: (message: s
         return;
       }
       const request = new AbortController();
-      void controller.loadSystems(selected, revision, request.signal);
+      void controller.loadSystems(revision, request.signal);
       return () => request.abort();
     },
-    [controller, ready, selected, revision]
+    [controller, ready, revision]
   );
 
   useEffect(
@@ -62,7 +62,7 @@ export function useLibrary(initial: LibraryPreferences, reportError: (message: s
       void controller.loadPage(request.signal);
       return () => request.abort();
     },
-    [controller, ready, selected, debouncedSearch, systemId, sort, descending, identification, offset, revision]
+    [controller, ready, debouncedSearch, systemId, sort, descending, identification, offset, revision]
   );
 
   return {
@@ -75,11 +75,9 @@ export function useLibrary(initial: LibraryPreferences, reportError: (message: s
     loading,
     mutating,
     details: latestDetails(page, details),
-    selectedInfo: selectedSource(romSources, selected),
-    statistics: libraryStatistics(romSources, systems, selected),
-    selectSource: controller.selectSource,
+    statistics: libraryStatistics(romSources, systems, systemId),
+    selectSystem: controller.selectSystem,
     filterSearch: controller.filterSearch,
-    filterSystem: controller.filterSystem,
     filterSort: controller.filterSort,
     filterDescending: controller.filterDescending,
     filterIdentification: controller.filterIdentification,
@@ -90,7 +88,6 @@ export function useLibrary(initial: LibraryPreferences, reportError: (message: s
     closeDetails: controller.closeDetails,
     refresh: controller.refresh,
     reloadSources: controller.reloadSources,
-    rename: controller.rename,
     remove: controller.remove
   };
 }

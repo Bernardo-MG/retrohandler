@@ -42,7 +42,6 @@ const secondFolder = `${source}/second`;
 const firstId = romId(source, firstFolder, filename);
 const secondId = romId(source, secondFolder, filename);
 const query: LibraryQuery = {
-  source: null,
   search: '',
   systemId: null,
   sort: 'name',
@@ -155,7 +154,7 @@ test('ROM locations and collection membership are independent; rescans preserve 
       assert.equal(roms.queryLibrary(query).total, 3);
       assert.equal(new Set(roms.queryLibrary(query).items.map((game) => game.id)).size, 3);
       assert.deepEqual(
-        roms.queryLibrary({ ...query, source, search: 'second' }).items.map((game) => game.id),
+        roms.queryLibrary({ ...query, systemId: 'nes', search: 'second' }).items.map((game) => game.id),
         [secondId]
       );
       store.saveMetadata(firstId, metadata);
@@ -191,18 +190,19 @@ test('library and identification return stable system IDs and library filters us
       assert.equal(sources.listRomSources()[0].systemId, 'nes');
       assert.equal(roms.queryLibrary({ ...query, systemId: 'nes' }).total, 2);
       assert.equal(roms.queryLibrary(query).items[0].systemId, 'nes');
-      assert.deepEqual(roms.listSystems(source).map((row) => ({ ...row })), [{ systemId: 'nes', count: 2 }]);
+      assert.deepEqual(roms.listSystems().map((row) => ({ ...row })), [{ systemId: 'nes', count: 2 }]);
       metadataRepository.bulkAssignSystem({ scope: 'selected', targets: [{ romId: firstId }] }, 'snes');
       assert.equal(roms.queryLibrary({ ...query, systemId: 'nes' }).total, 1);
       assert.equal(roms.queryLibrary({ ...query, systemId: 'snes' }).total, 1);
-      assert.deepEqual(roms.listSystems(source).map((row) => ({ ...row })), [
+      assert.deepEqual(roms.listSystems().map((row) => ({ ...row })), [
         { systemId: 'nes', count: 1 },
         { systemId: 'snes', count: 1 }
       ]);
       assert.deepEqual(
-        identification.entriesForIdentification(source).map((entry) => entry.systemId),
-        ['nes', 'nes']
+        identification.entriesForIdentification('nes').map((entry) => entry.systemId),
+        ['nes']
       );
+      assert.deepEqual(identification.entriesForIdentification('snes').map((entry) => entry.source), [source]);
     } finally {
       db.close();
     }

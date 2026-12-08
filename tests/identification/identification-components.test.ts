@@ -20,7 +20,7 @@ function entry(source: string, relativePath: string): LibraryEntry {
   return {
     id: relativePath,
     name: relativePath,
-    systemId: 'nes',
+    systemId: 'nes', sourceSystemId: 'nes',
     source,
     folder: path.dirname(path.join(source, relativePath)),
     filename: path.basename(relativePath),
@@ -32,7 +32,7 @@ function repository(entries: LibraryEntry[]) {
   const commits: IdentificationResult[][] = [];
   const store: IdentificationRepository = {
     importDat: (dat) => ({ name: dat.name, count: dat.entries.length }),
-    entriesForIdentification: (source) => entries.filter((item) => item.source === source),
+    entriesForIdentification: (systemId) => entries.filter((item) => item.systemId === systemId),
     cachedFingerprint: () => null,
     matchFingerprint: () => ({ status: 'verified', title: 'Test game', datName: 'DAT' }),
     saveIdentification: (results) => {
@@ -73,7 +73,7 @@ test('source containment works even when the collection is a filesystem root', a
     assert.equal(resolved.filename, file);
     await assert.rejects(
       RomSource.resolve({ id: 'outside', source: root, folder: path.dirname(root), filename: 'outside.nes' }),
-      /outside collection/
+      /outside ROM source/
     );
   }));
 
@@ -124,7 +124,7 @@ test('identification keeps the existing cache and progress behavior', async () =
       return { crc32: 'cbf43926', md5: 'm', sha1: 's', size, modifiedMs };
     };
     const progress: number[] = [];
-    const receipt = await identificationService(store, emptyArchive).identifySource(root, {
+    const receipt = await identificationService(store, emptyArchive).identifySystem('nes', {
       onProgress: (update) => progress.push(update.processed)
     });
     assert.equal(cacheReads, 11);
@@ -135,28 +135,29 @@ test('identification keeps the existing cache and progress behavior', async () =
     assert.ok(commits[0].every((result) => result.fingerprint?.sha1 === 's'));
   }));
 
-test('identification keeps results local to each independent collection', async () =>
+test('identification includes every directory in the selected system', async () =>
   temporary(async (root) => {
     const other = path.join(root, 'other');
     const { mkdir } = await import('node:fs/promises');
     await mkdir(other);
     await writeFile(path.join(root, 'first.nes'), data);
     await writeFile(path.join(other, 'second.nes'), data);
-    const { store, commits } = repository([entry(root, 'first.nes'), entry(other, 'second.nes')]);
+    await writeFile(path.join(other, 'third.nes'), data);
+    const { store, commits } = repository([entry(root, 'first.nes'), entry(other, 'second.nes'), { ...entry(other, 'third.nes'), systemId: 'snes' }]);
     const service = identificationService(store, emptyArchive);
-    const receipts = await Promise.all([service.identifySource(root), service.identifySource(other)]);
+    const receipts = await Promise.all([service.identifySystem('nes'), service.identifySystem('snes')]);
     assert.deepEqual(
       receipts.map((receipt) => receipt.verified),
-      [1, 1]
+      [2, 1]
     );
     assert.deepEqual(
       commits
         .flat()
         .map((result) => result.romId)
         .sort(),
-      ['first.nes', 'second.nes']
+      ['first.nes', 'second.nes', 'third.nes']
     );
-    assert.ok(commits.every((results) => results.length === 1));
+    assert.deepEqual(commits.map((results) => results.length).sort(), [1, 2]);
   }));
 
 test('cancellation at final progress saves nothing and permits retry', async () =>
@@ -166,14 +167,14 @@ test('cancellation at final progress saves nothing and permits retry', async () 
     const controller = new AbortController();
     const service = identificationService(store, emptyArchive);
     await assert.rejects(
-      service.identifySource(root, {
+      service.identifySystem('nes', {
         signal: controller.signal,
         onProgress: () => controller.abort()
       }),
       { name: 'AbortError' }
     );
     assert.equal(commits.length, 0);
-    assert.equal((await service.identifySource(root)).verified, 1);
+    assert.equal((await service.identifySystem('nes')).verified, 1);
     assert.equal(commits.length, 1);
   }));
 
@@ -193,7 +194,7 @@ test('archive replacement is refused before an entry is opened', async () =>
         return Readable.from([data]);
       }
     };
-    const result = await identificationService(store, archive).identifySource(root);
+    const result = await identificationService(store, archive).identifySystem('nes');
     assert.equal(result.errors, 1);
     assert.equal(opened, false);
     assert.equal(commits[0][0].fingerprint, null);

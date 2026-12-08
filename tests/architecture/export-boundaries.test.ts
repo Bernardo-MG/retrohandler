@@ -105,7 +105,7 @@ test('export input preparation is composed rather than coupled to the exporter r
   assert.match(input, /class ExportInputPreparer/);
   assert.match(exporter, /private readonly input: ExportInputPreparer/);
   assert.doesNotMatch(exporter, /ExportLibrary|prepareExportInput/);
-  assert.match(composition, /new ExportInputPreparer\(roms\)/);
+  assert.match(composition, /new ExportInputPreparer\(roms, romSources\)/);
 });
 
 test('RetroPie resolves systems separately from ROM reference collection', () => {

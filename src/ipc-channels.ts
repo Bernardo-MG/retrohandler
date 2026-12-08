@@ -23,7 +23,7 @@ export const channels = {
   listRomSources: 'library:rom-sources',
   queryLibrary: 'library:query',
   listSystems: 'library:systems',
-  renameRomSource: 'library:rename',
+
   removeRomSource: 'library:remove',
   bulkAssignSystem: 'library:bulk-system',
 
@@ -44,7 +44,7 @@ export const channels = {
   metadataSave: 'metadata:save',
 
   importDat: 'dat:import',
-  identifySource: 'identity:run',
+  identifySystem: 'identity:run',
   cancelIdentification: 'identity:cancel',
   onIdentificationProgress: 'identity:progress',
 

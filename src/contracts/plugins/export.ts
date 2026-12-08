@@ -2,7 +2,7 @@ import type { RegistryIdentity } from '../registry-identity';
 
 /** Local export never writes to ROM sources. */
 export interface ExportOptions {
-  source: string | null;
+  systemId: string | null;
   destination: string;
   includeArtwork: boolean;
   overrides: Record<string, string>;

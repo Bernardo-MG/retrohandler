@@ -14,7 +14,7 @@ import { RetroPieExporter } from '../../src/main/plugins/implementations/retropi
 import { createTestImageCache } from '../helpers/image-cache';
 
 const optionsFor = (destination: string): ExportOptions => ({
-  source: null,
+  systemId: null,
   destination,
   includeArtwork: false,
   overrides: {}
@@ -31,7 +31,7 @@ const game = (source: string, relativePath: string): LibraryEntry => ({
   folder: path.dirname(path.resolve(source, relativePath)),
   filename: path.basename(relativePath),
   name: relativePath,
-  systemId: 'nes',
+  systemId: 'nes', sourceSystemId: 'nes',
   bytes: 4
 });
 
@@ -52,7 +52,7 @@ test('overlapping destinations are rejected before creating the platform resolve
   fixture(async (root, source) => {
     let called = false;
     const exporter = new RetroPieExporter(
-      new ExportInputPreparer(libraryFor([])),
+      new ExportInputPreparer(libraryFor([]), { listRomSources: () => [{ rootPath: source, systemId: 'snes', gameCount: 0, ignored: 0, warningCount: 0, scannedAt: '' }] }),
       createTestImageCache(path.join(root, 'cache')),
       () => {
         called = true;
@@ -60,7 +60,7 @@ test('overlapping destinations are rejected before creating the platform resolve
       }
     );
     await assert.rejects(
-      exportConfiguration(exporter, { ...optionsFor(path.join(source, 'export')), source }),
+      exportConfiguration(exporter, { ...optionsFor(path.join(source, 'export')), systemId: 'nes' }),
       /overlaps/
     );
     assert.equal(called, false);
@@ -70,7 +70,7 @@ test('RetroPie export writes gamelists without reading or copying ROMs', async (
   fixture(async (root, source, destination) => {
     const entries = [game(source, 'Game.zip')];
     const exporter = new RetroPieExporter(
-      new ExportInputPreparer(libraryFor(entries)),
+      new ExportInputPreparer(libraryFor(entries), { listRomSources: () => [] }),
       createTestImageCache(path.join(root, 'cache'))
     );
     assert.deepEqual(await exportConfiguration(exporter, optionsFor(destination)), {
@@ -87,7 +87,7 @@ test('one exporter can prepare and execute independent destinations without a co
   fixture(async (root, source, destination) => {
     await writeFile(path.join(source, 'Game.zip'), 'data');
     const exporter = new RetroPieExporter(
-      new ExportInputPreparer(libraryFor([game(source, 'Game.zip')])),
+      new ExportInputPreparer(libraryFor([game(source, 'Game.zip')]), { listRomSources: () => [] }),
       createTestImageCache(path.join(root, 'cache'))
     );
     const options = optionsFor(destination);
@@ -118,7 +118,7 @@ test('the exporter can retry after a preparation failure', async () =>
           if (fail) throw new Error('Preparation failed');
           return library.queryLibrary(query);
         }
-      }),
+      }, { listRomSources: () => [] }),
       createTestImageCache(path.join(root, 'cache'))
     );
     const options = optionsFor(destination);
@@ -143,7 +143,7 @@ test('library pagination uses actual returned counts and never skips short pages
         return { items: entries.slice(query.offset, query.offset + 2), total: entries.length };
       }
     };
-    const input = await new ExportInputPreparer(library).prepare(optionsFor(destination));
+    const input = await new ExportInputPreparer(library, { listRomSources: () => [] }).prepare(optionsFor(destination));
     assert.deepEqual(input.entries, entries);
     assert.deepEqual(offsets, [0, 2, 4]);
   }));
@@ -154,11 +154,11 @@ test('library pagination rejects oversized or stalled results', async () =>
     const oversized: ExportLibrary = { queryLibrary: async () => ({ items: [item], total: 250001 }) };
     const stalled: ExportLibrary = { queryLibrary: async () => ({ items: [], total: 1 }) };
     await assert.rejects(
-      new ExportInputPreparer(oversized).prepare(optionsFor(destination)),
+      new ExportInputPreparer(oversized, { listRomSources: () => [] }).prepare(optionsFor(destination)),
       /Library changed during export preparation/
     );
     await assert.rejects(
-      new ExportInputPreparer(stalled).prepare(optionsFor(destination)),
+      new ExportInputPreparer(stalled, { listRomSources: () => [] }).prepare(optionsFor(destination)),
       /Library changed during export preparation/
     );
   }));
@@ -198,27 +198,27 @@ test('concurrent exports from one RetroPie exporter keep their layout and files 
     await mkdir(otherSource);
     await writeFile(path.join(source, 'First.zip'), 'data');
     await writeFile(path.join(otherSource, 'Second.zip'), 'data');
-    const entries = [game(source, 'First.zip'), game(otherSource, 'Second.zip')];
+    const entries = [game(source, 'First.zip'), { ...game(otherSource, 'Second.zip'), systemId: 'snes' }];
     const exporter = new RetroPieExporter(
       new ExportInputPreparer({
         async queryLibrary(query) {
-          const selected = entries.filter((entry) => !query.source || entry.source === query.source);
+          const selected = entries.filter((entry) => !query.systemId || entry.systemId === query.systemId);
           return { items: selected.slice(query.offset, query.offset + query.limit), total: selected.length };
         }
-      }),
+      }, { listRomSources: () => [] }),
       createTestImageCache(path.join(root, 'cache'))
     );
     const otherDestination = path.join(root, 'other-destination');
     const [first, second] = await Promise.all([
       exportConfiguration(exporter, {
         ...optionsFor(destination),
-        source,
+        systemId: 'nes',
         overrides: { nes: 'first' }
       }),
       exportConfiguration(exporter, {
         ...optionsFor(otherDestination),
-        source: otherSource,
-        overrides: { nes: 'second' }
+        systemId: 'snes',
+        overrides: { snes: 'second' }
       })
     ]);
     assert.equal(first.copied, 1);
