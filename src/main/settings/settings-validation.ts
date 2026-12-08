@@ -8,6 +8,7 @@ import type {
   WindowBounds,
   WindowPreferences
 } from '../../shared';
+import { isSystemId } from '../../contracts/system-id';
 import { isExportFolderMapping } from '../../contracts/plugins/export';
 import type { ExportPreferences, MetadataPreferences } from '../../contracts/settings';
 
@@ -56,11 +57,11 @@ function absolute(value: unknown, allowEmpty = false): string {
   return name;
 }
 function library(value: unknown): LibraryPreferences {
-  const v = record(value, ['selected', 'search', 'system', 'sort', 'descending', 'identification', 'view']);
+  const v = record(value, ['selected', 'search', 'systemId', 'sort', 'descending', 'identification', 'view']);
   return {
     selected: v.selected === null ? null : absolute(v.selected),
     search: text(v.search, 256),
-    system: v.system === null ? null : text(v.system, 256),
+    systemId: v.systemId === null || isSystemId(v.systemId) ? v.systemId : invalid(),
     sort: oneOf(v.sort, ['name', 'system', 'bytes']),
     descending: bool(v.descending),
     identification:
@@ -95,8 +96,7 @@ function exportPreferences(value: unknown): ExportPreferences {
   }
   for (const [key, val] of Object.entries(raw)) {
     if (
-      !text(key, 256).trim() ||
-      ['__proto__', 'prototype', 'constructor'].includes(key) ||
+      !isSystemId(key) ||
       !isExportFolderMapping(val)
     ) {
       return invalid();

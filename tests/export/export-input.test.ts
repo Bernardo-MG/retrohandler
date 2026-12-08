@@ -16,7 +16,7 @@ function game(source: string): LibraryEntry {
     id: source,
     source,
     name: 'Game',
-    system: 'Nintendo Entertainment System',
+    systemId: 'nes',
     folder: source,
     filename: 'Game.zip',
     bytes: 4

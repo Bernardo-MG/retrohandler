@@ -106,16 +106,16 @@ function ExportPanelView({ model }: { model: ExportViewModel }) {
         )}
         {configurationWarning && <p role="status">{configurationWarning}</p>}
         <div className="export-mappings">
-          {mappings.map(({ system, folder }) => (
-            <label key={system}>
-              <span title={system}>{system}</span>
+          {mappings.map(({ systemId, name, folder }) => (
+            <label key={systemId}>
+              <span title={systemId}>{name}</span>
               <input
-                aria-label={`Export mapping for ${system}`}
+                aria-label={`Export mapping for ${name}`}
                 value={folder}
                 placeholder="e.g. nes"
                 maxLength={50}
                 disabled={busy}
-                onChange={(e) => changeMapping(system, e.target.value)}
+                onChange={(e) => changeMapping(systemId, e.target.value)}
               />
             </label>
           ))}

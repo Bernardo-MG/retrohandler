@@ -11,7 +11,6 @@ import { SettingsController } from '../../src/renderer/features/settings/Setting
 const collection: RomSourceInfo = {
   rootPath: '/roms',
   systemId: 'nes',
-  system: 'NES',
   label: 'Games',
   scannedAt: '',
   gameCount: 1,
@@ -24,7 +23,7 @@ const entry: LibraryEntry = {
   folder: collection.rootPath,
   filename: 'game.nes',
   name: 'Game',
-  system: 'NES',
+  systemId: 'nes',
   bytes: 42
 };
 
@@ -83,9 +82,9 @@ describe('LibraryController', () => {
   });
 
   it('clears an unavailable system filter without closing the metadata editor', async () => {
-    const initial = { ...defaultSettings().library, selected: collection.rootPath, system: 'NES' };
+    const initial = { ...defaultSettings().library, selected: collection.rootPath, systemId: 'nes' };
     const controller = new LibraryController(
-      { ...api, listSystems: async () => [{ system: 'SNES', count: 1 }] },
+      { ...api, listSystems: async () => [{ systemId: 'snes', count: 1 }] },
       initial,
       assert.fail
     );
@@ -94,7 +93,7 @@ describe('LibraryController', () => {
 
     await controller.loadSystems(collection.rootPath, 0, new AbortController().signal);
 
-    assert.equal(controller.getSnapshot().preferences.system, null);
+    assert.equal(controller.getSnapshot().preferences.systemId, null);
     assert.equal(controller.getSnapshot().offset, 0);
     assert.equal(controller.getSnapshot().details, entry);
   });

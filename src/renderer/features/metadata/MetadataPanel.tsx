@@ -1,15 +1,15 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { useSuggestedSystems } from '../../utils/suggested-systems';
+import type { SystemDefinition } from '../../../shared';
+import { systemName } from '../../utils/system-name';
 import { useMetadata, type MetadataViewModel, type MetadataPanelProps } from './useMetadata';
 
-export function MetadataPanel(props: MetadataPanelProps) {
+export function MetadataPanel({ systems, ...props }: MetadataPanelProps & { systems: readonly SystemDefinition[] }) {
   const model = useMetadata(props);
-  return <MetadataPanelView model={model} />;
+  return <MetadataPanelView model={model} systems={systems} />;
 }
 
-function MetadataPanelView({ model }: { model: MetadataViewModel }) {
-  const suggestedSystems = useSuggestedSystems();
+function MetadataPanelView({ model, systems }: { model: MetadataViewModel; systems: readonly SystemDefinition[] }) {
   const {
     entry,
     onClose,
@@ -62,7 +62,7 @@ function MetadataPanelView({ model }: { model: MetadataViewModel }) {
           <div>
             <h2>Game details</h2>
             <small>
-              {entry.system} · {entry.filename}
+              {systemName(systems, entry.systemId)} · {entry.filename}
             </small>
           </div>
           <button className="secondary" onClick={onClose} disabled={busy}>
@@ -91,22 +91,24 @@ function MetadataPanelView({ model }: { model: MetadataViewModel }) {
           ))}
           <label>
             System{' '}
-            <input
-              list="retrohandler-systems"
+            <select
               value={systemOverride}
               disabled={busy}
-              maxLength={120}
-              placeholder={`Auto: ${entry.system}`}
               onChange={(event) => setSystemOverride(event.target.value)}
-            />
+            >
+              <option value="">Use source system</option>
+              {systemOverride && !systems.some((system) => system.id === systemOverride) && (
+                <option value={systemOverride}>{systemOverride}</option>
+              )}
+              {systems.map((system) => (
+                <option key={system.id} value={system.id}>
+                  {system.name}
+                </option>
+              ))}
+            </select>
           </label>
-          <datalist id="retrohandler-systems">
-            {suggestedSystems.map((name) => (
-              <option key={name} value={name} />
-            ))}
-          </datalist>
           <p className="metadata-system-hint">
-            Leave blank to use the scanner-detected system. A manual selection determines provider mappings.
+            Use the source system or select another system for metadata and export mappings.
           </p>
           <label className="metadata-description">
             Description

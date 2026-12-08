@@ -32,7 +32,7 @@ test('a missing settings file starts with independent defaults', () =>
     const store = new SettingsStore(new JsonConfigurationFile(file));
     assert.deepEqual(store.snapshot(), { settings: defaultSettings(), warning: null });
     const copy = store.snapshot().settings;
-    copy.export.overrides.NES = 'wrong';
+    copy.export.overrides.nes = 'wrong';
     copy.appearance.theme = 'light';
     assert.deepEqual(store.snapshot().settings, defaultSettings());
     assert.equal(existsSync(file), false);
@@ -45,7 +45,7 @@ test('library, export, metadata, appearance and window preferences survive a new
       ...defaultSettings().library,
       selected: path.join(root, 'roms'),
       search: 'Mario',
-      system: 'NES',
+      systemId: 'nes',
       sort: 'bytes' as const,
       descending: true,
       identification: 'verified' as const,
@@ -54,7 +54,7 @@ test('library, export, metadata, appearance and window preferences survive a new
     const exportOptions = {
       destination: path.join(root, 'retropie'),
       includeArtwork: false,
-      overrides: { NES: 'nes', SNES: 'snes' }
+      overrides: { nes: 'nes', snes: 'snes' }
     };
     store.update({
       library,
@@ -125,7 +125,7 @@ test('invalid settings patches are rejected before touching the current file', (
       { library: { ...defaultSettings().library, selected: '../roms' } },
       { library: { ...defaultSettings().library, identification: 'made-up' } },
       { export: { ...defaultSettings().export, destination: '../outside' } },
-      { export: { ...defaultSettings().export, overrides: { NES: '../outside' } } },
+      { export: { ...defaultSettings().export, overrides: { nes: '../outside' } } },
       { export: { ...defaultSettings().export, overrides: JSON.parse('{"__proto__":"nes"}') } },
       { metadata: { startWith: '../invalid', artwork: 'libretro' } },
       { metadata: { startWith: 'manual', artwork: '' } },
@@ -157,8 +157,8 @@ test('full settings validation rejects unsupported schemas and unknown fields', 
   assert.throws(() => validateSettings({ ...defaultSettings(), version: 0 }), /Unsupported/);
   assert.throws(() => validateSettings({ ...defaultSettings(), unexpected: true }), /Invalid/);
   assert.deepEqual(
-    validateSettingsPatch({ export: { ...defaultSettings().export, overrides: { NES: 'nes' } } }),
-    { export: { ...defaultSettings().export, overrides: { NES: 'nes' } } }
+    validateSettingsPatch({ export: { ...defaultSettings().export, overrides: { nes: 'nes' } } }),
+    { export: { ...defaultSettings().export, overrides: { nes: 'nes' } } }
   );
 });
 
@@ -357,7 +357,7 @@ test('window restoration clamps an off-screen or oversized window to an availabl
 test('export mappings do not enforce destination-specific reserved names', () =>
   fixture((_root, file) => {
     const store = new SettingsStore(new JsonConfigurationFile(file));
-    const preferences = { ...defaultSettings().export, overrides: { NES: 'nul' } };
+    const preferences = { ...defaultSettings().export, overrides: { nes: 'nul' } };
     store.update({ export: preferences });
     assert.deepEqual(
       new SettingsStore(new JsonConfigurationFile(file)).snapshot().settings.export,

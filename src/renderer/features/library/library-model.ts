@@ -14,14 +14,14 @@ export function sourcePreferences(
   current: LibraryPreferences,
   selected: string | null
 ): LibraryPreferences {
-  return { ...current, selected, system: null, search: '', identification: null };
+  return { ...current, selected, systemId: null, search: '', identification: null };
 }
 
 export function samePreferences(left: LibraryPreferences, right: LibraryPreferences): boolean {
   return (
     left.selected === right.selected &&
     left.search === right.search &&
-    left.system === right.system &&
+    left.systemId === right.systemId &&
     left.sort === right.sort &&
     left.descending === right.descending &&
     left.identification === right.identification &&
@@ -30,7 +30,7 @@ export function samePreferences(left: LibraryPreferences, right: LibraryPreferen
 }
 
 export function libraryQuery(
-  preferences: Pick<LibraryPreferences, 'selected' | 'system' | 'sort' | 'descending' | 'identification'>,
+  preferences: Pick<LibraryPreferences, 'selected' | 'systemId' | 'sort' | 'descending' | 'identification'>,
   search: string,
   offset: number
 ): LibraryQuery {
@@ -38,7 +38,7 @@ export function libraryQuery(
     identification: preferences.identification,
     source: preferences.selected,
     search,
-    system: preferences.system,
+    systemId: preferences.systemId,
     sort: preferences.sort,
     descending: preferences.descending,
     offset,
@@ -61,14 +61,12 @@ export function libraryStatistics(
   const totalGames = romSources.reduce((sum, romSource) => sum + romSource.gameCount, 0);
   const selected = selectedSource(romSources, source);
   const selectedCount = selected?.gameCount ?? totalGames;
-  const identified = systems
-    .filter((row) => row.system !== 'Needs identification')
-    .reduce((sum, row) => sum + row.count, 0);
+  const assigned = systems.reduce((sum, row) => sum + row.count, 0);
   return {
     totalGames,
     selectedCount,
     platformTotal: systems.length,
-    identifiedPercent: selectedCount ? `${Math.round((identified / selectedCount) * 100)}%` : '—'
+    identifiedPercent: selectedCount ? `${Math.round((assigned / selectedCount) * 100)}%` : '—'
   };
 }
 

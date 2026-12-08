@@ -16,11 +16,11 @@ const gamelist = new RetroPieGameList('nes');
 const entry = (
   source: string,
   relativePath: string,
-  system = 'Nintendo Entertainment System'
+  systemId = 'nes'
 ): LibraryEntry => ({
   id: path.resolve(source, relativePath),
   name: 'A & B <Game>',
-  system,
+  systemId,
   source,
   folder: path.dirname(path.resolve(source, relativePath)),
   filename: path.basename(relativePath),
@@ -170,8 +170,8 @@ test('preparation lists conflicts across folders and romSources without writing 
       entry(src, 'one/Same.zip'),
       entry(src, 'two/same.ZIP'),
       entry(other, 'Same.zip'),
-      entry(src, 'Same.zip', 'Super Nintendo'),
-      entry(src, 'Unknown.zip', 'Needs identification')
+      entry(src, 'Same.zip', 'snes'),
+      entry(src, 'Unknown.zip', 'unmapped')
     ];
     const exporter = new RetroPieExporter(
       new ExportInputPreparer(library(entries)),
@@ -182,7 +182,7 @@ test('preparation lists conflicts across folders and romSources without writing 
     const { validation } = preparation;
     assert.equal(validation.exportableRoms, 2);
     assert.equal(validation.skippedRoms, 3);
-    assert.deepEqual(validation.warnings, ['Unmapped system: Needs identification']);
+    assert.deepEqual(validation.warnings, ['Unmapped system: unmapped']);
     assert.deepEqual(validation.collisions, [
       {
         path: 'roms/nes/same.zip',
@@ -200,7 +200,7 @@ test('preparation lists conflicts across folders and romSources without writing 
 test('unknown platform can be configured, and overlapping destination rejected', async () =>
   fixture(async (_, src, dst) => {
     await writeFile(path.join(src, 'Mystery.zip'), 'data');
-    const lib = library([entry(src, 'Mystery.zip', 'Needs identification')]);
+    const lib = library([entry(src, 'Mystery.zip', 'unmapped')]);
     const exporter = new RetroPieExporter(
       new ExportInputPreparer(lib),
       createTestImageCache(path.join(src, 'art'))
@@ -208,7 +208,7 @@ test('unknown platform can be configured, and overlapping destination rejected',
     await assert.rejects(exporter.prepare(options(dst)), /Unmapped/);
     const mapped = await exportConfiguration(exporter, {
       ...options(dst),
-      overrides: { 'Needs identification': 'nes' }
+      overrides: { 'unmapped': 'nes' }
     });
     assert.equal(mapped.warnings?.length, 0);
     await assert.rejects(exporter.prepare(options(path.join(src, 'export'))), /overlaps/);
@@ -283,9 +283,9 @@ test('ROM references preserve filenames that are not portable across filesystems
 test('export uses effective per-ROM metadata system rather than scanner system', async () =>
   fixture(async (_, src, dst) => {
     await writeFile(path.join(src, 'Unidentified.zip'), 'data');
-    const game = entry(src, 'Unidentified.zip', 'Needs identification');
-    game.system = 'Super Nintendo'; // Effective system returned by the SQLite library browser.
-    game.metadata = { ...game.metadata!, systemOverride: 'Super Nintendo' };
+    const game = entry(src, 'Unidentified.zip', 'unmapped');
+    game.systemId = 'snes'; // Effective system returned by the SQLite library browser.
+    game.metadata = { ...game.metadata!, systemOverride: 'snes' };
     const exporter = new RetroPieExporter(
       new ExportInputPreparer(library([game])),
       createTestImageCache(path.join(src, 'artwork'))
@@ -300,7 +300,7 @@ test('export skips unmapped games and writes gamelist only for mapped ROMs', asy
   fixture(async (_, src, dst) => {
     await writeFile(path.join(src, 'Ready.zip'), 'ready');
     await writeFile(path.join(src, 'Unmapped.zip'), 'unknown');
-    const lib = library([entry(src, 'Ready.zip'), entry(src, 'Unmapped.zip', 'Needs identification')]);
+    const lib = library([entry(src, 'Ready.zip'), entry(src, 'Unmapped.zip', 'unmapped')]);
     const exporter = new RetroPieExporter(
       new ExportInputPreparer(lib),
       createTestImageCache(path.join(src, 'artwork'))
@@ -385,7 +385,7 @@ test('export uses the captured ROM selection and mappings without querying the l
     const request = options(dst);
     const preparation = await exporter.prepare(request);
     entries.splice(0, entries.length, entry(src, 'New.zip'));
-    request.overrides['Nintendo Entertainment System'] = 'snes';
+    request.overrides.nes = 'snes';
     const execute = await preparation.resolve({ 'roms/nes/same.zip': second.id });
     await assert.rejects(readdir(dst), { code: 'ENOENT' });
     const receipt = await execute();
@@ -399,7 +399,7 @@ test('export uses the captured ROM selection and mappings without querying the l
 test('when all systems are unmapped there is nothing to export', async () =>
   fixture(async (_, src, dst) => {
     await writeFile(path.join(src, 'Unmapped.zip'), 'data');
-    const lib = library([entry(src, 'Unmapped.zip', 'Needs identification')]);
+    const lib = library([entry(src, 'Unmapped.zip', 'unmapped')]);
     const exporter = new RetroPieExporter(
       new ExportInputPreparer(lib),
       createTestImageCache(path.join(src, 'artwork'))
@@ -414,7 +414,7 @@ test('preparation rejects reserved destination directory names', async () =>
       new ExportInputPreparer(library([entry(src, 'Game.zip')])),
       createTestImageCache(path.join(root, 'artwork'))
     );
-    const request = { ...options(dst), overrides: { 'Nintendo Entertainment System': 'con' } };
+    const request = { ...options(dst), overrides: { nes: 'con' } };
     const preparation = await exporter.prepare(request);
     await assert.rejects(preparation.resolve({}), /Invalid export destination path/);
     await assert.rejects(readdir(dst), { code: 'ENOENT' });

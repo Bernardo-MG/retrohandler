@@ -81,14 +81,13 @@ const GAME = {
 const scan: ScanResult = {
   source: SOURCE,
   systemId: 'nes',
-  system: 'NES',
   scannedAt: '2026-01-01T00:00:00Z',
   ignored: 0,
   games: [
     {
       id: 'a',
       name: 'Game_1',
-      system: 'NES',
+      systemId: 'nes',
       folder: SOURCE,
       filename: 'a.nes',
       bytes: 3
@@ -96,7 +95,7 @@ const scan: ScanResult = {
     {
       id: 'b',
       name: 'Game-1',
-      system: 'NES',
+      systemId: 'nes',
       folder: SOURCE,
       filename: 'b.nes',
       bytes: 5
@@ -105,7 +104,7 @@ const scan: ScanResult = {
 };
 const query = (overrides: Partial<LibraryQuery> = {}): LibraryQuery => ({
   source: null,
-  system: null,
+  systemId: null,
   search: '',
   sort: 'name',
   descending: false,
@@ -151,7 +150,7 @@ function populate(file: string): void {
       providerId: '1',
       providerSlug: null,
       artworkId: ARTWORK,
-      systemOverride: 'SNES'
+      systemOverride: 'snes'
     });
     store.launchBox.beginLaunchBoxImport();
     store.launchBox.addLaunchBoxGame(GAME);
@@ -183,13 +182,15 @@ function assertCanonical(file: string): void {
       TABLES
     );
     const metadataColumns = db.prepare('PRAGMA table_info(rom_metadata)').all();
-    assert.ok(metadataColumns.some((column) => column.name === 'system_override'));
+    assert.ok(metadataColumns.some((column) => column.name === 'system_override_id'));
+    assert.ok(!metadataColumns.some((column) => column.name === 'system_override'));
     assert.ok(
       db
         .prepare('PRAGMA table_info(rom_sources)')
         .all()
         .some((column) => column.name === 'system_id' && column.notnull === 1)
     );
+    assert.ok(!db.prepare('PRAGMA table_info(rom_sources)').all().some((column) => column.name === 'system'));
     assert.equal(db.prepare('PRAGMA foreign_key_check').all().length, 0);
     assert.equal(db.prepare('PRAGMA integrity_check').get()?.integrity_check, 'ok');
   });
@@ -233,7 +234,7 @@ test('reopening the initial schema preserves records without executing schema DD
       assert.equal(game?.identificationStatus, 'verified');
       assert.equal(game?.metadata?.description, 'Keep this');
       assert.equal(game?.metadata?.providerId, '1');
-      assert.equal(game?.system, 'SNES');
+      assert.equal(game?.systemId, 'snes');
       assert.equal(store.launchBox.getLaunchBoxGame(1)?.title, GAME.title);
     } finally {
       store.database.close();
@@ -312,13 +313,13 @@ test('browse and bulk system assignment use identical bound filters', () =>
     useStore(file, (store) => {
       const filter = {
         source: SOURCE,
-        system: 'SNES',
+        systemId: 'snes',
         search: '_',
         identification: 'verified' as const
       };
       assert.equal(store.roms.queryLibrary(query(filter)).total, 1);
-      assert.equal(store.metadata.bulkAssignSystem({ scope: 'filtered', filter }, 'Game Boy'), 1);
-      assert.equal(store.roms.queryLibrary(query({ system: 'Game Boy', search: '_' })).total, 1);
+      assert.equal(store.metadata.bulkAssignSystem({ scope: 'filtered', filter }, 'gb'), 1);
+      assert.equal(store.roms.queryLibrary(query({ systemId: 'gb', search: '_' })).total, 1);
       assert.equal(store.roms.queryLibrary(query({ identification: 'pending' })).total, 1);
       assert.equal(store.roms.queryLibrary(query({ search: "%' OR 1=1 --" })).total, 0);
       assert.throws(
@@ -326,7 +327,7 @@ test('browse and bulk system assignment use identical bound filters', () =>
         /Invalid sort order/
       );
       assert.equal(store.roms.queryLibrary(query()).total, 2);
-      assert.equal(store.roms.listSystems(SOURCE).find((row) => row.system === 'Game Boy')?.count, 1);
+      assert.equal(store.roms.listSystems(SOURCE).find((row) => row.systemId === 'gb')?.count, 1);
       const game = store.roms.queryLibrary(query()).items.find((entry) => entry.filename === 'a.nes');
       assert.equal(game?.metadata?.artworkId, ARTWORK);
     });
@@ -365,16 +366,16 @@ test('metadata edits, fingerprint cache, catalogue cancellation and cascade dele
       assert.equal(store.identification.entriesForIdentification(SOURCE).length, 2);
       const target = { romId: 'a' };
       assert.equal(
-        store.metadata.bulkAssignSystem({ scope: 'selected', targets: [target, target] }, 'Game Boy'),
+        store.metadata.bulkAssignSystem({ scope: 'selected', targets: [target, target] }, 'gb'),
         1
       );
       const metadata = store.roms
         .queryLibrary(query())
         .items.find((entry) => entry.filename === 'a.nes')?.metadata;
       assert.equal(metadata?.description, 'Keep this');
-      assert.equal(metadata?.systemOverride, 'Game Boy');
+      assert.equal(metadata?.systemOverride, 'gb');
       assert.equal(store.metadata.bulkAssignSystem({ scope: 'selected', targets: [target] }, null), 1);
-      assert.equal(store.roms.queryLibrary(query({ system: 'NES' })).total, 2);
+      assert.equal(store.roms.queryLibrary(query({ systemId: 'nes' })).total, 2);
       store.launchBox.beginLaunchBoxImport();
       store.launchBox.addLaunchBoxGame({ ...GAME, id: 2, title: 'Cancelled' });
       store.launchBox.abortLaunchBoxImport();

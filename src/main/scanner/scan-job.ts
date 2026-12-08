@@ -80,7 +80,6 @@ export class ScanJob {
     return {
       source: this.root,
       systemId: this.system.id,
-      system: this.system.name,
       games: this.games,
       ignored: this.ignored,
       scannedAt: new Date().toISOString(),

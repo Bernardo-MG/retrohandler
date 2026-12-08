@@ -2,9 +2,12 @@ import { useEffect, useState } from 'react';
 import type { SystemConfigurationSnapshot } from '../../shared';
 import { desktopApi } from '../api/desktop-api';
 
-export function useSystemCatalogue() {
+export function useSystemCatalogue(settingsOpen = false) {
   const [catalogue, setCatalogue] = useState<SystemConfigurationSnapshot['catalogue'] | null>(null);
   useEffect(() => {
+    if (settingsOpen) {
+      return;
+    }
     let active = true;
     void desktopApi()
       .getSystemConfiguration()
@@ -19,14 +22,6 @@ export function useSystemCatalogue() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [settingsOpen]);
   return catalogue;
-}
-
-export function suggestedSystems(catalogue: SystemConfigurationSnapshot['catalogue'] | null): string[] {
-  return [...new Set(catalogue?.systems.map((system) => system.name) ?? [])];
-}
-
-export function useSuggestedSystems(): string[] {
-  return suggestedSystems(useSystemCatalogue());
 }

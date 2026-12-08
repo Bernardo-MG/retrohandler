@@ -3,7 +3,7 @@ import type { ExportPreferences } from '../../../contracts/settings';
 import { desktopApi } from '../../api/desktop-api';
 import { useControllerState } from '../../hooks/useControllerState';
 import { useCapabilityPlugins } from '../plugins/useCapabilityPlugins';
-import { useSystemCatalogue } from '../../utils/suggested-systems';
+import { useSystemCatalogue } from '../../utils/useSystemCatalogue';
 import { ExportController } from './ExportController';
 import { ExportConfigurationController } from './ExportConfigurationController';
 import { mappingRows, validPreferences } from './export-model';

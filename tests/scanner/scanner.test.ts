@@ -27,10 +27,9 @@ test('scan indexes only ROMs for the selected system and assigns archives to it'
   }
   const result = await scanner.scan(root, 'gb');
   assert.equal(result.systemId, 'gb');
-  assert.equal(result.system, 'Game Boy');
-  assert.deepEqual(result.games.map((game) => [game.filename, game.system]), [
-    ['anything.gb', 'Game Boy'],
-    ['example.zip', 'Game Boy']
+  assert.deepEqual(result.games.map((game) => [game.filename, game.systemId]), [
+    ['anything.gb', 'gb'],
+    ['example.zip', 'gb']
   ]);
   assert.equal(result.ignored, 1);
 });
@@ -39,7 +38,6 @@ test('empty directories are associated with the selected system', async () => {
   const root = await collection();
   const result = await scanner.scan(root, 'nes');
   assert.equal(result.systemId, 'nes');
-  assert.equal(result.system, 'Nintendo Entertainment System');
   assert.deepEqual(result.games, []);
 });
 
@@ -70,7 +68,7 @@ test('scan stores original filenames, absolute folders and stable source-scoped 
       .update(JSON.stringify([root, folder, filename]))
       .digest('hex'),
     name: 'Example',
-    system: 'Nintendo Entertainment System',
+    systemId: 'nes',
     folder,
     filename,
     bytes: 3

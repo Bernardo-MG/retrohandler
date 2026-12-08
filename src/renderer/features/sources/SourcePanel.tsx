@@ -1,5 +1,6 @@
 import React from 'react';
 import { Folder, Pencil, Trash2, X } from 'lucide-react';
+import { systemName } from '../../utils/system-name';
 import { useSource, type SourceViewModel, type SourcePanelProps } from './useSource';
 
 export function SourcePanel(props: SourcePanelProps) {
@@ -10,6 +11,7 @@ export function SourcePanel(props: SourcePanelProps) {
 function SourcePanelView({ model }: { model: SourceViewModel }) {
   const {
     romSources,
+    systems,
     selected,
     busy,
     select,
@@ -59,7 +61,10 @@ function SourcePanelView({ model }: { model: SourceViewModel }) {
                   onClick={() => select(romSource.rootPath)}
                 >
                   <Folder size={15} />
-                  <span className="source-label">{romSource.system} · {romSource.label}</span>
+                  <span className="source-label">
+                    {systemName(systems, romSource.systemId)} ·{' '}
+                    {romSource.label}
+                  </span>
                   <span>{romSource.gameCount.toLocaleString()}</span>
                 </button>
                 <div className="source-actions">

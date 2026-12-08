@@ -110,7 +110,7 @@ test('export IPC rejects invalid options before invoking an exporter', async () 
     /Invalid export options/
   );
   await assert.rejects(
-    invoke(channels.prepareExport, 'first', { ...options, overrides: { NES: '../escape' } }),
+    invoke(channels.prepareExport, 'first', { ...options, overrides: { nes: '../escape' } }),
     /Invalid system mapping/
   );
 });

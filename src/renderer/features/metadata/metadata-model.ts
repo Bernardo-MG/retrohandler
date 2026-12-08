@@ -40,7 +40,7 @@ export function cleanTitle(entry: LibraryEntry): string {
 export function manualMetadata(form: GameMetadataInput, systemOverride: string): GameMetadataInput {
   return {
     ...form,
-    systemOverride: systemOverride.trim() || null,
+    systemOverride: systemOverride || null,
     provider: 'manual',
     providerId: null,
     providerSlug: null

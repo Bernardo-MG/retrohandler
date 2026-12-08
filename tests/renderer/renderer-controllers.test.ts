@@ -34,7 +34,7 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 function collection(rootPath = '/roms'): RomSourceInfo {
-  return { rootPath, systemId: 'nes', system: 'NES', label: 'Games', scannedAt: '', gameCount: 3, ignored: 0, warningCount: 0 };
+  return { rootPath, systemId: 'nes', label: 'Games', scannedAt: '', gameCount: 3, ignored: 0, warningCount: 0 };
 }
 function game(source = '/roms'): LibraryEntry {
   return {
@@ -43,7 +43,7 @@ function game(source = '/roms'): LibraryEntry {
     folder: source,
     filename: 'game.nes',
     name: 'Game (USA)',
-    system: 'NES',
+    systemId: 'nes',
     bytes: 42
   };
 }
@@ -272,7 +272,7 @@ function libraryApi(
 ) {
   return {
     listRomSources: async () => [collection()],
-    listSystems: async () => [{ system: 'NES', count: 3 }],
+    listSystems: async () => [{ systemId: 'nes', count: 3 }],
     queryLibrary: async () => ({ items: [game()], total: 1 }),
     renameRomSource: async () => {},
     removeRomSource: async () => {},
@@ -287,7 +287,7 @@ test('library hydration resets a missing collection and preserves presentation p
       ...defaultSettings().library,
       selected: '/missing',
       search: 'mario',
-      system: 'SNES',
+      systemId: 'snes',
       identification: 'verified',
       view: 'grid'
     },
@@ -420,7 +420,7 @@ test('export prepares current options automatically and reports completion', asy
   const generated: ExportOptions[] = [];
   const controller = new ExportController(
     {
-      listSystems: async () => [{ system: 'NES', count: 1 }],
+      listSystems: async () => [{ systemId: 'nes', count: 1 }],
       chooseExportFolder: async () => '/export',
       prepareExport: async (exporterId, options) => {
         assert.equal(exporterId, 'retropie');
@@ -438,12 +438,12 @@ test('export prepares current options automatically and reports completion', asy
     defaultSettings().export
   );
   await controller.choose();
-  controller.changeMapping('NES', 'NES');
+  controller.changeMapping('nes', 'NES');
   await controller.run('/other');
   await controller.run('/roms', 'other-exporter');
   assert.equal(generated.length, 0);
   await controller.run('/roms');
-  assert.deepEqual(generated[0].overrides, { NES: 'nes' });
+  assert.deepEqual(generated[0].overrides, { nes: 'nes' });
   assert.deepEqual(controller.getSnapshot().completed?.backups, ['backup']);
   assert.deepEqual(controller.getSnapshot().completed?.warnings, ['Skipped game']);
   assert.match(controller.getSnapshot().done, /1 ROMs skipped/);
@@ -458,7 +458,7 @@ test('metadata workflows preserve chosen artwork, clear provider identity on man
       searchMetadata: async (providerId, query, system) => {
         assert.equal(providerId, 'launchbox');
         assert.equal(query, 'Game');
-        assert.equal(system, 'NES');
+        assert.equal(system, 'nes');
         return [{ id: '1', title: 'Match', released: '', slug: 'match' }];
       },
       applyMetadataCandidate: async () => ({
@@ -501,12 +501,12 @@ test('metadata workflows preserve chosen artwork, clear provider identity on man
   await controller.apply(entry, '1', () => refreshes++);
   await controller.artwork(entry);
   controller.selectCover('cover');
-  controller.setSystemOverride('  NES  ');
+  controller.setSystemOverride('nes');
   await controller.save(entry, () => refreshes++);
   assert.equal(saves[0].provider, 'manual');
   assert.equal(saves[0].providerId, null);
   assert.equal(saves[0].artworkId, 'cover');
-  assert.equal(saves[0].systemOverride, 'NES');
+  assert.equal(saves[0].systemOverride, 'nes');
   assert.equal(refreshes, 2);
   await controller.downloadCatalogue();
   assert.equal(controller.getSnapshot().busy, false);

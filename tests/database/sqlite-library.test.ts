@@ -48,14 +48,13 @@ function result(source: string, names: string[], warnings: ScanResult['warnings'
   return {
     source,
     systemId: 'nes',
-    system: 'Nintendo Entertainment System',
     scannedAt: new Date().toISOString(),
     ignored: 0,
     warnings,
     games: names.map((name) => ({
       id: name,
       name,
-      system: 'Nintendo Entertainment System',
+      systemId: 'nes',
       folder: source,
       filename: `${name}.nes`,
       bytes: 123
@@ -65,7 +64,7 @@ function result(source: string, names: string[], warnings: ScanResult['warnings'
 
 const query = (source: string): LibraryQuery => ({
   source,
-  system: null,
+  systemId: null,
   search: '',
   sort: 'name',
   descending: false,

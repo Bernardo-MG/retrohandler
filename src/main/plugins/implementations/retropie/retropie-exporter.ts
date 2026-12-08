@@ -61,9 +61,9 @@ export class RetroPieExporter implements Exporter {
     const references = new Map<string, { system: string; entries: LibraryEntry[] }>();
     const warnings: string[] = [];
     for (const entry of entries) {
-      const system = platforms.resolveSystem(entry.system);
+      const system = platforms.resolveSystem(entry.systemId);
       if (!system) {
-        warnings.push(`Unmapped system: ${entry.system}`);
+        warnings.push(`Unmapped system: ${entry.systemId}`);
       } else if (!isFilenameSegment(entry.filename) || hasInvalidXmlChars(entry.filename)) {
         warnings.push(`Unsupported filename: ${entry.filename}`);
       } else {

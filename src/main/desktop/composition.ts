@@ -89,6 +89,8 @@ function createIdentificationService(
 /** One construction path for both the packaged smoke check and normal startup. */
 export function createCore(root: string) {
   const databasePath = path.join(root, 'library.sqlite');
+  const systems = new SystemConfigurationStore(new JsonConfigurationFile(path.join(root, 'systems.json')));
+  const catalogue = () => systems.catalogue();
   const database = openDatabase(databasePath);
   try {
     const plugins = createBuiltinConfigurations(root);
@@ -98,10 +100,8 @@ export function createCore(root: string) {
         console.warn(warning);
       }
     }
-    const systems = new SystemConfigurationStore(new JsonConfigurationFile(path.join(root, 'systems.json')));
-    const catalogue = () => systems.catalogue();
     const romSources = createRomSourceRepository(database);
-    const metadata = createMetadataRepository(database, catalogue);
+    const metadata = createMetadataRepository(database);
     const roms = createRomRepository(database);
     const scanner = new FileSystemLibraryService(romSources, {
       scan: (folder, systemId, options) => new RomScanner(systems.catalogue()).scan(folder, systemId, options)

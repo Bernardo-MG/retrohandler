@@ -75,14 +75,13 @@ test('LaunchBox import is searchable offline, persists and protects existing met
     store.romSources.saveScan({
       source: '/games',
       systemId: 'nes',
-      system: 'Nintendo Entertainment System',
       scannedAt: '2026-01-01',
       ignored: 0,
       games: [
         {
           id: '1',
           name: 'Local game',
-          system: 'Nintendo Entertainment System',
+          systemId: 'nes',
           folder: '/games',
           filename: 'a.nes',
           bytes: 1
@@ -100,7 +99,7 @@ test('LaunchBox import is searchable offline, persists and protects existing met
       providerId: null,
       providerSlug: null,
       artworkId: null,
-      systemOverride: 'Super Nintendo'
+      systemOverride: 'snes'
     });
     assert.deepEqual(await launchBoxCatalogue(store.launchBox).importFile(file, importControl), { count: 2 });
     assert.equal(store.launchBox.searchLaunchBox('A & B', 'Nintendo Entertainment System')[0].id, 17);
@@ -109,7 +108,7 @@ test('LaunchBox import is searchable offline, persists and protects existing met
       store.roms.queryLibrary({
         source: '/games',
         search: '',
-        system: null,
+        systemId: null,
         sort: 'name',
         descending: false,
         offset: 0,
@@ -157,10 +156,9 @@ test('metadata IPC applies a LaunchBox candidate while retaining artwork and the
     repositories.romSources.saveScan({
       source: '/games',
       systemId: 'nes',
-      system: 'NES',
       scannedAt: '2026-01-01',
       ignored: 0,
-      games: [{ id: '1', name: 'Local', system: 'NES', folder: '/games', filename: 'a.nes', bytes: 1 }]
+      games: [{ id: '1', name: 'Local', systemId: 'nes', folder: '/games', filename: 'a.nes', bytes: 1 }]
     });
     const artworkId = 'a'.repeat(64) + '.png';
     repositories.metadata.saveMetadata('1', {
@@ -174,7 +172,7 @@ test('metadata IPC applies a LaunchBox candidate while retaining artwork and the
       providerId: null,
       providerSlug: null,
       artworkId,
-      systemOverride: 'Super Nintendo'
+      systemOverride: 'snes'
     });
     const filename = path.join(root, 'Metadata.xml');
     await writeFile(filename, sample(17, 'Imported title'));
@@ -200,7 +198,7 @@ test('metadata IPC applies a LaunchBox candidate while retaining artwork and the
     assert.equal(applied.provider, 'launchbox');
     assert.equal(applied.providerId, '17');
     assert.equal(applied.artworkId, artworkId);
-    assert.equal(applied.systemOverride, 'Super Nintendo');
+    assert.equal(applied.systemOverride, 'snes');
     await assert.rejects(invoke(channels.applyMetadataCandidate, 'launchbox', target, '999'), /not found/);
     await assert.rejects(invoke(channels.applyMetadataCandidate, 'launchbox', target, '1e1'), /not found/);
     await assert.rejects(

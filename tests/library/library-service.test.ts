@@ -82,7 +82,7 @@ test('library service does not persist a scan cancelled by an injected scanner',
   const scanner = {
     async scan(): Promise<ScanResult> {
       controller.abort();
-      return { source: '/games', systemId: 'nes', system: 'Nintendo Entertainment System', games: [], ignored: 0, scannedAt: new Date().toISOString() };
+      return { source: '/games', systemId: 'nes', games: [], ignored: 0, scannedAt: new Date().toISOString() };
     }
   };
   const library = new FileSystemLibraryService(store, scanner);

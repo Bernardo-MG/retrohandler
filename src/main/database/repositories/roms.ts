@@ -8,7 +8,7 @@ type LibraryRow = {
   source: string;
   id: string;
   name: string;
-  system: string;
+  systemId: string;
   folder: string;
   filename: string;
   bytes: number;
@@ -77,7 +77,7 @@ class SqliteRomRepository implements RomRepository {
         source: row.source,
         id: row.id,
         name: row.name,
-        system: row.system,
+        systemId: row.systemId,
         folder: row.folder,
         filename: row.filename,
         bytes: row.bytes,

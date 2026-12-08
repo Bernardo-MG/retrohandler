@@ -16,6 +16,7 @@ export interface GameMetadataInput extends MetadataFields {
   /** Omit to preserve existing artwork; null clears it. */
   artworkId?: string | null;
   /** Optional manual platform override; null restores scanner detection. */
+  /** Stable catalogue system ID; null uses the source system. */
   systemOverride?: string | null;
 }
 

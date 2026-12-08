@@ -5,7 +5,7 @@ import type { GameMetadataInput } from '../../src/contracts/metadata';
 import { defaultSettings } from '../../src/settings/default-settings';
 import { MetadataController } from '../../src/renderer/features/metadata/MetadataController';
 import { SettingsController } from '../../src/renderer/features/settings/SettingsController';
-import { suggestedSystems } from '../../src/renderer/utils/suggested-systems';
+import { systemName } from '../../src/renderer/utils/system-name';
 import { createDefaultSystemCatalogue } from '../../src/main/systems';
 
 const entry: LibraryEntry = {
@@ -14,7 +14,7 @@ const entry: LibraryEntry = {
   folder: '/roms',
   filename: 'game.nes',
   name: 'Game',
-  system: 'NES',
+  systemId: 'nes',
   bytes: 42
 };
 const unexpected = async (): Promise<never> => assert.fail('Unexpected API call');
@@ -42,7 +42,7 @@ describe('Metadata editor state', () => {
     controller.set('title', 'Unsaved title');
     controller.setQuery('Search');
     controller.setCoverQuery('Cover search');
-    controller.setSystemOverride('SNES');
+    controller.setSystemOverride('snes');
     controller.selectCover('cover');
     const draft = controller.getSnapshot();
     controller.resetForNewGame({ ...entry, name: 'Refreshed row' });
@@ -78,14 +78,14 @@ describe('Metadata editor state', () => {
       defaultSettings().metadata
     );
     controller.set('title', 'Edited');
-    controller.setSystemOverride(' SNES ');
+    controller.setSystemOverride('snes');
     controller.selectCover('cover');
     await controller.save(entry, () => {
       completed++;
     });
     assert.equal(saved?.title, 'Edited');
     assert.equal(saved?.provider, 'manual');
-    assert.equal(saved?.systemOverride, 'SNES');
+    assert.equal(saved?.systemOverride, 'snes');
     assert.equal(saved?.artworkId, 'cover');
     assert.equal(completed, 1);
     assert.equal(controller.getSnapshot().busy, false);
@@ -106,7 +106,7 @@ describe('Settings draft', () => {
       },
       initial
     );
-    controller.updateLibrary({ search: 'Mario', system: 'NES' });
+    controller.updateLibrary({ search: 'Mario', systemId: 'nes' });
     controller.changeSource('/roms');
     controller.changeTheme('light');
     controller.changeArtwork(false);
@@ -121,7 +121,7 @@ describe('Settings draft', () => {
     assert.equal(confirmReset, false);
     assert.equal(draft.library.selected, '/roms');
     assert.equal(draft.library.search, '');
-    assert.equal(draft.library.system, null);
+    assert.equal(draft.library.systemId, null);
     assert.equal(draft.appearance.theme, 'light');
     assert.equal(draft.export.includeArtwork, false);
     assert.equal(draft.export.destination, '');
@@ -132,25 +132,13 @@ describe('Settings draft', () => {
   });
 });
 
-it('offers unique, nonempty system suggestions including common supported platforms', () => {
-  const suggestions = suggestedSystems(createDefaultSystemCatalogue().snapshot());
-  assert.equal(new Set(suggestions).size, suggestions.length);
-  assert.ok(suggestions.every((system) => system.trim().length > 0));
-  assert.ok(suggestions.includes('Nintendo Entertainment System'));
-  assert.ok(suggestions.includes('PlayStation'));
-});
-
-it('derives suggestions from the supplied catalogue and removes duplicate names', () => {
-  const first = {
-    id: 'custom',
-    name: 'Custom system',
-    manufacturer: null,
-    extensions: []
-  };
-  const catalogue = {
-    systems: [first, { ...first, id: 'other' }, { ...first, id: 'third', name: 'Another system' }]
-  };
-  assert.deepEqual(suggestedSystems(catalogue), ['Custom system', 'Another system']);
-  assert.deepEqual(suggestedSystems({ systems: [] }), []);
-  assert.deepEqual(suggestedSystems(null), []);
+it('resolves system display names by ID, including duplicate names and catalogue renames', () => {
+  const catalogue = createDefaultSystemCatalogue().snapshot();
+  const nes = catalogue.systems.find((system) => system.id === 'nes')!;
+  assert.equal(systemName(catalogue.systems, 'nes'), nes.name);
+  assert.equal(systemName([{ ...nes, name: 'Renamed NES' }], 'nes'), 'Renamed NES');
+  const systems = [{ ...nes, id: 'other' }, { ...nes, name: 'Renamed NES' }];
+  assert.equal(systemName(systems, 'other'), nes.name);
+  assert.equal(systemName(systems, 'nes'), 'Renamed NES');
+  assert.equal(systemName([], 'missing'), 'missing');
 });

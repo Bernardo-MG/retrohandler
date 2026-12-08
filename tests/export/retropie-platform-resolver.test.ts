@@ -3,11 +3,11 @@ import { test } from 'node:test';
 import { RetroPiePlatformResolver } from '../../src/main/plugins/implementations/retropie/retropie-platform-resolver';
 
 test('RetroPie resolves default mappings and own overrides', () => {
-  const system = 'Nintendo Entertainment System';
+  const system = 'nes';
   assert.equal(new RetroPiePlatformResolver({}).resolveSystem(system), 'nes');
   assert.equal(new RetroPiePlatformResolver({ [system]: 'custom' }).resolveSystem(system), 'custom');
   assert.equal(
-    new RetroPiePlatformResolver(Object.create({ Unknown: 'nes' })).resolveSystem('Unknown'),
+    new RetroPiePlatformResolver(Object.create({ unknown: 'nes' })).resolveSystem('unknown'),
     undefined
   );
   assert.equal(new RetroPiePlatformResolver({}).resolveSystem('constructor'), undefined);
@@ -15,10 +15,10 @@ test('RetroPie resolves default mappings and own overrides', () => {
 
 test('RetroPie mappings and overrides remain snapshots for one export', () => {
   const mappings = { nes: 'nes' };
-  const overrides = { Unknown: 'custom' };
+  const overrides = { unknown: 'custom' };
   const resolver = new RetroPiePlatformResolver(overrides, undefined, mappings);
   mappings.nes = 'changed';
-  overrides.Unknown = 'changed';
+  overrides.unknown = 'changed';
   assert.equal(resolver.resolveSystem('nes'), 'nes');
-  assert.equal(resolver.resolveSystem('Unknown'), 'custom');
+  assert.equal(resolver.resolveSystem('unknown'), 'custom');
 });

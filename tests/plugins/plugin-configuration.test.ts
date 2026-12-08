@@ -155,7 +155,7 @@ test('persisted mappings are used by integrations and unresolved system IDs rema
     const loaded = createBuiltinConfigurations(root);
     const catalogue = new SystemCatalogue({ systems: [system] });
     const platforms = new RetroPiePlatformResolver({}, catalogue, loaded.retropie.snapshot().mappings);
-    assert.equal(platforms.resolveSystem('Custom'), 'custom-folder');
+    assert.equal(platforms.resolveSystem('custom'), 'custom-folder');
     assert.equal(platforms.resolveSystem('missing'), undefined);
     const mappings = loaded.libretro.snapshot().mappings;
     assert.equal(LibretroPlatformResolver.resolve('Custom', catalogue, mappings), 'Custom Art');

@@ -27,7 +27,7 @@ import { formatBytes, formatSize } from '../../src/renderer/utils/format-size';
 const preferences: LibraryPreferences = {
   selected: 'C:/roms',
   search: 'mario',
-  system: 'NES',
+  systemId: 'nes',
   sort: 'bytes',
   descending: true,
   identification: 'verified',
@@ -35,7 +35,7 @@ const preferences: LibraryPreferences = {
 };
 
 function collection(rootPath: string, gameCount: number): RomSourceInfo {
-  return { rootPath, systemId: 'nes', system: 'NES', label: rootPath, gameCount, scannedAt: '2026-01-01', ignored: 0, warningCount: 0 };
+  return { rootPath, systemId: 'nes', label: rootPath, gameCount, scannedAt: '2026-01-01', ignored: 0, warningCount: 0 };
 }
 function game(source = 'C:/roms', filename = 'game.nes'): LibraryEntry {
   return {
@@ -44,7 +44,7 @@ function game(source = 'C:/roms', filename = 'game.nes'): LibraryEntry {
     folder: source,
     filename,
     name: 'Example (USA) [!]',
-    system: 'NES',
+    systemId: 'nes',
     bytes: 42
   };
 }
@@ -54,7 +54,7 @@ test('changing romSources clears source-specific filters but retains sort and vi
   assert.deepEqual(changed, {
     selected: 'D:/games',
     search: '',
-    system: null,
+    systemId: null,
     sort: 'bytes',
     descending: true,
     identification: null,
@@ -70,7 +70,7 @@ test('library query uses the debounced search and does not send view preferences
   assert.deepEqual(libraryQuery(preferences, 'mar', 100), {
     source: 'C:/roms',
     search: 'mar',
-    system: 'NES',
+    systemId: 'nes',
     sort: 'bytes',
     descending: true,
     identification: 'verified',
@@ -79,17 +79,17 @@ test('library query uses the debounced search and does not send view preferences
   });
 });
 
-test('library statistics retain selection totals and inferred-platform percentage', () => {
+test('library statistics report selection totals and assigned-system percentage', () => {
   const romSources = [collection('C:/roms', 4), collection('D:/games', 10)];
   const systems = [
-    { system: 'NES', count: 3 },
-    { system: 'Needs identification', count: 1 }
+    { systemId: 'nes', count: 3 },
+    { systemId: 'snes', count: 1 }
   ];
   assert.deepEqual(libraryStatistics(romSources, systems, 'C:/roms'), {
     totalGames: 14,
     selectedCount: 4,
     platformTotal: 2,
-    identifiedPercent: '75%'
+    identifiedPercent: '100%'
   });
   assert.deepEqual(libraryStatistics([], [], null), {
     totalGames: 0,
@@ -148,45 +148,45 @@ test('manual metadata preserves artwork and clears provider match details', () =
     providerSlug: 'example',
     artworkId: 'cover.png'
   };
-  const result = manualMetadata(existing, '  NES  ');
+  const result = manualMetadata(existing, 'nes');
   assert.equal(result.artworkId, 'cover.png');
   assert.equal(result.provider, 'manual');
   assert.equal(result.providerId, null);
   assert.equal(result.providerSlug, null);
-  assert.equal(result.systemOverride, 'NES');
-  assert.equal(manualMetadata(existing, ' ').systemOverride, null);
+  assert.equal(result.systemOverride, 'nes');
+  assert.equal(manualMetadata(existing, '').systemOverride, null);
   assert.equal(existing.provider, 'launchbox');
 });
 
 test('export preferences drop empty overrides and reject unsafe or incomplete edits', () => {
   const initial = defaultSettings().export;
-  const value = { ...initial, overrides: { NES: 'nes', SNES: '' } };
-  assert.deepEqual(normalizedOverrides(value.overrides), { NES: 'nes' });
-  assert.deepEqual(validPreferences(value), { ...initial, overrides: { NES: 'nes' } });
+  const value = { ...initial, overrides: { nes: 'nes', snes: '' } };
+  assert.deepEqual(normalizedOverrides(value.overrides), { nes: 'nes' });
+  assert.deepEqual(validPreferences(value), { ...initial, overrides: { nes: 'nes' } });
   for (const invalid of ['../nes', 'NES', 'a b']) {
-    assert.equal(validPreferences({ ...initial, overrides: { NES: invalid } }), null);
+    assert.equal(validPreferences({ ...initial, overrides: { nes: invalid } }), null);
   }
   assert.equal(validPreferences({ ...initial, overrides: { ['__proto__']: 'nes' } }), null);
-  const reserved = { ...initial, overrides: { NES: 'con' } };
+  const reserved = { ...initial, overrides: { nes: 'con' } };
   assert.deepEqual(validPreferences(reserved), reserved);
 });
 
 test('system mapping respects empty draft edits, overrides and default mappings', () => {
   assert.deepEqual(
     mappingRows(
-      ['Nintendo Entertainment System', 'Super Nintendo', 'constructor', 'Unknown'],
+      ['nes', 'snes', 'constructor', 'unknown'],
       {
-        'Super Nintendo': 'custom',
-        Unknown: ''
+        snes: 'custom',
+        unknown: ''
       },
       createDefaultSystemCatalogue().snapshot(),
       retroPieMappings
     ),
     [
-      { system: 'Nintendo Entertainment System', folder: 'nes' },
-      { system: 'Super Nintendo', folder: 'custom' },
-      { system: 'constructor', folder: '' },
-      { system: 'Unknown', folder: '' }
+      { systemId: 'nes', name: 'Nintendo Entertainment System', folder: 'nes' },
+      { systemId: 'snes', name: 'Super Nintendo', folder: 'custom' },
+      { systemId: 'constructor', name: 'constructor', folder: '' },
+      { systemId: 'unknown', name: 'unknown', folder: '' }
     ]
   );
 });

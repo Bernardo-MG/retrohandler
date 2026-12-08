@@ -55,19 +55,18 @@ async function fixture(fn: (source: string, store: TestRepositories) => Promise<
     const scan: ScanResult = {
       source,
       systemId: 'nes',
-      system: 'NES',
       ignored: 0,
       scannedAt: new Date().toISOString(),
       games: [
         {
           id: 'rom',
           name: 'test',
-          system: 'NES',
+          systemId: 'nes',
           folder: source,
           filename: 'test.nes',
           bytes: romData.length
         },
-        { id: 'zip', name: 'packed', system: 'NES', folder: source, filename: 'packed.zip', bytes: 11 }
+        { id: 'zip', name: 'packed', systemId: 'nes', folder: source, filename: 'packed.zip', bytes: 11 }
       ]
     };
     store.romSources.saveScan(scan);
@@ -126,7 +125,7 @@ test('identification persists verified matching, empty ZIP, and a cache usable o
     const entries = store.roms.queryLibrary({
       source,
       search: '',
-      system: null,
+      systemId: null,
       sort: 'name',
       descending: false,
       offset: 0,
@@ -139,7 +138,7 @@ test('identification persists verified matching, empty ZIP, and a cache usable o
       store.roms.queryLibrary({
         source,
         search: '',
-        system: null,
+        systemId: null,
         identification: 'verified',
         sort: 'name',
         descending: false,
@@ -152,7 +151,7 @@ test('identification persists verified matching, empty ZIP, and a cache usable o
       store.roms.queryLibrary({
         source,
         search: '',
-        system: null,
+        systemId: null,
         identification: 'pending',
         sort: 'name',
         descending: false,
@@ -180,7 +179,7 @@ test('conflicting DAT games are ambiguous and cancellation never replaces saved 
       .queryLibrary({
         source,
         search: '',
-        system: null,
+        systemId: null,
         sort: 'name',
         descending: false,
         offset: 0,

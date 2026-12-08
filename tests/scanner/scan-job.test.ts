@@ -16,7 +16,7 @@ test('scan job records completed files and reports consistent counters at the pr
     job.recordFile(path.join(root, `ignored-${i}.txt`), true);
   }
   const filename = path.join(root, 'game.nes');
-  job.addGame({ id: 'rom', name: 'Game', system: system.name, folder: root, filename: 'game.nes', bytes: 1 });
+  job.addGame({ id: 'rom', name: 'Game', systemId: system.id, folder: root, filename: 'game.nes', bytes: 1 });
   job.recordFile(filename, false);
   assert.equal(progress.length, 0);
   const failed = path.join(root, 'failed.nes');

@@ -19,7 +19,7 @@ const game = (source: string, name = 'Game.zip'): LibraryEntry => ({
   source,
   folder: source,
   filename: name,
-  system: 'Nintendo Entertainment System',
+  systemId: 'nes',
   bytes: 4,
   metadata: {
     romId: name,
@@ -307,7 +307,7 @@ test('offline catalogue ROMs remain referenced and omitted artwork is not a skip
 test('invalid XML in any system prevents all export writes', async () =>
   fixture(async (f) => {
     const later = game(f.source, 'Later.sfc');
-    later.system = 'Super Nintendo';
+    later.systemId = 'snes';
     const target = path.join(f.destination, 'roms', 'snes', 'gamelist.xml');
     await mkdir(path.dirname(target), { recursive: true });
     await writeFile(target, '<invalid>');

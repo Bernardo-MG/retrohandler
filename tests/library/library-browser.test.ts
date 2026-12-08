@@ -28,18 +28,17 @@ function adapter(filename: string): DatabaseHandle {
     close: () => db.close()
   };
 }
-function scan(source: string, systemId: string, system: string, items: Array<[string, number]>): ScanResult {
+function scan(source: string, systemId: string, items: Array<[string, number]>): ScanResult {
   return {
     source,
     systemId,
-    system,
     scannedAt: new Date().toISOString(),
     ignored: 0,
     warnings: [],
     games: items.map(([name, bytes]) => ({
       id: `${source}-${name}`,
       name,
-      system,
+      systemId,
       folder: source,
       filename: `${name}.rom`,
       bytes
@@ -50,7 +49,7 @@ function query(overrides: Partial<LibraryQuery> = {}): LibraryQuery {
   return {
     source: null,
     search: '',
-    system: null,
+    systemId: null,
     sort: 'name',
     descending: false,
     offset: 0,
@@ -75,7 +74,7 @@ function withStore(callback: (store: TestRepositories, file: string) => void) {
 
 test('initial schema persists existing games when reopened', () =>
   withStore((store, file) => {
-    store.romSources.saveScan(scan('C:/roms', 'nes', 'NES', [['Zelda', 3]]));
+    store.romSources.saveScan(scan('C:/roms', 'nes', [['Zelda', 3]]));
     assert.equal(store.romSources.listRomSources()[0].label, 'roms');
     assert.equal(store.roms.queryLibrary(query()).total, 1);
     // Opening an existing version-1 database is safe too.
@@ -87,15 +86,15 @@ test('initial schema persists existing games when reopened', () =>
 test('pagination across romSources is stable and sorting works', () =>
   withStore((store) => {
     store.romSources.saveScan(
-      scan('A:/roms', 'nes', 'NES', [
+      scan('A:/roms', 'nes', [
         ['Zelda', 12],
         ['Mario', 8]
       ])
     );
     store.romSources.saveScan(
-      scan('B:/roms', 'megadrive', 'Mega Drive', [['Sonic', 11]])
+      scan('B:/roms', 'megadrive', [['Sonic', 11]])
     );
-    store.romSources.saveScan(scan('C:/roms', 'nes', 'NES', [['Mario', 13]]));
+    store.romSources.saveScan(scan('C:/roms', 'nes', [['Mario', 13]]));
     assert.deepEqual(
       store.roms.queryLibrary(query()).items.map((r) => r.name),
       ['Mario', 'Mario']
@@ -109,30 +108,30 @@ test('pagination across romSources is stable and sorting works', () =>
       [13, 12]
     );
     assert.equal(store.roms.queryLibrary(query({ source: 'A:/roms' })).total, 2);
-    assert.equal(store.roms.listSystems(null).find((x) => x.system === 'NES')?.count, 3);
+    assert.equal(store.roms.listSystems(null).find((x) => x.systemId === 'nes')?.count, 3);
   }));
 
 test('search escapes SQL LIKE wildcards and supports platform filtering', () =>
   withStore((store) => {
     store.romSources.saveScan(
-      scan('A:/roms', 'nes', 'NES', [
+      scan('A:/roms', 'nes', [
         ['Game_1', 1],
         ['Game-1', 1]
       ])
     );
-    store.romSources.saveScan(scan('B:/roms', 'snes', 'SNES', [['Game%2', 1]]));
+    store.romSources.saveScan(scan('B:/roms', 'snes', [['Game%2', 1]]));
     assert.equal(store.roms.queryLibrary(query({ search: '_' })).total, 1);
     assert.equal(store.roms.queryLibrary(query({ search: '%' })).total, 1);
-    assert.equal(store.roms.queryLibrary(query({ system: 'NES' })).total, 2);
+    assert.equal(store.roms.queryLibrary(query({ systemId: 'nes' })).total, 2);
     assert.throws(() => store.roms.queryLibrary(query({ limit: 999 })), /Invalid library page/);
   }));
 
 test('rename survives rescans; remove forgets only selected source', () =>
   withStore((store) => {
-    store.romSources.saveScan(scan('A:/roms', 'nes', 'NES', [['Mario', 1]]));
-    store.romSources.saveScan(scan('B:/roms', 'megadrive', 'Mega Drive', [['Sonic', 1]]));
+    store.romSources.saveScan(scan('A:/roms', 'nes', [['Mario', 1]]));
+    store.romSources.saveScan(scan('B:/roms', 'megadrive', [['Sonic', 1]]));
     store.romSources.renameRomSource('A:/roms', 'My Classics');
-    store.romSources.saveScan(scan('A:/roms', 'nes', 'NES', [['Zelda', 2]]));
+    store.romSources.saveScan(scan('A:/roms', 'nes', [['Zelda', 2]]));
     assert.equal(
       store.romSources.listRomSources().find((c) => c.rootPath === 'A:/roms')?.label,
       'My Classics'
@@ -146,9 +145,9 @@ test('rename survives rescans; remove forgets only selected source', () =>
 
 test('multiple ROM directories belong to a system, including empty directories', () =>
   withStore((store, file) => {
-    store.romSources.saveScan(scan('A:/nes', 'nes', 'NES', [['Mario', 1]]));
-    store.romSources.saveScan(scan('B:/nes', 'nes', 'NES', []));
-    store.romSources.saveScan(scan('C:/snes', 'snes', 'SNES', [['F-Zero', 2]]));
+    store.romSources.saveScan(scan('A:/nes', 'nes', [['Mario', 1]]));
+    store.romSources.saveScan(scan('B:/nes', 'nes', []));
+    store.romSources.saveScan(scan('C:/snes', 'snes', [['F-Zero', 2]]));
     const reopened = openTestRepositories(file, adapter);
     try {
       assert.deepEqual(
@@ -169,15 +168,15 @@ test('multiple ROM directories belong to a system, including empty directories',
 test('a ROM directory cannot be registered to another system without removing it first', () =>
   withStore((store) => {
     const root = 'A:/roms';
-    store.romSources.saveScan(scan(root, 'nes', 'NES', [['Mario', 1]]));
+    store.romSources.saveScan(scan(root, 'nes', [['Mario', 1]]));
     assert.throws(
-      () => store.romSources.saveScan(scan(root, 'snes', 'SNES', [['F-Zero', 2]])),
+      () => store.romSources.saveScan(scan(root, 'snes', [['F-Zero', 2]])),
       /already registered for another system/
     );
     assert.equal(store.romSources.listRomSources()[0].systemId, 'nes');
     assert.deepEqual(store.roms.queryLibrary(query()).items.map((rom) => rom.name), ['Mario']);
     store.romSources.removeRomSource(root);
-    store.romSources.saveScan(scan(root, 'snes', 'SNES', [['F-Zero', 2]]));
+    store.romSources.saveScan(scan(root, 'snes', [['F-Zero', 2]]));
     assert.equal(store.romSources.listRomSources()[0].systemId, 'snes');
-    assert.deepEqual(store.roms.queryLibrary(query()).items.map((rom) => rom.system), ['SNES']);
+    assert.deepEqual(store.roms.queryLibrary(query()).items.map((rom) => rom.systemId), ['snes']);
   }));

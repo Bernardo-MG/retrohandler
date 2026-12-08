@@ -1,4 +1,5 @@
 import type { BulkSystemSelection, LibraryQuery } from '../../shared';
+import { isSystemId } from '../../contracts/system-id';
 import type { RomTarget } from '../../contracts/library';
 import { isOneOf, isRecord, isText } from './validation';
 
@@ -17,7 +18,7 @@ function isNullableText(value: unknown, limit: number): value is string | null {
   return value === null || isText(value, limit);
 }
 
-type LibraryFilter = Pick<LibraryQuery, 'source' | 'search' | 'system' | 'identification'>;
+type LibraryFilter = Pick<LibraryQuery, 'source' | 'search' | 'systemId' | 'identification'>;
 
 function isFilter(value: unknown): value is Record<string, unknown> & LibraryFilter {
   if (!isRecord(value)) {
@@ -26,7 +27,7 @@ function isFilter(value: unknown): value is Record<string, unknown> & LibraryFil
   return (
     isNullableText(value.source, 4096) &&
     isText(value.search, 256) &&
-    isNullableText(value.system, 256) &&
+    (value.systemId === null || isSystemId(value.systemId)) &&
     (value.identification === undefined ||
       value.identification === null ||
       isOneOf(value.identification, IDENTIFICATION_STATUSES))
@@ -47,7 +48,7 @@ export function parseLibraryQuery(value: unknown): LibraryQuery {
   return {
     source: value.source,
     search: value.search,
-    system: value.system,
+    systemId: value.systemId,
     identification: value.identification,
     sort: value.sort,
     descending: value.descending,
@@ -91,7 +92,7 @@ export function parseBulkSelection(value: unknown): BulkSystemSelection {
 }
 
 export function parseSystemOverride(value: unknown): string | null {
-  if (value === null || (isText(value, 120) && value.trim() && !/[\x00-\x1f]/.test(value))) {
+  if (value === null || isSystemId(value)) {
     return value;
   }
   throw new Error('Invalid system.');

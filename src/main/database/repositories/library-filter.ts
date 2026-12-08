@@ -1,7 +1,7 @@
 import type { LibraryQuery } from '../../../shared';
 import type { QueryExecutor } from '../sql/query-executor';
 
-export type LibraryFilter = Pick<LibraryQuery, 'source' | 'system' | 'search' | 'identification'>;
+export type LibraryFilter = Pick<LibraryQuery, 'source' | 'systemId' | 'search' | 'identification'>;
 
 /** All data values are bound parameters. SQL fragments come from the catalog only. */
 export function buildFilter(
@@ -18,9 +18,9 @@ export function buildFilter(
     clauses.push(executor.sql('library.filterSource'));
     params.push(filter.source);
   }
-  if (filter.system !== null) {
+  if (filter.systemId !== null) {
     clauses.push(executor.sql('library.filterSystem'));
-    params.push(filter.system);
+    params.push(filter.systemId);
   }
   if (filter.search.trim()) {
     clauses.push(executor.sql('library.filterSearch'));

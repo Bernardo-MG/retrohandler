@@ -105,14 +105,14 @@ test('export ignores older system list requests even when their collection match
   const old = deferred<SystemCount[]>();
   let calls = 0;
   const controller = fixture({
-    listSystems: () => (++calls === 1 ? old.promise : Promise.resolve([{ system: 'New', count: 1 }]))
+    listSystems: () => (++calls === 1 ? old.promise : Promise.resolve([{ systemId: 'new', count: 1 }]))
   });
   const work = controller.loadSystems('/a', signal());
   await controller.loadSystems('/b', signal());
   await controller.loadSystems('/a', signal());
-  old.resolve([{ system: 'Old', count: 1 }]);
+  old.resolve([{ systemId: 'old', count: 1 }]);
   await work;
-  assert.deepEqual(controller.getSnapshot().systems, ['New']);
+  assert.deepEqual(controller.getSnapshot().systems, ['new']);
 });
 
 test('export rejects stale selection arguments and clears completion after editing options', async () => {
@@ -192,7 +192,7 @@ test('editing export options discards the captured preparation and collision sel
   assert.equal(controller.getSnapshot().review, null);
   assert.deepEqual(controller.getSnapshot().collisionSelections, {});
   await controller.run('/a');
-  controller.changeMapping('NES', 'nes');
+  controller.changeMapping('nes', 'nes');
   assert.equal(controller.getSnapshot().review, null);
   await controller.run('/a');
   await controller.choose();

@@ -11,7 +11,6 @@ import { createMetadataRepository } from '../../src/main/database/repositories/m
 import { createRomRepository } from '../../src/main/database/repositories/roms';
 import type { DatabaseHandle, Statement } from '../../src/main/database/sql/types';
 import { romId } from '../../src/main/rom/rom-identity';
-import { createDefaultSystemCatalogue } from '../../src/main/systems';
 import type { GameMetadataInput } from '../../src/contracts/metadata';
 import type { LibraryQuery, ScanResult } from '../../src/shared';
 
@@ -45,7 +44,7 @@ const secondId = romId(source, secondFolder, filename);
 const query: LibraryQuery = {
   source: null,
   search: '',
-  system: null,
+  systemId: null,
   sort: 'name',
   descending: false,
   offset: 0,
@@ -63,18 +62,17 @@ const metadata: GameMetadataInput = {
   providerId: null,
   providerSlug: null,
   artworkId: `${'d'.repeat(64)}.png`,
-  systemOverride: 'SNES'
+  systemOverride: 'snes'
 };
 const scan: ScanResult = {
   source,
   systemId: 'nes',
-  system: 'NES',
   ignored: 0,
   scannedAt: '2026-01-01',
   games: [firstFolder, secondFolder].map((folder) => ({
     id: romId(source, folder, filename),
     name: 'Mario',
-    system: 'NES',
+    systemId: 'nes',
     folder,
     filename,
     bytes: 3
@@ -109,12 +107,11 @@ function withRepositories(
   }) => void
 ): void {
   const db = DatabaseConnection.open(file, adapter);
-  const catalogue = createDefaultSystemCatalogue();
   try {
     run({
       romSources: createRomSourceRepository(db),
       identification: createIdentificationRepository(db),
-      metadata: createMetadataRepository(db, () => catalogue),
+      metadata: createMetadataRepository(db),
       roms: createRomRepository(db)
     });
   } finally {
@@ -180,4 +177,33 @@ test('ROM locations and collection membership are independent; rescans preserve 
       assert.equal(identification.cachedFingerprint(firstId, hashes.size, hashes.modifiedMs), null);
     });
     assertSchema(file);
+  }));
+
+test('library and identification return stable system IDs and library filters use effective IDs', () =>
+  fixture((file) => {
+    const db = DatabaseConnection.open(file, adapter);
+    try {
+      const sources = createRomSourceRepository(db);
+      const roms = createRomRepository(db);
+      const identification = createIdentificationRepository(db);
+      const metadataRepository = createMetadataRepository(db);
+      sources.saveScan(scan);
+      assert.equal(sources.listRomSources()[0].systemId, 'nes');
+      assert.equal(roms.queryLibrary({ ...query, systemId: 'nes' }).total, 2);
+      assert.equal(roms.queryLibrary(query).items[0].systemId, 'nes');
+      assert.deepEqual(roms.listSystems(source).map((row) => ({ ...row })), [{ systemId: 'nes', count: 2 }]);
+      metadataRepository.bulkAssignSystem({ scope: 'selected', targets: [{ romId: firstId }] }, 'snes');
+      assert.equal(roms.queryLibrary({ ...query, systemId: 'nes' }).total, 1);
+      assert.equal(roms.queryLibrary({ ...query, systemId: 'snes' }).total, 1);
+      assert.deepEqual(roms.listSystems(source).map((row) => ({ ...row })), [
+        { systemId: 'nes', count: 1 },
+        { systemId: 'snes', count: 1 }
+      ]);
+      assert.deepEqual(
+        identification.entriesForIdentification(source).map((entry) => entry.systemId),
+        ['nes', 'nes']
+      );
+    } finally {
+      db.close();
+    }
   }));

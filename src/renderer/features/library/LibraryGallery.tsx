@@ -3,6 +3,7 @@ import { Gamepad2 } from 'lucide-react';
 import type { LibraryEntry, LibraryPage } from '../../../shared';
 import { Pagination } from './Pagination';
 interface Props {
+  systemName: (id: string) => string;
   page: LibraryPage;
   offset: number;
   limit: number;
@@ -10,7 +11,7 @@ interface Props {
   changeOffset(offset: number): void;
   onSelect(entry: LibraryEntry): void;
 }
-export function LibraryGallery({ page, offset, limit, loading, changeOffset, onSelect }: Props) {
+export function LibraryGallery({ page, offset, limit, loading, changeOffset, onSelect, systemName }: Props) {
   return (
     <>
       <div className="game-gallery">
@@ -25,7 +26,7 @@ export function LibraryGallery({ page, offset, limit, loading, changeOffset, onS
                 </span>
               )}
               <strong>{game.metadata?.title || game.identifiedTitle || game.name}</strong>
-              <small>{game.system}</small>
+              <small>{systemName(game.systemId)}</small>
             </button>
           </div>
         ))}

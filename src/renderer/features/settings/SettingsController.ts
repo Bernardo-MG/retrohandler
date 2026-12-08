@@ -44,9 +44,9 @@ export class SettingsController extends ControllerState<SettingsState> {
     this.changeDraft({ library: { ...this.getSnapshot().draft.library, ...patch } });
   };
   public readonly changeSource = (selected: string | null): void =>
-    this.updateLibrary({ selected, system: null, search: '', identification: null });
+    this.updateLibrary({ selected, systemId: null, search: '', identification: null });
   public readonly clearFilters = (): void =>
-    this.updateLibrary({ system: null, search: '', identification: null });
+    this.updateLibrary({ systemId: null, search: '', identification: null });
 
   public readonly changeTheme = (theme: AppSettings['appearance']['theme']): void =>
     this.changeDraft({ appearance: { theme } });
@@ -56,9 +56,9 @@ export class SettingsController extends ControllerState<SettingsState> {
   public readonly clearDestination = (): void => this.updateExport({ destination: '' });
   public readonly changeArtwork = (includeArtwork: boolean): void => this.updateExport({ includeArtwork });
   public readonly clearMappings = (): void => this.updateExport({ overrides: {} });
-  public readonly removeMapping = (system: string): void => {
+  public readonly removeMapping = (systemId: string): void => {
     const overrides = { ...this.getSnapshot().draft.export.overrides };
-    delete overrides[system];
+    delete overrides[systemId];
     this.updateExport({ overrides });
   };
   public readonly changeMetadataStart = (startWith: AppSettings['metadata']['startWith']): void => {

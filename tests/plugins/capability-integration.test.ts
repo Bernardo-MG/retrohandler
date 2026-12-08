@@ -52,7 +52,7 @@ test('metadata candidate IDs are scoped to their provider', async () => {
     saveMetadata: (romId, input) => {
       assert.equal(input.artworkId, undefined);
       assert.equal(input.systemOverride, undefined);
-      return { romId, ...input, artworkId, systemOverride: 'SNES' };
+      return { romId, ...input, artworkId, systemOverride: 'snes' };
     }
   };
   const invoke = metadataIpc({
@@ -74,7 +74,7 @@ test('metadata candidate IDs are scoped to their provider', async () => {
     assert.equal(saved.provider, id);
     assert.equal(saved.providerId, candidateId);
     assert.equal(saved.artworkId, artworkId);
-    assert.equal(saved.systemOverride, 'SNES');
+    assert.equal(saved.systemOverride, 'snes');
   }
   await assert.rejects(
     invoke(channels.applyMetadataCandidate, 'missing', target, candidateId),

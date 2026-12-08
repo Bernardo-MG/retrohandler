@@ -20,7 +20,7 @@ function entry(source: string, relativePath: string): LibraryEntry {
   return {
     id: relativePath,
     name: relativePath,
-    system: 'NES',
+    systemId: 'nes',
     source,
     folder: path.dirname(path.join(source, relativePath)),
     filename: path.basename(relativePath),

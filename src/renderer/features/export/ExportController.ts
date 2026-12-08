@@ -59,7 +59,7 @@ export class ExportController extends ControllerState<ExportState> {
     try {
       const rows = await this.api.listSystems(source);
       if (!signal.aborted && request === this.systemsRequest && source === this.source) {
-        this.update({ systems: rows.map((row) => row.system) });
+        this.update({ systems: rows.map((row) => row.systemId) });
       }
     } catch (reason) {
       if (!signal.aborted && request === this.systemsRequest && source === this.source) {

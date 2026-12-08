@@ -134,7 +134,7 @@ test('a sender destroyed during subscription cannot start work', async () => {
   assert.equal(jobs.cancel(sender.id, 'a'), false);
 });
 
-const filter = { source: null, search: '', system: null, identification: null };
+const filter = { source: null, search: '', systemId: null, identification: null };
 const query = { ...filter, sort: 'name', descending: false, offset: 0, limit: 20 };
 
 test('library query validation returns the public payload without unrelated properties', () => {
@@ -150,6 +150,7 @@ test('library query validation rejects malformed values instead of coercing them
     null,
     [],
     {},
+    { ...query, systemId: 'Nintendo Entertainment System' },
     { ...query, sort: ['name'] },
     { ...query, sort: 'constructor' },
     { ...query, identification: ['verified'] },
@@ -214,8 +215,9 @@ test('common IPC validators reject unsafe paths and invalid job IDs', () => {
   assert.equal(isRecord([]), false);
   assert.equal(isOneOf(['name'], ['name']), false);
   assert.equal(parseSystemOverride(null), null);
-  assert.equal(parseSystemOverride('NES'), 'NES');
+  assert.equal(parseSystemOverride('nes'), 'nes');
   assert.throws(() => parseSystemOverride(' '), /Invalid system/);
+  assert.throws(() => parseSystemOverride('Nintendo Entertainment System'), /Invalid system/);
   assert.throws(() => parseSystemOverride('NES\n'), /Invalid system/);
   assert.equal(parseRomSource(root), root);
   assert.throws(() => parseRomSource(123), /Invalid ROM source/);
@@ -224,7 +226,7 @@ test('common IPC validators reject unsafe paths and invalid job IDs', () => {
 test('export request validation shares safe path checks and returns only approved fields', () => {
   const destination = path.resolve('export');
   const source = path.resolve('roms');
-  const input = { destination, source, includeArtwork: true, overrides: { NES: 'nes' } };
+  const input = { destination, source, includeArtwork: true, overrides: { nes: 'nes' } };
   const result = parseExportOptions({ ...input, ignored: true });
   assert.equal(result.destination, destination);
   assert.equal(result.source, source);
@@ -232,7 +234,7 @@ test('export request validation shares safe path checks and returns only approve
   assert.equal(Object.getPrototypeOf(result.overrides), null);
   assert.deepEqual({ ...result.overrides }, input.overrides);
   assert.equal(parseExportOptions({ ...input, source: null }).source, null);
-  assert.equal(parseExportOptions({ ...input, overrides: { NES: 'nul' } }).overrides.NES, 'nul');
+  assert.equal(parseExportOptions({ ...input, overrides: { nes: 'nul' } }).overrides.nes, 'nul');
   for (const value of [
     null,
     [],
@@ -257,11 +259,12 @@ test('export request validation rejects prototype keys and unsafe system mapping
     JSON.parse('{"__proto__":"nes"}'),
     { constructor: 'nes' },
     { prototype: 'nes' },
-    { NES: '' },
-    { NES: '../nes' },
-    { NES: 'UPPER' },
-    { NES: 'a'.repeat(51) },
-    { NES: 1 },
+    { 'Nintendo Entertainment System': 'nes' },
+    { nes: '' },
+    { nes: '../nes' },
+    { nes: 'UPPER' },
+    { nes: 'a'.repeat(51) },
+    { nes: 1 },
     { ['x'.repeat(257)]: 'nes' }
   ]) {
     assert.throws(() => parseExportOptions({ ...input, overrides }), /Invalid system mapping/);

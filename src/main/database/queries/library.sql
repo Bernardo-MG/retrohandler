@@ -11,7 +11,7 @@ SELECT
   c.root_path AS source,
   r.id,
   r.name,
-  COALESCE(NULLIF(m.system_override, ''), c.system) AS system,
+  COALESCE(m.system_override_id, c.system_id) AS systemId,
   r.folder,
   r.filename,
   r.bytes,
@@ -28,7 +28,7 @@ SELECT
   m.provider_id AS metadataProviderId,
   m.provider_slug AS metadataProviderSlug,
   m.artwork_id AS metadataArtworkId,
-  m.system_override AS metadataSystemOverride
+  m.system_override_id AS metadataSystemOverride
 FROM rom_files r
 JOIN rom_sources c ON c.id = r.source_id
 LEFT JOIN rom_identifications i
@@ -40,14 +40,14 @@ ORDER BY {{order}} {{direction}}, c.root_path ASC, r.folder ASC, r.filename ASC,
 LIMIT ? OFFSET ?;
 
 -- name: listSystems
-SELECT COALESCE(NULLIF(m.system_override, ''), c.system) AS system, COUNT(*) AS count
+SELECT COALESCE(m.system_override_id, c.system_id) AS systemId, COUNT(*) AS count
 FROM rom_files r
 JOIN rom_sources c ON c.id = r.source_id
 LEFT JOIN rom_metadata m
   ON m.rom_id = r.id
 {{where}}
-GROUP BY COALESCE(NULLIF(m.system_override, ''), c.system)
-ORDER BY system COLLATE NOCASE;
+GROUP BY COALESCE(m.system_override_id, c.system_id)
+ORDER BY systemId COLLATE NOCASE;
 
 -- name: bulkTargets
 SELECT r.id AS romId, r.name
@@ -63,7 +63,7 @@ LIMIT 250001;
 c.root_path = ?
 
 -- name: filterSystem
-COALESCE(NULLIF(m.system_override, ''), c.system) = ?
+COALESCE(m.system_override_id, c.system_id) = ?
 
 -- name: filterSearch
 (r.name LIKE ? ESCAPE '!' OR r.filename LIKE ? ESCAPE '!' OR r.folder LIKE ? ESCAPE '!')
@@ -87,7 +87,7 @@ EXISTS (
 r.name COLLATE NOCASE
 
 -- name: sortSystem
-COALESCE(NULLIF(m.system_override, ''), c.system) COLLATE NOCASE
+COALESCE(m.system_override_id, c.system_id) COLLATE NOCASE
 
 -- name: sortBytes
 r.bytes

@@ -1,6 +1,7 @@
 import type { IpcMain } from 'electron';
 import { channels } from '../../ipc-channels';
 import type { GameMetadata, GameMetadataInput } from '../../contracts/metadata';
+import { isSystemId } from '../../contracts/system-id';
 import type { RomTarget } from '../../contracts/library';
 import type { MetadataSearch } from '../../contracts/plugins/metadata';
 import type { CoverLookup, CoverSearch } from '../../contracts/plugins/artwork';
@@ -61,7 +62,7 @@ function assertSystemOverride(value: unknown): void {
   if (value === undefined || value === null) {
     return;
   }
-  if (!isText(value, 120) || !value.trim()) {
+  if (!isSystemId(value)) {
     throw new Error('Invalid system override.');
   }
 }

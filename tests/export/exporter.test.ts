@@ -31,7 +31,7 @@ const game = (source: string, relativePath: string): LibraryEntry => ({
   folder: path.dirname(path.resolve(source, relativePath)),
   filename: path.basename(relativePath),
   name: relativePath,
-  system: 'Nintendo Entertainment System',
+  systemId: 'nes',
   bytes: 4
 });
 
@@ -164,8 +164,8 @@ test('library pagination rejects oversized or stalled results', async () =>
   }));
 
 test('RetroPie layout consistently resolves references and target paths for the same system', () => {
-  const platforms = new RetroPiePlatformResolver({ Custom: 'custom' });
-  assert.equal(platforms.resolveSystem('Custom'), 'custom');
+  const platforms = new RetroPiePlatformResolver({ custom: 'custom' });
+  assert.equal(platforms.resolveSystem('custom'), 'custom');
   assert.equal(
     path.posix.join(retroPiePaths.system('custom'), retroPiePaths.artwork('cover.png')),
     'roms/custom/images/cover.png'
@@ -213,12 +213,12 @@ test('concurrent exports from one RetroPie exporter keep their layout and files 
       exportConfiguration(exporter, {
         ...optionsFor(destination),
         source,
-        overrides: { 'Nintendo Entertainment System': 'first' }
+        overrides: { nes: 'first' }
       }),
       exportConfiguration(exporter, {
         ...optionsFor(otherDestination),
         source: otherSource,
-        overrides: { 'Nintendo Entertainment System': 'second' }
+        overrides: { nes: 'second' }
       })
     ]);
     assert.equal(first.copied, 1);

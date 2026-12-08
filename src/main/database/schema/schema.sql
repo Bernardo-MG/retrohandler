@@ -3,7 +3,6 @@ CREATE TABLE rom_sources (
   id INTEGER PRIMARY KEY,
   root_path TEXT NOT NULL UNIQUE,
   system_id TEXT NOT NULL,
-  system TEXT NOT NULL,
   scanned_at TEXT NOT NULL,
   ignored INTEGER NOT NULL,
   warnings_json TEXT NOT NULL DEFAULT '[]',
@@ -68,7 +67,6 @@ CREATE TABLE rom_metadata (
   provider_id TEXT,
   provider_slug TEXT,
   artwork_id TEXT,
-  system_override TEXT,
   system_override_id TEXT
 );
 

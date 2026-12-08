@@ -6,6 +6,7 @@ import { formatBytes } from '../../utils/format-size';
 import { Pagination } from './Pagination';
 
 interface Props {
+  systemName: (id: string) => string;
   page: LibraryPage;
   offset: number;
   limit: number;
@@ -13,7 +14,7 @@ interface Props {
   changeOffset: (offset: number) => void;
   onSelect: (entry: LibraryEntry) => void;
 }
-export function LibraryTable({ page, offset, limit, loading, changeOffset, onSelect }: Props) {
+export function LibraryTable({ page, offset, limit, loading, changeOffset, onSelect, systemName }: Props) {
   return (
     <>
       <div className="table-wrap">
@@ -42,7 +43,7 @@ export function LibraryTable({ page, offset, limit, loading, changeOffset, onSel
                     </div>
                   </div>
                 </td>
-                <td>{game.system}</td>
+                <td>{systemName(game.systemId)}</td>
                 <td>
                   <span className="pill">{/.+(\.[^.]+)$/.exec(game.filename)?.[1]?.toLowerCase() ?? ''}</span>
                 </td>

@@ -19,7 +19,7 @@ function entry(source: string, filename: string, artworkId: string): LibraryEntr
     folder: source,
     filename,
     name: filename,
-    system: 'Nintendo Entertainment System',
+    systemId: 'nes',
     bytes: 4,
     metadata: {
       romId: filename,

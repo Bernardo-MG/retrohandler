@@ -33,7 +33,7 @@ export class ExportInputPreparer {
       const page = await this.library.queryLibrary({
         source,
         search: '',
-        system: null,
+        systemId: null,
         sort: 'name',
         descending: false,
         offset: entries.length,

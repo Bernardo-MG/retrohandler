@@ -13,7 +13,7 @@ const entry: LibraryEntry = {
   folder: '/roms',
   filename: 'game.nes',
   name: 'Game',
-  system: 'NES',
+  systemId: 'nes',
   bytes: 42
 };
 const other: LibraryEntry = { ...entry, id: 'other', filename: 'other.nes', name: 'Other game' };
@@ -149,7 +149,7 @@ test('busy edits cannot change the pending save, and stale entry actions do not 
   const running = controller.save(entry, () => refreshed++);
   const before = controller.getSnapshot();
   controller.set('title', 'Late edit');
-  controller.setSystemOverride('SNES');
+  controller.setSystemOverride('snes');
   controller.setQuery('Late query');
   controller.setCoverQuery('Late cover query');
   controller.selectCover('late-cover');

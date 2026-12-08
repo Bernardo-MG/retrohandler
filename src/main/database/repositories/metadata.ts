@@ -8,7 +8,7 @@ import type {
 import { isImageId } from '../../components/images';
 import { isRegistryId } from '../../components/registry';
 import { isProviderRecordId } from '../../components/validation/provider-record-id';
-import type { SystemCatalogue } from '../../systems';
+import { isSystemId } from '../../../contracts/system-id';
 import { DatabaseConnection } from '../database-connection';
 import { QueryExecutor } from '../sql/query-executor';
 import { buildFilter, type LibraryFilter } from './library-filter';
@@ -24,10 +24,7 @@ function buildBulkTargetsQuery(executor: QueryExecutor, filter: LibraryFilter) {
 }
 
 class SqliteMetadataRepository implements MetadataRepository, SystemOverrideRepository, ArtworkReferences {
-  constructor(
-    private readonly executor: QueryExecutor,
-    private readonly catalogue: () => SystemCatalogue
-  ) {}
+  constructor(private readonly executor: QueryExecutor) {}
 
   public saveMetadata(romId: string, metadata: GameMetadataInput): GameMetadata {
     if (
@@ -43,10 +40,7 @@ class SqliteMetadataRepository implements MetadataRepository, SystemOverrideRepo
       (metadata.artworkId !== undefined && metadata.artworkId !== null && !isImageId(metadata.artworkId)) ||
       (metadata.systemOverride !== undefined &&
         metadata.systemOverride !== null &&
-        (typeof metadata.systemOverride !== 'string' ||
-          !metadata.systemOverride.trim() ||
-          metadata.systemOverride.length > 120 ||
-          /[\x00-\x1f]/.test(metadata.systemOverride)))
+        !isSystemId(metadata.systemOverride))
     ) {
       throw new Error('Invalid game metadata.');
     }
@@ -58,17 +52,12 @@ class SqliteMetadataRepository implements MetadataRepository, SystemOverrideRepo
     const previous = this.executor.findOne<{
       artworkId: string | null;
       systemOverride: string | null;
-      systemOverrideId: string | null;
     }>('metadata.getAssignments', romId);
     const artworkId = metadata.artworkId === undefined ? (previous?.artworkId ?? null) : metadata.artworkId;
     const systemOverride =
       metadata.systemOverride === undefined
         ? (previous?.systemOverride ?? null)
-        : (metadata.systemOverride?.trim() ?? null);
-    const overrideId =
-      previous && systemOverride === previous.systemOverride
-        ? previous.systemOverrideId
-        : (this.catalogue().lookup(systemOverride)?.id ?? null);
+        : metadata.systemOverride;
     const input = { ...metadata, title: metadata.title.trim(), artworkId, systemOverride };
     this.executor.execute(
       'metadata.saveMetadata',
@@ -83,22 +72,16 @@ class SqliteMetadataRepository implements MetadataRepository, SystemOverrideRepo
       input.providerId,
       input.providerSlug,
       input.artworkId,
-      systemOverride,
-      overrideId
+      systemOverride
     );
     return { romId, ...input };
   }
 
   /** Update only the system override; preserve other metadata fields. */
-  public bulkAssignSystem(selection: BulkSystemSelection, value: string | null): number {
-    if (
-      value !== null &&
-      (typeof value !== 'string' || !value.trim() || value.length > 120 || /[\x00-\x1f]/.test(value))
-    ) {
+  public bulkAssignSystem(selection: BulkSystemSelection, systemOverride: string | null): number {
+    if (systemOverride !== null && !isSystemId(systemOverride)) {
       throw new Error('Invalid system assignment.');
     }
-    const systemOverride = value?.trim() ?? null;
-    const overrideId = this.catalogue().lookup(systemOverride)?.id ?? null;
     return this.executor.transaction(() => {
       let targets: BulkTargetRow[];
       if (selection.scope === 'selected') {
@@ -118,15 +101,14 @@ class SqliteMetadataRepository implements MetadataRepository, SystemOverrideRepo
             throw new Error('Invalid ROM target.');
           }
           const key = target.romId;
-          if (keys.has(key)) {
-            continue;
+          if (!keys.has(key)) {
+            keys.add(key);
+            const row = this.executor.findOne<BulkTargetRow>('roms.findTarget', target.romId);
+            if (!row) {
+              throw new Error('Selected ROM no longer exists. Refresh the library.');
+            }
+            targets.push(row);
           }
-          keys.add(key);
-          const row = this.executor.findOne<BulkTargetRow>('roms.findTarget', target.romId);
-          if (!row) {
-            throw new Error('Selected ROM no longer exists. Refresh the library.');
-          }
-          targets.push(row);
         }
       } else if (selection.scope === 'filtered') {
         const q = selection.filter;
@@ -135,7 +117,7 @@ class SqliteMetadataRepository implements MetadataRepository, SystemOverrideRepo
           (q.source !== null && (typeof q.source !== 'string' || q.source.length > 4096)) ||
           typeof q.search !== 'string' ||
           q.search.length > 256 ||
-          (q.system !== null && (typeof q.system !== 'string' || q.system.length > 256)) ||
+          (q.systemId !== null && !isSystemId(q.systemId)) ||
           (q.identification != null &&
             !['pending', 'verified', 'probable', 'ambiguous', 'unknown', 'unsupported', 'error'].includes(
               q.identification
@@ -154,14 +136,13 @@ class SqliteMetadataRepository implements MetadataRepository, SystemOverrideRepo
       for (const target of targets) {
         // Clearing does not create unnecessary metadata records.
         if (systemOverride === null) {
-          this.executor.execute('metadata.updateSystemOverride', null, null, target.romId);
+          this.executor.execute('metadata.updateSystemOverride', null, target.romId);
         } else {
           this.executor.execute(
             'metadata.insertSystemOverride',
             target.romId,
             target.name || 'Untitled',
-            systemOverride,
-            overrideId
+            systemOverride
           );
         }
       }
@@ -176,8 +157,7 @@ class SqliteMetadataRepository implements MetadataRepository, SystemOverrideRepo
 }
 
 export function createMetadataRepository(
-  database: DatabaseConnection,
-  catalogue: () => SystemCatalogue
+  database: DatabaseConnection
 ): MetadataRepository & SystemOverrideRepository & ArtworkReferences {
-  return new SqliteMetadataRepository(DatabaseConnection.executorFor(database), catalogue);
+  return new SqliteMetadataRepository(DatabaseConnection.executorFor(database));
 }

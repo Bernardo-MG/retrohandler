@@ -26,7 +26,7 @@ export class RomClassifier {
     return {
       id: romId(root, folder, basename),
       name: titleFromName(basename),
-      system: system.name,
+      systemId: system.id,
       folder,
       filename: basename,
       bytes: info.size

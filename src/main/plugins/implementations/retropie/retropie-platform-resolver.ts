@@ -15,12 +15,10 @@ export class RetroPiePlatformResolver {
     this.mappings = Object.assign(Object.create(null), mappings);
   }
 
-  public resolveSystem(system: string): string | undefined {
-    if (system in this.overrides) {
-      return this.overrides[system];
+  public resolveSystem(systemId: string): string | undefined {
+    if (systemId in this.overrides) {
+      return this.overrides[systemId];
     }
-
-    const id = this.catalogue.lookup(system)?.id;
-    return id ? this.mappings[id] : undefined;
+    return this.catalogue.get(systemId) ? this.mappings[systemId] : undefined;
   }
 }

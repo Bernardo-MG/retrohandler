@@ -38,7 +38,7 @@ test('ZIP, RAR and 7z use uncompressed ROM hashes for DAT matching', async () =>
       entries.push({
         id: ext,
         name: 'packed',
-        system: 'NES',
+        systemId: 'nes',
         bytes: 18,
         source: root,
         folder: root,
@@ -79,7 +79,7 @@ test('archive with multiple candidate ROMs remains unsupported', async () => {
       folder: root,
       filename: 'bundle.zip',
       name: 'bundle',
-      system: 'NES',
+      systemId: 'nes',
       bytes: 7
     };
     let saved: IdentificationResult[] = [];
@@ -115,7 +115,7 @@ test('cancelling during archived ROM hashing does not commit partial results', a
       folder: root,
       filename: 'packed.zip',
       name: 'packed',
-      system: 'NES',
+      systemId: 'nes',
       bytes: 7
     };
     const controller = new AbortController();

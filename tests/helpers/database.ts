@@ -19,7 +19,7 @@ export function openTestRepositories(file: string, adapter: DatabaseFactory) {
     romSources: createRomSourceRepository(database),
     roms: createRomRepository(database),
     identification: createIdentificationRepository(database),
-    metadata: createMetadataRepository(database, systems),
+    metadata: createMetadataRepository(database),
     launchBox: createLaunchBoxRepository(database, systems)
   };
 }

@@ -1,29 +1,28 @@
 -- name: updateSystemOverride
 UPDATE rom_metadata
-SET system_override = ?, system_override_id = ?
+SET system_override_id = ?
 WHERE rom_id = ?;
 
 -- name: insertSystemOverride
 INSERT INTO rom_metadata (
   rom_id, title, description, released, developer,
-  publisher, genre, provider, provider_id, provider_slug, artwork_id, system_override, system_override_id
+  publisher, genre, provider, provider_id, provider_slug, artwork_id, system_override_id
 )
-VALUES (?, ?, '', '', '', '', '', 'manual', NULL, NULL, NULL, ?, ?)
+VALUES (?, ?, '', '', '', '', '', 'manual', NULL, NULL, NULL, ?)
 ON CONFLICT (rom_id) DO UPDATE SET
-  system_override = excluded.system_override,
   system_override_id = excluded.system_override_id;
 
 -- name: getAssignments
-SELECT artwork_id AS artworkId, system_override AS systemOverride, system_override_id AS systemOverrideId
+SELECT artwork_id AS artworkId, system_override_id AS systemOverride
 FROM rom_metadata
 WHERE rom_id = ?;
 
 -- name: saveMetadata
 INSERT INTO rom_metadata (
   rom_id, title, description, released, developer,
-  publisher, genre, provider, provider_id, provider_slug, artwork_id, system_override, system_override_id
+  publisher, genre, provider, provider_id, provider_slug, artwork_id, system_override_id
 )
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (rom_id) DO UPDATE SET
   title = excluded.title,
   description = excluded.description,
@@ -35,7 +34,6 @@ ON CONFLICT (rom_id) DO UPDATE SET
   provider_id = excluded.provider_id,
   provider_slug = excluded.provider_slug,
   artwork_id = excluded.artwork_id,
-  system_override = excluded.system_override,
   system_override_id = excluded.system_override_id;
 
 -- name: referencedArtwork

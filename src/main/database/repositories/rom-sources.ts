@@ -25,7 +25,6 @@ class SqliteRomSourceRepository implements RomSourceRepository {
         'rom-sources.upsertRomSource',
         result.source,
         result.systemId,
-        result.system,
         result.scannedAt,
         result.ignored,
         JSON.stringify(result.warnings ?? [])
@@ -68,7 +67,6 @@ class SqliteRomSourceRepository implements RomSourceRepository {
     return rows.map((row) => ({
       rootPath: row.rootPath,
       systemId: row.systemId,
-      system: row.system,
       label: row.label || path.basename(row.rootPath) || row.rootPath,
       scannedAt: row.scannedAt,
       gameCount: row.gameCount,

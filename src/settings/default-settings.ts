@@ -7,7 +7,7 @@ export function defaultSettings(): AppSettings {
     library: {
       selected: null,
       search: '',
-      system: null,
+      systemId: null,
       sort: 'name',
       descending: false,
       identification: null,

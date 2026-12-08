@@ -1,10 +1,11 @@
 import type { FormEvent } from 'react';
-import type { RomSourceInfo } from '../../../shared';
+import type { RomSourceInfo, SystemDefinition } from '../../../shared';
 import { useControllerState } from '../../hooks/useControllerState';
 import { SourceController, type SourceActions } from './SourceController';
 
 export interface SourcePanelProps extends SourceActions {
   romSources: RomSourceInfo[];
+  systems: readonly SystemDefinition[];
   selected: string | null;
   busy: boolean;
   select(source: string | null): void;
@@ -12,6 +13,7 @@ export interface SourcePanelProps extends SourceActions {
 
 export function useSource({
   romSources,
+  systems,
   selected,
   busy,
   select,
@@ -28,6 +30,7 @@ export function useSource({
   return {
     ...state,
     romSources,
+    systems,
     selected,
     busy,
     select,

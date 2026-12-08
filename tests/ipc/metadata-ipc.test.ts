@@ -44,7 +44,8 @@ test('metadata IPC distinguishes omitted artwork from explicit clearing and vali
     { ...fields, providerId: 1 },
     { ...fields, provider: '../invalid' },
     { ...fields, artworkId: 1 },
-    { ...fields, systemOverride: '' }
+    { ...fields, systemOverride: '' },
+    { ...fields, systemOverride: 'Nintendo Entertainment System' }
   ]) {
     await assert.rejects(invoke(channels.metadataSave, target, invalid), /Invalid/);
   }

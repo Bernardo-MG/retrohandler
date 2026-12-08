@@ -1,9 +1,10 @@
 import React from 'react';
-import type { IdentificationStatus, MetadataPreferences } from '../../../shared';
+import type { IdentificationStatus, MetadataPreferences, SystemDefinition } from '../../../shared';
 import { MetadataPanel } from '../metadata/MetadataPanel';
 import { LibraryFilters } from './LibraryFilters';
 import { LibraryTable } from './LibraryTable';
 import { LibraryGallery } from './LibraryGallery';
+import { systemName } from '../../utils/system-name';
 import { PAGE_SIZE } from './library-model';
 import type { LibraryViewModel } from './useLibrary';
 
@@ -19,16 +20,19 @@ const IDENTIFICATION_STATUSES: readonly IdentificationStatus[] = [
 
 export function LibraryWorkspace({
   library,
+  systemDefinitions,
   metadataPreferences,
   blocked
 }: {
   library: LibraryViewModel;
+  systemDefinitions: readonly SystemDefinition[];
   metadataPreferences: MetadataPreferences;
   blocked: boolean;
 }) {
   const { preferences, selectedInfo, page, systems, offset, loading, details } = library;
-  const { search, system, sort, descending, identification, view } = preferences;
+  const { search, systemId, sort, descending, identification, view } = preferences;
   const Games = view === 'list' ? LibraryTable : LibraryGallery;
+  const nameOf = (id: string) => systemName(systemDefinitions, id);
   return (
     <section className="library" inert={blocked}>
       <div className="library-header">
@@ -55,9 +59,10 @@ export function LibraryWorkspace({
         <LibraryFilters
           search={search}
           setSearch={library.filterSearch}
-          system={system}
+          systemId={systemId}
           setSystem={library.filterSystem}
           systems={systems}
+          systemName={nameOf}
           sort={sort}
           setSort={library.filterSort}
           descending={descending}
@@ -74,6 +79,7 @@ export function LibraryWorkspace({
       </div>
       <Games
         page={page}
+        systemName={nameOf}
         offset={offset}
         limit={PAGE_SIZE}
         loading={loading}
@@ -85,6 +91,7 @@ export function LibraryWorkspace({
           preferences={metadataPreferences}
           key={details.id}
           entry={details}
+          systems={systemDefinitions}
           onClose={library.closeDetails}
           onSaved={library.refresh}
         />

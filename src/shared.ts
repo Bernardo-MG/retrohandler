@@ -21,7 +21,7 @@ export interface SystemConfigurationSnapshot {
 export type Rom = {
   id: string;
   name: string;
-  system: string;
+  systemId: string;
   folder: string;
   filename: string;
   bytes: number;
@@ -29,7 +29,6 @@ export type Rom = {
 export type ScanResult = {
   source: string;
   systemId: string;
-  system: string;
   games: Rom[];
   ignored: number;
   scannedAt: string;
@@ -108,14 +107,14 @@ export type BulkSystemSelection =
     }
   | {
       scope: 'filtered';
-      filter: Pick<LibraryQuery, 'source' | 'search' | 'system' | 'identification'>;
+      filter: Pick<LibraryQuery, 'source' | 'search' | 'systemId' | 'identification'>;
     };
 
 /** Preferences are stored independently of library data. */
 export interface LibraryPreferences {
   selected: string | null;
   search: string;
-  system: string | null;
+  systemId: string | null;
   sort: LibrarySort;
   descending: boolean;
   identification: IdentificationStatus | null;
@@ -166,7 +165,6 @@ export interface CacheCleanupReceipt {
 export interface RomSourceInfo {
   rootPath: string;
   systemId: string;
-  system: string;
   label: string;
   scannedAt: string;
   gameCount: number;
@@ -178,7 +176,7 @@ export interface LibraryQuery {
   identification?: IdentificationStatus | null;
   source: string | null;
   search: string;
-  system: string | null;
+  systemId: string | null;
   sort: LibrarySort;
   descending: boolean;
   offset: number;
@@ -196,7 +194,7 @@ export interface LibraryPage {
   total: number;
 }
 export interface SystemCount {
-  system: string;
+  systemId: string;
   count: number;
 }
 export interface ScanReceipt {

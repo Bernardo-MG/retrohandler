@@ -115,9 +115,9 @@ export class LibraryController extends ControllerState<LibraryState> {
         return;
       }
       const { preferences } = this.getSnapshot();
-      if (preferences.system && !systems.some((row) => row.system === preferences.system)) {
+      if (preferences.systemId && !systems.some((row) => row.systemId === preferences.systemId)) {
         // A background refresh must not close an open metadata editor.
-        this.update({ systems, preferences: { ...preferences, system: null }, offset: 0 });
+        this.update({ systems, preferences: { ...preferences, systemId: null }, offset: 0 });
       } else {
         this.update({ systems });
       }
@@ -162,7 +162,7 @@ export class LibraryController extends ControllerState<LibraryState> {
     const { preferences, debouncedSearch, offset } = this.getSnapshot();
     return (
       query.source === preferences.selected &&
-      query.system === preferences.system &&
+      query.systemId === preferences.systemId &&
       query.sort === preferences.sort &&
       query.descending === preferences.descending &&
       query.identification === preferences.identification &&
@@ -191,7 +191,7 @@ export class LibraryController extends ControllerState<LibraryState> {
 
   public readonly filterSearch = (value: string): void =>
     this.updateFilter({ search: value.slice(0, 256) }, false);
-  public readonly filterSystem = (system: string | null): void => this.updateFilter({ system });
+  public readonly filterSystem = (systemId: string | null): void => this.updateFilter({ systemId });
   public readonly filterSort = (sort: LibraryPreferences['sort']): void => this.updateFilter({ sort });
   public readonly filterDescending = (descending: boolean): void => this.updateFilter({ descending });
   public readonly filterIdentification = (identification: LibraryPreferences['identification']): void =>

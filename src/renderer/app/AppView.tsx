@@ -62,6 +62,7 @@ export function AppView({ model }: { model: AppViewModel }) {
         {library.romSources.length ? (
           <LibraryWorkspace
             library={library}
+            systemDefinitions={scanner.systems}
             metadataPreferences={preferences.settings.metadata}
             blocked={workspaceBlocked}
           />
@@ -93,7 +94,7 @@ export function AppView({ model }: { model: AppViewModel }) {
 }
 
 function Sidebar({ model }: { model: AppViewModel }) {
-  const { library, workspaceBlocked, settingsButton, openSettings } = model;
+  const { library, scanner, workspaceBlocked, settingsButton, openSettings } = model;
   return (
     <aside className="sidebar" inert={workspaceBlocked}>
       <div className="brand">
@@ -125,6 +126,7 @@ function Sidebar({ model }: { model: AppViewModel }) {
       </div>
       <SourcePanel
         romSources={library.romSources}
+        systems={scanner.systems}
         selected={library.preferences.selected}
         busy={workspaceBlocked}
         select={library.selectSource}

@@ -22,7 +22,7 @@ export function useLibrary(initial: LibraryPreferences, reportError: (message: s
     debouncedSearch,
     revision
   } = state;
-  const { selected, search, system, sort, descending, identification } = preferences;
+  const { selected, search, systemId, sort, descending, identification } = preferences;
 
   useEffect(
     function loadInitialSources() {
@@ -62,7 +62,7 @@ export function useLibrary(initial: LibraryPreferences, reportError: (message: s
       void controller.loadPage(request.signal);
       return () => request.abort();
     },
-    [controller, ready, selected, debouncedSearch, system, sort, descending, identification, offset, revision]
+    [controller, ready, selected, debouncedSearch, systemId, sort, descending, identification, offset, revision]
   );
 
   return {

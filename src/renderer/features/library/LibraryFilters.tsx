@@ -2,9 +2,10 @@ import React from 'react';
 import { Search } from 'lucide-react';
 import type { LibrarySort, SystemCount } from '../../../shared';
 interface Props {
+  systemName: (id: string) => string;
   search: string;
   setSearch: (v: string) => void;
-  system: string | null;
+  systemId: string | null;
   setSystem: (v: string | null) => void;
   systems: SystemCount[];
   sort: LibrarySort;
@@ -15,9 +16,10 @@ interface Props {
 export function LibraryFilters({
   search,
   setSearch,
-  system,
+  systemId,
   setSystem,
   systems,
+  systemName,
   sort,
   setSort,
   descending,
@@ -35,11 +37,11 @@ export function LibraryFilters({
           onChange={(e) => setSearch(e.target.value)}
         />
       </label>
-      <select aria-label="System" value={system ?? ''} onChange={(e) => setSystem(e.target.value || null)}>
+      <select aria-label="System" value={systemId ?? ''} onChange={(e) => setSystem(e.target.value || null)}>
         <option value="">All systems</option>
         {systems.map((s) => (
-          <option key={s.system} value={s.system}>
-            {s.system} ({s.count})
+          <option key={s.systemId} value={s.systemId}>
+            {systemName(s.systemId)} ({s.count})
           </option>
         ))}
       </select>

@@ -129,25 +129,25 @@ test('executor returns transaction results and rolls back batch and single state
   }));
 
 test('domain repositories share committed data and artwork references reflect removals immediately', () => {
-  const database = DatabaseConnection.open(':memory:', () => adapt(new DatabaseSync(':memory:')));
+  const database = DatabaseConnection.open(
+    ':memory:',
+    () => adapt(new DatabaseSync(':memory:'))
+  );
   try {
-    const defaults = createDefaultSystemCatalogue();
-    const systems = () => defaults;
     const romSources = createRomSourceRepository(database);
     const roms = createRomRepository(database);
-    const metadataRepository = createMetadataRepository(database, systems);
+    const metadataRepository = createMetadataRepository(database);
     const identification = createIdentificationRepository(database);
     const source = '/roms';
     const scan: ScanResult = {
       source,
       systemId: 'nes',
-      system: 'NES',
       scannedAt: '2026-11-25T00:00:00Z',
       ignored: 0,
       games: ['one', 'two'].map((name) => ({
         id: name,
         name,
-        system: 'NES',
+        systemId: 'nes',
         folder: source,
         filename: `${name}.nes`,
         bytes: 1
@@ -156,7 +156,7 @@ test('domain repositories share committed data and artwork references reflect re
     const query: LibraryQuery = {
       source,
       search: '',
-      system: null,
+      systemId: null,
       sort: 'name',
       descending: false,
       offset: 0,
@@ -191,8 +191,8 @@ test('domain repositories share committed data and artwork references reflect re
       artworkId
     );
     assert.deepEqual(metadataRepository.getReferencedArtworkIds(), new Set([artworkId]));
-    metadataRepository.bulkAssignSystem({ scope: 'filtered', filter: query }, 'SNES');
-    assert.equal(roms.queryLibrary({ ...query, system: 'SNES' }).total, 2);
+    metadataRepository.bulkAssignSystem({ scope: 'filtered', filter: query }, 'snes');
+    assert.equal(roms.queryLibrary({ ...query, systemId: 'snes' }).total, 2);
     romSources.removeRomSource(source);
     assert.deepEqual(metadataRepository.getReferencedArtworkIds(), new Set());
     assert.equal(roms.queryLibrary(query).total, 0);
@@ -202,9 +202,12 @@ test('domain repositories share committed data and artwork references reflect re
 });
 
 test('LaunchBox repository stages, publishes and aborts catalogue updates independently', () => {
-  const database = DatabaseConnection.open(':memory:', () => adapt(new DatabaseSync(':memory:')));
+  const defaults = createDefaultSystemCatalogue();
+  const database = DatabaseConnection.open(
+    ':memory:',
+    () => adapt(new DatabaseSync(':memory:'))
+  );
   try {
-    const defaults = createDefaultSystemCatalogue();
     const catalogue = createLaunchBoxRepository(database, () => defaults);
     const game = {
       id: 1,
@@ -233,13 +236,16 @@ test('LaunchBox repository stages, publishes and aborts catalogue updates indepe
 
 test('repositories resolve system IDs and rank metadata using their own current catalogue', () => {
   const native = new DatabaseSync(':memory:');
-  const database = DatabaseConnection.open(':memory:', () => adapt(native));
+  const defaults = createDefaultSystemCatalogue();
+  let current = defaults;
+  const database = DatabaseConnection.open(
+    ':memory:',
+    () => adapt(native)
+  );
   try {
-    const defaults = createDefaultSystemCatalogue();
-    let current = defaults;
     const systems = () => current;
     const romSources = createRomSourceRepository(database);
-    const metadata = createMetadataRepository(database, systems);
+    const metadata = createMetadataRepository(database);
     const mappings = () => ({ custom: ['Mapped platform'] });
     const launchBox = createLaunchBoxRepository(database, systems, mappings);
     const isolated = createLaunchBoxRepository(database, () => defaults, mappings);
@@ -247,14 +253,13 @@ test('repositories resolve system IDs and rank metadata using their own current 
     const scan: ScanResult = {
       source,
       systemId: 'custom',
-      system: 'Custom system',
       scannedAt: '2026-11-25T00:00:00Z',
       ignored: 0,
       games: [
         {
           id: 'game',
           name: 'Game',
-          system: 'Custom system',
+          systemId: 'custom',
           folder: source,
           filename: 'Game.custom',
           bytes: 1
@@ -285,7 +290,7 @@ test('repositories resolve system IDs and rank metadata using their own current 
       systems: [{ id: 'custom', name: 'Custom system', manufacturer: null, extensions: ['.custom'] }]
     });
     romSources.saveScan(scan);
-    metadata.bulkAssignSystem(selection, 'Custom system');
+    metadata.bulkAssignSystem(selection, 'custom');
     assert.equal(storedSystem(), 'custom');
     assert.equal(storedOverride(), 'custom');
     assert.equal(launchBox.searchLaunchBox('Game', 'Custom system')[0].id, 2);

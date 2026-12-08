@@ -12,7 +12,7 @@ export function useApp(initial: SettingsSnapshot) {
   const settingsButton = useRef<HTMLButtonElement>(null);
   const library = useLibrary(initial.settings.library, setError);
   const preferences = usePreferences(initial.settings, library.preferences, library.ready, setError);
-  const scanner = useScan(scanCompleted, setError);
+  const scanner = useScan(scanCompleted, setError, showSettings);
   const identification = useIdentification(library.preferences.selected, library.refresh, setError);
   const workspaceBlocked =
     !library.ready ||

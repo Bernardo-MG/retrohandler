@@ -69,7 +69,7 @@ test('identification IPC prevents overlapping DAT and identification requests un
     },
     {
       listRomSources: () => [
-        { rootPath: source, systemId: 'nes', system: 'NES', label: 'Games', scannedAt: '', gameCount: 0, ignored: 0, warningCount: 0 }
+        { rootPath: source, systemId: 'nes', label: 'Games', scannedAt: '', gameCount: 0, ignored: 0, warningCount: 0 }
       ]
     },
     { handle: (channel, handler) => void handlers.set(channel, handler) },

@@ -31,19 +31,19 @@ test('all bundled integration mappings refer to existing system IDs', () => {
 
 test('RetroPie layout and renderer use the same explicit mappings by stable ID', () => {
   const platforms = new RetroPiePlatformResolver({}, renamed);
-  assert.equal(platforms.resolveSystem('Renamed console'), 'snes');
-  assert.equal(platforms.resolveSystem('Custom system'), undefined);
+  assert.equal(platforms.resolveSystem('snes'), 'snes');
+  assert.equal(platforms.resolveSystem('custom'), undefined);
   const configured = new RetroPiePlatformResolver({}, renamed, { custom: 'new-folder' });
-  assert.equal(configured.resolveSystem('Custom system'), 'new-folder');
+  assert.equal(configured.resolveSystem('custom'), 'new-folder');
   assert.deepEqual(
-    mappingRows(['Renamed console', 'Custom system'], {}, renamed.snapshot(), retroPieMappings),
+    mappingRows(['snes', 'custom'], {}, renamed.snapshot(), retroPieMappings),
     [
-      { system: 'Renamed console', folder: 'snes' },
-      { system: 'Custom system', folder: '' }
+      { systemId: 'snes', name: 'Renamed console', folder: 'snes' },
+      { systemId: 'custom', name: 'Custom system', folder: '' }
     ]
   );
-  assert.deepEqual(mappingRows(['Renamed console'], {}, renamed.snapshot(), {}), [
-    { system: 'Renamed console', folder: '' }
+  assert.deepEqual(mappingRows(['snes'], {}, renamed.snapshot(), {}), [
+    { systemId: 'snes', name: 'Renamed console', folder: '' }
   ]);
 });
 

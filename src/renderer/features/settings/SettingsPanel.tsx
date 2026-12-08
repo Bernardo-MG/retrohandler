@@ -1,5 +1,6 @@
 import React from 'react';
 import type { AppSettings, LibraryPreferences } from '../../../shared';
+import { systemName } from '../../utils/system-name';
 import { formatSize } from '../../utils/format-size';
 import { SystemManagement } from '../systems/SystemManagement';
 import { PluginManagement } from '../plugins/PluginManagement';
@@ -142,7 +143,7 @@ function SettingsPanelView({ model }: { model: SettingsViewModel }) {
             </div>
             <div className="settings-line">
               <p>
-                Saved filters: {draft.library.search || 'No search'} · {draft.library.system ?? 'All systems'}{' '}
+                Saved filters: {draft.library.search || 'No search'} · {draft.library.systemId ? systemName(systems.saved?.systems ?? [], draft.library.systemId) : 'All systems'}{' '}
                 · {draft.library.identification ?? 'All identification statuses'}
               </p>
               <button className="secondary" onClick={clearFilters}>
@@ -184,7 +185,7 @@ function SettingsPanelView({ model }: { model: SettingsViewModel }) {
                   {mappings.map(([system, folder]) => (
                     <div className="settings-line" key={system}>
                       <span>
-                        {system}: <code>{folder}</code>
+                        {systemName(systems.saved?.systems ?? [], system)}: <code>{folder}</code>
                       </span>
                       <button
                         className="secondary"
