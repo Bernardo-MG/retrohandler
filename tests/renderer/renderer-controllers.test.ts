@@ -377,7 +377,6 @@ test('directory removal exposes a busy state until the refreshed library is avai
   refreshed.resolve([]);
   await removal;
   assert.equal(controller.getSnapshot().mutating, false);
-  assert.equal(controller.getSnapshot().mutating, false);
 });
 
 test('a delayed search update does not close an open metadata editor', () => {

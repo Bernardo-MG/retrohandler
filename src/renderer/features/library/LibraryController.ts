@@ -207,25 +207,18 @@ export class LibraryController extends ControllerState<LibraryState> {
   }
 
   public readonly remove = async (source: string): Promise<void> => {
-    try {
-      await this.mutate(async () => {
-        await this.api.removeRomSource(source);
-        await this.reloadSources();
-      });
-    } catch (reason) {
-      this.reportError(String(reason));
-    }
-  };
-
-  private async mutate<T>(operation: () => Promise<T>): Promise<T> {
     if (this.getSnapshot().mutating) {
-      throw new Error('A ROM source change is already running.');
+      this.reportError('Error: A ROM source change is already running.');
+      return;
     }
     this.update({ mutating: true });
     try {
-      return await operation();
+      await this.api.removeRomSource(source);
+      await this.reloadSources();
+    } catch (reason) {
+      this.reportError(String(reason));
     } finally {
       this.update({ mutating: false });
     }
-  }
+  };
 }

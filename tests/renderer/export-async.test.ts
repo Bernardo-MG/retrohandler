@@ -260,3 +260,20 @@ test('conflict-free exports proceed automatically and preparation failures preve
   assert.equal(runs, 1);
   assert.equal(controller.getSnapshot().completed?.copied, 1);
 });
+
+test('export option changes publish the new selection and discard the review together', async () => {
+  const controller = fixture({ prepareExport: async () => review([collision]) });
+  await controller.run('nes');
+  controller.selectCollisionRom(collision.path, 'second');
+  const snapshots: ReturnType<typeof controller.getSnapshot>[] = [];
+  const unsubscribe = controller.subscribe(() => snapshots.push(controller.getSnapshot()));
+  controller.changeArtwork(true);
+  unsubscribe();
+
+  assert.equal(snapshots.length, 1);
+  assert.equal(snapshots[0].includeArtwork, true);
+  assert.equal(snapshots[0].review, null);
+  assert.deepEqual(snapshots[0].collisionSelections, {});
+  assert.equal(snapshots[0].completed, null);
+  assert.equal(snapshots[0].error, '');
+});

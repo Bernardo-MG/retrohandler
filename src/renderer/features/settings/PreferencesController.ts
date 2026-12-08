@@ -17,28 +17,27 @@ export class PreferencesController extends ControllerState<Omit<AppSettings, 'li
     super(applicationPreferences(initial));
   }
 
-  public async persistLibrary(library: LibraryPreferences): Promise<void> {
-    try {
-      await this.api.saveSettings({ library });
-    } catch (reason) {
-      this.reportError(`Could not save library preferences: ${String(reason)}`);
-    }
+  public persistLibrary(library: LibraryPreferences): Promise<void> {
+    return this.persist({ library }, 'library');
   }
 
   public readonly rememberExport = (value: ExportPreferences): void => {
     this.update({ export: value });
-    void this.persistExport(value);
+    void this.persist({ export: value }, 'export');
   };
 
   public readonly applyPreferences = (next: AppSettings): void => {
     this.update(applicationPreferences(next));
   };
 
-  private async persistExport(value: ExportPreferences): Promise<void> {
+  private async persist(
+    patch: Parameters<DesktopApi['saveSettings']>[0],
+    section: 'library' | 'export'
+  ): Promise<void> {
     try {
-      await this.api.saveSettings({ export: value });
+      await this.api.saveSettings(patch);
     } catch (reason) {
-      this.reportError(`Could not save export preferences: ${String(reason)}`);
+      this.reportError(`Could not save ${section} preferences: ${String(reason)}`);
     }
   }
 }

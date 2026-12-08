@@ -47,24 +47,19 @@ export class ExportController extends ControllerState<ExportState> {
     if (systemId !== this.systemId) {
       this.systemId = systemId;
       this.selectionRevision++;
-      this.discardPreparation();
-      this.update({
-        systems: [],
-        completed: null,
-        done: '',
-        error: ''
-      });
+      this.changeOptions({ systems: [] });
     }
     const request = ++this.systemsRequest;
+    const active = () => !signal.aborted && request === this.systemsRequest && systemId === this.systemId;
     try {
       const rows = await this.api.listSystems();
-      if (!signal.aborted && request === this.systemsRequest && systemId === this.systemId) {
+      if (active()) {
         this.update({
           systems: rows.filter((row) => systemId === null || row.systemId === systemId).map((row) => row.systemId)
         });
       }
     } catch (reason) {
-      if (!signal.aborted && request === this.systemsRequest && systemId === this.systemId) {
+      if (active()) {
         this.update({ error: String(reason) });
       }
     }
@@ -73,40 +68,24 @@ export class ExportController extends ControllerState<ExportState> {
   public readonly selectExporter = (exporterId: string): void => {
     const state = this.getSnapshot();
     if (!state.busy && exporterId !== state.exporterId) {
-      this.discardPreparation();
-      this.update({
+      this.changeOptions({
         exporterId,
         // Existing preferences without an exporter ID belong to the initial selection.
-        overrides: state.exporterId ? {} : state.overrides,
-        completed: null,
-        done: '',
-        error: ''
+        overrides: state.exporterId ? {} : state.overrides
       });
     }
   };
 
   public readonly changeArtwork = (includeArtwork: boolean): void => {
     if (!this.getSnapshot().busy) {
-      this.discardPreparation();
-      this.update({
-        includeArtwork,
-        completed: null,
-        done: '',
-        error: ''
-      });
+      this.changeOptions({ includeArtwork });
     }
   };
 
   public readonly changeMapping = (system: string, value: string): void => {
     const { busy, overrides } = this.getSnapshot();
     if (!busy) {
-      this.discardPreparation();
-      this.update({
-        overrides: { ...overrides, [system]: value.toLowerCase() },
-        completed: null,
-        done: '',
-        error: ''
-      });
+      this.changeOptions({ overrides: { ...overrides, [system]: value.toLowerCase() } });
     }
   };
 
@@ -114,21 +93,14 @@ export class ExportController extends ControllerState<ExportState> {
     this.execute(async (revision) => {
       const destination = await this.api.chooseExportFolder();
       if (destination && revision === this.selectionRevision) {
-        this.discardPreparation();
-        this.update({
-          destination,
-          done: '',
-          completed: null
-        });
+        this.changeOptions({ destination });
       }
     });
 
   public readonly discardPreparation = (): void => {
     const { review } = this.getSnapshot();
     if (review) {
-      this.update({ review: null, collisionSelections: {} });
-      // A newer preparation also supersedes any review that could not be discarded.
-      void this.api.discardExport(review.preparationId).catch(() => undefined);
+      this.invalidatePreparation({});
     }
   };
 
@@ -180,6 +152,21 @@ export class ExportController extends ControllerState<ExportState> {
         });
       }
     });
+  }
+
+  private changeOptions(
+    patch: Partial<Pick<ExportState, 'systems' | 'exporterId' | 'destination' | 'includeArtwork' | 'overrides'>>
+  ): void {
+    this.invalidatePreparation({ ...patch, completed: null, done: '', error: '' });
+  }
+
+  private invalidatePreparation(patch: Partial<ExportState>): void {
+    const { review } = this.getSnapshot();
+    this.update({ ...patch, review: null, collisionSelections: {} });
+    if (review) {
+      // A newer preparation also supersedes any review that could not be discarded.
+      void this.api.discardExport(review.preparationId).catch(() => undefined);
+    }
   }
 
   private options(systemId: string | null): ExportOptions {
