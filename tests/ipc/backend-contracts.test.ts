@@ -239,8 +239,13 @@ test('export request validation shares safe path checks and returns only approve
     { ...input, destination: 'relative' },
     { ...input, destination: `${destination}\0bad` },
     { ...input, source: 'relative' },
+    { ...input, source: `${destination}\0bad` },
+    { ...input, source: path.resolve('a'.repeat(4097)) },
     { ...input, includeArtwork: 1 },
-    { ...input, overrides: [] }
+    { ...input, includeArtwork: 'yes' },
+    { ...input, overrides: null },
+    { ...input, overrides: [] },
+    { ...input, overrides: 'invalid' }
   ]) {
     assert.throws(() => parseExportOptions(value), /Invalid export/);
   }
@@ -252,8 +257,10 @@ test('export request validation rejects prototype keys and unsafe system mapping
     JSON.parse('{"__proto__":"nes"}'),
     { constructor: 'nes' },
     { prototype: 'nes' },
+    { NES: '' },
     { NES: '../nes' },
     { NES: 'UPPER' },
+    { NES: 'a'.repeat(51) },
     { NES: 1 },
     { ['x'.repeat(257)]: 'nes' }
   ]) {

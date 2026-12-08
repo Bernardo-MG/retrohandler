@@ -415,8 +415,35 @@ test('preparation rejects reserved destination directory names', async () =>
       createTestImageCache(path.join(root, 'artwork'))
     );
     const request = { ...options(dst), overrides: { 'Nintendo Entertainment System': 'con' } };
-    await assert.rejects(exporter.prepare(request), /Invalid export destination path/);
+    const preparation = await exporter.prepare(request);
+    await assert.rejects(preparation.resolve({}), /Invalid export destination path/);
     await assert.rejects(readdir(dst), { code: 'ENOENT' });
+  }));
+
+test('unavailable artwork references do not exclude ROMs from export', async () =>
+  fixture(async (root, src, dst) => {
+    const artworkId = '../invalid.png';
+    const games = ['First.zip', 'Second.zip'].map((filename) => {
+      const game = entry(src, filename);
+      game.metadata = { ...game.metadata!, artworkId };
+      return game;
+    });
+    games.push(entry(src, 'NoArtwork.zip'));
+    const exporter = new RetroPieExporter(
+      new ExportInputPreparer(library(games)),
+      createTestImageCache(path.join(root, 'artwork'))
+    );
+    assert.deepEqual(await exportConfiguration(exporter, { ...options(dst), includeArtwork: true }), {
+      copied: 1,
+      warnings: [`Cached artwork unavailable: ${artworkId}`],
+      skippedRoms: 0
+    });
+    const xml = await readFile(path.join(dst, 'roms', 'nes', 'gamelist.xml'), 'utf8');
+    for (const game of games) {
+      assert.ok(xml.includes(`<path>./${game.filename}</path>`));
+    }
+    assert.doesNotMatch(xml, /<image>/);
+    assert.deepEqual(await readdir(path.join(dst, 'roms', 'nes')), ['gamelist.xml']);
   }));
 
 test('export preserves stored ROM filenames regardless of archive format', async () =>

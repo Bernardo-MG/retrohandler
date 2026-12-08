@@ -2,11 +2,11 @@ import path from 'node:path';
 import type { ExportOptions, ExportReceipt, ExportValidation } from '../../../../contracts/plugins/export';
 import type { LibraryEntry } from '../../../../shared';
 import { FileWriter } from '../../../components/filesystem/file-writer';
-import { isFilenameSegment, isPortableFilename } from '../../../components/filesystem/filename';
+import { isFilenameSegment } from '../../../components/filesystem/filename';
 import { hasInvalidXmlChars } from '../../../components/xml/xml-text';
 import { portablePathKey } from '../../../components/filesystem/paths';
 import type { FileDestination } from '../../../components/file-operations/file-destination';
-import { isImageId, type ImageCache } from '../../../components/images';
+import type { ImageCache } from '../../../components/images';
 import { RetroPieGameList, type RetroPieGame } from './retropie-gamelist';
 import { retroPiePaths } from './retropie-paths';
 import { RetroPiePlatformResolver } from './retropie-platform-resolver';
@@ -64,8 +64,6 @@ export class RetroPieExporter implements Exporter {
       const system = platforms.resolveSystem(entry.system);
       if (!system) {
         warnings.push(`Unmapped system: ${entry.system}`);
-      } else if (!isPortableFilename(system)) {
-        throw new Error(`Invalid export destination path: ${system}`);
       } else if (!isFilenameSegment(entry.filename) || hasInvalidXmlChars(entry.filename)) {
         warnings.push(`Unsupported filename: ${entry.filename}`);
       } else {
@@ -151,6 +149,9 @@ export class RetroPieExporter implements Exporter {
       const target = path.posix.join(retroPiePaths.system(system), retroPiePaths.gamelist);
       const previous = await destination.readFile(target, MAX_XML_BYTES);
       const content = new RetroPieGameList(system).generateOrMerge(withArtwork, previous);
+      if (content.length > MAX_XML_BYTES) {
+        throw new Error(`Generated file exceeds size limit: ${target}`);
+      }
       await this.addFile(destination, plan, { path: target, content, previous, maxBytes: MAX_XML_BYTES });
     }
     return plan.files;
@@ -163,7 +164,9 @@ export class RetroPieExporter implements Exporter {
     warnings: string[],
     plan: FilePlan
   ): Promise<readonly RetroPieGame[]> {
-    const ids = new Set(games.map((game) => game.entry.metadata?.artworkId).filter(isImageId));
+    const ids = new Set(
+      games.map((game) => game.entry.metadata?.artworkId).filter((id) => id !== null && id !== undefined)
+    );
     const available = new Set<string>();
     const romNames = new Set(games.map(({ entry }) => portablePathKey(entry.filename)));
     for (const id of ids) {
@@ -193,9 +196,6 @@ export class RetroPieExporter implements Exporter {
 
   private async addFile(destination: FileDestination, plan: FilePlan, file: PlannedFile): Promise<void> {
     const { previous, content } = file;
-    if (content.length > file.maxBytes) {
-      throw new Error(`Generated file exceeds size limit: ${file.path}`);
-    }
     const unchanged = previous !== null && previous.equals(content);
     const bytes = plan.bytes + (previous?.length ?? 0) + (unchanged ? 0 : content.length);
     if (bytes > MAX_PREPARED_BYTES) {

@@ -1,8 +1,7 @@
-import { isExportFolderMapping } from '../../../../contracts/plugins/export';
 import { createDefaultSystemCatalogue, type SystemCatalogue } from '../../../systems';
 import defaultMappings from './default-mappings.json';
 
-/** Resolve configured system mappings for one RetroPie export. */
+/** Resolve validated system mappings for one RetroPie export. */
 export class RetroPiePlatformResolver {
   private readonly overrides: Readonly<Record<string, string>>;
   private readonly mappings: Readonly<Partial<Record<string, string>>>;
@@ -18,12 +17,10 @@ export class RetroPiePlatformResolver {
 
   public resolveSystem(system: string): string | undefined {
     if (system in this.overrides) {
-      const folder = this.overrides[system];
-      return isExportFolderMapping(folder) ? folder : undefined;
+      return this.overrides[system];
     }
 
     const id = this.catalogue.lookup(system)?.id;
-    const folder = id ? this.mappings[id] : undefined;
-    return isExportFolderMapping(folder) ? folder : undefined;
+    return id ? this.mappings[id] : undefined;
   }
 }

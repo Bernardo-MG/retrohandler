@@ -12,5 +12,6 @@ export interface ExportPreparation {
 
 /** An independently usable export capability. */
 export interface Exporter extends RegistryIdentity {
+  /** The request boundary has already validated options and mapping syntax. */
   prepare(options: ExportOptions): Promise<ExportPreparation>;
 }

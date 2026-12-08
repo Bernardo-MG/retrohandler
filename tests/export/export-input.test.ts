@@ -23,25 +23,6 @@ function game(source: string): LibraryEntry {
   };
 }
 
-test('export input validation precedes library access', async () => {
-  const library: ExportLibrary = {
-    queryLibrary() {
-      assert.fail('Invalid input must not query the library');
-    }
-  };
-  const preparer = new ExportInputPreparer(library);
-  const options = optionsFor(path.resolve('destination'));
-  const invalidDestination = { ...options, destination: 'relative' };
-  await assert.rejects(preparer.prepare(invalidDestination), /absolute destination folder/);
-  await assert.rejects(preparer.prepare({ ...options, source: 'relative' }), /Invalid collection/);
-  for (const overrides of [null, [], 'invalid']) {
-    const invalid = { ...options, overrides } as unknown as ExportOptions;
-    await assert.rejects(preparer.prepare(invalid), /Invalid export options/);
-  }
-  const invalidArtwork = { ...options, includeArtwork: 'yes' } as unknown as ExportOptions;
-  await assert.rejects(preparer.prepare(invalidArtwork), /Invalid export options/);
-});
-
 test('export input protects every indexed collection across short pages', async () => {
   const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'rh-export-input-')));
   try {

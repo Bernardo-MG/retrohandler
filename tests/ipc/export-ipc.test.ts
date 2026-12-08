@@ -99,6 +99,22 @@ test('export IPC prepares the selected exporter and executes its captured prepar
   assert.equal(await invoke(channels.chooseExportFolder), options.destination);
 });
 
+test('export IPC rejects invalid options before invoking an exporter', async () => {
+  const { invoke } = fixture({
+    id: 'first',
+    name: 'First',
+    prepare: async () => assert.fail('Invalid options must not reach the exporter')
+  });
+  await assert.rejects(
+    invoke(channels.prepareExport, 'first', { ...options, source: 'relative' }),
+    /Invalid export options/
+  );
+  await assert.rejects(
+    invoke(channels.prepareExport, 'first', { ...options, overrides: { NES: '../escape' } }),
+    /Invalid system mapping/
+  );
+});
+
 test('export IPC restricts preparations to their owner and discards cancelled preparations', async () => {
   const { invoke, prepare, other, sender } = fixture(exporter('first', 1), exporter('second', 2));
   const first = await prepare('first');

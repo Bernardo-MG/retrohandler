@@ -1,4 +1,3 @@
-import path from 'node:path';
 import type { LibraryEntry, LibraryPage, LibraryQuery } from '../../../shared';
 import type { ExportOptions } from '../../../contracts/plugins/export';
 import { FileDestination } from '../../components/file-operations/file-destination';
@@ -10,14 +9,13 @@ export type ExportLibrary = {
 const PAGE_SIZE = 200;
 const MAX_ENTRIES = 250000;
 
-/** Validate shared inputs and protect source collections before export preparation. */
+/** Prepare validated export options and protect source collections. */
 export class ExportInputPreparer {
   constructor(private readonly library: ExportLibrary) {}
 
   public async prepare(
     options: ExportOptions
   ): Promise<{ entries: LibraryEntry[]; destination: FileDestination }> {
-    this.validateOptions(options);
     const destination = new FileDestination(options.destination);
     const entries = await this.readSelectedEntries(options.source);
     const protectedRoots = entries.map((entry) => entry.source);
@@ -27,21 +25,6 @@ export class ExportInputPreparer {
     }
     await destination.validateAgainst(protectedRoots, 'Export destination overlaps a ROM collection.');
     return { entries, destination };
-  }
-
-  private validateOptions(options: ExportOptions): void {
-    if (options.source !== null && (!path.isAbsolute(options.source) || options.source.length > 4096)) {
-      throw new Error('Invalid collection.');
-    }
-    const { overrides } = options;
-    if (
-      typeof options.includeArtwork !== 'boolean' ||
-      !overrides ||
-      typeof overrides !== 'object' ||
-      Array.isArray(overrides)
-    ) {
-      throw new Error('Invalid export options.');
-    }
   }
 
   private async readSelectedEntries(source: string | null): Promise<LibraryEntry[]> {
