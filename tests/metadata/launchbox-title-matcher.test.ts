@@ -36,3 +36,15 @@ test('LaunchBox returns at most twenty candidates ordered by title and ID for eq
   );
   assert.deepEqual(matcher.rank([]), []);
 });
+
+test('LaunchBox uses title ordering and ID to resolve equally ranked candidates', () => {
+  const matcher = new LaunchBoxTitleMatcher({ title: 'Unknown', platform: 'NES' });
+  const candidates = [
+    { id: 3, title: 'Beta', platform: 'NES', released: '' },
+    { id: 5, title: 'Alpha', platform: 'NES', released: '' },
+    { id: 1, title: 'Alpha', platform: 'NES', released: '' },
+    { id: 2, title: 'Aardvark', platform: 'Other', released: '' }
+  ];
+  assert.deepEqual(matcher.rank(candidates).map(({ id }) => id), [1, 5, 3, 2]);
+  assert.deepEqual(candidates.map(({ id }) => id), [3, 5, 1, 2]);
+});

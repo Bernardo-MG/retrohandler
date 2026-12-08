@@ -69,3 +69,12 @@ test('Libretro bounds candidate names and catalogue matches', () => {
   assert.equal(matcher.match(catalogue, { title: 'Game' }).length, 32);
   assert.deepEqual(matcher.match(catalogue, { title: 'G' }), []);
 });
+
+test('Libretro prioritizes distinct exact names before generating regional variants', () => {
+  const names = ['Game & More.zip', 'Game _ More.nes', 'Second (Japan).zip', 'Third.nes'];
+  const candidates = matcher.candidates(names);
+  assert.deepEqual(candidates.slice(0, 3), ['Game _ More', 'Second (Japan)', 'Third']);
+  assert.equal(new Set(candidates).size, candidates.length);
+  assert.ok(candidates.includes('Second (USA)'));
+  assert.equal(matcher.candidates([]).length, 0);
+});

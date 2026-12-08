@@ -27,24 +27,22 @@ export class LaunchBoxTitleMatcher {
   }
 
   public rank(candidates: readonly LaunchBoxCandidate[]): LaunchBoxMatch[] {
-    return [...candidates]
-      .sort((first, second) => this.compare(first, second))
+    return candidates
+      .map((game) => ({ game, score: this.score(game) }))
+      .sort(
+        (first, second) =>
+          second.score - first.score ||
+          first.game.title.localeCompare(second.game.title) ||
+          first.game.id - second.game.id
+      )
       .slice(0, 20)
-      .map((game) => ({
+      .map(({ game }) => ({
         id: game.id,
         title: game.title,
         released: game.released,
         slug: null,
         platform: game.platform
       }));
-  }
-
-  private compare(first: LaunchBoxCandidate, second: LaunchBoxCandidate): number {
-    return (
-      this.score(second) - this.score(first) ||
-      first.title.localeCompare(second.title) ||
-      first.id - second.id
-    );
   }
 
   private score(candidate: LaunchBoxCandidate): number {

@@ -18,24 +18,32 @@ export class LibretroTitleMatcher {
   constructor(private readonly formats = new RomFormats(createDefaultSystemCatalogue)) {}
 
   public candidates(names: readonly string[]): string[] {
-    const exact: string[] = [];
-    const baseNames: string[] = [];
+    const candidates = new Set<string>();
+    const baseNames = new Set<string>();
     for (const input of names) {
       const name = this.romTitle(input);
-      this.addCandidate(exact, name);
+      this.addCandidate(candidates, name);
+      if (candidates.size === MAX_CANDIDATES) {
+        return [...candidates];
+      }
       this.addBaseName(baseNames, name);
     }
-    const candidates = [...exact];
     // Exact names always precede the common regional variants and bare title.
     for (const base of baseNames) {
       for (const region of REGION_VARIANTS) {
         this.addCandidate(candidates, `${base} (${region})`);
+        if (candidates.size === MAX_CANDIDATES) {
+          return [...candidates];
+        }
       }
     }
     for (const base of baseNames) {
       this.addCandidate(candidates, base);
+      if (candidates.size === MAX_CANDIDATES) {
+        break;
+      }
     }
-    return candidates.slice(0, MAX_CANDIDATES);
+    return [...candidates];
   }
 
   public match(files: readonly string[], query: TitleQuery): string[] {
@@ -63,17 +71,17 @@ export class LibretroTitleMatcher {
     return (this.formats.isScannableRom(extension) ? filename.slice(0, -extension.length) : filename).trim();
   }
 
-  private addCandidate(candidates: string[], title: string): void {
+  private addCandidate(candidates: Set<string>, title: string): void {
     const safe = title
       .replace(/[&*/<>:|?"\\]/g, '_')
       .replace(/\s+/g, ' ')
       .trim();
-    if (safe && safe.length <= 160 && !candidates.includes(safe)) {
-      candidates.push(safe);
+    if (safe && safe.length <= 160) {
+      candidates.add(safe);
     }
   }
 
-  private addBaseName(baseNames: string[], name: string): void {
+  private addBaseName(baseNames: Set<string>, name: string): void {
     const clean = name.replace(REGION_TAGS, '').trim();
     if (clean !== name || !/[([](?:USA|Europe|Japan|World)[)\]]/i.test(name)) {
       this.addCandidate(baseNames, clean);
