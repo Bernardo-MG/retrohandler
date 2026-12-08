@@ -15,7 +15,7 @@ type GameListMergeOptions = {
 
 /** Merge exported metadata while preserving unrelated XML nodes. */
 export class GameListMerger {
-  constructor(private readonly resolvePath: (value: string) => string | null) {}
+  constructor(private readonly resolvePath: (value: string) => string | null) { }
 
   public merge(
     existing: GameListDocument,
@@ -47,7 +47,9 @@ export class GameListMerger {
         changed = true;
       }
     }
-    if (!changed) return existing.toXml();
+    if (!changed) {
+      return existing.toXml();
+    }
     const xml = new XMLSerializer().serializeToString(document);
     return existing.toXml().startsWith('\ufeff') && !xml.startsWith('\ufeff') ? '\ufeff' + xml : xml;
   }

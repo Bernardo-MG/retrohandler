@@ -9,7 +9,7 @@ export class GameListDocument {
   private constructor(
     private readonly document: Document,
     private readonly source: string
-  ) {}
+  ) { }
 
   public static parse(xml: string): GameListDocument {
     this.validate(xml);
@@ -53,7 +53,9 @@ export class GameListDocument {
     try {
       return new DOMParser({
         onError: (level) => {
-          if (level !== 'warning') this.invalid();
+          if (level !== 'warning') {
+            this.invalid();
+          }
         }
       }).parseFromString(xml.replace(/^\ufeff/, ''), 'application/xml');
     } catch {
@@ -117,7 +119,9 @@ export class GameListDocument {
       }
     });
     parser.on('cdata', () => {
-      if (depth !== 3) this.invalid();
+      if (depth !== 3) {
+        this.invalid();
+      }
     });
     parser.write(xml).close();
   }
