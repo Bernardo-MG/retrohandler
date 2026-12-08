@@ -88,6 +88,45 @@ test('RetroPie exporter accepts a single system without a library or platform re
     assert.deepEqual(await readdir(source), []);
   }));
 
+test('RetroPie stages each requested artwork once and references only available artwork', async () =>
+  fixture(async (_, source, destination) => {
+    const reads: string[] = [];
+    const exporter = new RetroPieExporter({
+      maxImageBytes: 1024,
+      read: async (id) => {
+        reads.push(id);
+        if (id === secondId) {
+          throw new Error('Missing artwork');
+        }
+        return { body, mime: 'image/png' };
+      }
+    });
+    const entries = [
+      entry(source, 'First.zip', firstId),
+      entry(source, 'Second.zip', firstId),
+      entry(source, 'Third.zip', secondId),
+      entry(source, 'Fourth.zip', secondId)
+    ];
+    const receipt = await exporter.export({
+      destination: new FileDestination(destination),
+      systemId: 'nes',
+      entries,
+      includeArtwork: true
+    });
+    assert.deepEqual(reads, [firstId, secondId]);
+    assert.deepEqual(receipt, { copied: 2, warnings: [`Cached artwork unavailable: ${secondId}`] });
+    const system = path.join(destination, 'roms', 'nes');
+    assert.deepEqual(await readdir(path.join(system, 'images')), [firstId]);
+    const xml = await readFile(path.join(system, 'gamelist.xml'), 'utf8');
+    assert.deepEqual(
+      Array.from(xml.matchAll(/<image>(.*?)<\/image>/g), (match) => match[1]),
+      [`./images/${firstId}`, `./images/${firstId}`]
+    );
+    for (const game of entries) {
+      assert.ok(xml.includes(`<path>./${game.filename}</path>`));
+    }
+  }));
+
 test('export counts new artwork and gamelists but not reused files', async () =>
   fixture(async (service, _source, destination) => {
     const options = { systemId: 'nes', destination, includeArtwork: true, overrides: {} };

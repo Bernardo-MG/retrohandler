@@ -11,7 +11,6 @@ const MAX_CANDIDATES = 24;
 const MAX_MATCHES = 32;
 
 type TitleMatch = { filename: string; score: number };
-type TitleQuery = { title: string; region?: string };
 
 /** Deterministic title matching; no network, artwork or catalogue state. */
 export class LibretroTitleMatcher {
@@ -46,12 +45,12 @@ export class LibretroTitleMatcher {
     return [...candidates];
   }
 
-  public match(files: readonly string[], query: TitleQuery): string[] {
-    const needle = this.normalizedTitle(query.title);
+  public match(files: readonly string[], title: string, region?: string): string[] {
+    const needle = this.normalizedTitle(title);
     if (needle.length < 2) {
       return [];
     }
-    const wantedRegions = this.normalizedRegions(query.region);
+    const wantedRegions = this.normalizedRegions(region);
     const matches: TitleMatch[] = [];
     for (const filename of files) {
       const score = this.scoreTitle(filename, needle, wantedRegions);

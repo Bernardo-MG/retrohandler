@@ -38,14 +38,20 @@ export class LaunchBoxCatalogue implements MetadataCatalogueManager {
     control: CatalogueOperationControl
   ): Promise<MetadataCatalogueResult> {
     throwIfCancelled(control.signal, 'LaunchBox import cancelled.');
+    const reportProgress = (processed: number) =>
+      control.reportProgress({ phase: 'import', processed, total: null, unit: 'records' });
     this.repository.beginLaunchBoxImport();
     try {
-      const count = await this.stageRecords(LaunchBoxGameParser.readFile(file, control.signal), control);
+      const count = await this.stageRecords(
+        LaunchBoxGameParser.readFile(file, control.signal),
+        control.signal,
+        reportProgress
+      );
       if (!count) {
         throw new Error('No LaunchBox games found. Select the extracted Metadata.xml, not the archive.');
       }
       throwIfCancelled(control.signal, 'LaunchBox import cancelled.');
-      this.reportImportProgress(control, count);
+      reportProgress(count);
       throwIfCancelled(control.signal, 'LaunchBox import cancelled.');
       return { count: this.repository.finishLaunchBoxImport() };
     } catch (error) {
@@ -67,22 +73,19 @@ export class LaunchBoxCatalogue implements MetadataCatalogueManager {
 
   private async stageRecords(
     records: AsyncIterable<LaunchBoxGame>,
-    control: CatalogueOperationControl
+    signal: AbortSignal,
+    reportProgress: (processed: number) => void
   ): Promise<number> {
     let count = 0;
     for await (const game of records) {
-      throwIfCancelled(control.signal, 'LaunchBox import cancelled.');
+      throwIfCancelled(signal, 'LaunchBox import cancelled.');
       this.repository.addLaunchBoxGame(game);
       count++;
       if (count % 500 === 0) {
-        this.reportImportProgress(control, count);
+        reportProgress(count);
       }
     }
     return count;
-  }
-
-  private reportImportProgress(control: CatalogueOperationControl, processed: number): void {
-    control.reportProgress({ phase: 'import', processed, total: null, unit: 'records' });
   }
 
   private async downloadArchive(destination: string, options: CatalogueOperationControl): Promise<void> {

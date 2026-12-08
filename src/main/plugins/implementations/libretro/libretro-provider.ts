@@ -36,7 +36,7 @@ export class LibretroProvider implements ArtworkProvider {
       throw new Error('Enter a game title to search for box art.');
     }
     const files = await this.catalogue.filenames(platform);
-    const matches = this.matcher.match(files, { title: query.query, region: query.region });
+    const matches = this.matcher.match(files, query.query, query.region);
     const results: CoverChoice[] = [];
     for (const filename of matches) {
       const choice = await this.previewCover(platform, filename);

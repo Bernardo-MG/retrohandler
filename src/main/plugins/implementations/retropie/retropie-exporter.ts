@@ -1,8 +1,9 @@
 import path from 'node:path';
 import type { ExportReceipt } from '../../../../contracts/plugins/export';
 import { FileBatch } from '../../../components/file-operations/file-batch';
+import type { FileDestination } from '../../../components/file-operations/file-destination';
 import type { ImageCache } from '../../../components/images';
-import { RetroPieGameList } from './retropie-gamelist';
+import { RetroPieGameList, type RetroPieGame } from './retropie-gamelist';
 import { retroPiePaths } from './retropie-paths';
 import { SystemExportError, type Exporter, type SystemExport } from '../../capabilities';
 import { retroPieIdentity } from '../../identities';
@@ -17,13 +18,25 @@ export class RetroPieExporter implements Exporter {
 
   constructor(private readonly artwork: Pick<ImageCache, 'read' | 'maxImageBytes'>) {}
 
-  public async export(system: SystemExport): Promise<ExportReceipt> {
-    const batch = new FileBatch(system.destination, MAX_SYSTEM_BYTES);
+  public async export({
+    destination,
+    systemId,
+    entries,
+    includeArtwork
+  }: SystemExport): Promise<ExportReceipt> {
+    const batch = new FileBatch(destination, MAX_SYSTEM_BYTES);
     const warnings: string[] = [];
-    const availableArtworks = system.includeArtwork
-      ? await this.stageArtwork(system, batch, warnings)
-      : new Set<string>();
-    await this.stageGamelist(system, batch, availableArtworks);
+    const artworkIds = new Set(
+      includeArtwork
+        ? entries.map((entry) => entry.metadata?.artworkId).filter((id) => id !== null && id !== undefined)
+        : []
+    );
+    const availableArtworks = await this.stageArtwork(destination, systemId, artworkIds, batch, warnings);
+    const games = entries.map((entry) => {
+      const id = entry.metadata?.artworkId;
+      return { entry, image: id && availableArtworks.has(id) ? id : null };
+    });
+    await this.stageGamelist(destination, systemId, games, batch);
     try {
       await batch.write();
     } catch (error) {
@@ -36,16 +49,15 @@ export class RetroPieExporter implements Exporter {
   }
 
   private async stageArtwork(
-    { destination, systemId, entries }: SystemExport,
+    destination: FileDestination,
+    systemId: string,
+    artworkIds: ReadonlySet<string>,
     batch: FileBatch,
     warnings: string[]
   ): Promise<Set<string>> {
     const availableArtworks = new Set<string>();
     const root = retroPiePaths.system(systemId);
-    const ids = new Set(
-      entries.map((entry) => entry.metadata?.artworkId).filter((id) => id !== null && id !== undefined)
-    );
-    for (const id of ids) {
+    for (const id of artworkIds) {
       const image = await this.artwork.read(id).catch(() => null);
       if (image === null) {
         warnings.push(`Cached artwork unavailable: ${id}`);
@@ -64,14 +76,11 @@ export class RetroPieExporter implements Exporter {
   }
 
   private async stageGamelist(
-    { destination, systemId, entries }: SystemExport,
-    batch: FileBatch,
-    availableArtworks: ReadonlySet<string>
+    destination: FileDestination,
+    systemId: string,
+    games: readonly RetroPieGame[],
+    batch: FileBatch
   ): Promise<void> {
-    const games = entries.map((entry) => {
-      const id = entry.metadata?.artworkId;
-      return { entry, image: id && availableArtworks.has(id) ? id : null };
-    });
     const target = path.posix.join(retroPiePaths.system(systemId), retroPiePaths.gamelist);
     const previous = await destination.readFile(target, MAX_XML_BYTES);
     const content = new RetroPieGameList(systemId).generateOrMerge(games, previous);

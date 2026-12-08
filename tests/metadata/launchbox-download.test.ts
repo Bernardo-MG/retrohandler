@@ -12,6 +12,7 @@ import type {
 } from '../../src/main/plugins/capabilities';
 import { ZipArchiveReader } from '../../src/main/components/archives';
 import { createArchiveFixture } from '../helpers/archive-fixtures';
+import { withTestDirectory } from '../helpers/test-directory';
 import { HttpClient } from '../../src/main/components/http/http-client';
 import { LaunchBoxProvider } from '../../src/main/plugins/implementations/launchbox/launchbox-provider';
 import {
@@ -218,6 +219,47 @@ test('manual imports replace a catalogue even after a download failure', async (
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test('LaunchBox reports import progress and rolls back when cancelled during staging', async () =>
+  withTestDirectory('retrohandler-import-progress-', async (root) => {
+    const filename = path.join(root, 'Metadata.xml');
+    const games = Array.from(
+      { length: 501 },
+      (_, index) =>
+        `<Game><DatabaseID>${index + 1}</DatabaseID><Name>Game</Name><Platform>NES</Platform></Game>`
+    );
+    await writeFile(filename, `<LaunchBox>${games.join('')}</LaunchBox>`);
+    const db = fakeStore();
+    const launchBox = createCatalogue(db.store, async () => assert.fail('Manual imports must not use HTTP'));
+    const progress: CatalogueProgress[] = [];
+    assert.deepEqual(
+      await launchBox.importFile(filename, {
+        ...control(),
+        reportProgress: (update) => progress.push(update)
+      }),
+      { count: 501 }
+    );
+    assert.deepEqual(progress, [
+      { phase: 'import', processed: 500, total: null, unit: 'records' },
+      { phase: 'import', processed: 501, total: null, unit: 'records' }
+    ]);
+    const published = db.games();
+    const controller = new AbortController();
+    const cancelledProgress: CatalogueProgress[] = [];
+    await assert.rejects(
+      launchBox.importFile(filename, {
+        signal: controller.signal,
+        reportProgress: (update) => {
+          cancelledProgress.push(update);
+          controller.abort();
+        }
+      }),
+      { name: 'AbortError' }
+    );
+    assert.deepEqual(cancelledProgress, [progress[0]]);
+    assert.equal(db.games(), published);
+    assert.equal(db.aborted(), 1);
+  }));
 
 test('LaunchBox rejects entity declarations split across stream chunks and rolls back staging', async () => {
   const db = fakeStore();

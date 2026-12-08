@@ -122,7 +122,7 @@ test('Libretro catalogue matches alternate title tags and excludes unrelated gam
   const files = LibretroCatalogue.parseBoxartIndex(
     'Alien 3 (1993)(LJN)(EU).png\nAlien 3 (USA).png\nAlien 2 (USA).png\nAlien 3D (USA).png\n'
   );
-  assert.deepEqual(new LibretroTitleMatcher().match(files, { title: 'Alien 3', region: 'europe' }), [
+  assert.deepEqual(new LibretroTitleMatcher().match(files, 'Alien 3', 'europe'), [
     'Alien 3 (1993)(LJN)(EU).png',
     'Alien 3 (USA).png'
   ]);

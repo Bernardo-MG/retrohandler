@@ -28,7 +28,7 @@ export class LaunchBoxTitleMatcher {
 
   public rank(candidates: readonly LaunchBoxCandidate[]): LaunchBoxMatch[] {
     return candidates
-      .map((game) => ({ game, score: this.score(game) }))
+      .map((game) => ({ game, score: this.score(game.title, game.platform) }))
       .sort(
         (first, second) =>
           second.score - first.score ||
@@ -45,9 +45,9 @@ export class LaunchBoxTitleMatcher {
       }));
   }
 
-  private score(candidate: LaunchBoxCandidate): number {
-    const titleScore = LaunchBoxTitleMatcher.normalizeTitle(candidate.title) === this.normalizedTitle ? 4 : 0;
-    return titleScore + (this.platforms.has(this.normalizePlatform(candidate.platform)) ? 2 : 0);
+  private score(title: string, platform: string): number {
+    const titleScore = LaunchBoxTitleMatcher.normalizeTitle(title) === this.normalizedTitle ? 4 : 0;
+    return titleScore + (this.platforms.has(this.normalizePlatform(platform)) ? 2 : 0);
   }
 
   private normalizePlatform(platform: string): string {
