@@ -1,4 +1,3 @@
-import React from 'react';
 import { Gamepad2 } from 'lucide-react';
 import type { LibraryEntry, LibraryPage } from '../../../shared';
 import { Pagination } from './Pagination';

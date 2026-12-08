@@ -1,4 +1,3 @@
-import React from 'react';
 import { capabilityLabel } from './plugin-management-model';
 import type { usePluginManagement } from './usePluginManagement';
 

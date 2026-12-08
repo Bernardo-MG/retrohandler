@@ -1,4 +1,3 @@
-import React from 'react';
 import type { SystemDefinition } from '../../../shared';
 import { type useSystemManagement, useSystemFields, useSystemListField } from './useSystemManagement';
 

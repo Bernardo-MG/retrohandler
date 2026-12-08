@@ -1,5 +1,5 @@
-import React from 'react';
-import type { MetadataPreferences, SystemDefinition } from '../../../shared';
+import type { SystemDefinition } from '../../../shared';
+import type { MetadataPreferences } from '../../../contracts/settings';
 import { IDENTIFICATION_STATUSES, type IdentificationStatus } from '../../../contracts/library';
 import { MetadataPanel } from '../metadata/MetadataPanel';
 import { LibraryFilters } from './LibraryFilters';

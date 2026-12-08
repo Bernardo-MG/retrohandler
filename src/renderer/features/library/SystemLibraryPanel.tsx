@@ -1,4 +1,3 @@
-import React from 'react';
 import { Folder, Gamepad2, Trash2 } from 'lucide-react';
 import type { RomSourceInfo, SystemCount, SystemDefinition } from '../../../shared';
 import { systemName } from '../../utils/system-name';

@@ -1,4 +1,3 @@
-import React from 'react';
 import type { AppSettings, LibraryPreferences } from '../../../shared';
 import { systemName } from '../../utils/system-name';
 import { formatSize } from '../../utils/format-size';

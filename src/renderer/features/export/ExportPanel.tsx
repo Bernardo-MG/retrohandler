@@ -1,4 +1,3 @@
-import React from 'react';
 import { useExport, type ExportViewModel, type ExportPanelProps } from './useExport';
 
 export function ExportPanel(props: ExportPanelProps) {

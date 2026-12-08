@@ -1,4 +1,3 @@
-import React from 'react';
 import type { ScanProgress } from '../../../shared';
 interface Props {
   progress: ScanProgress | null;

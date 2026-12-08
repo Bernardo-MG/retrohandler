@@ -1,4 +1,3 @@
-import React from 'react';
 import { pagination } from './library-model';
 
 interface Props {

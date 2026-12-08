@@ -1,4 +1,3 @@
-import React from 'react';
 import type { IdentificationProgress } from '../../../shared';
 
 export function IdentificationStatus({
