@@ -1,3 +1,4 @@
+import { LaunchBoxCatalogueWriter } from '../../src/main/plugins/implementations/launchbox/launchbox-catalogue-writer';
 import path from 'node:path';
 import { SqliteLaunchBoxRepository } from '../../src/main/plugins/implementations/launchbox/sqlite-launchbox-repository';
 import { createDefaultSystemCatalogue } from '../../src/main/systems';
@@ -21,6 +22,7 @@ export function openTestRepositories(file: string, adapter: DatabaseFactory) {
     roms: createRomRepository(database),
     identification: createIdentificationRepository(database),
     metadata: createMetadataRepository(database),
+    launchBoxWriter: new LaunchBoxCatalogueWriter(path.join(path.dirname(file), 'launchbox.sqlite'), adapter),
     launchBox: new SqliteLaunchBoxRepository(
       path.join(path.dirname(file), 'launchbox.sqlite'),
       systems,

@@ -1,5 +1,5 @@
 import { SaxesParser } from 'saxes';
-import type { LaunchBoxGame } from './launchbox-repository';
+import type { LaunchBoxGame } from './launchbox-game';
 
 const MAX_GAME_BYTES = 256 * 1024;
 const MAX_TOKEN_LENGTH = 1024 * 1024;

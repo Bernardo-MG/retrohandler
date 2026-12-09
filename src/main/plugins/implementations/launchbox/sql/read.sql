@@ -1,21 +1,3 @@
--- name: beginImport
-BEGIN IMMEDIATE;
-
--- name: insertGame
-INSERT OR REPLACE INTO games (
-  id, title, platform, released, description, developer, publisher, genre, normalized_title, normalized_platform
-)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
-
--- name: countGames
-SELECT COUNT(*) AS n FROM games;
-
--- name: commitImport
-COMMIT;
-
--- name: checkIntegrity
-PRAGMA quick_check;
-
 -- name: search
 SELECT id, title, platform, released, NULL AS slug
 FROM games

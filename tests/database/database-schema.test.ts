@@ -14,6 +14,8 @@ import { openTestRepositories, type TestRepositories } from '../helpers/database
 import { SCHEMA_VERSION } from '../../src/main/database/schema';
 import type { LibraryQuery, ScanResult } from '../../src/shared';
 
+const importControl = { signal: new AbortController().signal, reportProgress: () => {} };
+
 function adapter(file: string, readOnly = false): DatabaseHandle {
   const db = new DatabaseSync(file, { readOnly });
   return {
@@ -35,10 +37,10 @@ function adapter(file: string, readOnly = false): DatabaseHandle {
   };
 }
 
-function fixture(run: (file: string) => void): void {
+async function fixture(run: (file: string) => void | Promise<void>): Promise<void> {
   const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-schema-'));
   try {
-    run(path.join(root, 'retrohandler.sqlite'));
+    await run(path.join(root, 'retrohandler.sqlite'));
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -53,10 +55,10 @@ function raw(file: string, run: (db: DatabaseSync) => void): void {
   }
 }
 
-function useStore(file: string, run: (store: TestRepositories) => void): void {
+async function useStore(file: string, run: (store: TestRepositories) => void | Promise<void>): Promise<void> {
   const store = openTestRepositories(file, adapter);
   try {
-    run(store);
+    await run(store);
   } finally {
     store.database.close();
   }
@@ -115,8 +117,8 @@ const query = (overrides: Partial<LibraryQuery> = {}): LibraryQuery => ({
   ...overrides
 });
 
-function populate(file: string): void {
-  useStore(file, (store) => {
+async function populate(file: string): Promise<void> {
+  await useStore(file, async (store) => {
     store.romSources.saveScan(scan);
     store.identification.importDat({
       name: 'DAT',
@@ -153,9 +155,7 @@ function populate(file: string): void {
       artworkId: ARTWORK,
       systemOverride: 'snes'
     });
-    store.launchBox.beginLaunchBoxImport();
-    store.launchBox.addLaunchBoxGame(GAME);
-    assert.equal(store.launchBox.finishLaunchBoxImport(), 1);
+    assert.equal(await store.launchBoxWriter.replace([GAME], importControl), 1);
   });
 }
 
@@ -201,7 +201,7 @@ function assertCanonical(file: string): void {
 }
 
 test('fresh database creates the complete initial schema at version 1', () =>
-  fixture((file) => {
+  fixture(async (file) => {
     const statements: string[] = [];
     const store = openTestRepositories(file, (filename) => {
       const db = adapter(filename);
@@ -220,8 +220,8 @@ test('fresh database creates the complete initial schema at version 1', () =>
   }));
 
 test('reopening the initial schema preserves records without executing schema DDL', () =>
-  fixture((file) => {
-    populate(file);
+  fixture(async (file) => {
+    await populate(file);
     const store = openTestRepositories(file, (filename) => {
       const db = adapter(filename);
       db.exec = () => {
@@ -239,7 +239,7 @@ test('reopening the initial schema preserves records without executing schema DD
       assert.equal(game?.metadata?.description, 'Keep this');
       assert.equal(game?.metadata?.providerId, '1');
       assert.equal(game?.systemId, 'snes');
-      assert.equal(store.launchBox.getLaunchBoxGame(1)?.title, GAME.title);
+      assert.equal(store.launchBox.getGame(1)?.title, GAME.title);
     } finally {
       store.database.close();
     }
@@ -248,7 +248,7 @@ test('reopening the initial schema preserves records without executing schema DD
 
 for (const version of [1, 6]) {
   test(`pre-release database version ${version} is rejected without overwriting records`, () =>
-    fixture((file) => {
+    fixture(async (file) => {
       raw(file, (db) => {
         db.exec('CREATE TABLE schema_version (version INTEGER NOT NULL); CREATE TABLE saved (value TEXT);');
         db.prepare('INSERT INTO schema_version VALUES (?)').run(version);
@@ -268,7 +268,7 @@ for (const version of [1, 6]) {
 }
 
 test('future and unversioned nonempty databases are rejected without creating schema tables', () =>
-  fixture((file) => {
+  fixture(async (file) => {
     raw(file, (db) => db.exec("CREATE TABLE unrelated (value TEXT); INSERT INTO unrelated VALUES ('keep')"));
     assert.throws(() => openTestRepositories(file, adapter), /unversioned, nonempty/);
     raw(file, (db) => db.exec('PRAGMA user_version = 99'));
@@ -284,7 +284,7 @@ test('future and unversioned nonempty databases are rejected without creating sc
   }));
 
 test('failed initial version assignment rolls back schema creation and can be retried', () =>
-  fixture((file) => {
+  fixture(async (file) => {
     assert.throws(
       () =>
         openTestRepositories(file, (filename) => {
@@ -307,14 +307,14 @@ test('failed initial version assignment rolls back schema creation and can be re
         0
       );
     });
-    useStore(file, () => undefined);
+    await useStore(file, () => undefined);
     assertCanonical(file);
   }));
 
 test('browse and bulk system assignment use identical bound filters', () =>
-  fixture((file) => {
-    populate(file);
-    useStore(file, (store) => {
+  fixture(async (file) => {
+    await populate(file);
+    await useStore(file, async (store) => {
       const filter = {
         systemId: 'snes',
         search: '_',
@@ -337,8 +337,8 @@ test('browse and bulk system assignment use identical bound filters', () =>
   }));
 
 test('database queries reject incomplete SQL templates', () =>
-  fixture((file) => {
-    useStore(file, () => undefined);
+  fixture(async (file) => {
+    await useStore(file, () => undefined);
     const db = adapter(file);
     try {
       const registry = new QueryRegistry();
@@ -357,9 +357,9 @@ test('database queries reject incomplete SQL templates', () =>
   }));
 
 test('metadata edits, fingerprint cache, catalogue cancellation and cascade deletion retain their behavior', () =>
-  fixture((file) => {
-    populate(file);
-    useStore(file, (store) => {
+  fixture(async (file) => {
+    await populate(file);
+    await useStore(file, async (store) => {
       assert.deepEqual(store.identification.cachedFingerprint('a', HASHES.size, HASHES.modifiedMs), HASHES);
       assert.equal(store.identification.cachedFingerprint('a', HASHES.size, HASHES.modifiedMs + 1), null);
       assert.equal(store.identification.entriesForIdentification('nes').length, 1);
@@ -375,11 +375,12 @@ test('metadata edits, fingerprint cache, catalogue cancellation and cascade dele
       assert.equal(metadata?.systemOverride, 'gb');
       assert.equal(store.metadata.bulkAssignSystem({ scope: 'selected', targets: [target] }, null), 1);
       assert.equal(store.roms.queryLibrary(query({ systemId: 'nes' })).total, 2);
-      store.launchBox.beginLaunchBoxImport();
-      store.launchBox.addLaunchBoxGame({ ...GAME, id: 2, title: 'Cancelled' });
-      store.launchBox.abortLaunchBoxImport();
-      assert.equal(store.launchBox.getLaunchBoxGame(2), null);
-      assert.equal(store.launchBox.getLaunchBoxGame(1)?.title, 'Example');
+      const controller = new AbortController();
+      await assert.rejects(store.launchBoxWriter.replace([{ ...GAME, id: 2, title: 'Cancelled' }], {
+        signal: controller.signal, reportProgress: () => controller.abort()
+      }), { name: 'AbortError' });
+      assert.equal(store.launchBox.getGame(2), null);
+      assert.equal(store.launchBox.getGame(1)?.title, 'Example');
       store.romSources.removeRomSource(SOURCE);
       assert.equal(store.roms.queryLibrary(query()).total, 0);
       assert.equal(store.metadata.getReferencedArtworkIds().size, 0);
@@ -390,15 +391,13 @@ test('metadata edits, fingerprint cache, catalogue cancellation and cascade dele
   }));
 
 test('LaunchBox owns an independent catalogue and the library never creates plugin tables', () =>
-  fixture((file) => {
+  fixture(async (file) => {
     const catalogue = path.join(path.dirname(file), 'launchbox.sqlite');
-    useStore(file, (store) => {
-      assert.deepEqual(store.launchBox.searchLaunchBox('Example', 'NES'), []);
-      assert.equal(store.launchBox.getLaunchBoxGame(1), null);
+    await useStore(file, async (store) => {
+      assert.deepEqual(store.launchBox.search('Example', 'NES'), []);
+      assert.equal(store.launchBox.getGame(1), null);
       assert.equal(existsSync(catalogue), false);
-      store.launchBox.beginLaunchBoxImport();
-      store.launchBox.addLaunchBoxGame(GAME);
-      assert.equal(store.launchBox.finishLaunchBoxImport(), 1);
+      assert.equal(await store.launchBoxWriter.replace([GAME], importControl), 1);
     });
     assertCanonical(file);
     raw(catalogue, (db) => {
@@ -410,9 +409,9 @@ test('LaunchBox owns an independent catalogue and the library never creates plug
       assert.equal(db.prepare('SELECT title FROM games WHERE id = 1').get()?.title, GAME.title);
       db.exec('PRAGMA user_version = 2');
     });
-    useStore(file, (store) => {
+    await useStore(file, async (store) => {
       assert.equal(store.roms.queryLibrary(query()).total, 0);
-      assert.throws(() => store.launchBox.getLaunchBoxGame(1), /Unsupported LaunchBox catalogue schema/);
+      assert.throws(() => store.launchBox.getGame(1), /Unsupported LaunchBox catalogue schema/);
     });
     raw(catalogue, (db) => {
       assert.equal(db.prepare('PRAGMA user_version').get()?.user_version, 2);
@@ -423,8 +422,8 @@ test('LaunchBox owns an independent catalogue and the library never creates plug
       db.exec("CREATE TABLE launchbox_games (title TEXT); INSERT INTO launchbox_games VALUES ('old catalogue')");
     });
     rmSync(catalogue);
-    useStore(file, (store) => {
-      assert.deepEqual(store.launchBox.searchLaunchBox('Example', 'NES'), []);
+    await useStore(file, async (store) => {
+      assert.deepEqual(store.launchBox.search('Example', 'NES'), []);
       assert.equal(existsSync(catalogue), false);
     });
     raw(file, (db) => {

@@ -8,6 +8,7 @@ import { HttpClient } from '../../src/main/components/http/http-client';
 import { ZipArchiveReader } from '../../src/main/components/archives';
 import {
   LaunchBoxCatalogueManager,
+  LaunchBoxCatalogueWriter,
   LaunchBoxDownloader,
   LaunchBoxGameReader,
   LaunchBoxProvider
@@ -54,16 +55,12 @@ test('configuration identities match the actual built-in capabilities', () => {
     const unused = (): never => assert.fail('Identity discovery must not access the library or catalogue');
     const artwork = createTestImageCache(path.join(root, 'artwork'));
     const repository = {
-      beginLaunchBoxImport: unused,
-      addLaunchBoxGame: unused,
-      finishLaunchBoxImport: unused,
-      abortLaunchBoxImport: unused,
-      searchLaunchBox: unused,
-      getLaunchBoxGame: unused
+      search: unused,
+      getGame: unused
     };
     const launchbox = new LaunchBoxProvider(repository);
     const catalogue = new LaunchBoxCatalogueManager(
-      repository,
+      new LaunchBoxCatalogueWriter(path.join(root, 'launchbox.sqlite'), unused),
       new LaunchBoxDownloader(
         new ZipArchiveReader({ maxArchiveBytes: 1024, maxEntryBytes: 1024 }),
         new HttpClient()

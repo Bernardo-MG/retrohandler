@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { LaunchBoxGame } from '../../src/main/plugins/implementations/launchbox/launchbox-repository';
+import type { LaunchBoxGame } from '../../src/main/plugins/implementations/launchbox/launchbox-game';
 import { LaunchBoxProvider } from '../../src/main/plugins/implementations/launchbox/launchbox-provider';
 
 test('LaunchBox searches the published catalogue and retrieves complete metadata', () => {
@@ -15,18 +15,14 @@ test('LaunchBox searches the published catalogue and retrieves complete metadata
     genre: 'Action'
   };
   const provider = new LaunchBoxProvider({
-    beginLaunchBoxImport: () => assert.fail('Unexpected import'),
-    addLaunchBoxGame: () => assert.fail('Unexpected import'),
-    finishLaunchBoxImport: () => assert.fail('Unexpected import'),
-    abortLaunchBoxImport: () => assert.fail('Unexpected import'),
-    searchLaunchBox: (query, system) => {
+    search: (query, system) => {
       assert.equal(query, 'Game');
       assert.equal(system, 'NES');
       return [
         { id: game.id, title: game.title, platform: game.platform, released: game.released, slug: null }
       ];
     },
-    getLaunchBoxGame: (id) => (id === game.id ? game : null)
+    getGame: (id) => (id === game.id ? game : null)
   });
   assert.deepEqual(provider.getCandidate('17'), {
     title: 'Original',
@@ -49,12 +45,8 @@ test('LaunchBox searches the published catalogue and retrieves complete metadata
 
 test('LaunchBox returns no candidates for an empty search result or unknown ID', () => {
   const provider = new LaunchBoxProvider({
-    beginLaunchBoxImport: () => assert.fail('Unexpected import'),
-    addLaunchBoxGame: () => assert.fail('Unexpected import'),
-    finishLaunchBoxImport: () => assert.fail('Unexpected import'),
-    abortLaunchBoxImport: () => assert.fail('Unexpected import'),
-    searchLaunchBox: () => [],
-    getLaunchBoxGame: () => null
+    search: () => [],
+    getGame: () => null
   });
   assert.deepEqual(provider.search({ query: 'Missing', system: 'NES' }), []);
   assert.equal(provider.getCandidate('42'), null);

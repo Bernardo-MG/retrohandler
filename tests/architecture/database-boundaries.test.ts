@@ -16,6 +16,7 @@ const launchBoxAdapter = path.join(
   'launchbox',
   'sqlite-launchbox-repository.ts'
 );
+const launchBoxWriter = path.join(path.dirname(launchBoxAdapter), 'launchbox-catalogue-writer.ts');
 const compositionRoot = path.join(root, 'main', 'desktop', 'composition.ts');
 
 function violations(filename: string, contents: string): string[] {
@@ -28,7 +29,7 @@ function violations(filename: string, contents: string): string[] {
     if (inside(sqliteRoot, destination)) {
       return (
         !inside(sqliteRoot, filename) &&
-        ((!inside(databaseRoot, filename) && filename !== launchBoxAdapter) || destination !== sqliteRoot)
+        ((!inside(databaseRoot, filename) && filename !== launchBoxAdapter && filename !== launchBoxWriter) || destination !== sqliteRoot)
       );
     }
     if (!inside(databaseRoot, destination)) return false;

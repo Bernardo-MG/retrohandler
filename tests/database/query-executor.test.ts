@@ -1,3 +1,5 @@
+import { LaunchBoxCatalogueWriter } from '../../src/main/plugins/implementations/launchbox/launchbox-catalogue-writer';
+import type { LaunchBoxGame } from '../../src/main/plugins/implementations/launchbox/launchbox-game';
 import assert from 'node:assert/strict';
 import fs, { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
@@ -21,6 +23,8 @@ import {
 import { SqliteLaunchBoxRepository } from '../../src/main/plugins/implementations/launchbox/sqlite-launchbox-repository';
 import type { GameMetadataInput } from '../../src/contracts/metadata';
 import type { LibraryQuery, ScanResult } from '../../src/shared';
+
+const importControl = { signal: new AbortController().signal, reportProgress: () => {} };
 
 function adapt(db: DatabaseSync, onPrepare: (sql: string) => void = () => {}): DatabaseHandle {
   return {
@@ -232,7 +236,7 @@ test('identification consistently attributes equivalent strongest matches to the
   }
 });
 
-test('LaunchBox ranks all prefix matches before limiting results and uses the title index', () => {
+test('LaunchBox ranks all prefix matches before limiting results and uses the title index', async () => {
   const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-catalogue-'));
   try {
     const file = path.join(root, 'launchbox.sqlite');
@@ -250,24 +254,25 @@ test('LaunchBox ranks all prefix matches before limiting results and uses the ti
       publisher: '',
       genre: ''
     };
-    catalogue.beginLaunchBoxImport();
+    const writer = new LaunchBoxCatalogueWriter(file, adapter);
+    const games: LaunchBoxGame[] = [];
     // More than the old 300-row candidate limit, before any platform matches.
     for (let id = 1; id <= 310; id++) {
-      catalogue.addLaunchBoxGame({ ...game, id });
-      catalogue.addLaunchBoxGame({ ...game, id: id + 310, title: `Quest A ${id}` });
+      games.push({ ...game, id });
+      games.push({ ...game, id: id + 310, title: `Quest A ${id}` });
     }
     for (let id = 1001; id <= 1025; id++) {
-      catalogue.addLaunchBoxGame({ ...game, id, platform: 'Nintendo - Entertainment System' });
+      games.push({ ...game, id, platform: 'Nintendo - Entertainment System' });
     }
-    catalogue.addLaunchBoxGame({ ...game, id: 2001, title: 'Quest Z', platform: 'NES' });
-    catalogue.addLaunchBoxGame({ ...game, id: 2002, title: 'Quest' });
-    catalogue.addLaunchBoxGame({ ...game, id: 2003, title: 'Quest', platform: 'NES' });
-    catalogue.addLaunchBoxGame({ ...game, id: 2004, title: 'Quest Z', platform: 'NES' });
-    catalogue.addLaunchBoxGame({ ...game, id: 2005, title: "A%_! 'Game'" });
-    catalogue.addLaunchBoxGame({ ...game, id: 2006, title: "AXY! 'Game'" });
-    catalogue.addLaunchBoxGame({ ...game, id: 2007, title: 'Éclair' });
-    assert.equal(catalogue.finishLaunchBoxImport(), 652);
-    const exact = catalogue.searchLaunchBox('  GAME ', 'nes');
+    games.push({ ...game, id: 2001, title: 'Quest Z', platform: 'NES' });
+    games.push({ ...game, id: 2002, title: 'Quest' });
+    games.push({ ...game, id: 2003, title: 'Quest', platform: 'NES' });
+    games.push({ ...game, id: 2004, title: 'Quest Z', platform: 'NES' });
+    games.push({ ...game, id: 2005, title: "A%_! 'Game'" });
+    games.push({ ...game, id: 2006, title: "AXY! 'Game'" });
+    games.push({ ...game, id: 2007, title: 'Éclair' });
+    assert.equal(await writer.replace(games, importControl), 652);
+    const exact = catalogue.search('  GAME ', 'nes');
     assert.deepEqual(
       exact.map(({ id }) => id),
       Array.from({ length: 20 }, (_, i) => i + 1001)
@@ -275,28 +280,28 @@ test('LaunchBox ranks all prefix matches before limiting results and uses the ti
     assert.equal(exact[0].slug, null);
     assert.deepEqual(
       catalogue
-        .searchLaunchBox('Quest', 'nes')
+        .search('Quest', 'nes')
         .slice(0, 4)
         .map(({ id }) => id),
       [2003, 2002, 2001, 2004]
     );
     assert.deepEqual(
-      catalogue.searchLaunchBox('Quest Z', 'nes').map(({ id }) => id),
+      catalogue.search('Quest Z', 'nes').map(({ id }) => id),
       [2001, 2004]
     );
-    assert.deepEqual(catalogue.searchLaunchBox("A%_! '", 'nes').map(({ id }) => id), [2005]);
-    assert.deepEqual(catalogue.searchLaunchBox('ÉCLAIR', 'nes').map(({ id }) => id), [2007]);
-    assert.deepEqual(catalogue.searchLaunchBox('Missing', 'nes'), []);
-    assert.throws(() => catalogue.searchLaunchBox(' ', 'nes'), /Invalid LaunchBox search/);
-    assert.throws(() => catalogue.searchLaunchBox('a'.repeat(161), 'nes'), /Invalid LaunchBox search/);
+    assert.deepEqual(catalogue.search("A%_! '", 'nes').map(({ id }) => id), [2005]);
+    assert.deepEqual(catalogue.search('ÉCLAIR', 'nes').map(({ id }) => id), [2007]);
+    assert.deepEqual(catalogue.search('Missing', 'nes'), []);
+    assert.throws(() => catalogue.search(' ', 'nes'), /Invalid LaunchBox search/);
+    assert.throws(() => catalogue.search('a'.repeat(161), 'nes'), /Invalid LaunchBox search/);
     mappings = { nes: ['Other'] };
-    assert.equal(catalogue.searchLaunchBox('Game', 'nes')[0].id, 1);
-    assert.equal(catalogue.searchLaunchBox('Game', '---')[0].id, 1);
+    assert.equal(catalogue.search('Game', 'nes')[0].id, 1);
+    assert.equal(catalogue.search('Game', '---')[0].id, 1);
 
     const registry = new QueryRegistry();
     registry.load(
       'launchbox',
-      path.join(__dirname, '../../src/main/plugins/implementations/launchbox/sql/queries.sql')
+      path.join(__dirname, '../../src/main/plugins/implementations/launchbox/sql/read.sql')
     );
     const db = new DatabaseSync(file, { readOnly: true });
     try {
@@ -312,102 +317,89 @@ test('LaunchBox ranks all prefix matches before limiting results and uses the ti
   }
 });
 
-test('LaunchBox repository builds temporary catalogues and publishes only completed imports', (t) => {
+test('LaunchBox writer publishes only completed catalogues and readers remain independent', async (t) => {
   const defaults = createDefaultSystemCatalogue();
   const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-catalogue-'));
   try {
     const file = path.join(root, 'launchbox.sqlite');
     const adapter = (filename: string, readOnly: boolean) => adapt(new DatabaseSync(filename, { readOnly }));
     const catalogue = new SqliteLaunchBoxRepository(file, () => defaults, undefined, adapter);
+    const writer = new LaunchBoxCatalogueWriter(file, adapter);
+    assert.deepEqual(catalogue.search('Original', 'NES'), []);
+    assert.equal(catalogue.getGame(1), null);
     assert.equal(existsSync(file), false);
-    assert.deepEqual(catalogue.searchLaunchBox('Original', 'NES'), []);
-    assert.equal(catalogue.getLaunchBoxGame(1), null);
-    assert.equal(existsSync(file), false);
-    const game = {
-      id: 1,
-      title: 'Original',
-      platform: 'NES',
-      released: '',
-      description: '',
-      developer: '',
-      publisher: '',
-      genre: ''
-    };
-    catalogue.beginLaunchBoxImport();
-    assert.throws(() => catalogue.beginLaunchBoxImport(), /already in progress/);
-    catalogue.addLaunchBoxGame(game);
-    assert.equal(catalogue.getLaunchBoxGame(1), null);
-    assert.equal(existsSync(file), false);
-    assert.ok(readdirSync(root).some((name) => name.endsWith('.tmp')));
-    catalogue.abortLaunchBoxImport();
+    const game = { id: 1, title: 'Original', platform: 'NES', released: '', description: '', developer: '', publisher: '', genre: '' };
+    const replacement = { ...game, id: 2, title: 'Replacement' };
+    const abort = new AbortController();
+    await assert.rejects(writer.replace([game], {
+      signal: abort.signal,
+      reportProgress: () => {
+        assert.equal(catalogue.getGame(1), null);
+        assert.equal(existsSync(file), false);
+        assert.ok(readdirSync(root).some((name) => name.endsWith('.tmp')));
+        abort.abort();
+      }
+    }), { name: 'AbortError' });
     assert.deepEqual(readdirSync(root), []);
-    catalogue.beginLaunchBoxImport();
-    catalogue.addLaunchBoxGame(game);
-    assert.equal(catalogue.finishLaunchBoxImport(), 1);
-    assert.equal(existsSync(file), true);
-    assert.deepEqual(readdirSync(root), ['launchbox.sqlite']);
+    assert.equal(await writer.replace([game], importControl), 1);
     const original = readFileSync(file);
     const reopened = new SqliteLaunchBoxRepository(file, () => defaults, undefined, adapter);
-    assert.equal(reopened.getLaunchBoxGame(1)?.title, 'Original');
-    assert.equal(catalogue.getLaunchBoxGame(1)?.title, 'Original');
-    catalogue.beginLaunchBoxImport();
-    catalogue.addLaunchBoxGame({ ...game, id: 2, title: 'Replacement' });
-    assert.equal(reopened.getLaunchBoxGame(1)?.title, 'Original');
-    assert.equal(reopened.getLaunchBoxGame(2), null);
-    assert.equal(catalogue.getLaunchBoxGame(1)?.title, 'Original');
-    assert.equal(catalogue.getLaunchBoxGame(2), null);
-    assert.deepEqual(readFileSync(file), original);
-    catalogue.abortLaunchBoxImport();
-    assert.equal(catalogue.getLaunchBoxGame(2), null);
-    assert.equal(catalogue.searchLaunchBox('Original', 'NES')[0].id, 1);
+    assert.equal(reopened.getGame(1)?.title, 'Original');
+    async function* failingRecords() {
+      yield replacement;
+      assert.equal(reopened.getGame(1)?.title, 'Original');
+      assert.equal(reopened.getGame(2), null);
+      assert.deepEqual(readFileSync(file), original);
+      await assert.rejects(writer.replace([game], importControl), /already in progress/);
+      throw new Error('Malformed input');
+    }
+    await assert.rejects(writer.replace(failingRecords(), importControl), /Malformed input/);
     assert.deepEqual(readFileSync(file), original);
     assert.deepEqual(readdirSync(root), ['launchbox.sqlite']);
-
-    catalogue.beginLaunchBoxImport();
-    assert.throws(() => catalogue.finishLaunchBoxImport(), /no usable game records/);
-    catalogue.abortLaunchBoxImport();
+    await assert.rejects(writer.replace([], importControl), /no usable game records/);
+    assert.deepEqual(readFileSync(file), original);
+    const controller = new AbortController();
+    const progress: number[] = [];
+    await assert.rejects(writer.replace(Array.from({ length: 501 }, (_, id) => ({ ...game, id: id + 2 })), {
+      signal: controller.signal,
+      reportProgress: ({ processed }) => {
+        progress.push(processed);
+        controller.abort();
+      }
+    }), { name: 'AbortError' });
+    assert.deepEqual(progress, [500]);
     assert.deepEqual(readFileSync(file), original);
     assert.deepEqual(readdirSync(root), ['launchbox.sqlite']);
-
-    catalogue.beginLaunchBoxImport();
-    catalogue.addLaunchBoxGame({ ...game, id: 2, title: 'Replacement' });
     const sidecar = `${file}-wal`;
-    writeFileSync(sidecar, 'existing journal');
-    assert.throws(() => catalogue.finishLaunchBoxImport(), /cannot be accessed safely/);
+    await assert.rejects(writer.replace([replacement], {
+      ...importControl,
+      reportProgress: () => writeFileSync(sidecar, 'existing journal')
+    }), /cannot be accessed safely/);
     assert.deepEqual(readFileSync(file), original);
     assert.equal(readFileSync(sidecar, 'utf8'), 'existing journal');
     assert.deepEqual(readdirSync(root).sort(), ['launchbox.sqlite', 'launchbox.sqlite-wal']);
-    assert.throws(() => catalogue.beginLaunchBoxImport(), /cannot be accessed safely/);
+    await assert.rejects(writer.replace([replacement], importControl), /cannot be accessed safely/);
     rmSync(sidecar);
-
-    catalogue.beginLaunchBoxImport();
-    catalogue.addLaunchBoxGame({ ...game, id: 2, title: 'Replacement' });
-    const rename = t.mock.method(fs, 'renameSync', () => {
-      throw new Error('Simulated replacement failure');
-    });
+    const rename = t.mock.method(fs, 'renameSync', () => { throw new Error('Simulated replacement failure'); });
     try {
-      assert.throws(() => catalogue.finishLaunchBoxImport(), /Simulated replacement failure/);
+      await assert.rejects(writer.replace([replacement], importControl), /Simulated replacement failure/);
       assert.equal(rename.mock.callCount(), 1);
     } finally {
       rename.mock.restore();
     }
     assert.deepEqual(readFileSync(file), original);
     assert.deepEqual(readdirSync(root), ['launchbox.sqlite']);
-    assert.equal(reopened.getLaunchBoxGame(1)?.title, 'Original');
-
-    catalogue.beginLaunchBoxImport();
-    catalogue.addLaunchBoxGame({ ...game, id: 2, title: 'Replacement' });
-    catalogue.addLaunchBoxGame({ ...game, id: 2, title: 'Updated replacement' });
-    assert.equal(catalogue.finishLaunchBoxImport(), 1);
-    assert.equal(reopened.getLaunchBoxGame(1), null);
-    assert.equal(reopened.getLaunchBoxGame(2)?.title, 'Updated replacement');
+    assert.equal(reopened.getGame(1)?.title, 'Original');
+    assert.equal(await writer.replace([replacement, { ...replacement, title: 'Updated replacement' }], importControl), 1);
+    assert.equal(reopened.getGame(1), null);
+    assert.equal(reopened.getGame(2)?.title, 'Updated replacement');
     assert.deepEqual(readdirSync(root), ['launchbox.sqlite']);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
 });
 
-test('obsolete WAL catalogues can be rebuilt without opening them or touching their journals', () => {
+test('obsolete WAL catalogues can be rebuilt without opening them or touching their journals', async () => {
   const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-catalogue-'));
   try {
     const file = path.join(root, 'launchbox.sqlite');
@@ -424,11 +416,11 @@ test('obsolete WAL catalogues can be rebuilt without opening them or touching th
     const defaults = createDefaultSystemCatalogue();
     const adapter = (filename: string, readOnly: boolean) => adapt(new DatabaseSync(filename, { readOnly }));
     const catalogue = new SqliteLaunchBoxRepository(file, () => defaults, undefined, adapter);
-    assert.throws(() => catalogue.getLaunchBoxGame(1), /Unsupported LaunchBox catalogue format/);
+    assert.throws(() => catalogue.getGame(1), /Unsupported LaunchBox catalogue format/);
     assert.deepEqual(readdirSync(root), ['launchbox.sqlite']);
     assert.deepEqual(readFileSync(file), original);
-    catalogue.beginLaunchBoxImport();
-    catalogue.addLaunchBoxGame({
+    const writer = new LaunchBoxCatalogueWriter(file, adapter);
+    assert.equal(await writer.replace([{
       id: 1,
       title: 'Replacement',
       platform: 'NES',
@@ -437,16 +429,15 @@ test('obsolete WAL catalogues can be rebuilt without opening them or touching th
       developer: '',
       publisher: '',
       genre: ''
-    });
-    assert.equal(catalogue.finishLaunchBoxImport(), 1);
-    assert.equal(catalogue.getLaunchBoxGame(1)?.title, 'Replacement');
+    }], importControl), 1);
+    assert.equal(catalogue.getGame(1)?.title, 'Replacement');
     assert.deepEqual(readdirSync(root), ['launchbox.sqlite']);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
 });
 
-test('repositories resolve system IDs and rank metadata using their own current catalogue', () => {
+test('repositories resolve system IDs and rank metadata using their own current catalogue', async () => {
   const native = new DatabaseSync(':memory:');
   const defaults = createDefaultSystemCatalogue();
   let current = defaults;
@@ -492,11 +483,9 @@ test('repositories resolve system IDs and rank metadata using their own current 
       publisher: '',
       genre: ''
     };
-    launchBox.beginLaunchBoxImport();
-    launchBox.addLaunchBoxGame(game);
-    launchBox.addLaunchBoxGame({ ...game, id: 2, platform: 'Mapped platform' });
-    assert.equal(launchBox.finishLaunchBoxImport(), 2);
-    assert.equal(launchBox.searchLaunchBox('Game', 'Custom system')[0].id, 1);
+    const writer = new LaunchBoxCatalogueWriter(file, adapter);
+    assert.equal(await writer.replace([game, { ...game, id: 2, platform: 'Mapped platform' }], importControl), 2);
+    assert.equal(launchBox.search('Game', 'Custom system')[0].id, 1);
 
     current = new SystemCatalogue({
       systems: [{ id: 'custom', name: 'Custom system', manufacturer: null, extensions: ['.custom'] }]
@@ -505,8 +494,8 @@ test('repositories resolve system IDs and rank metadata using their own current 
     metadata.bulkAssignSystem(selection, 'custom');
     assert.equal(storedSystem(), 'custom');
     assert.equal(storedOverride(), 'custom');
-    assert.equal(launchBox.searchLaunchBox('Game', 'Custom system')[0].id, 2);
-    assert.equal(isolated.searchLaunchBox('Game', 'Custom system')[0].id, 1);
+    assert.equal(launchBox.search('Game', 'Custom system')[0].id, 2);
+    assert.equal(isolated.search('Game', 'Custom system')[0].id, 1);
   } finally {
     database.close();
     rmSync(root, { recursive: true, force: true });

@@ -212,3 +212,16 @@ test('LaunchBox catalogue acquisition and XML reading are independent of persist
   assert.ok(manager.includes('./launchbox-game-reader'));
   assert.ok(manager.every((reference) => !/archives|http|sqlite|game-parser|^node:fs/.test(reference)));
 });
+
+test('LaunchBox construction and repository queries are independent', () => {
+  const root = path.join(pluginsRoot, 'implementations', 'launchbox');
+  const repository = path.join(root, 'sqlite-launchbox-repository.ts');
+  const writer = path.join(root, 'launchbox-catalogue-writer.ts');
+  assert.ok(imports(repository).every((reference) => !/writer|downloader|reader|parser|catalogue-manager/.test(reference)));
+  assert.ok(imports(writer).every((reference) => !/repository|downloader|reader|parser|catalogue-manager/.test(reference)));
+  assert.ok(imports(path.join(root, 'launchbox-provider.ts')).every((reference) => !/writer|catalogue-manager/.test(reference)));
+  const source = ts.createSourceFile(repository, readFileSync(repository, 'utf8'), ts.ScriptTarget.Latest, true);
+  const declaration = source.statements.find(ts.isClassDeclaration);
+  assert.ok(declaration);
+  assert.deepEqual(declaration.members.filter(ts.isMethodDeclaration).filter((method) => method.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.PublicKeyword)).map((method) => method.name.getText(source)), ['search', 'getGame']);
+});

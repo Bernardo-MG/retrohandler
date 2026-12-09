@@ -15,7 +15,7 @@ export class LaunchBoxProvider implements MetadataProvider {
   constructor(private readonly catalogue: LaunchBoxRepository) {}
 
   public search(request: MetadataSearch): MetadataCandidate[] {
-    return this.catalogue.searchLaunchBox(request.query, request.system).map((candidate) => ({
+    return this.catalogue.search(request.query, request.system).map((candidate) => ({
       ...candidate,
       id: String(candidate.id)
     }));
@@ -26,7 +26,7 @@ export class LaunchBoxProvider implements MetadataProvider {
     if (!/^[1-9][0-9]*$/.test(id) || !Number.isSafeInteger(numericId)) {
       return null;
     }
-    const game = this.catalogue.getLaunchBoxGame(numericId);
+    const game = this.catalogue.getGame(numericId);
     if (!game) {
       return null;
     }

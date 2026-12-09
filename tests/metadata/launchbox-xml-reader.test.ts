@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import type { LaunchBoxGame } from '../../src/main/plugins/implementations/launchbox/launchbox-repository';
+import type { LaunchBoxGame } from '../../src/main/plugins/implementations/launchbox/launchbox-game';
 import { LaunchBoxGameParser } from '../../src/main/plugins/implementations/launchbox/launchbox-game-parser';
 import { LaunchBoxGameReader } from '../../src/main/plugins/implementations/launchbox/launchbox-game-reader';
 
