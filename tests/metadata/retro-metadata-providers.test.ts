@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import type { DatabaseHandle, Statement } from '../../src/main/components/sqlite';
 import { openTestRepositories } from '../helpers/database';
 import type { ArtworkProvider, MetadataCatalogueManager } from '../../src/main/plugins/capabilities';
-import type { LaunchBoxRepository } from '../../src/main/contracts/persistence';
+import type { LaunchBoxRepository } from '../../src/main/plugins/implementations/launchbox/launchbox-repository';
 import { channels } from '../../src/ipc-channels';
 import type { GameMetadata } from '../../src/contracts/metadata';
 import { metadataIpc } from '../helpers/metadata-ipc';

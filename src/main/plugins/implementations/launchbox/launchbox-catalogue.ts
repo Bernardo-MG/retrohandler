@@ -13,7 +13,7 @@ import { ResponseBodyError } from '../../../components/http/response-body-error'
 import { throwIfCancelled } from '../../../utils/cancellation';
 import type { MetadataCatalogueResult } from '../../../../contracts/plugins/metadata-catalogue';
 import type { CatalogueOperationControl, MetadataCatalogueManager } from '../../capabilities';
-import type { LaunchBoxGame, LaunchBoxImportRepository } from '../../../contracts/persistence';
+import type { LaunchBoxGame, LaunchBoxImportRepository } from './launchbox-repository';
 import { LaunchBoxGameParser } from './launchbox-game-parser';
 import { launchBoxIdentity } from '../../identities';
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { LaunchBoxGame } from '../../src/main/contracts/persistence';
+import type { LaunchBoxGame } from '../../src/main/plugins/implementations/launchbox/launchbox-repository';
 import { LaunchBoxGameParser } from '../../src/main/plugins/implementations/launchbox/launchbox-game-parser';
 
 const sample = (name = 'Sonic &amp; Knuckles', overview = 'Good &amp; old') =>

@@ -3,7 +3,7 @@ import type {
   MetadataSearch,
   ProviderMetadata
 } from '../../../../contracts/plugins/metadata';
-import type { LaunchBoxRepository } from '../../../contracts/persistence';
+import type { LaunchBoxRepository } from './launchbox-repository';
 import type { MetadataProvider } from '../../capabilities';
 import { launchBoxIdentity } from '../../identities';
 

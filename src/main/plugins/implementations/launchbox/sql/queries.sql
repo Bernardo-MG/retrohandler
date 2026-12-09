@@ -28,3 +28,9 @@ LIMIT 300;
 SELECT id, title, platform, released, description, developer, publisher, genre
 FROM launchbox_games
 WHERE id = ?;
+
+-- name: readVersion
+PRAGMA user_version;
+
+-- name: inspectObjects
+SELECT name FROM sqlite_master WHERE name NOT GLOB 'sqlite_*';

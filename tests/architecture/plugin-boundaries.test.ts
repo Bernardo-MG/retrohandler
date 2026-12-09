@@ -12,7 +12,6 @@ const packages = ['launchbox', 'libretro', 'retropie'].map((name) =>
 );
 const composition = path.join(mainRoot, 'desktop', 'composition.ts');
 const configurations = path.join(mainRoot, 'desktop', 'builtin-configurations.ts');
-const launchBoxRepository = path.join(mainRoot, 'database', 'repositories', 'launchbox.ts');
 
 test('shared.ts does not own or re-export plugin infrastructure', () => {
   const source = readFileSync(path.resolve(mainRoot, '../shared.ts'), 'utf8');
@@ -94,10 +93,7 @@ test('concrete plugins are isolated and reached only through public entry points
         const target = path.resolve(path.dirname(file), reference);
         const plugin = packages.find((directory) => inside(directory, target));
         if (plugin && !inside(plugin, file)) {
-          const allowed =
-            file === composition ||
-            file === configurations ||
-            (file === launchBoxRepository && plugin === packages[0]);
+          const allowed = file === composition || file === configurations;
           // Configuration definitions can be loaded without initializing provider modules.
           const configurationEntry =
             file === configurations && target === path.join(plugin, `${path.basename(plugin)}-configuration`);

@@ -1,11 +1,12 @@
+import path from 'node:path';
+import { SqliteLaunchBoxRepository } from '../../src/main/plugins/implementations/launchbox/sqlite-launchbox-repository';
 import { createDefaultSystemCatalogue } from '../../src/main/systems';
 import {
   openDatabase,
   createRomSourceRepository,
   createRomRepository,
   createIdentificationRepository,
-  createMetadataRepository,
-  createLaunchBoxRepository
+  createMetadataRepository
 } from '../../src/main/database';
 import type { DatabaseFactory } from '../../src/main/components/sqlite';
 
@@ -20,7 +21,12 @@ export function openTestRepositories(file: string, adapter: DatabaseFactory) {
     roms: createRomRepository(database),
     identification: createIdentificationRepository(database),
     metadata: createMetadataRepository(database),
-    launchBox: createLaunchBoxRepository(database, systems)
+    launchBox: new SqliteLaunchBoxRepository(
+      path.join(path.dirname(file), 'catalogue.sqlite'),
+      systems,
+      undefined,
+      adapter
+    )
   };
 }
 

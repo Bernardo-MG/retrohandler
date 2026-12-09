@@ -18,8 +18,7 @@ import {
   createRomSourceRepository,
   createRomRepository,
   createIdentificationRepository,
-  createMetadataRepository,
-  createLaunchBoxRepository
+  createMetadataRepository
 } from '../database';
 import { registerMetadataIpc } from '../ipc/metadata-ipc';
 import { ImageCache } from '../components/images';
@@ -34,7 +33,8 @@ import {
   MAX_LAUNCHBOX_ARCHIVE_BYTES,
   MAX_LAUNCHBOX_XML_BYTES,
   LaunchBoxCatalogue,
-  LaunchBoxProvider
+  LaunchBoxProvider,
+  SqliteLaunchBoxRepository
 } from '../plugins/implementations/launchbox';
 import {
   LibretroCatalogue,
@@ -120,8 +120,8 @@ export function createDesktop(root: string) {
     const metadataProviders = new Registry<MetadataProvider>();
     const artworkProviders = new Registry<ArtworkProvider>();
     const exportServices = new Registry<ExportService>();
-    const launchBoxRepository = createLaunchBoxRepository(
-      database,
+    const launchBoxRepository = new SqliteLaunchBoxRepository(
+      path.join(root, 'plugins', 'launchbox', 'catalogue.sqlite'),
       catalogue,
       () => plugins.launchbox.snapshot().mappings
     );

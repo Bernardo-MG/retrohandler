@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -16,9 +16,9 @@ import {
   createRomSourceRepository,
   createRomRepository,
   createMetadataRepository,
-  createIdentificationRepository,
-  createLaunchBoxRepository
+  createIdentificationRepository
 } from '../../src/main/database';
+import { SqliteLaunchBoxRepository } from '../../src/main/plugins/implementations/launchbox/sqlite-launchbox-repository';
 import type { GameMetadataInput } from '../../src/contracts/metadata';
 import type { LibraryQuery, ScanResult } from '../../src/shared';
 
@@ -202,9 +202,15 @@ test('domain repositories share committed data and artwork references reflect re
 
 test('LaunchBox repository stages, publishes and aborts catalogue updates independently', () => {
   const defaults = createDefaultSystemCatalogue();
-  const database = openDatabase(':memory:', () => adapt(new DatabaseSync(':memory:')));
+  const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-catalogue-'));
   try {
-    const catalogue = createLaunchBoxRepository(database, () => defaults);
+    const file = path.join(root, 'catalogue.sqlite');
+    const adapter = (filename: string) => adapt(new DatabaseSync(filename));
+    const catalogue = new SqliteLaunchBoxRepository(file, () => defaults, undefined, adapter);
+    assert.equal(existsSync(file), false);
+    assert.deepEqual(catalogue.searchLaunchBox('Original', 'NES'), []);
+    assert.equal(catalogue.getLaunchBoxGame(1), null);
+    assert.equal(existsSync(file), false);
     const game = {
       id: 1,
       title: 'Original',
@@ -219,14 +225,19 @@ test('LaunchBox repository stages, publishes and aborts catalogue updates indepe
     catalogue.addLaunchBoxGame(game);
     assert.equal(catalogue.getLaunchBoxGame(1), null);
     assert.equal(catalogue.finishLaunchBoxImport(), 1);
+    assert.equal(existsSync(file), true);
+    const reopened = new SqliteLaunchBoxRepository(file, () => defaults, undefined, adapter);
+    assert.equal(reopened.getLaunchBoxGame(1)?.title, 'Original');
     assert.equal(catalogue.getLaunchBoxGame(1)?.title, 'Original');
     catalogue.beginLaunchBoxImport();
     catalogue.addLaunchBoxGame({ ...game, id: 2, title: 'Replacement' });
+    assert.equal(reopened.getLaunchBoxGame(1)?.title, 'Original');
+    assert.equal(reopened.getLaunchBoxGame(2), null);
     catalogue.abortLaunchBoxImport();
     assert.equal(catalogue.getLaunchBoxGame(2), null);
     assert.equal(catalogue.searchLaunchBox('Original', 'NES')[0].id, 1);
   } finally {
-    database.close();
+    rmSync(root, { recursive: true, force: true });
   }
 });
 
@@ -235,13 +246,16 @@ test('repositories resolve system IDs and rank metadata using their own current 
   const defaults = createDefaultSystemCatalogue();
   let current = defaults;
   const database = openDatabase(':memory:', () => adapt(native));
+  const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-catalogue-'));
   try {
     const systems = () => current;
     const romSources = createRomSourceRepository(database);
     const metadata = createMetadataRepository(database);
     const mappings = () => ({ custom: ['Mapped platform'] });
-    const launchBox = createLaunchBoxRepository(database, systems, mappings);
-    const isolated = createLaunchBoxRepository(database, () => defaults, mappings);
+    const file = path.join(root, 'catalogue.sqlite');
+    const adapter = (filename: string) => adapt(new DatabaseSync(filename));
+    const launchBox = new SqliteLaunchBoxRepository(file, systems, mappings, adapter);
+    const isolated = new SqliteLaunchBoxRepository(file, () => defaults, mappings, adapter);
     const source = '/roms';
     const scan: ScanResult = {
       source,
@@ -290,5 +304,6 @@ test('repositories resolve system IDs and rank metadata using their own current 
     assert.equal(isolated.searchLaunchBox('Game', 'Custom system')[0].id, 1);
   } finally {
     database.close();
+    rmSync(root, { recursive: true, force: true });
   }
 });

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { LaunchBoxGame } from '../../src/main/contracts/persistence';
+import type { LaunchBoxGame } from '../../src/main/plugins/implementations/launchbox/launchbox-repository';
 import { LaunchBoxProvider } from '../../src/main/plugins/implementations/launchbox/launchbox-provider';
 
 test('LaunchBox searches the published catalogue and retrieves complete metadata', () => {

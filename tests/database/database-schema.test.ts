@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -162,8 +162,6 @@ function populate(file: string): void {
 const TABLES = [
   'dat_entries',
   'dat_sets',
-  'launchbox_games',
-  'launchbox_staging',
   'rom_files',
   'rom_identifications',
   'rom_metadata',
@@ -389,4 +387,47 @@ test('metadata edits, fingerprint cache, catalogue cancellation and cascade dele
       assert.equal(store.identification.matchFingerprint(HASHES).title, 'Matched');
     });
     assertCanonical(file);
+  }));
+
+test('LaunchBox owns an independent catalogue and the library never creates plugin tables', () =>
+  fixture((file) => {
+    const catalogue = path.join(path.dirname(file), 'catalogue.sqlite');
+    useStore(file, (store) => {
+      assert.deepEqual(store.launchBox.searchLaunchBox('Example', 'NES'), []);
+      assert.equal(store.launchBox.getLaunchBoxGame(1), null);
+      assert.equal(existsSync(catalogue), false);
+      store.launchBox.beginLaunchBoxImport();
+      store.launchBox.addLaunchBoxGame(GAME);
+      assert.equal(store.launchBox.finishLaunchBoxImport(), 1);
+    });
+    assertCanonical(file);
+    raw(catalogue, (db) => {
+      const tables = db
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
+        .all();
+      assert.deepEqual(tables.map((row) => row.name), ['launchbox_games', 'launchbox_staging']);
+      assert.equal(db.prepare('PRAGMA user_version').get()?.user_version, 1);
+      assert.equal(db.prepare('SELECT title FROM launchbox_games WHERE id = 1').get()?.title, GAME.title);
+      db.exec('PRAGMA user_version = 99');
+    });
+    useStore(file, (store) => {
+      assert.equal(store.roms.queryLibrary(query()).total, 0);
+      assert.throws(() => store.launchBox.getLaunchBoxGame(1), /Unsupported LaunchBox catalogue schema/);
+    });
+    raw(catalogue, (db) => {
+      assert.equal(db.prepare('PRAGMA user_version').get()?.user_version, 99);
+      assert.equal(db.prepare('SELECT title FROM launchbox_games WHERE id = 1').get()?.title, GAME.title);
+    });
+    // Legacy tables are deliberately left alone; no automatic deletion or migration.
+    raw(file, (db) => {
+      db.exec("CREATE TABLE launchbox_games (title TEXT); INSERT INTO launchbox_games VALUES ('old catalogue')");
+    });
+    rmSync(catalogue);
+    useStore(file, (store) => {
+      assert.deepEqual(store.launchBox.searchLaunchBox('Example', 'NES'), []);
+      assert.equal(existsSync(catalogue), false);
+    });
+    raw(file, (db) => {
+      assert.equal(db.prepare('SELECT title FROM launchbox_games').get()?.title, 'old catalogue');
+    });
   }));

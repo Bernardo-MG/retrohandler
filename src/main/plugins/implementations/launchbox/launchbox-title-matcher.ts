@@ -1,4 +1,4 @@
-import type { LaunchBoxGame, LaunchBoxMatch } from '../../../contracts/persistence';
+import type { LaunchBoxGame, LaunchBoxMatch } from './launchbox-repository';
 import { createDefaultSystemCatalogue, type SystemCatalogue } from '../../../systems';
 import defaultMappings from './default-mappings.json';
 

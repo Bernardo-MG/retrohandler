@@ -9,7 +9,6 @@ import type {
   SystemCount
 } from '../../shared';
 import type { GameMetadata, GameMetadataInput } from '../../contracts/metadata';
-import type { MetadataCandidate } from '../../contracts/plugins/metadata';
 import type { ParsedDat, FingerprintMatch } from './identification';
 import type { FileFingerprint } from '../components/hashing/content-fingerprint';
 
@@ -45,30 +44,4 @@ export interface MetadataRepository {
 
 export interface ArtworkReferences {
   getReferencedArtworkIds(): Set<string>;
-}
-
-export interface LaunchBoxGame {
-  id: number;
-  title: string;
-  platform: string;
-  released: string;
-  description: string;
-  developer: string;
-  publisher: string;
-  genre: string;
-}
-
-export interface LaunchBoxImportRepository {
-  beginLaunchBoxImport(): void;
-  addLaunchBoxGame(game: LaunchBoxGame): void;
-  finishLaunchBoxImport(): number;
-  abortLaunchBoxImport(): void;
-}
-
-/** Numeric catalogue matches stay inside the LaunchBox adapter. */
-export type LaunchBoxMatch = Omit<MetadataCandidate, 'id'> & { id: number };
-
-export interface LaunchBoxRepository extends LaunchBoxImportRepository {
-  searchLaunchBox(query: string, system: string): LaunchBoxMatch[];
-  getLaunchBoxGame(id: number): LaunchBoxGame | null;
 }

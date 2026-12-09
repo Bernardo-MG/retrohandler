@@ -21,7 +21,7 @@ import {
   MAX_LAUNCHBOX_ARCHIVE_BYTES,
   MAX_LAUNCHBOX_XML_BYTES
 } from '../../src/main/plugins/implementations/launchbox/launchbox-catalogue';
-import type { LaunchBoxGame, LaunchBoxRepository } from '../../src/main/contracts/persistence';
+import type { LaunchBoxGame, LaunchBoxRepository } from '../../src/main/plugins/implementations/launchbox/launchbox-repository';
 
 const sample =
   '<LaunchBox><Game><DatabaseID>31</DatabaseID><Name>Retro Test</Name><Platform>Nintendo Entertainment System</Platform></Game></LaunchBox>';
