@@ -93,7 +93,8 @@ test('application settings are independent of main-process implementation module
   const violations = sourceFiles(settings).flatMap((file) =>
     imports(file)
       .filter(
-        (reference) => reference.startsWith('.') && inside(mainRoot, path.resolve(path.dirname(file), reference))
+        (reference) =>
+          reference.startsWith('.') && inside(mainRoot, path.resolve(path.dirname(file), reference))
       )
       .map((reference) => `${path.relative(settings, file)}: ${reference}`)
   );
@@ -208,7 +209,9 @@ test('LaunchBox catalogue acquisition and XML reading are independent of persist
   );
   const reader = references('launchbox-game-reader');
   assert.ok(reader.includes('./launchbox-game-parser'));
-  assert.ok(reader.every((reference) => !/archives|http|sqlite|downloader|catalogue-manager/.test(reference)));
+  assert.ok(
+    reader.every((reference) => !/archives|http|sqlite|downloader|catalogue-manager/.test(reference))
+  );
   const manager = references('launchbox-catalogue-manager');
   assert.ok(manager.includes('./launchbox-downloader'));
   assert.ok(manager.includes('./launchbox-game-reader'));
@@ -220,13 +223,40 @@ test('LaunchBox construction and repository queries are independent', () => {
   const repository = path.join(root, 'sqlite-launchbox-repository.ts');
   const writer = path.join(root, 'launchbox-catalogue-writer.ts');
   const storage = path.join(root, 'launchbox-storage.ts');
-  assert.ok(imports(storage).every((reference) => !/repository|writer|downloader|reader|parser|catalogue-manager/.test(reference)));
+  assert.ok(
+    imports(storage).every(
+      (reference) => !/repository|writer|downloader|reader|parser|catalogue-manager/.test(reference)
+    )
+  );
   assert.ok(imports(repository).includes('./launchbox-storage'));
-  assert.ok(imports(repository).every((reference) => !/writer|downloader|reader|parser|catalogue-manager/.test(reference)));
-  assert.ok(imports(writer).every((reference) => !/repository|downloader|reader|parser|catalogue-manager/.test(reference)));
-  assert.ok(imports(path.join(root, 'launchbox-provider.ts')).every((reference) => !/writer|catalogue-manager/.test(reference)));
-  const source = ts.createSourceFile(repository, readFileSync(repository, 'utf8'), ts.ScriptTarget.Latest, true);
+  assert.ok(
+    imports(repository).every(
+      (reference) => !/writer|downloader|reader|parser|catalogue-manager/.test(reference)
+    )
+  );
+  assert.ok(
+    imports(writer).every(
+      (reference) => !/repository|downloader|reader|parser|catalogue-manager/.test(reference)
+    )
+  );
+  assert.ok(
+    imports(path.join(root, 'launchbox-provider.ts')).every(
+      (reference) => !/writer|catalogue-manager/.test(reference)
+    )
+  );
+  const source = ts.createSourceFile(
+    repository,
+    readFileSync(repository, 'utf8'),
+    ts.ScriptTarget.Latest,
+    true
+  );
   const declaration = source.statements.find(ts.isClassDeclaration);
   assert.ok(declaration);
-  assert.deepEqual(declaration.members.filter(ts.isMethodDeclaration).filter((method) => method.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.PublicKeyword)).map((method) => method.name.getText(source)), ['search', 'getGame']);
+  assert.deepEqual(
+    declaration.members
+      .filter(ts.isMethodDeclaration)
+      .filter((method) => method.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.PublicKeyword))
+      .map((method) => method.name.getText(source)),
+    ['search', 'getGame']
+  );
 });

@@ -89,7 +89,9 @@ export class LaunchBoxStorage {
     let validated = false;
     try {
       const executor = DatabaseConnection.executorFor(connection);
-      const { user_version: version } = executor.findRequired<{ user_version: number }>('launchbox.readVersion');
+      const { user_version: version } = executor.findRequired<{ user_version: number }>(
+        'launchbox.readVersion'
+      );
       if (version !== LAUNCHBOX_SCHEMA_VERSION) {
         return {
           status: 'incompatible',
@@ -102,7 +104,8 @@ export class LaunchBoxStorage {
       if (
         objects.length !== 3 ||
         !objects.some(
-          ({ name, type, tbl_name }) => name === 'refresh_info' && type === 'table' && tbl_name === 'refresh_info'
+          ({ name, type, tbl_name }) =>
+            name === 'refresh_info' && type === 'table' && tbl_name === 'refresh_info'
         ) ||
         !objects.some(
           ({ name, type, tbl_name }) => name === 'games' && type === 'table' && tbl_name === 'games'

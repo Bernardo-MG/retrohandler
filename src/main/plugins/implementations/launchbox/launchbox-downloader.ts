@@ -18,9 +18,7 @@ export const MAX_LAUNCHBOX_ARCHIVE_BYTES = 512 * 1024 * 1024;
 const MAX_REDIRECTS = 5;
 const METADATA_FILENAME = 'Metadata.xml';
 
-type DownloadResult =
-  | { kind: 'downloaded'; validator: LaunchBoxValidator | null }
-  | { kind: 'unchanged' };
+type DownloadResult = { kind: 'downloaded'; validator: LaunchBoxValidator | null } | { kind: 'unchanged' };
 
 /** Acquires the remote catalogue XML without accessing game records or persistence. */
 export class LaunchBoxDownloader {
@@ -84,7 +82,9 @@ export class LaunchBoxDownloader {
     const etag = this.validEtag(response.headers.get('etag'));
     const lastModified = this.validLastModified(response.headers.get('last-modified'));
     const validator =
-      etag !== null || lastModified !== null ? { url: response.url || requestedUrl, etag, lastModified } : null;
+      etag !== null || lastModified !== null
+        ? { url: response.url || requestedUrl, etag, lastModified }
+        : null;
     let bytes: number;
     try {
       bytes = await this.http.download(response, destination, {

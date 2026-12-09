@@ -196,8 +196,7 @@ test('display formatting preserves existing library and settings units', () => {
 
 test('system mapping displays exporter configuration without RetroPie-specific restrictions', () => {
   const mapping = 'Nintendo / NES';
-  assert.deepEqual(
-    mappingRows(['nes'], {}, createDefaultSystemCatalogue().snapshot(), { nes: mapping }),
-    [{ systemId: 'nes', name: 'Nintendo Entertainment System', folder: mapping }]
-  );
+  assert.deepEqual(mappingRows(['nes'], {}, createDefaultSystemCatalogue().snapshot(), { nes: mapping }), [
+    { systemId: 'nes', name: 'Nintendo Entertainment System', folder: mapping }
+  ]);
 });

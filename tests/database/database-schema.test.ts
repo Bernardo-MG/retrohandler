@@ -159,14 +159,7 @@ async function populate(file: string): Promise<void> {
   });
 }
 
-const TABLES = [
-  'dat_entries',
-  'dat_sets',
-  'rom_files',
-  'rom_identifications',
-  'rom_metadata',
-  'rom_sources'
-];
+const TABLES = ['dat_entries', 'dat_sets', 'rom_files', 'rom_identifications', 'rom_metadata', 'rom_sources'];
 
 function assertCanonical(file: string): void {
   raw(file, (db) => {
@@ -376,9 +369,13 @@ test('metadata edits, fingerprint cache, catalogue cancellation and cascade dele
       assert.equal(store.metadata.bulkAssignSystem({ scope: 'selected', targets: [target] }, null), 1);
       assert.equal(store.roms.queryLibrary(query({ systemId: 'nes' })).total, 2);
       const controller = new AbortController();
-      await assert.rejects(store.launchBoxWriter.replace([{ ...GAME, id: 2, title: 'Cancelled' }], {
-        signal: controller.signal, reportProgress: () => controller.abort()
-      }), { name: 'AbortError' });
+      await assert.rejects(
+        store.launchBoxWriter.replace([{ ...GAME, id: 2, title: 'Cancelled' }], {
+          signal: controller.signal,
+          reportProgress: () => controller.abort()
+        }),
+        { name: 'AbortError' }
+      );
       assert.equal(store.launchBox.getGame(2), null);
       assert.equal(store.launchBox.getGame(1)?.title, 'Example');
       store.romSources.removeRomSource(SOURCE);
@@ -401,10 +398,11 @@ test('LaunchBox owns an independent catalogue and the library never creates plug
     });
     assertCanonical(file);
     raw(catalogue, (db) => {
-      const tables = db
-        .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
-        .all();
-      assert.deepEqual(tables.map((row) => row.name), ['games']);
+      const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all();
+      assert.deepEqual(
+        tables.map((row) => row.name),
+        ['games']
+      );
       assert.equal(db.prepare('PRAGMA user_version').get()?.user_version, 3);
       assert.equal(db.prepare('SELECT title FROM games WHERE id = 1').get()?.title, GAME.title);
       db.exec('PRAGMA user_version = 2');
@@ -419,7 +417,9 @@ test('LaunchBox owns an independent catalogue and the library never creates plug
     });
     // Legacy tables are deliberately left alone; no automatic deletion or migration.
     raw(file, (db) => {
-      db.exec("CREATE TABLE launchbox_games (title TEXT); INSERT INTO launchbox_games VALUES ('old catalogue')");
+      db.exec(
+        "CREATE TABLE launchbox_games (title TEXT); INSERT INTO launchbox_games VALUES ('old catalogue')"
+      );
     });
     rmSync(catalogue);
     await useStore(file, async (store) => {

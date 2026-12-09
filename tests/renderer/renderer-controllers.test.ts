@@ -258,9 +258,7 @@ test('identification excludes concurrent imports, routes progress and refreshes 
   stop();
 });
 
-function libraryApi(
-  overrides: Partial<LibraryApi> = {}
-) {
+function libraryApi(overrides: Partial<LibraryApi> = {}) {
   return {
     bulkAssignSystem: async () => assert.fail('Unexpected system assignment'),
     listRomSources: async () => [romSource()],

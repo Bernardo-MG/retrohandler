@@ -7,7 +7,6 @@ import type { SystemsApi } from '../../../desktop-api';
 import { ControllerState } from '../../controllers/controller-state';
 import { newSystem, replaceSystem } from './system-management-model';
 
-
 interface SystemsState {
   saved: SystemCatalogueDefinition | null;
   draft: SystemCatalogueDefinition | null;

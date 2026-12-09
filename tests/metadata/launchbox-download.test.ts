@@ -61,7 +61,21 @@ async function fixture(t: TestContext) {
   const writer = new LaunchBoxCatalogueWriter(file, adapter);
   const storage = new LaunchBoxStorage(file, adapter);
   const store = new SqliteLaunchBoxRepository(storage, createDefaultSystemCatalogue);
-  await writer.write([{ id: 5, title: 'Original', platform: 'NES', released: '', description: '', developer: '', publisher: '', genre: '' }], control());
+  await writer.write(
+    [
+      {
+        id: 5,
+        title: 'Original',
+        platform: 'NES',
+        released: '',
+        description: '',
+        developer: '',
+        publisher: '',
+        genre: ''
+      }
+    ],
+    control()
+  );
   return {
     writer,
     file,
@@ -70,7 +84,11 @@ async function fixture(t: TestContext) {
     games: (): LaunchBoxGame[] => {
       const db = new DatabaseSync(file, { readOnly: true });
       try {
-        return db.prepare('SELECT id, title, platform, released, description, developer, publisher, genre FROM games ORDER BY id').all() as unknown as LaunchBoxGame[];
+        return db
+          .prepare(
+            'SELECT id, title, platform, released, description, developer, publisher, genre FROM games ORDER BY id'
+          )
+          .all() as unknown as LaunchBoxGame[];
       } finally {
         db.close();
       }
@@ -78,7 +96,10 @@ async function fixture(t: TestContext) {
     files: () => readdirSync(root)
   };
 }
-function createCatalogue(db: Awaited<ReturnType<typeof fixture>>, request: typeof fetch): LaunchBoxCatalogueManager {
+function createCatalogue(
+  db: Awaited<ReturnType<typeof fixture>>,
+  request: typeof fetch
+): LaunchBoxCatalogueManager {
   const archive = new ZipArchiveReader({
     maxArchiveBytes: MAX_LAUNCHBOX_ARCHIVE_BYTES,
     maxEntryBytes: MAX_LAUNCHBOX_XML_BYTES
@@ -133,19 +154,14 @@ test('downloads fixed official URL, extracts the archive and commits the parsed 
 test('Archive extraction rejects corrupted contents and keeps existing catalogue untouched', async (t) => {
   const db = await fixture(t);
   const bytes = createArchiveFixture(sample, 'Metadata.xml', { centralChecksum: 12345 });
-  await assert.rejects(
-    createCatalogue(db, async () => response(bytes)).refresh(control()),
-    /integrity/
-  );
+  await assert.rejects(createCatalogue(db, async () => response(bytes)).refresh(control()), /integrity/);
   assert.equal(db.games()[0]?.title, 'Original');
 });
 
 test('missing Metadata.xml is rejected without replacing the catalogue', async (t) => {
   const db = await fixture(t);
   await assert.rejects(
-    createCatalogue(db, async () => response(createArchiveFixture(sample, 'Other.xml'))).refresh(
-      control()
-    ),
+    createCatalogue(db, async () => response(createArchiveFixture(sample, 'Other.xml'))).refresh(control()),
     /Metadata.xml/
   );
   assert.equal(db.games()[0]?.title, 'Original');
@@ -278,7 +294,10 @@ test('LaunchBox reports import progress and rolls back when cancelled during con
 test('LaunchBox rejects entity declarations split across stream chunks and discards the unpublished database', async (t) => {
   const db = await fixture(t);
   const prefix = ' '.repeat(64 * 1024 - 3);
-  const bytes = createArchiveFixture(prefix + '<!DOCTYPE LaunchBox [<!ENTITY x "bad">]>' + sample, 'Metadata.xml');
+  const bytes = createArchiveFixture(
+    prefix + '<!DOCTYPE LaunchBox [<!ENTITY x "bad">]>' + sample,
+    'Metadata.xml'
+  );
   const launchBox = createCatalogue(db, async () => response(bytes));
   await assert.rejects(launchBox.refresh(control()), /entities/);
   assert.equal(db.games()[0]?.title, 'Original');
@@ -314,9 +333,7 @@ test('LaunchBox import preserves split UTF-8 characters and rolls back invalid e
       gamePrefix +
       'é &amp; 😀</Name><Platform>NES</Platform></Game></LaunchBox>'
   );
-  const catalogue = createCatalogue(db, async () =>
-    response(createArchiveFixture(xml, 'Metadata.xml'))
-  );
+  const catalogue = createCatalogue(db, async () => response(createArchiveFixture(xml, 'Metadata.xml')));
   assert.deepEqual(await catalogue.refresh(control()), { count: 1 });
   assert.equal(db.games()[0].title, 'é & 😀');
   xml = Buffer.concat([Buffer.from('<LaunchBox>'), Buffer.from([0xff])]);

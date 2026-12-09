@@ -29,12 +29,12 @@ function violations(filename: string, contents: string): string[] {
     if (inside(sqliteRoot, destination)) {
       return (
         !inside(sqliteRoot, filename) &&
-        ((!inside(databaseRoot, filename) && filename !== launchBoxStorage && filename !== launchBoxWriter) || destination !== sqliteRoot)
+        ((!inside(databaseRoot, filename) && filename !== launchBoxStorage && filename !== launchBoxWriter) ||
+          destination !== sqliteRoot)
       );
     }
     if (!inside(databaseRoot, destination)) return false;
-    return !inside(databaseRoot, filename) &&
-      (filename !== compositionRoot || destination !== databaseRoot);
+    return !inside(databaseRoot, filename) && (filename !== compositionRoot || destination !== databaseRoot);
   });
 }
 
@@ -76,30 +76,28 @@ test('boundary checker catches type imports, dynamic imports and native driver r
     ]
   );
   assert.deepEqual(violations(compositionRoot, "import { openDatabase } from '../database';"), []);
-  assert.deepEqual(
-    violations(compositionRoot, "import { initializeSchema } from '../database/schema';"),
-    ['../database/schema']
-  );
+  assert.deepEqual(violations(compositionRoot, "import { initializeSchema } from '../database/schema';"), [
+    '../database/schema'
+  ]);
 });
 
 test('application repositories use the public SQLite component and cannot load a native driver', () => {
   const file = path.join(databaseRoot, 'repositories', 'example.ts');
+  assert.deepEqual(violations(file, "import { DatabaseConnection } from '../../components/sqlite';"), []);
   assert.deepEqual(
-    violations(file, "import { DatabaseConnection } from '../../components/sqlite';"),
-    []
-  );
-  assert.deepEqual(
-    violations(file, `
+    violations(
+      file,
+      `
       import { QueryExecutor } from '../../components/sqlite/query-executor';
       const db = require('better-sqlite3');
-    `),
+    `
+    ),
     ['../../components/sqlite/query-executor', 'better-sqlite3']
   );
   assert.deepEqual(violations(sqliteConnection, "const db = require('better-sqlite3');"), []);
-  assert.deepEqual(
-    violations(sqliteConnection, "import { openDatabase } from '../../database';"),
-    ['../../database']
-  );
+  assert.deepEqual(violations(sqliteConnection, "import { openDatabase } from '../../database';"), [
+    '../../database'
+  ]);
 });
 
 test('LaunchBox persistence only accesses public SQLite infrastructure', () => {
@@ -112,16 +110,21 @@ test('LaunchBox persistence only accesses public SQLite infrastructure', () => {
     []
   );
   assert.deepEqual(
-    violations(path.join(path.dirname(launchBoxStorage), 'sqlite-launchbox-repository.ts'),
-      "import { DatabaseConnection } from '../../../components/sqlite';"),
+    violations(
+      path.join(path.dirname(launchBoxStorage), 'sqlite-launchbox-repository.ts'),
+      "import { DatabaseConnection } from '../../../components/sqlite';"
+    ),
     ['../../../components/sqlite']
   );
   assert.deepEqual(
-    violations(launchBoxStorage, `
+    violations(
+      launchBoxStorage,
+      `
       import { openDatabase } from '../../../database';
       import { QueryExecutor } from '../../../components/sqlite/query-executor';
       const db = require('better-sqlite3');
-    `),
+    `
+    ),
     ['../../../database', '../../../components/sqlite/query-executor', 'better-sqlite3']
   );
   assert.deepEqual(

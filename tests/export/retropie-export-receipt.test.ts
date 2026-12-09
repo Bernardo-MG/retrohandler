@@ -85,7 +85,10 @@ test('RetroPie exporter accepts a single system without a library or platform re
     });
     assert.deepEqual(receipt, { copied: 1, warnings: [] });
     assert.deepEqual(await readdir(path.join(destination, 'roms')), ['custom']);
-    assert.match(await readFile(path.join(destination, 'roms', 'custom', 'gamelist.xml'), 'utf8'), /Game\.zip/);
+    assert.match(
+      await readFile(path.join(destination, 'roms', 'custom', 'gamelist.xml'), 'utf8'),
+      /Game\.zip/
+    );
     assert.deepEqual(await readdir(source), []);
   }));
 

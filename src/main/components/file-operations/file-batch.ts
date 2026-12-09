@@ -16,7 +16,10 @@ export class FileBatch {
   public copied = 0;
   public readonly backups: string[] = [];
 
-  constructor(private readonly destination: FileDestination, private readonly maxBytes: number) {}
+  constructor(
+    private readonly destination: FileDestination,
+    private readonly maxBytes: number
+  ) {}
 
   public async add(file: PlannedFile): Promise<void> {
     const { previous, content } = file;

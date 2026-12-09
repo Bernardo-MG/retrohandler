@@ -363,7 +363,10 @@ test('window restoration clamps an off-screen or oversized window to an availabl
 test('export mappings preserve exporter-specific values', () =>
   fixture((_root, file) => {
     const store = new SettingsStore(new JsonConfigurationFile(file));
-    const preferences = { ...defaultSettings().export, overrides: { nes: 'NES / Arcade', snes: '../relative', custom: 'nul' } };
+    const preferences = {
+      ...defaultSettings().export,
+      overrides: { nes: 'NES / Arcade', snes: '../relative', custom: 'nul' }
+    };
     store.update({ export: preferences });
     assert.deepEqual(
       new SettingsStore(new JsonConfigurationFile(file)).snapshot().settings.export,

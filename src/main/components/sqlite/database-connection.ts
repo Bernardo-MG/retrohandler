@@ -48,7 +48,9 @@ export class DatabaseConnection {
       mkdirSync(path.dirname(filePath), { recursive: true });
     }
 
-    const db = createDatabase ? createDatabase(filePath, readOnly) : this.openNativeDatabase(filePath, readOnly);
+    const db = createDatabase
+      ? createDatabase(filePath, readOnly)
+      : this.openNativeDatabase(filePath, readOnly);
 
     try {
       if (mode !== 'readonly') {

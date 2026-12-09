@@ -61,7 +61,7 @@ export class LaunchBoxCatalogueWriter {
     control: CatalogueOperationControl,
     validator: LaunchBoxValidator | null
   ): Promise<number> {
-    const registry = this.registry ??= this.createRegistry();
+    const registry = (this.registry ??= this.createRegistry());
     const connection = DatabaseConnection.open(file, registry, this.createDatabase, 'delete');
     try {
       const executor = DatabaseConnection.executorFor(connection);

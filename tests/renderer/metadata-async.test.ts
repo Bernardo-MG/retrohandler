@@ -264,11 +264,13 @@ test('catalogue status requests ignore obsolete provider selections and aborted 
   const first = deferred<'missing'>();
   const second = deferred<'available'>();
   const controller = fixture({
-    getMetadataCatalogueStatus: (id) => id === 'first' ? first.promise : second.promise
+    getMetadataCatalogueStatus: (id) => (id === 'first' ? first.promise : second.promise)
   });
   const initial = controller.loadCatalogueStatus('first');
   assert.deepEqual(controller.getSnapshot().catalogueAvailability, {
-    providerId: 'first', status: null, error: ''
+    providerId: 'first',
+    status: null,
+    error: ''
   });
   controller.selectMetadataProvider('second');
   const current = controller.loadCatalogueStatus('second');
@@ -277,7 +279,9 @@ test('catalogue status requests ignore obsolete provider selections and aborted 
   first.resolve('missing');
   await initial;
   assert.deepEqual(controller.getSnapshot().catalogueAvailability, {
-    providerId: 'second', status: 'available', error: ''
+    providerId: 'second',
+    status: 'available',
+    error: ''
   });
 
   const abort = new AbortController();
@@ -345,7 +349,9 @@ test('catalogue status transport errors are distinct from invalid catalogues and
   failure = false;
   await controller.loadCatalogueStatus('first');
   assert.deepEqual(controller.getSnapshot().catalogueAvailability, {
-    providerId: 'first', status: 'incompatible', error: ''
+    providerId: 'first',
+    status: 'incompatible',
+    error: ''
   });
 });
 

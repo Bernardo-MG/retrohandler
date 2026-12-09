@@ -10,7 +10,10 @@ import type { LibraryQuery, ScanResult } from '../../src/shared';
 // Node 22+ includes a SQLite implementation that can exercise the real SQL,
 // without requiring the Electron-specific better-sqlite3 native binary.
 let DatabaseSync:
-  | (new (file: string, options?: { readOnly: boolean }) => {
+  | (new (
+      file: string,
+      options?: { readOnly: boolean }
+    ) => {
       exec(query: string): void;
       prepare(query: string): unknown;
       close(): void;

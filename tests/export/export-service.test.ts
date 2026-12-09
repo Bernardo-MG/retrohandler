@@ -77,7 +77,10 @@ test('export service resolves every collision before invoking a single-system ex
     assert.throws(() => workflow.plan(review, { 'roms/nes/same.zip': 'missing' }), /Invalid ROM selection/);
     assert.deepEqual(calls, []);
     const plan = workflow.plan(review, { 'roms/nes/same.zip': second.id });
-    assert.deepEqual(plan.systems.map((system) => system.systemId), ['nes', 'gb']);
+    assert.deepEqual(
+      plan.systems.map((system) => system.systemId),
+      ['nes', 'gb']
+    );
     assert.deepEqual(calls, []);
     await assert.rejects(readdir(options.destination), { code: 'ENOENT' });
     assert.deepEqual(await workflow.execute(plan), {

@@ -27,7 +27,7 @@ function provider(id: string): MetadataCatalogueManager {
   return {
     id,
     name: id,
-    status: () => id === 'first' ? 'missing' : 'available',
+    status: () => (id === 'first' ? 'missing' : 'available'),
     refresh: async () => ({ count: id === 'first' ? 1 : 2 })
   };
 }
@@ -36,7 +36,9 @@ function fixture(...entries: MetadataCatalogueManager[]) {
   const registry = new Registry<MetadataCatalogueManager>();
   entries.forEach((entry) => registry.register(entry));
   const handlers = new Map<string, Parameters<IpcMain['handle']>[1]>();
-  registerMetadataCatalogueIpc(registry, { handle: (channel, handler) => void handlers.set(channel, handler) });
+  registerMetadataCatalogueIpc(registry, {
+    handle: (channel, handler) => void handlers.set(channel, handler)
+  });
   return {
     invoke: async (sender: Sender, channel: string, ...args: unknown[]): Promise<unknown> => {
       const handler = handlers.get(channel);
@@ -50,8 +52,14 @@ test('catalogue refresh uses the selected provider', async () => {
   const first = provider('first');
   const f = fixture(first, provider('second'));
   const sender = new Sender(1);
-  const list = (await f.invoke(sender, channels.listMetadataCatalogueProviders)) as { id: string; name: string }[];
-  assert.deepEqual(list, [{ id: 'first', name: 'first' }, { id: 'second', name: 'second' }]);
+  const list = (await f.invoke(sender, channels.listMetadataCatalogueProviders)) as {
+    id: string;
+    name: string;
+  }[];
+  assert.deepEqual(list, [
+    { id: 'first', name: 'first' },
+    { id: 'second', name: 'second' }
+  ]);
   list[0].name = 'Changed';
   assert.equal(first.name, 'first');
   assert.equal(await f.invoke(sender, channels.getMetadataCatalogueStatus, 'first'), 'missing');
@@ -64,18 +72,21 @@ test('catalogue execution forwards progress and cancellation, and releases a fai
   const a = new Sender(1);
   const b = new Sender(2);
   let runs = 0;
-  const f = fixture({
-    ...provider('first'),
-    async refresh({ signal, reportProgress }) {
-      if (++runs === 1) {
-        reportProgress({ phase: 'download', processed: 1024, total: 2048, unit: 'bytes' });
-        await new Promise<void>((_resolve, reject) => {
-          signal.addEventListener('abort', () => reject(new Error('Cancelled')), { once: true });
-        });
+  const f = fixture(
+    {
+      ...provider('first'),
+      async refresh({ signal, reportProgress }) {
+        if (++runs === 1) {
+          reportProgress({ phase: 'download', processed: 1024, total: 2048, unit: 'bytes' });
+          await new Promise<void>((_resolve, reject) => {
+            signal.addEventListener('abort', () => reject(new Error('Cancelled')), { once: true });
+          });
+        }
+        return { count: 42 };
       }
-      return { count: 42 };
-    }
-  }, provider('second'));
+    },
+    provider('second')
+  );
   const pending = f.invoke(a, channels.refreshMetadataCatalogue, 'first', 'a');
   assert.deepEqual(a.messages, [
     [
@@ -94,10 +105,22 @@ test('catalogue execution forwards progress and cancellation, and releases a fai
 test('catalogue refresh validates provider and job IDs', async () => {
   const sender = new Sender(1);
   const f = fixture(provider('first'));
-  await assert.rejects(f.invoke(sender, channels.getMetadataCatalogueStatus, '../bad'), /Invalid registry ID/);
+  await assert.rejects(
+    f.invoke(sender, channels.getMetadataCatalogueStatus, '../bad'),
+    /Invalid registry ID/
+  );
   await assert.rejects(f.invoke(sender, channels.getMetadataCatalogueStatus, 'missing'), /Unknown metadata/);
-  await assert.rejects(f.invoke(sender, channels.refreshMetadataCatalogue, '../bad', 'a'), /Invalid registry ID/);
-  await assert.rejects(f.invoke(sender, channels.refreshMetadataCatalogue, 'first', 'bad job'), /Invalid metadata/);
-  await assert.rejects(f.invoke(sender, channels.refreshMetadataCatalogue, 'missing', 'a'), /Unknown metadata/);
+  await assert.rejects(
+    f.invoke(sender, channels.refreshMetadataCatalogue, '../bad', 'a'),
+    /Invalid registry ID/
+  );
+  await assert.rejects(
+    f.invoke(sender, channels.refreshMetadataCatalogue, 'first', 'bad job'),
+    /Invalid metadata/
+  );
+  await assert.rejects(
+    f.invoke(sender, channels.refreshMetadataCatalogue, 'missing', 'a'),
+    /Unknown metadata/
+  );
   assert.deepEqual(await f.invoke(sender, channels.refreshMetadataCatalogue, 'first', 'a'), { count: 1 });
 });

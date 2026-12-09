@@ -15,7 +15,10 @@ export interface Exporter extends RegistryIdentity {
 }
 
 export interface ExportValidator {
-  validate(entries: readonly LibraryEntry[], overrides: Readonly<Record<string, string>>): {
+  validate(
+    entries: readonly LibraryEntry[],
+    overrides: Readonly<Record<string, string>>
+  ): {
     references: ReadonlyMap<string, { systemId: string; entries: readonly LibraryEntry[] }>;
     validation: ExportValidation;
   };
@@ -24,7 +27,10 @@ export interface ExportValidator {
 
 /** A system write failed after changing files or creating backups. */
 export class SystemExportError extends Error {
-  constructor(readonly receipt: ExportReceipt, cause: unknown) {
+  constructor(
+    readonly receipt: ExportReceipt,
+    cause: unknown
+  ) {
     super(cause instanceof Error ? cause.message : String(cause), { cause });
   }
 }

@@ -75,8 +75,7 @@ test('backend features and reusable components do not depend on desktop transpor
     imports(file)
       .filter(
         (reference) =>
-          (forbiddenExternal(reference) &&
-            !(file === sqliteConnection && reference === 'better-sqlite3')) ||
+          (forbiddenExternal(reference) && !(file === sqliteConnection && reference === 'better-sqlite3')) ||
           forbidden.some((directory) => resolvesTo(file, reference, directory))
       )
       .map((reference) => referenceName(file, reference))

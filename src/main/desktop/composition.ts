@@ -24,11 +24,7 @@ import { registerMetadataIpc } from '../ipc/metadata-ipc';
 import { ImageCache } from '../components/images';
 import { HttpClient } from '../components/http/http-client';
 import { Registry } from '../components/registry';
-import type {
-  ArtworkProvider,
-  MetadataCatalogueManager,
-  MetadataProvider
-} from '../plugins/capabilities';
+import type { ArtworkProvider, MetadataCatalogueManager, MetadataProvider } from '../plugins/capabilities';
 import {
   MAX_LAUNCHBOX_ARCHIVE_BYTES,
   MAX_LAUNCHBOX_XML_BYTES,
@@ -160,8 +156,9 @@ export function createDesktop(root: string) {
       new ExportService(
         new ExportInputPreparer(roms, romSources),
         new RetroPieExporter(artwork),
-        new RetroPieExportValidator((overrides) =>
-          new RetroPiePlatformResolver(overrides, catalogue(), plugins.retropie.snapshot().mappings)
+        new RetroPieExportValidator(
+          (overrides) =>
+            new RetroPiePlatformResolver(overrides, catalogue(), plugins.retropie.snapshot().mappings)
         )
       )
     );

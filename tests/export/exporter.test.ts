@@ -96,10 +96,7 @@ test('one service can prepare and execute independent destinations without a com
     const otherOptions = optionsFor(path.join(root, 'other-destination'));
     // Application-level scheduling belongs to the caller. The destinations do not overlap.
     assert.deepEqual(
-      await Promise.all([
-        exportConfiguration(service, options),
-        exportConfiguration(service, otherOptions)
-      ]),
+      await Promise.all([exportConfiguration(service, options), exportConfiguration(service, otherOptions)]),
       [
         { copied: 1, warnings: [], skippedRoms: 0 },
         { copied: 1, warnings: [], skippedRoms: 0 }

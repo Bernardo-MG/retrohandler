@@ -244,7 +244,11 @@ test('LaunchBox ranks all prefix matches before limiting results and uses the ti
     const defaults = createDefaultSystemCatalogue();
     const adapter = (filename: string, readOnly: boolean) => adapt(new DatabaseSync(filename, { readOnly }));
     let mappings = { nes: ['Nintendo Entertainment System'] };
-    const catalogue = new SqliteLaunchBoxRepository(new LaunchBoxStorage(file, adapter), () => defaults, () => mappings);
+    const catalogue = new SqliteLaunchBoxRepository(
+      new LaunchBoxStorage(file, adapter),
+      () => defaults,
+      () => mappings
+    );
     const game = {
       id: 1,
       title: 'Game',
@@ -290,8 +294,14 @@ test('LaunchBox ranks all prefix matches before limiting results and uses the ti
       catalogue.search('Quest Z', 'nes').map(({ id }) => id),
       [2001, 2004]
     );
-    assert.deepEqual(catalogue.search("A%_! '", 'nes').map(({ id }) => id), [2005]);
-    assert.deepEqual(catalogue.search('ÉCLAIR', 'nes').map(({ id }) => id), [2007]);
+    assert.deepEqual(
+      catalogue.search("A%_! '", 'nes').map(({ id }) => id),
+      [2005]
+    );
+    assert.deepEqual(
+      catalogue.search('ÉCLAIR', 'nes').map(({ id }) => id),
+      [2007]
+    );
     assert.deepEqual(catalogue.search('Missing', 'nes'), []);
     assert.throws(() => catalogue.search(' ', 'nes'), /Invalid LaunchBox search/);
     assert.throws(() => catalogue.search('a'.repeat(161), 'nes'), /Invalid LaunchBox search/);
@@ -329,18 +339,30 @@ test('LaunchBox writer publishes only completed catalogues and readers remain in
     assert.throws(() => catalogue.search('Original', 'NES'), /catalogue is missing/);
     assert.throws(() => catalogue.getGame(1), /catalogue is missing/);
     assert.equal(existsSync(file), false);
-    const game = { id: 1, title: 'Original', platform: 'NES', released: '', description: '', developer: '', publisher: '', genre: '' };
+    const game = {
+      id: 1,
+      title: 'Original',
+      platform: 'NES',
+      released: '',
+      description: '',
+      developer: '',
+      publisher: '',
+      genre: ''
+    };
     const replacement = { ...game, id: 2, title: 'Replacement' };
     const abort = new AbortController();
-    await assert.rejects(writer.write([game], {
-      signal: abort.signal,
-      reportProgress: () => {
-        assert.throws(() => catalogue.getGame(1), /catalogue is missing/);
-        assert.equal(existsSync(file), false);
-        assert.ok(readdirSync(root).some((name) => name.endsWith('.tmp')));
-        abort.abort();
-      }
-    }), { name: 'AbortError' });
+    await assert.rejects(
+      writer.write([game], {
+        signal: abort.signal,
+        reportProgress: () => {
+          assert.throws(() => catalogue.getGame(1), /catalogue is missing/);
+          assert.equal(existsSync(file), false);
+          assert.ok(readdirSync(root).some((name) => name.endsWith('.tmp')));
+          abort.abort();
+        }
+      }),
+      { name: 'AbortError' }
+    );
     assert.deepEqual(readdirSync(root), []);
     assert.equal(await writer.write([game], importControl), 1);
     const original = readFileSync(file);
@@ -361,27 +383,38 @@ test('LaunchBox writer publishes only completed catalogues and readers remain in
     assert.deepEqual(readFileSync(file), original);
     const controller = new AbortController();
     const progress: number[] = [];
-    await assert.rejects(writer.write(Array.from({ length: 501 }, (_, id) => ({ ...game, id: id + 2 })), {
-      signal: controller.signal,
-      reportProgress: ({ processed }) => {
-        progress.push(processed);
-        controller.abort();
-      }
-    }), { name: 'AbortError' });
+    await assert.rejects(
+      writer.write(
+        Array.from({ length: 501 }, (_, id) => ({ ...game, id: id + 2 })),
+        {
+          signal: controller.signal,
+          reportProgress: ({ processed }) => {
+            progress.push(processed);
+            controller.abort();
+          }
+        }
+      ),
+      { name: 'AbortError' }
+    );
     assert.deepEqual(progress, [500]);
     assert.deepEqual(readFileSync(file), original);
     assert.deepEqual(readdirSync(root), ['launchbox.sqlite']);
     const sidecar = `${file}-wal`;
-    await assert.rejects(writer.write([replacement], {
-      ...importControl,
-      reportProgress: () => writeFileSync(sidecar, 'existing journal')
-    }), /cannot be accessed safely/);
+    await assert.rejects(
+      writer.write([replacement], {
+        ...importControl,
+        reportProgress: () => writeFileSync(sidecar, 'existing journal')
+      }),
+      /cannot be accessed safely/
+    );
     assert.deepEqual(readFileSync(file), original);
     assert.equal(readFileSync(sidecar, 'utf8'), 'existing journal');
     assert.deepEqual(readdirSync(root).sort(), ['launchbox.sqlite', 'launchbox.sqlite-wal']);
     await assert.rejects(writer.write([replacement], importControl), /cannot be accessed safely/);
     rmSync(sidecar);
-    const rename = t.mock.method(fs, 'renameSync', () => { throw new Error('Simulated replacement failure'); });
+    const rename = t.mock.method(fs, 'renameSync', () => {
+      throw new Error('Simulated replacement failure');
+    });
     try {
       await assert.rejects(writer.write([replacement], importControl), /Simulated replacement failure/);
       assert.equal(rename.mock.callCount(), 1);
@@ -391,7 +424,10 @@ test('LaunchBox writer publishes only completed catalogues and readers remain in
     assert.deepEqual(readFileSync(file), original);
     assert.deepEqual(readdirSync(root), ['launchbox.sqlite']);
     assert.equal(reopened.getGame(1)?.title, 'Original');
-    assert.equal(await writer.write([replacement, { ...replacement, title: 'Updated replacement' }], importControl), 1);
+    assert.equal(
+      await writer.write([replacement, { ...replacement, title: 'Updated replacement' }], importControl),
+      1
+    );
     assert.equal(reopened.getGame(1), null);
     assert.equal(reopened.getGame(2)?.title, 'Updated replacement');
     assert.deepEqual(readdirSync(root), ['launchbox.sqlite']);
@@ -423,16 +459,24 @@ test('obsolete WAL catalogues can be rebuilt without opening them or touching th
     assert.deepEqual(readdirSync(root), ['launchbox.sqlite']);
     assert.deepEqual(readFileSync(file), original);
     const writer = new LaunchBoxCatalogueWriter(file, adapter);
-    assert.equal(await writer.write([{
-      id: 1,
-      title: 'Replacement',
-      platform: 'NES',
-      released: '',
-      description: '',
-      developer: '',
-      publisher: '',
-      genre: ''
-    }], importControl), 1);
+    assert.equal(
+      await writer.write(
+        [
+          {
+            id: 1,
+            title: 'Replacement',
+            platform: 'NES',
+            released: '',
+            description: '',
+            developer: '',
+            publisher: '',
+            genre: ''
+          }
+        ],
+        importControl
+      ),
+      1
+    );
     assert.equal(catalogue.getGame(1)?.title, 'Replacement');
     assert.deepEqual(readdirSync(root), ['launchbox.sqlite']);
   } finally {
@@ -454,7 +498,11 @@ test('repositories resolve system IDs and rank metadata using their own current 
     const file = path.join(root, 'launchbox.sqlite');
     const adapter = (filename: string, readOnly: boolean) => adapt(new DatabaseSync(filename, { readOnly }));
     const launchBox = new SqliteLaunchBoxRepository(new LaunchBoxStorage(file, adapter), systems, mappings);
-    const isolated = new SqliteLaunchBoxRepository(new LaunchBoxStorage(file, adapter), () => defaults, mappings);
+    const isolated = new SqliteLaunchBoxRepository(
+      new LaunchBoxStorage(file, adapter),
+      () => defaults,
+      mappings
+    );
     const source = '/roms';
     const scan: ScanResult = {
       source,
@@ -487,7 +535,10 @@ test('repositories resolve system IDs and rank metadata using their own current 
       genre: ''
     };
     const writer = new LaunchBoxCatalogueWriter(file, adapter);
-    assert.equal(await writer.write([game, { ...game, id: 2, platform: 'Mapped platform' }], importControl), 2);
+    assert.equal(
+      await writer.write([game, { ...game, id: 2, platform: 'Mapped platform' }], importControl),
+      2
+    );
     assert.equal(launchBox.search('Game', 'Custom system')[0].id, 1);
 
     current = new SystemCatalogue({
@@ -545,11 +596,10 @@ test('LaunchBox reuses SQL resources but opens and validates each published cata
     await writer.write([{ ...game, title: 'Replacement' }], importControl);
     assert.equal(repository.getGame(1)?.title, 'Replacement');
     assert.deepEqual(repository.search('Original', 'NES'), []);
-    assert.deepEqual(load.mock.calls.map(({ arguments: args }) => path.basename(String(args[1]))), [
-      'write.sql',
-      'schema.sql',
-      'read.sql'
-    ]);
+    assert.deepEqual(
+      load.mock.calls.map(({ arguments: args }) => path.basename(String(args[1]))),
+      ['write.sql', 'schema.sql', 'read.sql']
+    );
     assert.equal(reads, 4);
     assert.equal(closed, reads);
     const db = new DatabaseSync(file);
@@ -615,14 +665,17 @@ test('LaunchBox availability distinguishes missing, incompatible, invalid and av
 
     // Status remains available for the published file during a replacement, even if it fails.
     const cancellation = new AbortController();
-    await assert.rejects(writer.write([{ ...game, title: 'Replacement' }], {
-      signal: cancellation.signal,
-      reportProgress: () => {
-        assert.equal(storage.status(), 'available');
-        assert.equal(repository.getGame(1)?.title, 'Original');
-        cancellation.abort();
-      }
-    }), { name: 'AbortError' });
+    await assert.rejects(
+      writer.write([{ ...game, title: 'Replacement' }], {
+        signal: cancellation.signal,
+        reportProgress: () => {
+          assert.equal(storage.status(), 'available');
+          assert.equal(repository.getGame(1)?.title, 'Original');
+          cancellation.abort();
+        }
+      }),
+      { name: 'AbortError' }
+    );
     assert.equal(storage.status(), 'available');
     assert.deepEqual(readFileSync(file), original);
 
@@ -720,10 +773,14 @@ test('LaunchBox publishes HTTP validators together with the catalogue and discar
     const next = { ...validator, etag: '"v2"' };
     const cancellation = new AbortController();
     await assert.rejects(
-      writer.write([game], {
-        signal: cancellation.signal,
-        reportProgress: () => cancellation.abort()
-      }, next),
+      writer.write(
+        [game],
+        {
+          signal: cancellation.signal,
+          reportProgress: () => cancellation.abort()
+        },
+        next
+      ),
       { name: 'AbortError' }
     );
     assert.deepEqual(readFileSync(file), original);
