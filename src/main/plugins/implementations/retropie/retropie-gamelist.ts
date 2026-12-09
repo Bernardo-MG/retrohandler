@@ -3,6 +3,9 @@ import type { LibraryEntry } from '../../../../shared';
 import { GameListDocument, GameListMerger, type GameListEntry } from '../../../components/emulationstation';
 import { retroPiePaths } from './retropie-paths';
 
+const RETROPIE_ROM_REFERENCE = /^(?:~|\/home\/[^/]+)\/RetroPie\/roms\/([^/]+)\/(.*)$/;
+const UNSUPPORTED_REFERENCE = /^(?:[/~]|[A-Za-z]:)|\\/;
+
 export type RetroPieGame = {
   entry: LibraryEntry;
   image: string | null;
@@ -12,29 +15,6 @@ export type RetroPieGame = {
 export class RetroPieGameList {
   constructor(private readonly systemId: string) {}
 
-  // Match local system-relative paths and standard RetroPie home-directory paths.
-  // Do not infer that a game in a different subdirectory is the same ROM.
-  public static normalizeGameReference(value: string, systemId: string): string | null {
-    let reference = value.trim();
-    const absolute = /^(?:~|\/home\/[^/]+)\/RetroPie\/roms\/([^/]+)\/(.*)$/.exec(reference);
-    if (absolute) {
-      if (absolute[1] !== systemId) {
-        return null;
-      }
-      reference = absolute[2];
-    }
-    if (
-      reference.startsWith('/') ||
-      reference.startsWith('~') ||
-      reference.includes('\\') ||
-      /^[A-Za-z]:/.test(reference)
-    ) {
-      return null;
-    }
-    const normalizedPath = path.posix.normalize(reference);
-    return normalizedPath === '..' || normalizedPath.startsWith('../') ? null : normalizedPath;
-  }
-
   public generateOrMerge(games: readonly RetroPieGame[], previousContent: Buffer | null): Buffer {
     const generated = GameListDocument.fromEntries(games.map((game) => this.toGameListEntry(game)));
     if (previousContent === null) {
@@ -42,9 +22,7 @@ export class RetroPieGameList {
     }
     const xml = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(previousContent);
     const existing = GameListDocument.parse(xml);
-    const merger = new GameListMerger((value) =>
-      RetroPieGameList.normalizeGameReference(value, this.systemId)
-    );
+    const merger = new GameListMerger((value) => this.normalizeGameReference(value));
     const fallbackTitles = new Set(
       games
         .filter(({ entry }) => !entry.metadata?.title?.trim() && !entry.identifiedTitle?.trim())
@@ -59,6 +37,22 @@ export class RetroPieGameList {
       }),
       'utf8'
     );
+  }
+
+  // Match local system-relative paths and standard RetroPie home-directory paths.
+  // Keep nested paths distinct from system-root ROMs.
+  private normalizeGameReference(value: string): string | null {
+    const trimmed = value.trim();
+    const absolute = RETROPIE_ROM_REFERENCE.exec(trimmed);
+    if (absolute && absolute[1] !== this.systemId) {
+      return null;
+    }
+    const reference = absolute ? absolute[2] : trimmed;
+    if (UNSUPPORTED_REFERENCE.test(reference)) {
+      return null;
+    }
+    const normalized = path.posix.normalize(reference);
+    return normalized === '..' || normalized.startsWith('../') ? null : normalized;
   }
 
   private toGameListEntry({ entry, image }: RetroPieGame): GameListEntry {

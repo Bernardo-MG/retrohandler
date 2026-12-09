@@ -5,8 +5,6 @@ import { test } from 'node:test';
 import { withTestDirectory } from '../helpers/test-directory';
 import { exportConfiguration, retroPieExportService } from '../helpers/export-configuration';
 import { ExportInputPreparer, type ExportLibrary } from '../../src/main/plugins/export';
-import { GameListDocument } from '../../src/main/components/emulationstation/gamelist-document';
-import { GameListMerger } from '../../src/main/components/emulationstation/gamelist-merger';
 import { RetroPieGameList } from '../../src/main/plugins/implementations/retropie/retropie-gamelist';
 import { createTestImageCache } from '../helpers/image-cache';
 import type { LibraryEntry } from '../../src/shared';
@@ -39,7 +37,6 @@ const library = (items: LibraryEntry[]): ExportLibrary => ({
   queryLibrary: async (q) => ({ items: items.slice(q.offset, q.offset + q.limit), total: items.length })
 });
 const doc = (body: string) => `<?xml version="1.0" encoding="UTF-8"?>\n<gameList>${body}</gameList>\n`;
-const merger = new GameListMerger((value) => RetroPieGameList.normalizeGameReference(value, 'nes'));
 const oldGame = (rom = './Game.zip') =>
   `<game id="42"><path>${rom}</path><name>Old name</name><favorite>true</favorite><playcount>8</playcount><lastplayed>20260101T000000</lastplayed><genre>Old genre</genre><image>./images/old.png</image></game>`;
 const unrelated =
@@ -151,22 +148,57 @@ test('existing scraped title and missing metadata survive when local metadata is
   }));
 
 test('standard absolute paths and XML entities match without changing the existing path', () => {
-  const existing = doc(oldGame('/home/pi/RetroPie/roms/nes/A&#38;B.zip'));
-  const fresh = doc('<game><path>./A&amp;B.zip</path><name>New name</name></game>');
-  const merged = merger.merge(GameListDocument.parse(existing), GameListDocument.parse(fresh));
-  assert.match(merged, /<path>\/home\/pi\/RetroPie\/roms\/nes\/A&amp;B.zip<\/path><name>New name<\/name>/);
-  assert.equal((merged.match(/<game\b/g) ?? []).length, 1);
+  const gamelist = new RetroPieGameList('nes');
+  const entry = game('', 'A&B.zip');
+  entry.metadata!.title = 'New name';
+  for (const reference of ['~/RetroPie/roms/nes/A&#38;B.zip', '/home/pi/RetroPie/roms/nes/A&#38;B.zip']) {
+    const merged = gamelist
+      .generateOrMerge([{ entry, image: null }], Buffer.from(doc(oldGame(reference))))
+      .toString('utf8');
+    assert.ok(merged.includes(`<path>${reference.replace('&#38;', '&amp;')}</path><name>New name</name>`));
+    assert.equal((merged.match(/<game\b/g) ?? []).length, 1);
+  }
+});
+
+test('gamelist normalization rejects conflicting unsupported references and preserves nested games', () => {
+  const gamelist = new RetroPieGameList('custom');
+  const games = [{ entry: game(''), image: null }];
+  for (const reference of [
+    '/home/pi/RetroPie/roms/nes/Game.zip',
+    '../Game.zip',
+    'C:/Game.zip',
+    'nested\\Game.zip',
+    '/Game.zip',
+    '~other/Game.zip'
+  ]) {
+    assert.throws(
+      () => gamelist.generateOrMerge(games, Buffer.from(doc(oldGame(reference)))),
+      /Unmapped existing ROM path may conflict/
+    );
+  }
+  for (const reference of ['./Game.zip', 'Game.zip', '~/RetroPie/roms/custom/Game.zip']) {
+    const merged = gamelist.generateOrMerge(games, Buffer.from(doc(oldGame(reference)))).toString('utf8');
+    assert.equal((merged.match(/<game\b/g) ?? []).length, 1);
+  }
+  const nested = gamelist
+    .generateOrMerge(games, Buffer.from(doc(oldGame('./nested/Game.zip'))))
+    .toString('utf8');
+  assert.ok(nested.includes('<path>./nested/Game.zip</path>'));
+  assert.ok(nested.includes('<path>./Game.zip</path>'));
+  assert.equal((nested.match(/<game\b/g) ?? []).length, 2);
 });
 
 test('supports a self-closing empty gamelist, comments and empty metadata elements', () => {
-  const fresh = doc('<game><path>./Game.zip</path><name>New</name></game>');
-  const filled = merger.merge(
-    GameListDocument.parse('<?xml version="1.0"?><gameList />\n'),
-    GameListDocument.parse(fresh)
-  );
+  const gamelist = new RetroPieGameList('nes');
+  const entry = game('');
+  entry.metadata!.title = 'New';
+  const games = [{ entry, image: null }];
+  const filled = gamelist
+    .generateOrMerge(games, Buffer.from('<?xml version="1.0"?><gameList />\n'))
+    .toString('utf8');
   assert.match(filled, /<gameList>[\s\S]*<path>\.\/Game.zip<\/path>[\s\S]*<\/gameList>/);
   const existing = doc('<!----><game><path>Game.zip</path><name /></game>');
-  const merged = merger.merge(GameListDocument.parse(existing), GameListDocument.parse(fresh));
+  const merged = gamelist.generateOrMerge(games, Buffer.from(existing)).toString('utf8');
   assert.ok(merged.includes('<!---->'));
   assert.match(merged, /<name>New<\/name>/);
 });

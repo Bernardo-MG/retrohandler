@@ -9,7 +9,6 @@ import type { ExportOptions } from '../../src/contracts/plugins/export';
 import { ExportInputPreparer, type ExportLibrary } from '../../src/main/plugins/export';
 import { RetroPiePlatformResolver } from '../../src/main/plugins/implementations/retropie/retropie-platform-resolver';
 import { retroPiePaths } from '../../src/main/plugins/implementations/retropie/retropie-paths';
-import { RetroPieGameList } from '../../src/main/plugins/implementations/retropie/retropie-gamelist';
 import { createTestImageCache } from '../helpers/image-cache';
 
 const optionsFor = (destination: string): ExportOptions => ({
@@ -172,7 +171,7 @@ test('library pagination rejects oversized or stalled results', async () =>
     );
   }));
 
-test('RetroPie layout consistently resolves references and target paths for the same system', () => {
+test('RetroPie layout consistently resolves target paths for the same system', () => {
   const platforms = new RetroPiePlatformResolver({ custom: 'custom' });
   assert.equal(platforms.resolveSystem('custom'), 'custom');
   assert.equal(
@@ -183,22 +182,6 @@ test('RetroPie layout consistently resolves references and target paths for the 
     path.posix.join(retroPiePaths.system('custom'), retroPiePaths.gamelist),
     'roms/custom/gamelist.xml'
   );
-  assert.equal(
-    RetroPieGameList.normalizeGameReference('~/RetroPie/roms/custom/Game.zip', 'custom'),
-    'Game.zip'
-  );
-  assert.equal(
-    RetroPieGameList.normalizeGameReference('/home/pi/RetroPie/roms/nes/Game.zip', 'custom'),
-    null
-  );
-  assert.equal(RetroPieGameList.normalizeGameReference('../Game.zip', 'custom'), null);
-  assert.equal(RetroPieGameList.normalizeGameReference('./nested/Game.zip', 'custom'), 'nested/Game.zip');
-  assert.equal(
-    RetroPieGameList.normalizeGameReference('/home/pi/RetroPie/roms/custom/Game.zip', 'custom'),
-    'Game.zip'
-  );
-  assert.equal(RetroPieGameList.normalizeGameReference('C:/Game.zip', 'custom'), null);
-  assert.equal(RetroPieGameList.normalizeGameReference('nested\\Game.zip', 'custom'), null);
 });
 
 test('concurrent exports from one RetroPie service keep their layout and files independent', async () =>
