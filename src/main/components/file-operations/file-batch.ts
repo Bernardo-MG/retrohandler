@@ -50,7 +50,9 @@ export class FileBatch {
     await this.destination.validateProtection();
     for (const file of this.files) {
       if (file.content !== file.previous) {
+        await this.destination.validateProtection();
         const targetPath = await this.destination.ensureParentDirectory(file.path);
+        await this.destination.validateProtection();
         if (file.previous === null) {
           await FileWriter.createExclusive(targetPath, file.content);
         } else {

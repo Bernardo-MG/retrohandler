@@ -19,10 +19,7 @@ const optionsFor = (destination: string): ExportOptions => ({
   overrides: {}
 });
 const libraryFor = (entries: LibraryEntry[]): ExportLibrary => ({
-  queryLibrary: async (query) => ({
-    items: entries.slice(query.offset, query.offset + query.limit),
-    total: entries.length
-  })
+  selectExportEntries: async (systemId) => entries.filter((entry) => systemId === null || entry.systemId === systemId)
 });
 const game = (source: string, relativePath: string): LibraryEntry => ({
   id: relativePath,
@@ -117,9 +114,9 @@ test('the service can retry after a preparation failure', async () =>
     const service = retroPieExportService(
       new ExportInputPreparer(
         {
-          async queryLibrary(query) {
+          async selectExportEntries(systemId) {
             if (fail) throw new Error('Preparation failed');
-            return library.queryLibrary(query);
+            return library.selectExportEntries(systemId);
           }
         },
         romSources()
@@ -138,34 +135,19 @@ test('the service can retry after a preparation failure', async () =>
     });
   }));
 
-test('library pagination uses actual returned counts and never skips short pages', async () =>
+test('export preparation reads one complete selection', async () =>
   fixture(async (_, source, destination) => {
     const entries = Array.from({ length: 5 }, (_, i) => game(source, `${i}.zip`));
-    const offsets: number[] = [];
+    const selections: (string | null)[] = [];
     const library: ExportLibrary = {
-      async queryLibrary(query) {
-        offsets.push(query.offset);
-        return { items: entries.slice(query.offset, query.offset + 2), total: entries.length };
+      async selectExportEntries(systemId) {
+        selections.push(systemId);
+        return [...entries];
       }
     };
     const input = await new ExportInputPreparer(library, romSources()).prepare(optionsFor(destination));
     assert.deepEqual(input.entries, entries);
-    assert.deepEqual(offsets, [0, 2, 4]);
-  }));
-
-test('library pagination rejects oversized or stalled results', async () =>
-  fixture(async (_, source, destination) => {
-    const item = game(source, 'Game.zip');
-    const oversized: ExportLibrary = { queryLibrary: async () => ({ items: [item], total: 250001 }) };
-    const stalled: ExportLibrary = { queryLibrary: async () => ({ items: [], total: 1 }) };
-    await assert.rejects(
-      new ExportInputPreparer(oversized, romSources()).prepare(optionsFor(destination)),
-      /Library changed during export preparation/
-    );
-    await assert.rejects(
-      new ExportInputPreparer(stalled, romSources()).prepare(optionsFor(destination)),
-      /Library changed during export preparation/
-    );
+    assert.deepEqual(selections, [null]);
   }));
 
 test('RetroPie layout consistently resolves target paths for the same system', () => {
@@ -191,12 +173,9 @@ test('concurrent exports from one RetroPie service keep their layout and files i
     const service = retroPieExportService(
       new ExportInputPreparer(
         {
-          async queryLibrary(query) {
-            const selected = entries.filter((entry) => !query.systemId || entry.systemId === query.systemId);
-            return {
-              items: selected.slice(query.offset, query.offset + query.limit),
-              total: selected.length
-            };
+          async selectExportEntries(systemId) {
+            const selected = entries.filter((entry) => !systemId || entry.systemId === systemId);
+            return selected;
           }
         },
         romSources()

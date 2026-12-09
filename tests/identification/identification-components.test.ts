@@ -214,9 +214,23 @@ test('DAT importing reads and validates the catalogue before calling the reposit
       file,
       '<datafile><game name="Test"><rom name="test.nes" size="9" crc="cbf43926"/></game></datafile>'
     );
-    assert.deepEqual(await service.importDat(file), { name: 'Imported DAT', count: 1 });
+    assert.deepEqual(await service.importDat(file, async () => assert.fail('Unexpected replacement prompt')), {
+      name: 'catalogue.dat',
+      count: 1
+    });
+    const approvals: boolean[] = [];
+    store.importDat = (catalogue, replaceExisting) => {
+      approvals.push(replaceExisting);
+      return replaceExisting ? { name: catalogue.name, count: catalogue.entries.length } : null;
+    };
+    assert.equal(await service.importDat(file, async () => false), null);
+    assert.deepEqual(await service.importDat(file, async (name) => name === 'catalogue.dat'), {
+      name: 'catalogue.dat',
+      count: 1
+    });
+    assert.deepEqual(approvals, [false, false, true]);
     await writeFile(file, '<!DOCTYPE datafile><datafile/>');
-    await assert.rejects(service.importDat(file), /DTD/);
+    await assert.rejects(service.importDat(file, async () => false), /DTD/);
   }));
 
 function sourceFiles(directory: string): string[] {

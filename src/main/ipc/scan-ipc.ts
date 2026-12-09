@@ -2,11 +2,11 @@ import { dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { channels } from '../../ipc-channels';
 import { isSystemId } from '../../contracts/system-id';
 import type { ScanReceipt } from '../../shared';
-import type { FileSystemLibraryService } from '../services/library';
+import type { FileSystemLibraryService, LibraryOperations } from '../services/library';
 import { RendererJobs, sendProgress } from './renderer-jobs';
 import { isAbsoluteDirectoryPath, isJobId } from './validation';
 
-export function registerScanIpc(scanner: FileSystemLibraryService): void {
+export function registerScanIpc(scanner: FileSystemLibraryService, operations: LibraryOperations): void {
   const jobs = new RendererJobs({
     busy: 'A scan is already running.',
     destroyed: 'Scan sender is no longer available.'
@@ -33,11 +33,13 @@ export function registerScanIpc(scanner: FileSystemLibraryService): void {
       throw new Error('Invalid scan ID.');
     }
     const sender = event.sender;
-    const result = await jobs.run(sender, jobId, (signal) =>
-      scanner.scanFolder(folder, systemId, {
-        signal,
-        onProgress: (progress) => sendProgress(sender, channels.onScanProgress, { jobId, progress })
-      })
+    const result = await operations.run('ROM scan', () =>
+      jobs.run(sender, jobId, (signal) =>
+        scanner.scanFolder(folder, systemId, {
+          signal,
+          onProgress: (progress) => sendProgress(sender, channels.onScanProgress, { jobId, progress })
+        })
+      )
     );
     return {
       source: result.source,

@@ -38,3 +38,17 @@ test('walker checks cancellation before scheduling children after a yielded list
     controller.abort();
     await assert.rejects(walk.next(), { name: 'AbortError' });
   }));
+
+test('walker rejects an exhausted traversal budget even in a child directory', async () =>
+  withTestDirectory('rh-walker-', async (root) => {
+    const child = path.join(root, 'child');
+    await mkdir(child);
+    await writeFile(path.join(child, 'ignored.txt'), 'ignored');
+    const warnings: string[] = [];
+    const walk = new DirectoryWalker(1, 1).walk(root, {
+      onWarning: (directory) => warnings.push(directory)
+    });
+    assert.equal((await walk.next()).value?.directory, root);
+    await assert.rejects(walk.next(), /Scan traversal limit/);
+    assert.deepEqual(warnings, []);
+  }));

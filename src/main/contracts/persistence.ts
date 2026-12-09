@@ -1,5 +1,6 @@
 import type {
   BulkSystemSelection,
+  DatImportReceipt,
   RomSourceInfo,
   IdentificationResult,
   LibraryEntry,
@@ -23,11 +24,13 @@ export interface RomSourceRepository extends ScanRepository {
 
 export interface RomRepository {
   queryLibrary(query: LibraryQuery): LibraryPage;
+  selectExportEntries(systemId: string | null): LibraryEntry[];
   listSystems(): SystemCount[];
 }
 
 export interface IdentificationRepository {
-  importDat(dat: ParsedDat): { name: string; count: number };
+  /** Return null without changing entries if replacement of an existing name is not authorized. */
+  importDat(dat: ParsedDat, replaceExisting: boolean): DatImportReceipt | null;
   entriesForIdentification(systemId: string): LibraryEntry[];
   cachedFingerprint(romId: string, size: number, modifiedMs: number): FileFingerprint | null;
   matchFingerprint(hashes: FileFingerprint): FingerprintMatch;

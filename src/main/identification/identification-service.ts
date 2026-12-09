@@ -15,9 +15,16 @@ export class IdentificationService {
     private readonly datReader: DatReader
   ) {}
 
-  public async importDat(filename: string): Promise<DatImportReceipt> {
+  public async importDat(
+    filename: string,
+    confirmReplacement: (name: string) => Promise<boolean>
+  ): Promise<DatImportReceipt | null> {
     const catalogue = await this.datReader.read(filename);
-    return this.repository.importDat(catalogue);
+    const imported = this.repository.importDat(catalogue, false);
+    if (imported || !(await confirmReplacement(catalogue.name))) {
+      return imported;
+    }
+    return this.repository.importDat(catalogue, true);
   }
 
   public async identifySystem(

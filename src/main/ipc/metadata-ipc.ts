@@ -10,6 +10,7 @@ import { isProviderRecordId } from '../components/validation/provider-record-id'
 import type { ArtworkProvider, MetadataProvider } from '../plugins/capabilities';
 import { isRecord, isText } from '../../contracts/validation';
 import { parseRegistryId } from './validation';
+import type { LibraryOperations } from '../services/library';
 
 type MetadataIpcDependencies = {
   metadataProviders: RegistryView<MetadataProvider>;
@@ -102,7 +103,8 @@ function parseCoverSearch(system: unknown, query: unknown, region: unknown): Cov
 
 export function registerMetadataIpc(
   { metadataProviders, repository, artwork }: MetadataIpcDependencies,
-  ipcMain: Pick<IpcMain, 'handle'>
+  ipcMain: Pick<IpcMain, 'handle'>,
+  operations: LibraryOperations
 ): void {
   function artworkProvider(value: unknown): ArtworkProvider {
     const id = parseRegistryId(value);
@@ -127,6 +129,7 @@ export function registerMetadataIpc(
       if (!candidate) {
         throw new Error('Metadata candidate was not found.');
       }
+      operations.assertIdle();
       // Provider metadata must not replace the user's local artwork or system assignment.
       return repository.saveMetadata(target.romId, {
         ...candidate,
@@ -147,6 +150,7 @@ export function registerMetadataIpc(
   );
   ipcMain.handle(channels.metadataSave, (_event, input: unknown, data: unknown) => {
     const target = parseTarget(input);
+    operations.assertIdle();
     return repository.saveMetadata(target.romId, parseFields(data));
   });
 }

@@ -41,6 +41,7 @@ export interface ExporterApi {
 
 /** Transport and settings limits, independent of the selected exporter. */
 export const MAX_EXPORT_MAPPING_LENGTH = 256;
+export const MAX_EXPORT_ENTRIES = 250_000;
 
 export function isExportMappingValue(value: unknown): value is string {
   return (

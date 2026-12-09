@@ -6,6 +6,7 @@ import type { IpcMain, IpcMainInvokeEvent } from 'electron';
 import type { ExportOptions, ExportReview } from '../../src/contracts/plugins/export';
 import { channels } from '../../src/ipc-channels';
 import { Registry } from '../../src/main/components/registry';
+import { LibraryOperations } from '../../src/main/services/library';
 import { registerExportIpc } from '../../src/main/ipc/export-ipc';
 import { ExportService, ExportInputPreparer, type ExportSelection } from '../../src/main/plugins/export';
 import { romSources } from '../helpers/rom-sources';
@@ -66,7 +67,10 @@ function fixture(...entries: ExportWorkflow[]) {
   const registry = new Registry<ExportService>();
   for (const entry of entries) {
     const service = new ExportService(
-      new ExportInputPreparer({ queryLibrary: () => assert.fail('Unexpected library query') }, romSources()),
+      new ExportInputPreparer(
+        { selectExportEntries: () => assert.fail('Unexpected library query') },
+        romSources()
+      ),
       { id: entry.id, name: entry.name, export: async () => assert.fail('Unexpected system export') },
       {
         validate: () => assert.fail('Unexpected export validation'),
@@ -76,10 +80,12 @@ function fixture(...entries: ExportWorkflow[]) {
     registry.register(Object.assign(service, entry));
   }
   const handlers = new Map<string, Parameters<IpcMain['handle']>[1]>();
+  const operations = new LibraryOperations();
   registerExportIpc(
     registry,
     { handle: (channel, handler) => void handlers.set(channel, handler) },
-    { showOpenDialog: async () => ({ canceled: false, filePaths: [options.destination] }) }
+    { showOpenDialog: async () => ({ canceled: false, filePaths: [options.destination] }) },
+    operations
   );
   const sender = new Sender(1);
   const other = new Sender(2);
@@ -90,6 +96,7 @@ function fixture(...entries: ExportWorkflow[]) {
   }
   return {
     sender,
+    operations,
     invoke: (channel: string, ...args: unknown[]) => invoke(sender, channel, ...args),
     other: (channel: string, ...args: unknown[]) => invoke(other, channel, ...args),
     prepare: async (id: string) => (await invoke(sender, channels.prepareExport, id, options)) as ExportReview
@@ -240,4 +247,13 @@ test('export IPC passes explicit choices to the captured preparation before exec
     copied: 1,
     skippedRoms: 1
   });
+});
+
+test('export execution cannot overlap a library mutation and retains its preparation on conflict', async () => {
+  const { invoke, prepare, operations } = fixture(workflow('first', 1));
+  const { preparationId } = await prepare('first');
+  await operations.run('ROM scan', async () => {
+    await assert.rejects(invoke(channels.runExport, preparationId, {}), /already running: ROM scan/);
+  });
+  assert.deepEqual(await invoke(channels.runExport, preparationId, {}), { copied: 1 });
 });

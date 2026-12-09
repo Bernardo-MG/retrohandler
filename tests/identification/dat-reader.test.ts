@@ -51,7 +51,10 @@ test('DAT file import rejects directories and oversized files and reads normal f
     await assert.rejects(datReader.read(root));
     const file = path.join(root, 'test.dat');
     await writeFile(file, dat(rom()));
+    assert.deepEqual((await datReader.read(file)).name, 'test.dat');
     assert.equal((await datReader.read(file)).entries.length, 1);
+    await writeFile(file, dat(rom()).replace('<datafile>', '<datafile><header><name> </name></header>'));
+    assert.equal((await datReader.read(file)).name, 'test.dat');
     const handle = await open(file, 'r+');
     try {
       await handle.truncate(64 * 1024 * 1024 + 1);

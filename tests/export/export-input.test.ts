@@ -25,25 +25,25 @@ function game(source: string): LibraryEntry {
   };
 }
 
-test('export input protects every indexed directory across short pages', async () =>
+test('export input protects every indexed directory in one selection', async () =>
   withTestDirectory('rh-export-input-', async (root) => {
     const first = path.join(root, 'first');
     const second = path.join(root, 'second');
     await mkdir(first);
     await mkdir(second);
     const entries = [game(first), game(second)];
-    const offsets: number[] = [];
+    const selections: (string | null)[] = [];
     const library: ExportLibrary = {
-      queryLibrary(query) {
-        offsets.push(query.offset);
-        assert.equal(query.systemId, null);
-        return { items: entries.slice(query.offset, query.offset + 1), total: entries.length };
+      selectExportEntries(systemId) {
+        selections.push(systemId);
+        assert.equal(systemId, null);
+        return [...entries];
       }
     };
     const preparer = new ExportInputPreparer(library, romSources());
     const destination = path.join(second, 'export');
     await assert.rejects(preparer.prepare(optionsFor(destination)), /overlaps a ROM source/);
-    assert.deepEqual(offsets, [0, 1]);
+    assert.deepEqual(selections, [null]);
     await assert.rejects(stat(destination), { code: 'ENOENT' });
   }));
 
@@ -55,7 +55,7 @@ test('one input preparer reads current library contents for every preparation', 
     let entries: LibraryEntry[] = [];
     const preparer = new ExportInputPreparer(
       {
-        queryLibrary: async () => ({ items: entries, total: entries.length })
+        selectExportEntries: async () => [...entries]
       },
       romSources()
     );
@@ -75,10 +75,10 @@ test('selected systems include all their directories and protect even unselected
     const empty = path.join(root, 'empty');
     const entries = [game(first), game(second), { ...game(empty), systemId: 'snes', sourceSystemId: 'snes' }];
     const library: ExportLibrary = {
-      queryLibrary(query) {
-        assert.equal(query.systemId, 'nes');
-        const selected = entries.filter((entry) => entry.systemId === query.systemId);
-        return { items: selected.slice(query.offset, query.offset + 1), total: selected.length };
+      selectExportEntries(systemId) {
+        assert.equal(systemId, 'nes');
+        const selected = entries.filter((entry) => entry.systemId === systemId);
+        return selected;
       }
     };
     const sources = romSources(() => [
@@ -106,4 +106,14 @@ test('selected systems include all their directories and protect even unselected
       }
     ];
     await assert.rejects(prepared.destination.validateProtection(), /overlaps a ROM source/);
+  }));
+
+test('export input rejects an oversized selection from any library implementation', async () =>
+  withTestDirectory('rh-export-input-', async (root) => {
+    const source = path.join(root, 'source');
+    const library: ExportLibrary = { selectExportEntries: () => Array<LibraryEntry>(250_001).fill(game(source)) };
+    await assert.rejects(
+      new ExportInputPreparer(library, romSources()).prepare(optionsFor(path.join(root, 'export'))),
+      /250,000 entry limit/
+    );
   }));

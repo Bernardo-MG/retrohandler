@@ -35,7 +35,7 @@ const game = (source: string, name = 'Game.zip'): LibraryEntry => ({
   }
 });
 const library = (items: LibraryEntry[]): ExportLibrary => ({
-  queryLibrary: async (q) => ({ items: items.slice(q.offset, q.offset + q.limit), total: items.length })
+  selectExportEntries: async (systemId) => items.filter((item) => systemId === null || item.systemId === systemId)
 });
 const doc = (body: string) => `<?xml version="1.0" encoding="UTF-8"?>\n<gameList>${body}</gameList>\n`;
 const oldGame = (rom = './Game.zip') =>

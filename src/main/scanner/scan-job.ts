@@ -5,10 +5,7 @@ import type { ScanOptions } from './scan-options';
 
 const MAX_FILES = 250_000;
 const PROGRESS_INTERVAL = 50;
-
-function compareGames(left: Rom, right: Rom): number {
-  return left.name.localeCompare(right.name);
-}
+const MAX_WARNINGS = 10_000;
 
 export class ScanJob {
   private readonly games: Rom[] = [];
@@ -36,15 +33,20 @@ export class ScanJob {
   }
 
   public addGame(game: Rom): void {
-    this.games.push(game);
     if (this.games.length >= MAX_FILES) {
       throw new Error(
-        `Scan limit (${MAX_FILES.toLocaleString()} files) reached. Select a smaller ROM directory.`
+        `Scan limit (${MAX_FILES.toLocaleString()} files) exceeded. Select a smaller ROM directory.`
       );
     }
+    this.games.push(game);
   }
 
   public warn(filename: string, error: unknown): void {
+    if (this.warnings.length >= MAX_WARNINGS) {
+      throw new Error(
+        `Scan warning limit (${MAX_WARNINGS.toLocaleString()}) exceeded. Select a smaller ROM directory.`
+      );
+    }
     this.warnings.push({
       relativePath: path.relative(this.root, filename),
       message: error instanceof Error ? error.message : String(error)
@@ -74,7 +76,7 @@ export class ScanJob {
 
   public finish(): ScanResult {
     this.checkCancellation();
-    this.games.sort(compareGames);
+    this.games.sort((left, right) => left.name.localeCompare(right.name));
     this.report(this.root);
     this.checkCancellation();
     return {

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import type { IpcMain, IpcMainInvokeEvent, OpenDialogReturnValue } from 'electron';
 import { channels } from '../../src/ipc-channels';
+import { LibraryOperations } from '../../src/main/services/library';
 import { registerIdentificationIpc } from '../../src/main/ipc/identification-ipc';
 import { IdentificationService } from '../../src/main/identification';
 import { DatReader } from '../../src/main/identification/dat/dat-reader';
@@ -78,13 +79,18 @@ test('identification IPC prevents overlapping DAT and identification requests un
     }
     return identified.promise;
   };
+  const operations = new LibraryOperations();
   registerIdentificationIpc(
     service,
     {
       listSystems: () => [{ systemId, count: 0 }]
     },
     { handle: (channel, handler) => void handlers.set(channel, handler) },
-    { showOpenDialog: () => choice }
+    {
+      showOpenDialog: () => choice,
+      showMessageBox: async () => assert.fail('Unexpected replacement prompt')
+    },
+    operations
   );
   async function invoke(sender: Sender, channel: string, ...args: unknown[]): Promise<unknown> {
     const handler = handlers.get(channel);
@@ -102,11 +108,17 @@ test('identification IPC prevents overlapping DAT and identification requests un
   imported.resolve({ name: 'DAT', count: 1 });
   assert.deepEqual(await importing, { name: 'DAT', count: 1 });
   const identifying = invoke(a, channels.identifySystem, systemId, 'a');
+  assert.throws(() => operations.assertIdle(), /ROM identification/);
+  await assert.rejects(
+    operations.run('ROM scan', async () => assert.fail('Conflicting scan ran')),
+    /already running/
+  );
   await assert.rejects(invoke(b, channels.importDat), /already running/);
   await assert.rejects(invoke(b, channels.identifySystem, systemId, 'b'), /already running/);
   assert.equal(identifications, 1);
   identified.resolve(receipt);
   assert.deepEqual(await identifying, receipt);
+  operations.assertIdle();
   assert.deepEqual(await invoke(b, channels.identifySystem, systemId, 'b'), receipt);
 
   choice = Promise.resolve({ canceled: true, filePaths: [] });

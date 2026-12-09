@@ -120,19 +120,22 @@ const query = (overrides: Partial<LibraryQuery> = {}): LibraryQuery => ({
 async function populate(file: string): Promise<void> {
   await useStore(file, async (store) => {
     store.romSources.saveScan(scan);
-    store.identification.importDat({
-      name: 'DAT',
-      entries: [
-        {
-          game: 'Matched',
-          file: 'a.nes',
-          size: HASHES.size,
-          sha1: HASHES.sha1,
-          md5: HASHES.md5,
-          crc32: HASHES.crc32
-        }
-      ]
-    });
+    store.identification.importDat(
+      {
+        name: 'DAT',
+        entries: [
+          {
+            game: 'Matched',
+            file: 'a.nes',
+            size: HASHES.size,
+            sha1: HASHES.sha1,
+            md5: HASHES.md5,
+            crc32: HASHES.crc32
+          }
+        ]
+      },
+      false
+    );
     store.identification.saveIdentification([
       {
         romId: 'a',

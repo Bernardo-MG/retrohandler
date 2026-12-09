@@ -8,7 +8,7 @@ import type {
   LibraryQuery,
   SystemCount
 } from '../../shared';
-import type { FileSystemLibraryService } from '../services/library';
+import type { FileSystemLibraryService, LibraryOperations } from '../services/library';
 import {
   parseBulkSelection,
   parseRomSource,
@@ -18,6 +18,7 @@ import {
 
 interface LibraryIpcDependencies {
   scanner: FileSystemLibraryService;
+  operations: LibraryOperations;
   romSources: {
     listRomSources(): RomSourceInfo[];
     removeRomSource(source: string): void;
@@ -33,20 +34,26 @@ interface LibraryIpcDependencies {
 
 export function registerLibraryIpc({
   scanner,
+  operations,
   romSources,
   roms,
   systemOverrides
 }: LibraryIpcDependencies): void {
-  registerScanIpc(scanner);
-  ipcMain.handle(channels.bulkAssignSystem, (_event, selection: unknown, systemOverride: unknown) =>
-    systemOverrides.bulkAssignSystem(parseBulkSelection(selection), parseSystemOverride(systemOverride))
-  );
+  registerScanIpc(scanner, operations);
+  ipcMain.handle(channels.bulkAssignSystem, (_event, selection: unknown, systemOverride: unknown) => {
+    operations.assertIdle();
+    return systemOverrides.bulkAssignSystem(
+      parseBulkSelection(selection),
+      parseSystemOverride(systemOverride)
+    );
+  });
   ipcMain.handle(channels.listRomSources, () => romSources.listRomSources());
   ipcMain.handle(channels.listSystems, () => roms.listSystems());
   ipcMain.handle(channels.queryLibrary, (_event, query: unknown) =>
     roms.queryLibrary(parseLibraryQuery(query))
   );
-  ipcMain.handle(channels.removeRomSource, (_event, source: unknown) =>
-    romSources.removeRomSource(parseRomSource(source))
-  );
+  ipcMain.handle(channels.removeRomSource, (_event, source: unknown) => {
+    operations.assertIdle();
+    return romSources.removeRomSource(parseRomSource(source));
+  });
 }

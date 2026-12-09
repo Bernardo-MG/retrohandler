@@ -234,12 +234,19 @@ test('identification consistently attributes equivalent strongest matches to the
       crc32: hashes.crc32
     };
     for (const name of ['Z DAT', 'A DAT']) {
-      identification.importDat({ name, entries: [entry] });
+      identification.importDat({ name, entries: [entry] }, false);
     }
-    identification.importDat({ name: '0 weaker DAT', entries: [{ ...entry, sha1: null }] });
+    identification.importDat({ name: '0 weaker DAT', entries: [{ ...entry, sha1: null }] }, false);
     const expected = { status: 'verified', title: 'Game', datName: 'A DAT' };
     assert.deepEqual(identification.matchFingerprint(hashes), expected);
-    identification.importDat({ name: 'A DAT', entries: [entry] });
+    assert.equal(
+      identification.importDat({ name: 'A DAT', entries: [{ ...entry, game: 'Conflicting' }] }, false),
+      null
+    );
+    assert.deepEqual(identification.matchFingerprint(hashes), expected);
+    identification.importDat({ name: 'A DAT', entries: [{ ...entry, game: 'Conflicting' }] }, true);
+    assert.equal(identification.matchFingerprint(hashes).status, 'ambiguous');
+    identification.importDat({ name: 'A DAT', entries: [entry] }, true);
     assert.deepEqual(identification.matchFingerprint(hashes), expected);
   } finally {
     database.close();

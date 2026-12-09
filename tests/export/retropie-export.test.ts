@@ -37,12 +37,7 @@ const entry = (source: string, relativePath: string, systemId = 'nes'): LibraryE
   }
 });
 const library = (items: LibraryEntry[]): ExportLibrary => ({
-  queryLibrary: async (q) => ({
-    items: items
-      .filter((x) => q.systemId === null || q.systemId === x.systemId)
-      .slice(q.offset, q.offset + q.limit),
-    total: items.filter((x) => q.systemId === null || x.systemId === q.systemId).length
-  })
+  selectExportEntries: async (systemId) => items.filter((x) => systemId === null || systemId === x.systemId)
 });
 const options = (destination: string): ExportOptions => ({
   systemId: null,
@@ -409,9 +404,9 @@ test('export uses the captured ROM selection and mappings without querying the l
     const service = retroPieExportService(
       new ExportInputPreparer(
         {
-          queryLibrary: (query) => {
+          selectExportEntries: (query) => {
             queries++;
-            return lib.queryLibrary(query);
+            return lib.selectExportEntries(query);
           }
         },
         romSources()

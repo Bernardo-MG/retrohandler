@@ -5,11 +5,13 @@ import type { RegistryView } from '../components/registry';
 import type { ExportService, ExportSelection } from '../plugins/export';
 import { parseCollisionSelections, parseExportOptions } from './export-validation';
 import { parseRegistryId } from './validation';
+import type { LibraryOperations } from '../services/library';
 
 export function registerExportIpc(
   exportServices: RegistryView<ExportService>,
   ipcMain: Pick<IpcMain, 'handle'>,
-  dialog: Pick<Dialog, 'showOpenDialog'>
+  dialog: Pick<Dialog, 'showOpenDialog'>,
+  operations: LibraryOperations
 ): void {
   // Retain at most one captured selection. Only its originating renderer may consume it.
   let pending: {
@@ -73,19 +75,21 @@ export function registerExportIpc(
     })
   );
   ipcMain.handle(channels.runExport, (event, id: unknown, raw: unknown) =>
-    exclusive(async () => {
-      if (!pending || pending.id !== id || pending.sender.id !== event.sender.id) {
-        throw new Error('Export preparation is missing or no longer active. Start the export again.');
-      }
-      const { preparation, service } = pending;
-      clearPending();
-      const selections = parseCollisionSelections(raw);
-      const plan = service.plan(preparation, selections);
-      if (event.sender.isDestroyed()) {
-        throw new Error('Export window is unavailable.');
-      }
-      return service.execute(plan);
-    })
+    exclusive(() =>
+      operations.run('configuration export', async () => {
+        if (!pending || pending.id !== id || pending.sender.id !== event.sender.id) {
+          throw new Error('Export preparation is missing or no longer active. Start the export again.');
+        }
+        const { preparation, service } = pending;
+        clearPending();
+        const selections = parseCollisionSelections(raw);
+        const plan = service.plan(preparation, selections);
+        if (event.sender.isDestroyed()) {
+          throw new Error('Export window is unavailable.');
+        }
+        return service.execute(plan);
+      })
+    )
   );
   ipcMain.handle(channels.discardExport, (event, id: unknown) => {
     if (pending && pending.id === id && pending.sender.id === event.sender.id) {

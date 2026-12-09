@@ -40,6 +40,9 @@ class SqliteRomSourceRepository implements RomSourceRepository {
         const previous = old.get(key);
         old.delete(key);
         if (!previous || previous.name !== game.name || previous.bytes !== game.bytes) {
+          if (previous && previous.bytes !== game.bytes) {
+            this.executor.execute('roms.deleteIdentification', previous.id);
+          }
           this.executor.execute(
             'roms.upsertRom',
             result.source,

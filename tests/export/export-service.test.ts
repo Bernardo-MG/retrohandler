@@ -27,10 +27,7 @@ function entry(source: string, id: string, filename: string, systemId = 'nes'): 
 function service(entries: readonly LibraryEntry[], run: Exporter['export']): ExportService {
   const input = new ExportInputPreparer(
     {
-      queryLibrary: (query) => ({
-        items: entries.slice(query.offset, query.offset + query.limit),
-        total: entries.length
-      })
+      selectExportEntries: (systemId) => entries.filter((entry) => systemId === null || entry.systemId === systemId)
     },
     romSources()
   );
@@ -181,7 +178,7 @@ test('generic export service passes exporter-defined mapping values unchanged to
   fixture(async (source, options) => {
     const game = entry(source, 'first', 'First.zip');
     const input = new ExportInputPreparer(
-      { queryLibrary: () => ({ items: [game], total: 1 }) },
+      { selectExportEntries: () => [game] },
       romSources()
     );
     const mapping = 'Nintendo / NES';

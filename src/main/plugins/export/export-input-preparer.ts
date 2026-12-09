@@ -1,14 +1,12 @@
-import type { LibraryEntry, LibraryPage, LibraryQuery } from '../../../shared';
-import type { ExportOptions } from '../../../contracts/plugins/export';
+import type { LibraryEntry } from '../../../shared';
+import { MAX_EXPORT_ENTRIES, type ExportOptions } from '../../../contracts/plugins/export';
 import type { RomSourceRepository } from '../../contracts/persistence';
 import { FileDestination } from '../../components/file-operations/file-destination';
 
+/** A complete, stable selection, never a partial page. */
 export type ExportLibrary = {
-  queryLibrary(query: LibraryQuery): LibraryPage | Promise<LibraryPage>;
+  selectExportEntries(systemId: string | null): LibraryEntry[] | Promise<LibraryEntry[]>;
 };
-
-const PAGE_SIZE = 200;
-const MAX_ENTRIES = 250000;
 
 /** Prepare validated export options and protect ROM sources. */
 export class ExportInputPreparer {
@@ -25,35 +23,14 @@ export class ExportInputPreparer {
       roots: () => [...capturedRoots, ...this.sources.listRomSources().map((source) => source.rootPath)],
       message: 'Export destination overlaps a ROM source.'
     });
-    const entries = await this.readSelectedEntries(options.systemId);
+    const entries = await this.library.selectExportEntries(options.systemId);
+    if (entries.length > MAX_EXPORT_ENTRIES) {
+      throw new Error('Export selection exceeds the 250,000 entry limit.');
+    }
     for (const entry of entries) {
       capturedRoots.add(entry.source);
     }
     await destination.validateProtection();
     return { entries, destination };
-  }
-
-  private async readSelectedEntries(systemId: string | null): Promise<LibraryEntry[]> {
-    const entries: LibraryEntry[] = [];
-    while (true) {
-      const page = await this.library.queryLibrary({
-        search: '',
-        systemId,
-        sort: 'name',
-        descending: false,
-        offset: entries.length,
-        limit: PAGE_SIZE
-      });
-      if (page.total > MAX_ENTRIES || entries.length + page.items.length > MAX_ENTRIES) {
-        throw new Error('Library changed during export preparation.');
-      }
-      entries.push(...page.items);
-      if (entries.length >= page.total) {
-        return entries;
-      }
-      if (!page.items.length) {
-        throw new Error('Library changed during export preparation.');
-      }
-    }
   }
 }

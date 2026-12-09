@@ -1,4 +1,4 @@
-import type { IdentificationResult, LibraryEntry } from '../../../shared';
+import type { DatImportReceipt, IdentificationResult, LibraryEntry } from '../../../shared';
 import type { IdentificationRepository } from '../../contracts/persistence';
 import type { ParsedDat, FingerprintMatch } from '../../contracts/identification';
 import type { FileFingerprint } from '../../components/hashing/content-fingerprint';
@@ -15,15 +15,20 @@ type FingerprintRow = Omit<FileFingerprint, 'size'> & {
 class SqliteIdentificationRepository implements IdentificationRepository {
   constructor(private readonly executor: QueryExecutor) {}
 
-  public importDat(dat: ParsedDat): {
-    name: string;
-    count: number;
-  } {
-    this.executor.transaction(() => {
-      // Reimport of a DAT with the same header replaces its entries atomically.
-      this.executor.execute('identification.insertDatSet', dat.name);
-      const id = this.executor.findRequired<{ id: number }>('identification.findDatSet', dat.name).id;
-      this.executor.execute('identification.deleteDatEntries', id);
+  public importDat(dat: ParsedDat, replaceExisting: boolean): DatImportReceipt | null {
+    return this.executor.transaction(() => {
+      const existing = this.executor.findOne<{ id: number }>('identification.findDatSet', dat.name);
+      if (existing && !replaceExisting) {
+        return null;
+      }
+      let id: number;
+      if (existing) {
+        id = existing.id;
+        this.executor.execute('identification.deleteDatEntries', id);
+      } else {
+        this.executor.execute('identification.insertDatSet', dat.name);
+        id = this.executor.findRequired<{ id: number }>('identification.findDatSet', dat.name).id;
+      }
       for (const row of dat.entries) {
         this.executor.execute(
           'identification.insertDatEntry',
@@ -36,8 +41,8 @@ class SqliteIdentificationRepository implements IdentificationRepository {
           row.sha1
         );
       }
+      return { name: dat.name, count: dat.entries.length };
     });
-    return { name: dat.name, count: dat.entries.length };
   }
 
   public entriesForIdentification(systemId: string): LibraryEntry[] {

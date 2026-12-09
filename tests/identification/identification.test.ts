@@ -112,7 +112,7 @@ test('hashing computes streaming CRC32, MD5 and SHA1, and supports abort', async
 
 test('identification persists verified matching, empty ZIP, and a cache usable on rescan', async () =>
   fixture(async (source, store) => {
-    store.identification.importDat(datReader.parse(xml(['Example Game'])));
+    store.identification.importDat(datReader.parse(xml(['Example Game'])), false);
     const progress: number[] = [];
     const emptyArchive = { list: async () => [], open: async () => Readable.from([]) };
     const service = identificationService(store.identification, emptyArchive);
@@ -164,7 +164,7 @@ test('identification persists verified matching, empty ZIP, and a cache usable o
 
 test('conflicting DAT games are ambiguous and cancellation never replaces saved matches', async () =>
   fixture(async (_source, store) => {
-    store.identification.importDat(datReader.parse(xml(['One', 'Two'])));
+    store.identification.importDat(datReader.parse(xml(['One', 'Two'])), false);
     const service = identificationService(store.identification);
     assert.equal((await service.identifySystem('nes')).ambiguous, 1);
     const controller = new AbortController();
@@ -187,7 +187,7 @@ test('conflicting DAT games are ambiguous and cancellation never replaces saved 
 
 test('reimporting same DAT replaces entries atomically', async () =>
   fixture(async (_source, store) => {
-    store.identification.importDat(datReader.parse(xml(['One'])));
+    store.identification.importDat(datReader.parse(xml(['One'])), false);
     assert.equal(
       store.identification.matchFingerprint({
         sha1,
@@ -198,7 +198,7 @@ test('reimporting same DAT replaces entries atomically', async () =>
       }).title,
       'One'
     );
-    store.identification.importDat(datReader.parse(xml(['Two'])));
+    store.identification.importDat(datReader.parse(xml(['Two'])), true);
     assert.equal(
       store.identification.matchFingerprint({
         sha1,

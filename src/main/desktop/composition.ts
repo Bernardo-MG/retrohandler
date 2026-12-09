@@ -11,7 +11,7 @@ import { CompositeArchiveReader, SevenZipArchiveReader, ZipArchiveReader } from 
 import { MAX_ROM_BYTES } from '../identification/rom/archive-rom-selection';
 import { FingerprintReader } from '../components/hashing/fingerprint-reader';
 import type { IdentificationRepository } from '../contracts/persistence';
-import { FileSystemLibraryService } from '../services/library';
+import { FileSystemLibraryService, LibraryOperations } from '../services/library';
 import { registerImageProtocol, type ImageProtocolOptions } from './protocols/image-protocol';
 import {
   openDatabase,
@@ -170,9 +170,10 @@ export function createDesktop(root: string) {
       )
     );
 
+    const operations = new LibraryOperations();
     registerSystemsIpc(systems);
-    registerLibraryIpc({ scanner, romSources, roms, systemOverrides: metadata });
-    registerIdentificationIpc(identification, roms, ipcMain, dialog);
+    registerLibraryIpc({ scanner, romSources, roms, systemOverrides: metadata, operations });
+    registerIdentificationIpc(identification, roms, ipcMain, dialog, operations);
     registerSettingsIpc(settings, databasePath, artwork, metadata);
     registerMetadataIpc(
       {
@@ -180,9 +181,10 @@ export function createDesktop(root: string) {
         repository: metadata,
         artwork: artworkProviders
       },
-      ipcMain
+      ipcMain,
+      operations
     );
-    registerExportIpc(exportServices, ipcMain, dialog);
+    registerExportIpc(exportServices, ipcMain, dialog, operations);
     registerPluginConfigurationsIpc(configurations);
     registerMetadataCatalogueIpc(metadataCatalogues, ipcMain);
     registerImageProtocol(artwork, ARTWORK_PROTOCOL_OPTIONS);

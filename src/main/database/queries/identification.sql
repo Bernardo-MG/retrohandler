@@ -1,7 +1,6 @@
 -- name: insertDatSet
 INSERT INTO dat_sets (name)
-VALUES (?)
-ON CONFLICT (name) DO NOTHING;
+VALUES (?);
 
 -- name: findDatSet
 SELECT id

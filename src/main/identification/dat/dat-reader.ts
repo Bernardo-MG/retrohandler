@@ -1,4 +1,5 @@
 import { open, type FileHandle } from 'node:fs/promises';
+import path from 'node:path';
 import { SaxesParser } from 'saxes';
 import type { DatEntry, ParsedDat } from '../../contracts/identification';
 
@@ -11,7 +12,10 @@ export class DatReader {
     const handle = await open(filename, 'r');
     try {
       await this.validateFile(handle);
-      const catalogue: ParsedDat = { name: 'Imported DAT', entries: [] };
+      const catalogue: ParsedDat = {
+        name: path.basename(filename).trim().slice(0, 250) || 'Imported DAT',
+        entries: []
+      };
       const parser = this.createParser(catalogue);
       const decoder = new TextDecoder('utf-8', { fatal: true });
       const buffer = Buffer.alloc(CHUNK_BYTES);
@@ -96,7 +100,10 @@ export class DatReader {
     parser.on('cdata', collectHeader);
     parser.on('closetag', () => {
       if (depth === 3 && headerName !== null) {
-        catalogue.name = headerName.trim().slice(0, 250);
+        const name = headerName.trim().slice(0, 250);
+        if (name) {
+          catalogue.name = name;
+        }
         headerName = null;
         hasHeaderName = true;
       }

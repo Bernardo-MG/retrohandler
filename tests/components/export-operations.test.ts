@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { mkdir, readdir, symlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -145,4 +146,19 @@ test('file batches recheck protected roots after staging and before the first wr
     await assert.rejects(batch.write(), /Protected source overlap/);
     assert.equal(batch.copied, 0);
     await assert.rejects(readdir(destination), { code: 'ENOENT' });
+  }));
+
+test('file batches recheck protected roots between individual writes', async () =>
+  fixture(async (root, destination) => {
+    const scope = new FileDestination(destination, {
+      roots: () => [existsSync(path.join(destination, 'first')) ? destination : path.join(root, 'source')],
+      message: 'Protected source overlap'
+    });
+    const batch = new FileBatch(scope, 100);
+    for (const name of ['first', 'second']) {
+      await batch.add({ path: name, content: Buffer.from(name), previous: null, maxBytes: 10 });
+    }
+    await assert.rejects(batch.write(), /Protected source overlap/);
+    assert.equal(batch.copied, 1);
+    assert.deepEqual(await readdir(destination), ['first']);
   }));

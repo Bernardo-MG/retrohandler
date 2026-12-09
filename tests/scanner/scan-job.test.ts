@@ -41,3 +41,13 @@ test('cancellation from the final progress callback prevents a completed scan re
   });
   assert.throws(() => job.finish(), { name: 'AbortError' });
 });
+
+test('scan warnings are bounded and exceeding the limit aborts the scan', () => {
+  const root = path.resolve('source');
+  const job = new ScanJob(root, system, {});
+  for (let i = 0; i < 10_000; i++) {
+    job.warn(path.join(root, 'unreadable.nes'), 'Unreadable');
+  }
+  assert.throws(() => job.warn(root, 'Too many warnings'), /Scan warning limit/);
+  assert.equal(job.finish().warnings?.length, 10_000);
+});

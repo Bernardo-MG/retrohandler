@@ -49,7 +49,7 @@ function createService(
 ): ExportService {
   return retroPieExportService(
     new ExportInputPreparer(
-      { queryLibrary: () => ({ items: entries, total: entries.length }) },
+      { selectExportEntries: () => [...entries] },
       romSources()
     ),
     Object.assign(createTestImageCache(path.join(entries[0].source, 'cache'), 1024), { read })

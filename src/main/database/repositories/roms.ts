@@ -1,5 +1,6 @@
-import type { LibraryPage, LibraryQuery, SystemCount } from '../../../shared';
+import type { LibraryEntry, LibraryPage, LibraryQuery, SystemCount } from '../../../shared';
 import { isLibraryFilter, type IdentificationStatus } from '../../../contracts/library';
+import { MAX_EXPORT_ENTRIES } from '../../../contracts/plugins/export';
 import { isIntegerInRange } from '../../../contracts/validation';
 import type { RomRepository } from '../../contracts/persistence';
 import { DatabaseConnection, type QueryExecutor } from '../../components/sqlite';
@@ -54,45 +55,63 @@ class SqliteRomRepository implements RomRepository {
     }
     const { where, params } = buildFilter(this.executor, query);
     const countSql = this.executor.render('library.countGames', { where });
+    const count = this.executor.findRequired<{ total: number }>({ sql: countSql }, ...params);
+    return { items: this.readEntries(query, query.limit, query.offset), total: count.total };
+  }
+
+  public selectExportEntries(systemId: string | null): LibraryEntry[] {
+    const query = { search: '', systemId, sort: 'name', descending: false } as const;
+    if (!isLibraryFilter(query)) {
+      throw new Error('Invalid library filter.');
+    }
+    const entries = this.readEntries(query, MAX_EXPORT_ENTRIES + 1, 0);
+    if (entries.length > MAX_EXPORT_ENTRIES) {
+      throw new Error('Export selection exceeds the 250,000 entry limit.');
+    }
+    return entries;
+  }
+
+  private readEntries(
+    query: Omit<LibraryQuery, 'limit' | 'offset'>,
+    limit: number,
+    offset: number
+  ): LibraryEntry[] {
+    const { where, params } = buildFilter(this.executor, query);
     const pageSql = this.executor.render('library.pageGames', {
       where,
       order: this.executor.sql(SORT_COLUMNS[query.sort]),
       direction: query.descending ? 'DESC' : 'ASC'
     });
-    const count = this.executor.findRequired<{ total: number }>({ sql: countSql }, ...params);
-    const rows = this.executor.findAll<LibraryRow>({ sql: pageSql }, ...params, query.limit, query.offset);
-    return {
-      items: rows.map((row) => ({
-        source: row.source,
-        sourceSystemId: row.sourceSystemId,
-        id: row.id,
-        name: row.name,
-        systemId: row.systemId,
-        folder: row.folder,
-        filename: row.filename,
-        bytes: row.bytes,
-        identificationStatus: row.identificationStatus ?? 'pending',
-        identifiedTitle: row.identifiedTitle,
-        datName: row.datName,
-        metadata: row.metadataProvider
-          ? {
-              romId: row.id,
-              title: row.metadataTitle ?? '',
-              description: row.metadataDescription ?? '',
-              released: row.metadataReleased ?? '',
-              developer: row.metadataDeveloper ?? '',
-              publisher: row.metadataPublisher ?? '',
-              genre: row.metadataGenre ?? '',
-              provider: row.metadataProvider,
-              providerId: row.metadataProviderId,
-              providerSlug: row.metadataProviderSlug,
-              artworkId: row.metadataArtworkId,
-              systemOverride: row.metadataSystemOverride
-            }
-          : null
-      })),
-      total: count.total
-    };
+    const rows = this.executor.findAll<LibraryRow>({ sql: pageSql }, ...params, limit, offset);
+    return rows.map((row) => ({
+      source: row.source,
+      sourceSystemId: row.sourceSystemId,
+      id: row.id,
+      name: row.name,
+      systemId: row.systemId,
+      folder: row.folder,
+      filename: row.filename,
+      bytes: row.bytes,
+      identificationStatus: row.identificationStatus ?? 'pending',
+      identifiedTitle: row.identifiedTitle,
+      datName: row.datName,
+      metadata: row.metadataProvider
+        ? {
+            romId: row.id,
+            title: row.metadataTitle ?? '',
+            description: row.metadataDescription ?? '',
+            released: row.metadataReleased ?? '',
+            developer: row.metadataDeveloper ?? '',
+            publisher: row.metadataPublisher ?? '',
+            genre: row.metadataGenre ?? '',
+            provider: row.metadataProvider,
+            providerId: row.metadataProviderId,
+            providerSlug: row.metadataProviderSlug,
+            artworkId: row.metadataArtworkId,
+            systemOverride: row.metadataSystemOverride
+          }
+        : null
+    }));
   }
 
   public listSystems(): SystemCount[] {

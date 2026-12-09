@@ -11,6 +11,9 @@ ON CONFLICT (source_id, folder, filename) DO UPDATE SET
   name = excluded.name,
   bytes = excluded.bytes;
 
+-- name: deleteIdentification
+DELETE FROM rom_identifications WHERE rom_id = ?;
+
 -- name: deleteRom
 DELETE FROM rom_files WHERE id = ?;
 
