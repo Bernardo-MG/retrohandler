@@ -15,11 +15,12 @@ export type RetroPieGame = {
 export class RetroPieGameList {
   constructor(private readonly systemId: string) {}
 
-  public generateOrMerge(games: readonly RetroPieGame[], previousXml: string | null): string {
-    const generated = GameListDocument.fromEntries(games.map((game) => this.toGameListEntry(game)));
-    if (previousXml === null) {
-      return generated.toXml();
-    }
+  public generate(games: readonly RetroPieGame[]): string {
+    return this.createDocument(games).toXml();
+  }
+
+  public merge(games: readonly RetroPieGame[], previousXml: string): string {
+    const generated = this.createDocument(games);
     const existing = GameListDocument.parse(previousXml);
     const merger = new GameListMerger((value) => this.normalizeGameReference(value));
     const fallbackTitles = new Set(
@@ -33,6 +34,10 @@ export class RetroPieGameList {
         fallbackTitles.has(normalizedPath) &&
         fields.some((field) => field.textContent?.trim())
     });
+  }
+
+  private createDocument(games: readonly RetroPieGame[]): GameListDocument {
+    return GameListDocument.fromEntries(games.map((game) => this.toGameListEntry(game)));
   }
 
   // Match local system-relative paths and standard RetroPie home-directory paths.

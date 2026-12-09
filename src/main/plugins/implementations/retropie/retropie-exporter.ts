@@ -84,8 +84,9 @@ export class RetroPieExporter implements Exporter {
   ): Promise<void> {
     const target = path.posix.join(retroPiePaths.system(systemId), retroPiePaths.gamelist);
     const previous = await destination.readFile(target, MAX_XML_BYTES);
-    const previousXml = previous === null ? null : UTF8_DECODER.decode(previous);
-    const xml = new RetroPieGameList(systemId).generateOrMerge(games, previousXml);
+    const gamelist = new RetroPieGameList(systemId);
+    const xml =
+      previous === null ? gamelist.generate(games) : gamelist.merge(games, UTF8_DECODER.decode(previous));
     const content = Buffer.from(xml, 'utf8');
     await batch.add({ path: target, content, previous, maxBytes: MAX_XML_BYTES });
   }

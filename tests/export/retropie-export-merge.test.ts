@@ -152,7 +152,7 @@ test('standard absolute paths and XML entities match without changing the existi
   const entry = game('', 'A&B.zip');
   entry.metadata!.title = 'New name';
   for (const reference of ['~/RetroPie/roms/nes/A&#38;B.zip', '/home/pi/RetroPie/roms/nes/A&#38;B.zip']) {
-    const merged = gamelist.generateOrMerge([{ entry, image: null }], doc(oldGame(reference)));
+    const merged = gamelist.merge([{ entry, image: null }], doc(oldGame(reference)));
     assert.ok(merged.includes(`<path>${reference.replace('&#38;', '&amp;')}</path><name>New name</name>`));
     assert.equal((merged.match(/<game\b/g) ?? []).length, 1);
   }
@@ -170,15 +170,15 @@ test('gamelist normalization rejects conflicting unsupported references and pres
     '~other/Game.zip'
   ]) {
     assert.throws(
-      () => gamelist.generateOrMerge(games, doc(oldGame(reference))),
+      () => gamelist.merge(games, doc(oldGame(reference))),
       /Unmapped existing ROM path may conflict/
     );
   }
   for (const reference of ['./Game.zip', 'Game.zip', '~/RetroPie/roms/custom/Game.zip']) {
-    const merged = gamelist.generateOrMerge(games, doc(oldGame(reference)));
+    const merged = gamelist.merge(games, doc(oldGame(reference)));
     assert.equal((merged.match(/<game\b/g) ?? []).length, 1);
   }
-  const nested = gamelist.generateOrMerge(games, doc(oldGame('./nested/Game.zip')));
+  const nested = gamelist.merge(games, doc(oldGame('./nested/Game.zip')));
   assert.ok(nested.includes('<path>./nested/Game.zip</path>'));
   assert.ok(nested.includes('<path>./Game.zip</path>'));
   assert.equal((nested.match(/<game\b/g) ?? []).length, 2);
@@ -189,10 +189,10 @@ test('supports a self-closing empty gamelist, comments and empty metadata elemen
   const entry = game('');
   entry.metadata!.title = 'New';
   const games = [{ entry, image: null }];
-  const filled = gamelist.generateOrMerge(games, '<?xml version="1.0"?><gameList />\n');
+  const filled = gamelist.merge(games, '<?xml version="1.0"?><gameList />\n');
   assert.match(filled, /<gameList>[\s\S]*<path>\.\/Game.zip<\/path>[\s\S]*<\/gameList>/);
   const existing = doc('<!----><game><path>Game.zip</path><name /></game>');
-  const merged = gamelist.generateOrMerge(games, existing);
+  const merged = gamelist.merge(games, existing);
   assert.ok(merged.includes('<!---->'));
   assert.match(merged, /<name>New<\/name>/);
 });
@@ -200,6 +200,7 @@ test('supports a self-closing empty gamelist, comments and empty metadata elemen
 test('malformed, unsupported and ambiguous existing XML block writes', async () =>
   fixture(async (f) => {
     const bad = [
+      '',
       '<gameList><game><path>./Game.zip</path></gameList>',
       '<!DOCTYPE gameList [<!ENTITY x SYSTEM "file:///tmp/no">]><gameList/>',
       doc('<game><path>./Game.zip</path><name>bad & value</name></game>'),
