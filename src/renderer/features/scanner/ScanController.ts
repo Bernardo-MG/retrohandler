@@ -1,8 +1,7 @@
 import type { ScanProgress, ScanReceipt } from '../../../shared';
-import type { DesktopApi } from '../../../desktop-api';
+import type { ScannerApi } from '../../../desktop-api';
 import { ControllerState } from '../../controllers/controller-state';
 
-type ScanApi = Pick<DesktopApi, 'chooseRomFolder' | 'scanIndexedFolder' | 'cancelScan' | 'onScanProgress'>;
 interface ScanState {
   busy: boolean;
   progress: ScanProgress | null;
@@ -12,7 +11,7 @@ export class ScanController extends ControllerState<ScanState> {
   private activeJob: string | null = null;
 
   constructor(
-    private readonly api: ScanApi,
+    private readonly api: ScannerApi,
     private readonly createJobId = () => `scan_${Date.now()}_${Math.random().toString(36).slice(2)}`
   ) {
     super({ busy: false, progress: null });

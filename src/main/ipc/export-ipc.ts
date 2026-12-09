@@ -7,7 +7,7 @@ import { parseCollisionSelections, parseExportOptions } from './export-validatio
 import { parseRegistryId } from './validation';
 
 export function registerExportIpc(
-  exportServices: RegistryView<Pick<ExportService, 'id' | 'name' | 'prepare' | 'plan' | 'execute'>>,
+  exportServices: RegistryView<ExportService>,
   ipcMain: Pick<IpcMain, 'handle'>,
   dialog: Pick<Dialog, 'showOpenDialog'>
 ): void {
@@ -16,7 +16,7 @@ export function registerExportIpc(
     id: string;
     sender: WebContents;
     preparation: ExportSelection;
-    service: Pick<ExportService, 'plan' | 'execute'>;
+    service: ExportService;
     onDestroyed: () => void;
   } | null = null;
   let exporting = false;

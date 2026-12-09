@@ -7,7 +7,8 @@ import type { ExportOptions, ExportReview } from '../../src/contracts/plugins/ex
 import { channels } from '../../src/ipc-channels';
 import { Registry } from '../../src/main/components/registry';
 import { registerExportIpc } from '../../src/main/ipc/export-ipc';
-import type { ExportService, ExportSelection } from '../../src/main/plugins/export';
+import { ExportService, ExportInputPreparer, type ExportSelection } from '../../src/main/plugins/export';
+import { romSources } from '../helpers/rom-sources';
 import { FileDestination } from '../../src/main/components/file-operations/file-destination';
 
 type ExportWorkflow = Pick<ExportService, 'id' | 'name' | 'prepare' | 'plan' | 'execute'>;
@@ -62,8 +63,18 @@ function workflow(id: string, copied: number, write = async () => ({ copied })):
 }
 
 function fixture(...entries: ExportWorkflow[]) {
-  const registry = new Registry<ExportWorkflow>();
-  entries.forEach((entry) => registry.register(entry));
+  const registry = new Registry<ExportService>();
+  for (const entry of entries) {
+    const service = new ExportService(
+      new ExportInputPreparer({ queryLibrary: () => assert.fail('Unexpected library query') }, romSources()),
+      { id: entry.id, name: entry.name, export: async () => assert.fail('Unexpected system export') },
+      {
+        validate: () => assert.fail('Unexpected export validation'),
+        validateSystem: () => assert.fail('Unexpected system validation')
+      }
+    );
+    registry.register(Object.assign(service, entry));
+  }
   const handlers = new Map<string, Parameters<IpcMain['handle']>[1]>();
   registerExportIpc(
     registry,

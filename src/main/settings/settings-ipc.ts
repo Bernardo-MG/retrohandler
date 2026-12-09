@@ -9,7 +9,7 @@ import { restoreWindowBounds } from './window-bounds';
 export function registerSettingsIpc(
   store: SettingsStore,
   databasePath: string,
-  artwork: Pick<ImageCache, 'root' | 'inspect' | 'cleanup'>,
+  artwork: ImageCache,
   artworkReferences: ArtworkReferences
 ): void {
   const storageInfo = (): StorageInfo => {

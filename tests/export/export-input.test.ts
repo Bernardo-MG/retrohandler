@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { test } from 'node:test';
+import { romSources } from '../helpers/rom-sources';
 import { withTestDirectory } from '../helpers/test-directory';
 import type { ExportOptions } from '../../src/contracts/plugins/export';
 import type { LibraryEntry } from '../../src/shared';
@@ -39,7 +40,7 @@ test('export input protects every indexed directory across short pages', async (
         return { items: entries.slice(query.offset, query.offset + 1), total: entries.length };
       }
     };
-    const preparer = new ExportInputPreparer(library, { listRomSources: () => [] });
+    const preparer = new ExportInputPreparer(library, romSources());
     const destination = path.join(second, 'export');
     await assert.rejects(preparer.prepare(optionsFor(destination)), /overlaps a ROM source/);
     assert.deepEqual(offsets, [0, 1]);
@@ -56,7 +57,7 @@ test('one input preparer reads current library contents for every preparation', 
       {
         queryLibrary: async () => ({ items: entries, total: entries.length })
       },
-      { listRomSources: () => [] }
+      romSources()
     );
     const options = { ...optionsFor(path.join(root, 'export')), systemId: 'nes' };
     const first = await preparer.prepare(options);
@@ -80,11 +81,9 @@ test('selected systems include all their directories and protect even unselected
         return { items: selected.slice(query.offset, query.offset + 1), total: selected.length };
       }
     };
-    const sources = {
-      listRomSources: () => [
-        { rootPath: empty, systemId: 'snes', gameCount: 0, scannedAt: '', ignored: 0, warningCount: 0 }
-      ]
-    };
+    const sources = romSources(() => [
+      { rootPath: empty, systemId: 'snes', gameCount: 0, scannedAt: '', ignored: 0, warningCount: 0 }
+    ]);
     const preparer = new ExportInputPreparer(library, sources);
     const request = { ...optionsFor(path.join(root, 'export')), systemId: 'nes' };
     const prepared = await preparer.prepare(request);

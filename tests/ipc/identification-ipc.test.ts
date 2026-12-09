@@ -5,6 +5,9 @@ import { test } from 'node:test';
 import type { IpcMain, IpcMainInvokeEvent, OpenDialogReturnValue } from 'electron';
 import { channels } from '../../src/ipc-channels';
 import { registerIdentificationIpc } from '../../src/main/ipc/identification-ipc';
+import { IdentificationService } from '../../src/main/identification';
+import { DatReader } from '../../src/main/identification/dat/dat-reader';
+import { RomFingerprintReader } from '../../src/main/identification/rom/rom-fingerprint-reader';
 import type { IdentificationReceipt } from '../../src/shared';
 
 class Sender extends EventEmitter {
@@ -44,29 +47,39 @@ test('identification IPC prevents overlapping DAT and identification requests un
   let imports = 0;
   let identifications = 0;
   let choice = selection.promise;
-  registerIdentificationIpc(
+  const service = new IdentificationService(
     {
-      importDat: () => {
-        imports++;
-        if (imports === 2) {
-          return Promise.reject(new Error('Import failed'));
-        }
-        return imported.promise;
-      },
-      identifySystem: (_systemId, options) => {
-        identifications++;
-        if (identifications === 3) {
-          const signal = options?.signal;
-          assert.ok(signal);
-          return new Promise<IdentificationReceipt>((_resolve, reject) => {
-            signal.addEventListener('abort', () => reject(new Error('Identification cancelled.')), {
-              once: true
-            });
-          });
-        }
-        return identified.promise;
-      }
+      importDat: () => assert.fail('Unexpected DAT persistence'),
+      entriesForIdentification: () => assert.fail('Unexpected library query'),
+      cachedFingerprint: () => assert.fail('Unexpected cache lookup'),
+      matchFingerprint: () => assert.fail('Unexpected fingerprint match'),
+      saveIdentification: () => assert.fail('Unexpected identification persistence')
     },
+    new RomFingerprintReader([]),
+    new DatReader()
+  );
+  service.importDat = () => {
+    imports++;
+    if (imports === 2) {
+      return Promise.reject(new Error('Import failed'));
+    }
+    return imported.promise;
+  };
+  service.identifySystem = (_systemId, options) => {
+    identifications++;
+    if (identifications === 3) {
+      const signal = options?.signal;
+      assert.ok(signal);
+      return new Promise<IdentificationReceipt>((_resolve, reject) => {
+        signal.addEventListener('abort', () => reject(new Error('Identification cancelled.')), {
+          once: true
+        });
+      });
+    }
+    return identified.promise;
+  };
+  registerIdentificationIpc(
+    service,
     {
       listSystems: () => [{ systemId, count: 0 }]
     },

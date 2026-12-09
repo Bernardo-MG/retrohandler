@@ -17,7 +17,7 @@ import {
 } from './library-validation';
 
 interface LibraryIpcDependencies {
-  scanner: Pick<FileSystemLibraryService, 'scanFolder'>;
+  scanner: FileSystemLibraryService;
   romSources: {
     listRomSources(): RomSourceInfo[];
     removeRomSource(source: string): void;

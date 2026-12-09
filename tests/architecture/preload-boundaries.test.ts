@@ -15,7 +15,8 @@ test('preload modules depend only on shared contracts and other preload modules'
     path.join(sourceRoot, 'shared'),
     path.join(sourceRoot, 'ipc-channels'),
     path.join(sourceRoot, 'desktop-api'),
-    path.join(sourceRoot, 'contracts', 'plugins', 'configuration')
+    path.join(sourceRoot, 'contracts', 'plugins', 'configuration'),
+    path.join(sourceRoot, 'contracts', 'plugins', 'export')
   ];
   for (const file of sourceFiles(preloadRoot)) {
     for (const reference of imports(file)) {

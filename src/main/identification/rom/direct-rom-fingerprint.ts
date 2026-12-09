@@ -8,7 +8,7 @@ import type { RomSource } from './rom-source';
 /** Use the existing persistent size/mtime cache only for directly hashable ROMs. */
 export class DirectRomFingerprint implements RomFingerprintStrategy {
   constructor(
-    private readonly cache: Pick<IdentificationRepository, 'cachedFingerprint'>,
+    private readonly cache: IdentificationRepository,
     private readonly reader: FingerprintReader,
     private readonly formats: RomFormats
   ) {}

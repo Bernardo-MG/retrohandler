@@ -15,6 +15,10 @@ test('LaunchBox searches the published catalogue and retrieves complete metadata
     genre: 'Action'
   };
   const provider = new LaunchBoxProvider({
+    beginLaunchBoxImport: () => assert.fail('Unexpected import'),
+    addLaunchBoxGame: () => assert.fail('Unexpected import'),
+    finishLaunchBoxImport: () => assert.fail('Unexpected import'),
+    abortLaunchBoxImport: () => assert.fail('Unexpected import'),
     searchLaunchBox: (query, system) => {
       assert.equal(query, 'Game');
       assert.equal(system, 'NES');
@@ -44,7 +48,14 @@ test('LaunchBox searches the published catalogue and retrieves complete metadata
 });
 
 test('LaunchBox returns no candidates for an empty search result or unknown ID', () => {
-  const provider = new LaunchBoxProvider({ searchLaunchBox: () => [], getLaunchBoxGame: () => null });
+  const provider = new LaunchBoxProvider({
+    beginLaunchBoxImport: () => assert.fail('Unexpected import'),
+    addLaunchBoxGame: () => assert.fail('Unexpected import'),
+    finishLaunchBoxImport: () => assert.fail('Unexpected import'),
+    abortLaunchBoxImport: () => assert.fail('Unexpected import'),
+    searchLaunchBox: () => [],
+    getLaunchBoxGame: () => null
+  });
   assert.deepEqual(provider.search({ query: 'Missing', system: 'NES' }), []);
   assert.equal(provider.getCandidate('42'), null);
 });

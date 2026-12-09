@@ -1,10 +1,5 @@
-import type { DesktopApi } from '../../desktop-api';
+import type { SystemsApi } from '../../desktop-api';
 import type { IpcClient } from '../ipc/ipc-client';
-
-type SystemsApi = Pick<
-  DesktopApi,
-  'getSystemConfiguration' | 'saveSystemConfiguration' | 'resetSystemConfiguration'
->;
 
 export function createSystemsApi(client: IpcClient): SystemsApi {
   return {

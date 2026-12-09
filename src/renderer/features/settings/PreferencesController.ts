@@ -1,6 +1,6 @@
-import type { AppSettings, LibraryPreferences } from '../../../shared';
+import type { AppSettings, LibraryPreferences, SettingsPatch } from '../../../shared';
 import type { ExportPreferences } from '../../../contracts/settings';
-import type { DesktopApi } from '../../../desktop-api';
+import type { SettingsApi } from '../../../desktop-api';
 import { ControllerState } from '../../controllers/controller-state';
 
 /** Library preferences remain owned by the library controller, not duplicated here. */
@@ -10,7 +10,7 @@ function applicationPreferences({ library: _library, ...settings }: AppSettings)
 
 export class PreferencesController extends ControllerState<Omit<AppSettings, 'library'>> {
   constructor(
-    private readonly api: Pick<DesktopApi, 'saveSettings'>,
+    private readonly api: SettingsApi,
     initial: AppSettings,
     private readonly reportError: (message: string) => void
   ) {
@@ -30,10 +30,7 @@ export class PreferencesController extends ControllerState<Omit<AppSettings, 'li
     this.update(applicationPreferences(next));
   };
 
-  private async persist(
-    patch: Parameters<DesktopApi['saveSettings']>[0],
-    section: 'library' | 'export'
-  ): Promise<void> {
+  private async persist(patch: SettingsPatch, section: 'library' | 'export'): Promise<void> {
     try {
       await this.api.saveSettings(patch);
     } catch (reason) {

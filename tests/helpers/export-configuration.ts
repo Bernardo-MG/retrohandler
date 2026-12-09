@@ -9,7 +9,7 @@ import {
 
 export function retroPieExportService(
   input: ExportInputPreparer,
-  artwork: Pick<ImageCache, 'read' | 'maxImageBytes'>,
+  artwork: ImageCache,
   resolver?: (overrides: Readonly<Record<string, string>>) => RetroPiePlatformResolver
 ): ExportService {
   return new ExportService(input, new RetroPieExporter(artwork), new RetroPieExportValidator(resolver));

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { RomSourceInfo, LibraryEntry } from '../../src/shared';
-import type { DesktopApi } from '../../src/desktop-api';
+import type { LibraryApi } from '../../src/desktop-api';
 import { defaultSettings } from '../../src/settings/default-settings';
 import { LibraryController } from '../../src/renderer/features/library/LibraryController';
 import { MetadataController } from '../../src/renderer/features/metadata/MetadataController';
@@ -31,7 +31,8 @@ const reject = async (): Promise<never> => {
 };
 
 describe('LibraryController', () => {
-  const api: Pick<DesktopApi, 'listRomSources' | 'listSystems' | 'queryLibrary' | 'removeRomSource'> = {
+  const api: LibraryApi = {
+    bulkAssignSystem: reject,
     listRomSources: reject,
     listSystems: reject,
     queryLibrary: reject,
@@ -94,6 +95,10 @@ describe('MetadataController', () => {
     let failing = true;
     const controller = new MetadataController(
       {
+        listMetadataProviders: async () => assert.fail('Unexpected provider listing'),
+        listArtworkProviders: async () => assert.fail('Unexpected artwork provider listing'),
+        listMetadataCatalogueProviders: async () => assert.fail('Unexpected catalogue listing'),
+        findArtwork: async () => assert.fail('Unexpected artwork lookup'),
         searchMetadata: async () =>
           failing ? reject() : [{ id: '1', title: 'Game', released: '', slug: null }],
         applyMetadataCandidate: reject,
@@ -130,6 +135,7 @@ describe('SettingsController', () => {
   it('surfaces storage and reset failures without leaving the dialog busy', async () => {
     const controller = new SettingsController(
       {
+        getSettings: async () => assert.fail('Unexpected settings read'),
         getStorageInfo: reject,
         chooseExportFolder: reject,
         cleanupArtworkCache: reject,

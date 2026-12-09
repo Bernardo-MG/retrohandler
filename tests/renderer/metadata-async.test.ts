@@ -26,6 +26,10 @@ type MetadataApi = ConstructorParameters<typeof MetadataController>[0];
 function fixture(api: Partial<MetadataApi>) {
   return new MetadataController(
     {
+      listMetadataProviders: async () => assert.fail('Unexpected provider listing'),
+      listArtworkProviders: async () => assert.fail('Unexpected artwork provider listing'),
+      listMetadataCatalogueProviders: async () => assert.fail('Unexpected catalogue listing'),
+      findArtwork: async () => assert.fail('Unexpected artwork lookup'),
       searchMetadata: unexpected,
       applyMetadataCandidate: unexpected,
       downloadMetadataCatalogue: unexpected,

@@ -13,9 +13,7 @@ interface ExportConfigurationState {
 export class ExportConfigurationController extends ControllerState<ExportConfigurationState> {
   private generation = 0;
 
-  constructor(
-    private readonly api: Pick<PluginConfigurationApi, 'listPluginConfigurations' | 'getPluginConfiguration'>
-  ) {
+  constructor(private readonly api: PluginConfigurationApi) {
     super({ exporterId: '', status: 'idle', mappings: {}, warning: null, error: '' });
   }
 

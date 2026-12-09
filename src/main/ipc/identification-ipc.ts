@@ -7,7 +7,7 @@ import { RendererJobs, sendProgress } from './renderer-jobs';
 import { isJobId } from './validation';
 
 export function registerIdentificationIpc(
-  identification: Pick<IdentificationService, 'importDat' | 'identifySystem'>,
+  identification: IdentificationService,
   roms: { listSystems(): SystemCount[] },
   ipcMain: Pick<IpcMain, 'handle'>,
   dialog: Pick<Dialog, 'showOpenDialog'>

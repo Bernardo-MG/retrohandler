@@ -3,6 +3,8 @@ import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promis
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
+import { romSources } from '../helpers/rom-sources';
+import { createTestImageCache } from '../helpers/image-cache';
 import { exportConfiguration, retroPieExportService } from '../helpers/export-configuration';
 import type { LibraryEntry } from '../../src/shared';
 import type { ImageCache } from '../../src/main/components/images';
@@ -48,9 +50,9 @@ function createService(
   return retroPieExportService(
     new ExportInputPreparer(
       { queryLibrary: () => ({ items: entries, total: entries.length }) },
-      { listRomSources: () => [] }
+      romSources()
     ),
-    { maxImageBytes: 1024, read }
+    Object.assign(createTestImageCache(path.join(entries[0].source, 'cache'), 1024), { read })
   );
 }
 
@@ -72,10 +74,9 @@ async function fixture(
 
 test('RetroPie exporter accepts a single system without a library or platform resolver', async () =>
   fixture(async (_, source, destination) => {
-    const exporter = new RetroPieExporter({
-      maxImageBytes: 1024,
-      read: async () => assert.fail('Artwork is disabled')
-    });
+    const artwork = createTestImageCache(path.join(source, 'cache'), 1024);
+    artwork.read = async () => assert.fail('Artwork is disabled');
+    const exporter = new RetroPieExporter(artwork);
     const receipt = await exporter.export({
       destination: new FileDestination(destination),
       systemId: 'custom',
@@ -91,16 +92,15 @@ test('RetroPie exporter accepts a single system without a library or platform re
 test('RetroPie stages each requested artwork once and references only available artwork', async () =>
   fixture(async (_, source, destination) => {
     const reads: string[] = [];
-    const exporter = new RetroPieExporter({
-      maxImageBytes: 1024,
-      read: async (id) => {
-        reads.push(id);
-        if (id === secondId) {
-          throw new Error('Missing artwork');
-        }
-        return { body, mime: 'image/png' };
+    const artwork = createTestImageCache(path.join(source, 'cache'), 1024);
+    artwork.read = async (id) => {
+      reads.push(id);
+      if (id === secondId) {
+        throw new Error('Missing artwork');
       }
-    });
+      return { body, mime: 'image/png' };
+    };
+    const exporter = new RetroPieExporter(artwork);
     const entries = [
       entry(source, 'First.zip', firstId),
       entry(source, 'Second.zip', firstId),

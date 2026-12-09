@@ -1,10 +1,5 @@
-import type { DesktopApi } from '../../desktop-api';
+import type { IdentificationApi } from '../../desktop-api';
 import type { IpcClient } from '../ipc/ipc-client';
-
-type IdentificationApi = Pick<
-  DesktopApi,
-  'importDat' | 'identifySystem' | 'cancelIdentification' | 'onIdentificationProgress'
->;
 
 export function createIdentificationApi(client: IpcClient): IdentificationApi {
   return {

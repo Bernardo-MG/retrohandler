@@ -17,7 +17,7 @@ export class RetroPieExporter implements Exporter {
   public readonly id = retroPieIdentity.id;
   public readonly name = retroPieIdentity.name;
 
-  constructor(private readonly artwork: Pick<ImageCache, 'read' | 'maxImageBytes'>) {}
+  constructor(private readonly artwork: ImageCache) {}
 
   public async export({
     destination,

@@ -1,21 +1,5 @@
-import type { DesktopApi } from '../../desktop-api';
+import type { MetadataApi } from '../../desktop-api';
 import type { IpcClient } from '../ipc/ipc-client';
-
-type MetadataApi = Pick<
-  DesktopApi,
-  | 'listMetadataProviders'
-  | 'listArtworkProviders'
-  | 'searchMetadata'
-  | 'applyMetadataCandidate'
-  | 'findArtwork'
-  | 'searchCovers'
-  | 'metadataSave'
-  | 'listMetadataCatalogueProviders'
-  | 'downloadMetadataCatalogue'
-  | 'importMetadataCatalogue'
-  | 'cancelMetadataCatalogueUpdate'
-  | 'onMetadataCatalogueProgress'
->;
 
 export function createMetadataApi(client: IpcClient): MetadataApi {
   return {

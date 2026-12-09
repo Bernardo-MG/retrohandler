@@ -23,6 +23,10 @@ const unexpected = async (): Promise<never> => assert.fail('Unexpected API call'
 function metadataController() {
   return new MetadataController(
     {
+      listMetadataProviders: async () => assert.fail('Unexpected provider listing'),
+      listArtworkProviders: async () => assert.fail('Unexpected artwork provider listing'),
+      listMetadataCatalogueProviders: async () => assert.fail('Unexpected catalogue listing'),
+      findArtwork: async () => assert.fail('Unexpected artwork lookup'),
       searchMetadata: unexpected,
       applyMetadataCandidate: unexpected,
       downloadMetadataCatalogue: unexpected,
@@ -62,6 +66,10 @@ describe('Metadata editor state', () => {
     let completed = 0;
     const controller = new MetadataController(
       {
+        listMetadataProviders: async () => assert.fail('Unexpected provider listing'),
+        listArtworkProviders: async () => assert.fail('Unexpected artwork provider listing'),
+        listMetadataCatalogueProviders: async () => assert.fail('Unexpected catalogue listing'),
+        findArtwork: async () => assert.fail('Unexpected artwork lookup'),
         searchMetadata: unexpected,
         applyMetadataCandidate: unexpected,
         downloadMetadataCatalogue: unexpected,
@@ -99,6 +107,7 @@ describe('Settings draft', () => {
     const initial = defaultSettings();
     const controller = new SettingsController(
       {
+        getSettings: async () => assert.fail('Unexpected settings read'),
         getStorageInfo: unexpected,
         chooseExportFolder: unexpected,
         cleanupArtworkCache: unexpected,

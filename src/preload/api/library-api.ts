@@ -1,10 +1,5 @@
-import type { DesktopApi } from '../../desktop-api';
+import type { LibraryApi } from '../../desktop-api';
 import type { IpcClient } from '../ipc/ipc-client';
-
-type LibraryApi = Pick<
-  DesktopApi,
-  'listRomSources' | 'queryLibrary' | 'listSystems' | 'removeRomSource' | 'bulkAssignSystem'
->;
 
 export function createLibraryApi(client: IpcClient): LibraryApi {
   return {

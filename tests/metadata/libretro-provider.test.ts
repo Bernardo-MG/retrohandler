@@ -177,12 +177,11 @@ test('Libretro cover search skips invalid images but reports cache storage failu
     const request: typeof fetch = async (url) =>
       String(url).endsWith('/.index') ? new Response(catalogue) : new Response(png);
     const provider = new LibretroProvider(
-      {
-        maxImageBytes: 1024,
+      Object.assign(createTestImageCache(dir, 1024), {
         store: async () => {
           throw failure;
         }
-      },
+      }),
       new LibretroCatalogue(new HttpClient(request))
     );
     await assert.rejects(provider.searchCovers(query), (error) => error === failure);
@@ -205,7 +204,9 @@ test('Libretro rejects ambiguous mapped platform names but prefers known system 
 
 test('Libretro rejects invalid cover search input before making network requests', async () => {
   const provider = new LibretroProvider(
-    { maxImageBytes: 1024, store: async () => assert.fail('Unexpected artwork storage') },
+    Object.assign(createTestImageCache(os.tmpdir(), 1024), {
+      store: async () => assert.fail('Unexpected artwork storage')
+    }),
     new LibretroCatalogue(new HttpClient(async () => assert.fail('Unexpected network request')))
   );
   for (const query of ['', '   ', 'a'.repeat(121)]) {
@@ -217,7 +218,7 @@ test('Libretro rejects invalid cover search input before making network requests
 test('Libretro search returns at most eight ranked cover previews', async () => {
   const files = Array.from({ length: 12 }, (_, index) => `Game (Edition ${index}).png`);
   const provider = new LibretroProvider(
-    { maxImageBytes: 1024, store: async () => 'cover.png' },
+    Object.assign(createTestImageCache(os.tmpdir(), 1024), { store: async () => 'cover.png' }),
     new LibretroCatalogue(
       new HttpClient(async (url) =>
         String(url).endsWith('/.index') ? new Response(files.join('\n')) : new Response(png)

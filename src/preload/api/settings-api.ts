@@ -1,10 +1,5 @@
-import type { DesktopApi } from '../../desktop-api';
+import type { SettingsApi } from '../../desktop-api';
 import type { IpcClient } from '../ipc/ipc-client';
-
-type SettingsApi = Pick<
-  DesktopApi,
-  'getSettings' | 'saveSettings' | 'resetSettings' | 'getStorageInfo' | 'cleanupArtworkCache'
->;
 
 export function createSettingsApi(client: IpcClient): SettingsApi {
   return {

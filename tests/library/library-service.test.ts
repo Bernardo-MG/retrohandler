@@ -85,17 +85,16 @@ test('a persistence failure is reported rather than returning an unindexed scan'
 test('library service does not persist a scan cancelled by an injected scanner', async () => {
   const store = new RecordingStore();
   const controller = new AbortController();
-  const scanner = {
-    async scan(): Promise<ScanResult> {
-      controller.abort();
-      return {
-        source: '/games',
-        systemId: 'nes',
-        games: [],
-        ignored: 0,
-        scannedAt: new Date().toISOString()
-      };
-    }
+  const scanner = new RomScanner();
+  scanner.scan = async (): Promise<ScanResult> => {
+    controller.abort();
+    return {
+      source: '/games',
+      systemId: 'nes',
+      games: [],
+      ignored: 0,
+      scannedAt: new Date().toISOString()
+    };
   };
   const library = new FileSystemLibraryService(store, scanner);
   await assert.rejects(library.scanFolder('/games', 'nes', { signal: controller.signal }), {

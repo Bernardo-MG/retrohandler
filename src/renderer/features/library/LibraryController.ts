@@ -6,11 +6,10 @@ import type {
   LibraryQuery,
   SystemCount
 } from '../../../shared';
-import type { DesktopApi } from '../../../desktop-api';
+import type { LibraryApi } from '../../../desktop-api';
 import { ControllerState } from '../../controllers/controller-state';
 import { systemPreferences, EMPTY_PAGE, libraryQuery, samePreferences } from './library-model';
 
-type LibraryApi = Pick<DesktopApi, 'listRomSources' | 'listSystems' | 'queryLibrary' | 'removeRomSource'>;
 type ReportError = (message: string) => void;
 interface LibraryState {
   preferences: LibraryPreferences;

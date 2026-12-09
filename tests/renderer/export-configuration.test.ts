@@ -24,6 +24,8 @@ function deferred<T>() {
 
 test('exporters without configuration do not require a configuration IPC call', async () => {
   const controller = new ExportConfigurationController({
+    savePluginConfiguration: async () => assert.fail('Unexpected configuration save'),
+    resetPluginConfiguration: async () => assert.fail('Unexpected configuration reset'),
     listPluginConfigurations: configurations,
     getPluginConfiguration: async () => assert.fail('Unexpected configuration request')
   });
@@ -42,6 +44,8 @@ test('exporters without configuration do not require a configuration IPC call', 
 test('configuration errors are explicit and a successful retry exposes mappings and warnings', async () => {
   let failing = true;
   const controller = new ExportConfigurationController({
+    savePluginConfiguration: async () => assert.fail('Unexpected configuration save'),
+    resetPluginConfiguration: async () => assert.fail('Unexpected configuration reset'),
     listPluginConfigurations: configurations,
     getPluginConfiguration: async (id) => {
       if (failing) {
@@ -64,6 +68,8 @@ test('configuration errors are explicit and a successful retry exposes mappings 
 
 test('a configuration belonging to a different exporter cannot become ready', async () => {
   const controller = new ExportConfigurationController({
+    savePluginConfiguration: async () => assert.fail('Unexpected configuration save'),
+    resetPluginConfiguration: async () => assert.fail('Unexpected configuration reset'),
     listPluginConfigurations: configurations,
     getPluginConfiguration: async () => snapshot('other')
   });
@@ -78,6 +84,8 @@ test('switching away and back discards older configuration responses and errors'
   const third = deferred<MappingConfigurationSnapshot>();
   const requests = [first, second, third];
   const controller = new ExportConfigurationController({
+    savePluginConfiguration: async () => assert.fail('Unexpected configuration save'),
+    resetPluginConfiguration: async () => assert.fail('Unexpected configuration reset'),
     listPluginConfigurations: configurations,
     getPluginConfiguration: () => requests.shift()!.promise
   });
@@ -102,6 +110,8 @@ test('switching away and back discards older configuration responses and errors'
 test('aborted loads cannot replace current configuration state', async () => {
   const pending = deferred<MappingConfigurationSnapshot>();
   const controller = new ExportConfigurationController({
+    savePluginConfiguration: async () => assert.fail('Unexpected configuration save'),
+    resetPluginConfiguration: async () => assert.fail('Unexpected configuration reset'),
     listPluginConfigurations: configurations,
     getPluginConfiguration: () => pending.promise
   });
@@ -123,6 +133,8 @@ test('failed configuration discovery blocks readiness until a successful retry',
   let failing = true;
   let reads = 0;
   const controller = new ExportConfigurationController({
+    savePluginConfiguration: async () => assert.fail('Unexpected configuration save'),
+    resetPluginConfiguration: async () => assert.fail('Unexpected configuration reset'),
     listPluginConfigurations: async () => {
       if (failing) {
         throw new Error('Discovery failed');
@@ -148,6 +160,8 @@ test('superseded discovery cannot trigger a configuration read', async () => {
   const pending = deferred<{ id: string; name: string }[]>();
   let calls = 0;
   const controller = new ExportConfigurationController({
+    savePluginConfiguration: async () => assert.fail('Unexpected configuration save'),
+    resetPluginConfiguration: async () => assert.fail('Unexpected configuration reset'),
     listPluginConfigurations: () => (++calls === 1 ? pending.promise : Promise.resolve([])),
     getPluginConfiguration: async () => assert.fail('Unexpected configuration request')
   });

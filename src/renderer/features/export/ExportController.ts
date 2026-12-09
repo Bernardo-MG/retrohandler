@@ -1,13 +1,15 @@
-import type { ExportOptions, ExportReceipt, ExportReview } from '../../../contracts/plugins/export';
+import type {
+  ExportOptions,
+  ExportReceipt,
+  ExportReview,
+  ExporterApi
+} from '../../../contracts/plugins/export';
 import type { ExportPreferences } from '../../../contracts/settings';
-import type { DesktopApi } from '../../../desktop-api';
+import type { LibraryApi } from '../../../desktop-api';
 import { ControllerState } from '../../controllers/controller-state';
 import { normalizedOverrides } from './export-model';
 
-type ExportApi = Pick<
-  DesktopApi,
-  'listSystems' | 'chooseExportFolder' | 'prepareExport' | 'runExport' | 'discardExport'
->;
+type ExportApi = ExporterApi & Pick<LibraryApi, 'listSystems'>;
 interface ExportState extends ExportPreferences {
   exporterId: string;
   systems: string[];

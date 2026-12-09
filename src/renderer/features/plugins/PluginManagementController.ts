@@ -1,5 +1,10 @@
-import type { DesktopApi } from '../../../desktop-api';
-import type { MappingConfigurationSnapshot } from '../../../contracts/plugins/configuration';
+import type {
+  MappingConfigurationSnapshot,
+  PluginConfigurationApi
+} from '../../../contracts/plugins/configuration';
+import type { MetadataProviderApi } from '../../../contracts/plugins/metadata';
+import type { ArtworkProviderApi } from '../../../contracts/plugins/artwork';
+import type { ExporterApi } from '../../../contracts/plugins/export';
 import { ControllerState } from '../../controllers/controller-state';
 import {
   managedPlugins,
@@ -10,16 +15,10 @@ import {
   type MappingRow
 } from './plugin-management-model';
 
-type PluginsApi = Pick<
-  DesktopApi,
-  | 'listMetadataProviders'
-  | 'listArtworkProviders'
-  | 'listExporters'
-  | 'listPluginConfigurations'
-  | 'getPluginConfiguration'
-  | 'savePluginConfiguration'
-  | 'resetPluginConfiguration'
->;
+type PluginsApi = PluginConfigurationApi &
+  MetadataProviderApi &
+  ArtworkProviderApi &
+  Pick<ExporterApi, 'listExporters'>;
 
 interface PluginManagementState {
   plugins: ManagedPluginInfo[];

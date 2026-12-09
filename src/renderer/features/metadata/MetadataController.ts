@@ -5,22 +5,11 @@ import type { MetadataCandidate } from '../../../contracts/plugins/metadata';
 import type { CatalogueProgress } from '../../../contracts/plugins/metadata-catalogue';
 import type { CoverChoice } from '../../../contracts/plugins/artwork';
 import type { MetadataPreferences } from '../../../contracts/settings';
-import type { DesktopApi } from '../../../desktop-api';
+import type { MetadataApi } from '../../../desktop-api';
 import { detectRomRegion } from '../../../rom/rom-region';
 import { ControllerState } from '../../controllers/controller-state';
 import { cleanTitle, initialMetadata, manualMetadata, type MetadataField } from './metadata-model';
 
-type MetadataApi = Pick<
-  DesktopApi,
-  | 'searchMetadata'
-  | 'applyMetadataCandidate'
-  | 'downloadMetadataCatalogue'
-  | 'importMetadataCatalogue'
-  | 'cancelMetadataCatalogueUpdate'
-  | 'searchCovers'
-  | 'metadataSave'
-  | 'onMetadataCatalogueProgress'
->;
 interface MetadataState {
   metadataProviderId: string;
   artworkProviderId: string;

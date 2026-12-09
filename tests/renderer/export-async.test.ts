@@ -18,6 +18,7 @@ function fixture(api: Partial<ConstructorParameters<typeof ExportController>[0]>
   return new ExportController(
     {
       listSystems: async () => [],
+      listExporters: async () => assert.fail('Unexpected exporter listing'),
       chooseExportFolder: async () => null,
       prepareExport: async () => review(),
       discardExport: async () => {},

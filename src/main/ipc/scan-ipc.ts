@@ -6,7 +6,7 @@ import type { FileSystemLibraryService } from '../services/library';
 import { RendererJobs, sendProgress } from './renderer-jobs';
 import { isAbsoluteDirectoryPath, isJobId } from './validation';
 
-export function registerScanIpc(scanner: Pick<FileSystemLibraryService, 'scanFolder'>): void {
+export function registerScanIpc(scanner: FileSystemLibraryService): void {
   const jobs = new RendererJobs({
     busy: 'A scan is already running.',
     destroyed: 'Scan sender is no longer available.'

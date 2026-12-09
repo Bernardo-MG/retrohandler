@@ -12,10 +12,7 @@ const MAX_ENTRIES = 250000;
 
 /** Prepare validated export options and protect ROM sources. */
 export class ExportInputPreparer {
-  constructor(
-    private readonly library: ExportLibrary,
-    private readonly sources: Pick<RomSourceRepository, 'listRomSources'>
-  ) {}
+  constructor(private readonly library: ExportLibrary, private readonly sources: RomSourceRepository) {}
 
   public async prepare(
     options: ExportOptions

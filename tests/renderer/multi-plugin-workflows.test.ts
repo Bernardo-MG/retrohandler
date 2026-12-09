@@ -21,6 +21,10 @@ function metadataFixture() {
   const applications: string[] = [];
   const artwork: string[] = [];
   const api: ConstructorParameters<typeof MetadataController>[0] = {
+    listMetadataProviders: async () => assert.fail('Unexpected provider listing'),
+    listArtworkProviders: async () => assert.fail('Unexpected artwork provider listing'),
+    listMetadataCatalogueProviders: async () => assert.fail('Unexpected catalogue listing'),
+    findArtwork: async () => assert.fail('Unexpected artwork lookup'),
     searchMetadata: async (id) => {
       searches.push(id);
       return [{ id: 'shared-id', title: id, released: '', slug: null }];
@@ -107,6 +111,7 @@ test('switching exporters uses independent export mappings', async () => {
   const controller = new ExportController(
     {
       listSystems: async () => [],
+      listExporters: async () => assert.fail('Unexpected exporter listing'),
       chooseExportFolder: async () => null,
       prepareExport: async (id, options) => {
         runs.push([id, options]);

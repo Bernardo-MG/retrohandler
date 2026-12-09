@@ -1,12 +1,9 @@
 import type { AppSettings, LibraryPreferences, SettingsPatch, StorageInfo } from '../../../shared';
-import type { DesktopApi } from '../../../desktop-api';
+import type { SettingsApi } from '../../../desktop-api';
+import type { ExporterApi } from '../../../contracts/plugins/export';
 import { ControllerState } from '../../controllers/controller-state';
 import { formatSize } from '../../utils/format-size';
 
-type SettingsApi = Pick<
-  DesktopApi,
-  'getStorageInfo' | 'chooseExportFolder' | 'cleanupArtworkCache' | 'saveSettings' | 'resetSettings'
->;
 interface SettingsState {
   draft: AppSettings;
   storage: StorageInfo | null;
@@ -22,7 +19,7 @@ export class SettingsController extends ControllerState<SettingsState> {
   private storageRequest = 0;
 
   constructor(
-    private readonly api: SettingsApi,
+    private readonly api: SettingsApi & Pick<ExporterApi, 'chooseExportFolder'>,
     settings: AppSettings
   ) {
     super({

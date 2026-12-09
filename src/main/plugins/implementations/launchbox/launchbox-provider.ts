@@ -12,9 +12,7 @@ export class LaunchBoxProvider implements MetadataProvider {
   public readonly id = launchBoxIdentity.id;
   public readonly name = launchBoxIdentity.name;
 
-  constructor(
-    private readonly catalogue: Pick<LaunchBoxRepository, 'searchLaunchBox' | 'getLaunchBoxGame'>
-  ) {}
+  constructor(private readonly catalogue: LaunchBoxRepository) {}
 
   public search(request: MetadataSearch): MetadataCandidate[] {
     return this.catalogue.searchLaunchBox(request.query, request.system).map((candidate) => ({

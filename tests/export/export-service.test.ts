@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { test } from 'node:test';
+import { romSources } from '../helpers/rom-sources';
 import type { ExportOptions } from '../../src/contracts/plugins/export';
 import type { LibraryEntry } from '../../src/shared';
 import { SystemExportError, type Exporter } from '../../src/main/plugins/capabilities';
@@ -30,7 +31,7 @@ function service(entries: readonly LibraryEntry[], run: Exporter['export']): Exp
         total: entries.length
       })
     },
-    { listRomSources: () => [] }
+    romSources()
   );
   return new ExportService(input, { id: 'test', name: 'Test', export: run }, new RetroPieExportValidator());
 }

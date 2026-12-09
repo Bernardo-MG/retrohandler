@@ -3,14 +3,10 @@ import type {
   SystemConfigurationSnapshot,
   SystemDefinition
 } from '../../../shared';
-import type { DesktopApi } from '../../../desktop-api';
+import type { SystemsApi } from '../../../desktop-api';
 import { ControllerState } from '../../controllers/controller-state';
 import { newSystem, replaceSystem } from './system-management-model';
 
-type SystemsApi = Pick<
-  DesktopApi,
-  'getSystemConfiguration' | 'saveSystemConfiguration' | 'resetSystemConfiguration'
->;
 
 interface SystemsState {
   saved: SystemCatalogueDefinition | null;

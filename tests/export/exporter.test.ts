@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { test } from 'node:test';
+import { romSources } from '../helpers/rom-sources';
 import { withTestDirectory } from '../helpers/test-directory';
 import { exportConfiguration, retroPieExportService } from '../helpers/export-configuration';
 import type { LibraryEntry } from '../../src/shared';
@@ -48,11 +49,12 @@ test('overlapping destinations are rejected before creating the platform resolve
   fixture(async (root, source) => {
     let called = false;
     const service = retroPieExportService(
-      new ExportInputPreparer(libraryFor([]), {
-        listRomSources: () => [
+      new ExportInputPreparer(
+        libraryFor([]),
+        romSources(() => [
           { rootPath: source, systemId: 'snes', gameCount: 0, ignored: 0, warningCount: 0, scannedAt: '' }
-        ]
-      }),
+        ])
+      ),
       createTestImageCache(path.join(root, 'cache')),
       () => {
         called = true;
@@ -70,7 +72,7 @@ test('RetroPie export writes gamelists without reading or copying ROMs', async (
   fixture(async (root, source, destination) => {
     const entries = [game(source, 'Game.zip')];
     const service = retroPieExportService(
-      new ExportInputPreparer(libraryFor(entries), { listRomSources: () => [] }),
+      new ExportInputPreparer(libraryFor(entries), romSources()),
       createTestImageCache(path.join(root, 'cache'))
     );
     assert.deepEqual(await exportConfiguration(service, optionsFor(destination)), {
@@ -87,7 +89,7 @@ test('one service can prepare and execute independent destinations without a com
   fixture(async (root, source, destination) => {
     await writeFile(path.join(source, 'Game.zip'), 'data');
     const service = retroPieExportService(
-      new ExportInputPreparer(libraryFor([game(source, 'Game.zip')]), { listRomSources: () => [] }),
+      new ExportInputPreparer(libraryFor([game(source, 'Game.zip')]), romSources()),
       createTestImageCache(path.join(root, 'cache'))
     );
     const options = optionsFor(destination);
@@ -123,7 +125,7 @@ test('the service can retry after a preparation failure', async () =>
             return library.queryLibrary(query);
           }
         },
-        { listRomSources: () => [] }
+        romSources()
       ),
       createTestImageCache(path.join(root, 'cache'))
     );
@@ -149,9 +151,7 @@ test('library pagination uses actual returned counts and never skips short pages
         return { items: entries.slice(query.offset, query.offset + 2), total: entries.length };
       }
     };
-    const input = await new ExportInputPreparer(library, { listRomSources: () => [] }).prepare(
-      optionsFor(destination)
-    );
+    const input = await new ExportInputPreparer(library, romSources()).prepare(optionsFor(destination));
     assert.deepEqual(input.entries, entries);
     assert.deepEqual(offsets, [0, 2, 4]);
   }));
@@ -162,11 +162,11 @@ test('library pagination rejects oversized or stalled results', async () =>
     const oversized: ExportLibrary = { queryLibrary: async () => ({ items: [item], total: 250001 }) };
     const stalled: ExportLibrary = { queryLibrary: async () => ({ items: [], total: 1 }) };
     await assert.rejects(
-      new ExportInputPreparer(oversized, { listRomSources: () => [] }).prepare(optionsFor(destination)),
+      new ExportInputPreparer(oversized, romSources()).prepare(optionsFor(destination)),
       /Library changed during export preparation/
     );
     await assert.rejects(
-      new ExportInputPreparer(stalled, { listRomSources: () => [] }).prepare(optionsFor(destination)),
+      new ExportInputPreparer(stalled, romSources()).prepare(optionsFor(destination)),
       /Library changed during export preparation/
     );
   }));
@@ -202,7 +202,7 @@ test('concurrent exports from one RetroPie service keep their layout and files i
             };
           }
         },
-        { listRomSources: () => [] }
+        romSources()
       ),
       createTestImageCache(path.join(root, 'cache'))
     );

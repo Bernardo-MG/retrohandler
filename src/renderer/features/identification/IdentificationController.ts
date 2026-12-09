@@ -1,11 +1,7 @@
 import type { IdentificationProgress } from '../../../shared';
-import type { DesktopApi } from '../../../desktop-api';
+import type { IdentificationApi } from '../../../desktop-api';
 import { ControllerState } from '../../controllers/controller-state';
 
-type IdentificationApi = Pick<
-  DesktopApi,
-  'importDat' | 'identifySystem' | 'cancelIdentification' | 'onIdentificationProgress'
->;
 interface IdentificationState {
   identifying: boolean;
   importing: boolean;

@@ -13,7 +13,7 @@ export class LibretroProvider implements ArtworkProvider {
   public readonly name = libretroIdentity.name;
 
   constructor(
-    private readonly artwork: Pick<ImageCache, 'store' | 'maxImageBytes'>,
+    private readonly artwork: ImageCache,
     private readonly catalogue = new LibretroCatalogue(),
     private readonly resolvePlatform: (system: string) => string | null = LibretroPlatformResolver.resolve,
     private readonly matcher = new LibretroTitleMatcher()

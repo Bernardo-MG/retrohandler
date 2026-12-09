@@ -13,7 +13,7 @@ import type {
 } from '../../src/shared';
 import type { ExportOptions } from '../../src/contracts/plugins/export';
 import type { GameMetadataInput } from '../../src/contracts/metadata';
-import type { DesktopApi } from '../../src/desktop-api';
+import type { LibraryApi } from '../../src/desktop-api';
 import { defaultSettings } from '../../src/settings/default-settings';
 import { ScanController } from '../../src/renderer/features/scanner/ScanController';
 import { IdentificationController } from '../../src/renderer/features/identification/IdentificationController';
@@ -259,11 +259,10 @@ test('identification excludes concurrent imports, routes progress and refreshes 
 });
 
 function libraryApi(
-  overrides: Partial<
-    Pick<DesktopApi, 'listRomSources' | 'listSystems' | 'queryLibrary' | 'removeRomSource'>
-  > = {}
+  overrides: Partial<LibraryApi> = {}
 ) {
   return {
+    bulkAssignSystem: async () => assert.fail('Unexpected system assignment'),
     listRomSources: async () => [romSource()],
     listSystems: async () => [{ systemId: 'nes', count: 3 }],
     queryLibrary: async () => ({ items: [game()], total: 1 }),
@@ -389,6 +388,7 @@ test('export prepares current options automatically and reports completion', asy
   const controller = new ExportController(
     {
       listSystems: async () => [{ systemId: 'nes', count: 1 }],
+      listExporters: async () => assert.fail('Unexpected exporter listing'),
       chooseExportFolder: async () => '/export',
       prepareExport: async (exporterId, options) => {
         assert.equal(exporterId, 'retropie');
@@ -423,6 +423,10 @@ test('metadata workflows preserve chosen artwork, clear provider identity on man
   let refreshes = 0;
   const controller = new MetadataController(
     {
+      listMetadataProviders: async () => assert.fail('Unexpected provider listing'),
+      listArtworkProviders: async () => assert.fail('Unexpected artwork provider listing'),
+      listMetadataCatalogueProviders: async () => assert.fail('Unexpected catalogue listing'),
+      findArtwork: async () => assert.fail('Unexpected artwork lookup'),
       searchMetadata: async (providerId, query, system) => {
         assert.equal(providerId, 'launchbox');
         assert.equal(query, 'Game');
@@ -497,6 +501,7 @@ test('settings edits are independent of saved settings; persistence sends only e
   const patches: SettingsPatch[] = [];
   const controller = new SettingsController(
     {
+      getSettings: async () => assert.fail('Unexpected settings read'),
       getStorageInfo: async () => storage,
       chooseExportFolder: async () => '/export',
       cleanupArtworkCache: async () => ({ removedFiles: 1, removedBytes: 10, failedFiles: 0 }),
@@ -526,6 +531,7 @@ test('settings failure releases busy and stale storage responses are ignored', a
   let requests = 0;
   const controller = new SettingsController(
     {
+      getSettings: async () => assert.fail('Unexpected settings read'),
       getStorageInfo: () => (++requests === 1 ? pending.promise : Promise.resolve(storage)),
       chooseExportFolder: async () => null,
       cleanupArtworkCache: async () => ({ removedFiles: 0, removedBytes: 0, failedFiles: 0 }),
@@ -550,6 +556,10 @@ test('preferences keep library state separate and surface persistence failures',
   const errors: string[] = [];
   const controller = new PreferencesController(
     {
+      getSettings: async () => assert.fail('Unexpected settings read'),
+      resetSettings: async () => assert.fail('Unexpected settings reset'),
+      getStorageInfo: async () => assert.fail('Unexpected storage read'),
+      cleanupArtworkCache: async () => assert.fail('Unexpected artwork cleanup'),
       saveSettings: async () => {
         throw new Error('disk error');
       }
