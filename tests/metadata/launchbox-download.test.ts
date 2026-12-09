@@ -11,12 +11,16 @@ import { ZipArchiveReader } from '../../src/main/components/archives';
 import { createArchiveFixture } from '../helpers/archive-fixtures';
 import { HttpClient } from '../../src/main/components/http/http-client';
 import { LaunchBoxProvider } from '../../src/main/plugins/implementations/launchbox/launchbox-provider';
+import { LaunchBoxCatalogueManager } from '../../src/main/plugins/implementations/launchbox/launchbox-catalogue-manager';
 import {
-  LaunchBoxCatalogue,
+  LaunchBoxDownloader,
   LAUNCHBOX_ARCHIVE_URL,
-  MAX_LAUNCHBOX_ARCHIVE_BYTES,
+  MAX_LAUNCHBOX_ARCHIVE_BYTES
+} from '../../src/main/plugins/implementations/launchbox/launchbox-downloader';
+import {
+  LaunchBoxGameReader,
   MAX_LAUNCHBOX_XML_BYTES
-} from '../../src/main/plugins/implementations/launchbox/launchbox-catalogue';
+} from '../../src/main/plugins/implementations/launchbox/launchbox-game-reader';
 import type { LaunchBoxGame, LaunchBoxRepository } from '../../src/main/plugins/implementations/launchbox/launchbox-repository';
 
 const sample =
@@ -57,12 +61,16 @@ function fakeStore() {
   };
   return { store, games: () => current, aborted: () => abandoned };
 }
-function createCatalogue(store: LaunchBoxRepository, request: typeof fetch): LaunchBoxCatalogue {
+function createCatalogue(store: LaunchBoxRepository, request: typeof fetch): LaunchBoxCatalogueManager {
   const archive = new ZipArchiveReader({
     maxArchiveBytes: MAX_LAUNCHBOX_ARCHIVE_BYTES,
     maxEntryBytes: MAX_LAUNCHBOX_XML_BYTES
   });
-  return new LaunchBoxCatalogue(store, archive, new HttpClient(request));
+  return new LaunchBoxCatalogueManager(
+    store,
+    new LaunchBoxDownloader(archive, new HttpClient(request)),
+    new LaunchBoxGameReader()
+  );
 }
 function control(): CatalogueOperationControl {
   return { signal: new AbortController().signal, reportProgress: () => {} };

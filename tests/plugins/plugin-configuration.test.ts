@@ -24,7 +24,9 @@ function fixture(run: (root: string) => void): void {
 test('configuration entry points do not load provider or persistence implementations', () => {
   for (const module of [
     'launchbox/launchbox-provider',
-    'launchbox/launchbox-catalogue',
+    'launchbox/launchbox-catalogue-manager',
+    'launchbox/launchbox-downloader',
+    'launchbox/launchbox-game-reader',
     'launchbox/sqlite-launchbox-repository',
     'libretro/libretro-provider',
     'retropie/retropie-exporter'

@@ -6,7 +6,12 @@ import { test } from 'node:test';
 import { Registry } from '../../src/main/components/registry';
 import { HttpClient } from '../../src/main/components/http/http-client';
 import { ZipArchiveReader } from '../../src/main/components/archives';
-import { LaunchBoxCatalogue, LaunchBoxProvider } from '../../src/main/plugins/implementations/launchbox';
+import {
+  LaunchBoxCatalogueManager,
+  LaunchBoxDownloader,
+  LaunchBoxGameReader,
+  LaunchBoxProvider
+} from '../../src/main/plugins/implementations/launchbox';
 import { LibretroProvider } from '../../src/main/plugins/implementations/libretro';
 import { RetroPieExporter } from '../../src/main/plugins/implementations/retropie';
 import { createTestImageCache } from '../helpers/image-cache';
@@ -57,10 +62,13 @@ test('configuration identities match the actual built-in capabilities', () => {
       getLaunchBoxGame: unused
     };
     const launchbox = new LaunchBoxProvider(repository);
-    const catalogue = new LaunchBoxCatalogue(
+    const catalogue = new LaunchBoxCatalogueManager(
       repository,
-      new ZipArchiveReader({ maxArchiveBytes: 1024, maxEntryBytes: 1024 }),
-      new HttpClient()
+      new LaunchBoxDownloader(
+        new ZipArchiveReader({ maxArchiveBytes: 1024, maxEntryBytes: 1024 }),
+        new HttpClient()
+      ),
+      new LaunchBoxGameReader()
     );
     const libretro = new LibretroProvider(artwork);
     const retropie = new RetroPieExporter(artwork);

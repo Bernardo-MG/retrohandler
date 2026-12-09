@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import type { LaunchBoxGame } from '../../src/main/plugins/implementations/launchbox/launchbox-repository';
 import { LaunchBoxGameParser } from '../../src/main/plugins/implementations/launchbox/launchbox-game-parser';
+import { LaunchBoxGameReader } from '../../src/main/plugins/implementations/launchbox/launchbox-game-reader';
 
 const sample = (name = 'Sonic &amp; Knuckles', overview = 'Good &amp; old') =>
   `<Game><DatabaseID>17</DatabaseID><Name>${name}</Name><Platform>NES</Platform><ReleaseDate>1992-03-01T00:00:00</ReleaseDate><Overview>${overview}</Overview><Developer>Studio</Developer></Game>`;
@@ -88,4 +92,30 @@ test('LaunchBox bounds unfinished parser tokens outside game records', () => {
       parser.write(chunk);
     }
   }, /Oversized XML token/);
+});
+
+test('LaunchBox reader independently streams UTF-8 records and rejects invalid input', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'rh-launchbox-reader-'));
+  try {
+    const file = path.join(root, 'Metadata.xml');
+    const reader = new LaunchBoxGameReader();
+    const game = sample('é &amp; 😀');
+    const xml = '<LaunchBox>'.padEnd(64 * 1024 - 1 - game.indexOf('é'), ' ') + game + '</LaunchBox>';
+    await writeFile(file, xml);
+    const records: LaunchBoxGame[] = [];
+    for await (const record of reader.read(file, new AbortController().signal)) {
+      records.push(record);
+    }
+    assert.deepEqual(records, parse(xml));
+    assert.equal(records[0].title, 'é & 😀');
+
+    const controller = new AbortController();
+    controller.abort();
+    await assert.rejects(reader.read(file, controller.signal).next(), { name: 'AbortError' });
+    await assert.rejects(reader.read(root, new AbortController().signal).next(), /too large or unavailable/);
+    await writeFile(file, Buffer.from([0xff]));
+    await assert.rejects(reader.read(file, new AbortController().signal).next(), /UTF-8/i);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });

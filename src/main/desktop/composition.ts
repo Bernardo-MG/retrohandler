@@ -32,7 +32,9 @@ import type {
 import {
   MAX_LAUNCHBOX_ARCHIVE_BYTES,
   MAX_LAUNCHBOX_XML_BYTES,
-  LaunchBoxCatalogue,
+  LaunchBoxCatalogueManager,
+  LaunchBoxDownloader,
+  LaunchBoxGameReader,
   LaunchBoxProvider,
   SqliteLaunchBoxRepository
 } from '../plugins/implementations/launchbox';
@@ -133,7 +135,13 @@ export function createDesktop(root: string) {
     });
     metadataProviders.register(new LaunchBoxProvider(launchBoxRepository));
     const metadataCatalogues = new Registry<MetadataCatalogueManager>();
-    metadataCatalogues.register(new LaunchBoxCatalogue(launchBoxRepository, catalogueArchives, http));
+    metadataCatalogues.register(
+      new LaunchBoxCatalogueManager(
+        launchBoxRepository,
+        new LaunchBoxDownloader(catalogueArchives, http),
+        new LaunchBoxGameReader()
+      )
+    );
     artworkProviders.register(
       new LibretroProvider(
         artwork,

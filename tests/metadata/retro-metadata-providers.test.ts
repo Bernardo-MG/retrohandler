@@ -14,22 +14,29 @@ import { metadataIpc } from '../helpers/metadata-ipc';
 import { registryOf } from '../helpers/registry';
 import { LaunchBoxProvider } from '../../src/main/plugins/implementations/launchbox/launchbox-provider';
 import { ZipArchiveReader } from '../../src/main/components/archives';
+import { LaunchBoxCatalogueManager } from '../../src/main/plugins/implementations/launchbox/launchbox-catalogue-manager';
 import {
-  LaunchBoxCatalogue,
-  MAX_LAUNCHBOX_ARCHIVE_BYTES,
+  LaunchBoxDownloader,
+  MAX_LAUNCHBOX_ARCHIVE_BYTES
+} from '../../src/main/plugins/implementations/launchbox/launchbox-downloader';
+import {
+  LaunchBoxGameReader,
   MAX_LAUNCHBOX_XML_BYTES
-} from '../../src/main/plugins/implementations/launchbox/launchbox-catalogue';
+} from '../../src/main/plugins/implementations/launchbox/launchbox-game-reader';
 import { createArchiveFixture } from '../helpers/archive-fixtures';
 import { HttpClient } from '../../src/main/components/http/http-client';
 
-function launchBoxCatalogue(repository: LaunchBoxRepository, xml: () => string): LaunchBoxCatalogue {
-  return new LaunchBoxCatalogue(
+function launchBoxCatalogue(repository: LaunchBoxRepository, xml: () => string): LaunchBoxCatalogueManager {
+  return new LaunchBoxCatalogueManager(
     repository,
-    new ZipArchiveReader({
-      maxArchiveBytes: MAX_LAUNCHBOX_ARCHIVE_BYTES,
-      maxEntryBytes: MAX_LAUNCHBOX_XML_BYTES
-    }),
-    new HttpClient(async () => new Response(new Uint8Array(createArchiveFixture(xml(), 'Metadata.xml'))))
+    new LaunchBoxDownloader(
+      new ZipArchiveReader({
+        maxArchiveBytes: MAX_LAUNCHBOX_ARCHIVE_BYTES,
+        maxEntryBytes: MAX_LAUNCHBOX_XML_BYTES
+      }),
+      new HttpClient(async () => new Response(new Uint8Array(createArchiveFixture(xml(), 'Metadata.xml'))))
+    ),
+    new LaunchBoxGameReader()
   );
 }
 

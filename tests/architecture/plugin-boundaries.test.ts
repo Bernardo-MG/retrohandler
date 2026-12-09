@@ -196,3 +196,19 @@ test('plugin capability interfaces do not depend on implementations or export wo
   );
   assert.deepEqual(violations, []);
 });
+
+test('LaunchBox catalogue acquisition and XML reading are independent of persistence', () => {
+  const root = path.join(pluginsRoot, 'implementations', 'launchbox');
+  const references = (name: string) => imports(path.join(root, `${name}.ts`));
+  const downloader = references('launchbox-downloader');
+  assert.ok(downloader.includes('../../../components/archives'));
+  assert.ok(downloader.includes('../../../components/http/http-client'));
+  assert.ok(downloader.every((reference) => !reference.startsWith('./')));
+  const reader = references('launchbox-game-reader');
+  assert.ok(reader.includes('./launchbox-game-parser'));
+  assert.ok(reader.every((reference) => !/archives|http|sqlite|downloader|catalogue-manager/.test(reference)));
+  const manager = references('launchbox-catalogue-manager');
+  assert.ok(manager.includes('./launchbox-downloader'));
+  assert.ok(manager.includes('./launchbox-game-reader'));
+  assert.ok(manager.every((reference) => !/archives|http|sqlite|game-parser|^node:fs/.test(reference)));
+});
