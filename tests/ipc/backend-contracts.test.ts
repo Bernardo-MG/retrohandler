@@ -391,5 +391,8 @@ test('application shutdown cancels all renderer jobs and rejects new jobs', asyn
   await Promise.all([assert.rejects(a, { name: 'AbortError' }), assert.rejects(b, { name: 'AbortError' })]);
   assert.equal(first.listenerCount('destroyed'), 0);
   assert.equal(second.listenerCount('destroyed'), 0);
-  await assert.rejects(jobs.run(first, 'new', async () => 1), { name: 'AbortError' });
+  await assert.rejects(
+    jobs.run(first, 'new', async () => 1),
+    { name: 'AbortError' }
+  );
 });

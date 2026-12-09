@@ -19,7 +19,8 @@ const optionsFor = (destination: string): ExportOptions => ({
   overrides: {}
 });
 const libraryFor = (entries: LibraryEntry[]): ExportLibrary => ({
-  selectExportEntries: async (systemId) => entries.filter((entry) => systemId === null || entry.systemId === systemId)
+  selectExportEntries: async (systemId) =>
+    entries.filter((entry) => systemId === null || entry.systemId === systemId)
 });
 const game = (source: string, relativePath: string): LibraryEntry => ({
   id: relativePath,

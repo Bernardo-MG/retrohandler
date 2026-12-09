@@ -27,7 +27,8 @@ function entry(source: string, id: string, filename: string, systemId = 'nes'): 
 function service(entries: readonly LibraryEntry[], run: Exporter['export']): ExportService {
   const input = new ExportInputPreparer(
     {
-      selectExportEntries: (systemId) => entries.filter((entry) => systemId === null || entry.systemId === systemId)
+      selectExportEntries: (systemId) =>
+        entries.filter((entry) => systemId === null || entry.systemId === systemId)
     },
     romSources()
   );
@@ -177,10 +178,7 @@ test('RetroPie validates resolved configuration values before constructing desti
 test('generic export service passes exporter-defined mapping values unchanged to its validator', async () =>
   fixture(async (source, options) => {
     const game = entry(source, 'first', 'First.zip');
-    const input = new ExportInputPreparer(
-      { selectExportEntries: () => [game] },
-      romSources()
-    );
+    const input = new ExportInputPreparer({ selectExportEntries: () => [game] }, romSources());
     const mapping = 'Nintendo / NES';
     const workflow = new ExportService(
       input,

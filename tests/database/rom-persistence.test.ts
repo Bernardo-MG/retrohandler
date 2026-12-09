@@ -166,7 +166,10 @@ test('ROM locations and source membership are independent; rescans preserve ID-b
       assert.equal(identification.cachedFingerprint(firstId, hashes.size, hashes.modifiedMs), null);
       assert.equal(roms.queryLibrary(query).items.find((game) => game.id === secondId)?.metadata, null);
       assert.equal(roms.queryLibrary(query).items.find((game) => game.id === overlapping.id)?.metadata, null);
-      assert.deepEqual(roms.selectExportEntries('snes').map((entry) => entry.id), [firstId]);
+      assert.deepEqual(
+        roms.selectExportEntries('snes').map((entry) => entry.id),
+        [firstId]
+      );
       assert.equal(roms.selectExportEntries(null).length, 3);
       romSources.removeRomSource(source);
       assert.equal(roms.queryLibrary(query).total, 1);

@@ -89,9 +89,7 @@ export class DirectoryWalker {
     for await (const entry of await opendir(directory)) {
       throwIfCancelled(signal);
       if (++budget.visited > this.maxEntries) {
-        throw new Error(
-          `Scan traversal limit (${this.maxEntries.toLocaleString()} entries) exceeded.`
-        );
+        throw new Error(`Scan traversal limit (${this.maxEntries.toLocaleString()} entries) exceeded.`);
       }
       if (!entry.isSymbolicLink()) {
         const filename = path.join(directory, entry.name);

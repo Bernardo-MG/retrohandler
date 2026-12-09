@@ -111,7 +111,9 @@ test('selected systems include all their directories and protect even unselected
 test('export input rejects an oversized selection from any library implementation', async () =>
   withTestDirectory('rh-export-input-', async (root) => {
     const source = path.join(root, 'source');
-    const library: ExportLibrary = { selectExportEntries: () => Array<LibraryEntry>(250_001).fill(game(source)) };
+    const library: ExportLibrary = {
+      selectExportEntries: () => Array<LibraryEntry>(250_001).fill(game(source))
+    };
     await assert.rejects(
       new ExportInputPreparer(library, romSources()).prepare(optionsFor(path.join(root, 'export'))),
       /250,000 entry limit/

@@ -4,7 +4,9 @@ import { IpcLifecycle } from '../../src/main/ipc/ipc-lifecycle';
 
 test('shutdown rejects new IPC work and drains admitted operations, including failures', async () => {
   const handlers = new Map<string, (event: object, ...args: unknown[]) => unknown>();
-  const lifecycle = new IpcLifecycle<object>({ handle: (channel, listener) => void handlers.set(channel, listener) });
+  const lifecycle = new IpcLifecycle<object>({
+    handle: (channel, listener) => void handlers.set(channel, listener)
+  });
   let finish!: () => void;
   const writing = new Promise<void>((resolve) => {
     finish = resolve;

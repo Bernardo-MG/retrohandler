@@ -37,7 +37,8 @@ export function registerIdentificationIpc(
           type: 'warning',
           title: 'Replace DAT catalogue',
           message: `A DAT catalogue named "${name}" already exists.`,
-          detail: 'Replacing it removes its previous hash entries. Your ROM files and manually assigned metadata are not changed.',
+          detail:
+            'Replacing it removes its previous hash entries. Your ROM files and manually assigned metadata are not changed.',
           buttons: ['Cancel', 'Replace'],
           defaultId: 0,
           cancelId: 0,

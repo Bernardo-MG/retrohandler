@@ -48,10 +48,7 @@ function createService(
   read: ImageCache['read'] = async () => ({ body, mime: 'image/png' })
 ): ExportService {
   return retroPieExportService(
-    new ExportInputPreparer(
-      { selectExportEntries: () => [...entries] },
-      romSources()
-    ),
+    new ExportInputPreparer({ selectExportEntries: () => [...entries] }, romSources()),
     Object.assign(createTestImageCache(path.join(entries[0].source, 'cache'), 1024), { read })
   );
 }

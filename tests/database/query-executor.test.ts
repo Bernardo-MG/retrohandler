@@ -1015,7 +1015,10 @@ test('LaunchBox publication and cleanup refuse a substituted temporary database'
       };
       return handle;
     });
-    await assert.rejects(writer.write([{ ...game, title: 'Replacement' }], importControl), /File identity changed/);
+    await assert.rejects(
+      writer.write([{ ...game, title: 'Replacement' }], importControl),
+      /File identity changed/
+    );
     assert.ok(temporary);
     assert.deepEqual(readFileSync(file), original);
     assert.deepEqual(readFileSync(temporary), original);
@@ -1053,7 +1056,10 @@ test('LaunchBox leaves an unexpected temporary sidecar for exclusive startup rec
       };
       return handle;
     });
-    await assert.rejects(writer.write([{ ...game, title: 'Replacement' }], importControl), /cannot be accessed safely/);
+    await assert.rejects(
+      writer.write([{ ...game, title: 'Replacement' }], importControl),
+      /cannot be accessed safely/
+    );
     assert.deepEqual(readFileSync(file), original);
     assert.ok(existsSync(temporary));
     assert.equal(readFileSync(`${temporary}-wal`, 'utf8'), 'unexpected sidecar');
