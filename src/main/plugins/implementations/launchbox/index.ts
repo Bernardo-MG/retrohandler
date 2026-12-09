@@ -5,4 +5,3 @@ export {
   MAX_LAUNCHBOX_ARCHIVE_BYTES,
   MAX_LAUNCHBOX_XML_BYTES
 } from './launchbox-catalogue';
-export { LaunchBoxTitleMatcher, type LaunchBoxCandidate } from './launchbox-title-matcher';

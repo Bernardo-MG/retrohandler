@@ -45,7 +45,8 @@ SELECT
 FROM dat_entries d
 JOIN dat_sets s ON s.id = d.dat_id
 WHERE d.bytes = ?
-  AND (d.sha1 = ? OR d.md5 = ? OR d.crc32 = ?);
+  AND (d.sha1 = ? OR d.md5 = ? OR d.crc32 = ?)
+ORDER BY s.name COLLATE BINARY;
 
 -- name: saveIdentification
 INSERT INTO rom_identifications (

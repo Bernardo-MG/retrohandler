@@ -200,6 +200,118 @@ test('domain repositories share committed data and artwork references reflect re
   }
 });
 
+test('identification consistently attributes equivalent strongest matches to the same DAT', () => {
+  const database = openDatabase(':memory:', () => adapt(new DatabaseSync(':memory:')));
+  try {
+    const identification = createIdentificationRepository(database);
+    const hashes = {
+      sha1: 'a'.repeat(40),
+      md5: 'b'.repeat(32),
+      crc32: 'c'.repeat(8),
+      size: 3,
+      modifiedMs: 0
+    };
+    const entry = {
+      game: 'Game',
+      file: 'game.nes',
+      size: hashes.size,
+      sha1: hashes.sha1,
+      md5: hashes.md5,
+      crc32: hashes.crc32
+    };
+    for (const name of ['Z DAT', 'A DAT']) {
+      identification.importDat({ name, entries: [entry] });
+    }
+    identification.importDat({ name: '0 weaker DAT', entries: [{ ...entry, sha1: null }] });
+    const expected = { status: 'verified', title: 'Game', datName: 'A DAT' };
+    assert.deepEqual(identification.matchFingerprint(hashes), expected);
+    identification.importDat({ name: 'A DAT', entries: [entry] });
+    assert.deepEqual(identification.matchFingerprint(hashes), expected);
+  } finally {
+    database.close();
+  }
+});
+
+test('LaunchBox ranks all prefix matches before limiting results and uses the title index', () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-catalogue-'));
+  try {
+    const file = path.join(root, 'launchbox.sqlite');
+    const defaults = createDefaultSystemCatalogue();
+    const adapter = (filename: string, readOnly: boolean) => adapt(new DatabaseSync(filename, { readOnly }));
+    let mappings = { nes: ['Nintendo Entertainment System'] };
+    const catalogue = new SqliteLaunchBoxRepository(file, () => defaults, () => mappings, adapter);
+    const game = {
+      id: 1,
+      title: 'Game',
+      platform: 'Other',
+      released: '',
+      description: '',
+      developer: '',
+      publisher: '',
+      genre: ''
+    };
+    catalogue.beginLaunchBoxImport();
+    // More than the old 300-row candidate limit, before any platform matches.
+    for (let id = 1; id <= 310; id++) {
+      catalogue.addLaunchBoxGame({ ...game, id });
+      catalogue.addLaunchBoxGame({ ...game, id: id + 310, title: `Quest A ${id}` });
+    }
+    for (let id = 1001; id <= 1025; id++) {
+      catalogue.addLaunchBoxGame({ ...game, id, platform: 'Nintendo - Entertainment System' });
+    }
+    catalogue.addLaunchBoxGame({ ...game, id: 2001, title: 'Quest Z', platform: 'NES' });
+    catalogue.addLaunchBoxGame({ ...game, id: 2002, title: 'Quest' });
+    catalogue.addLaunchBoxGame({ ...game, id: 2003, title: 'Quest', platform: 'NES' });
+    catalogue.addLaunchBoxGame({ ...game, id: 2004, title: 'Quest Z', platform: 'NES' });
+    catalogue.addLaunchBoxGame({ ...game, id: 2005, title: "A%_! 'Game'" });
+    catalogue.addLaunchBoxGame({ ...game, id: 2006, title: "AXY! 'Game'" });
+    catalogue.addLaunchBoxGame({ ...game, id: 2007, title: 'Éclair' });
+    assert.equal(catalogue.finishLaunchBoxImport(), 652);
+    const exact = catalogue.searchLaunchBox('  GAME ', 'nes');
+    assert.deepEqual(
+      exact.map(({ id }) => id),
+      Array.from({ length: 20 }, (_, i) => i + 1001)
+    );
+    assert.equal(exact[0].slug, null);
+    assert.deepEqual(
+      catalogue
+        .searchLaunchBox('Quest', 'nes')
+        .slice(0, 4)
+        .map(({ id }) => id),
+      [2003, 2002, 2001, 2004]
+    );
+    assert.deepEqual(
+      catalogue.searchLaunchBox('Quest Z', 'nes').map(({ id }) => id),
+      [2001, 2004]
+    );
+    assert.deepEqual(catalogue.searchLaunchBox("A%_! '", 'nes').map(({ id }) => id), [2005]);
+    assert.deepEqual(catalogue.searchLaunchBox('ÉCLAIR', 'nes').map(({ id }) => id), [2007]);
+    assert.deepEqual(catalogue.searchLaunchBox('Missing', 'nes'), []);
+    assert.throws(() => catalogue.searchLaunchBox(' ', 'nes'), /Invalid LaunchBox search/);
+    assert.throws(() => catalogue.searchLaunchBox('a'.repeat(161), 'nes'), /Invalid LaunchBox search/);
+    mappings = { nes: ['Other'] };
+    assert.equal(catalogue.searchLaunchBox('Game', 'nes')[0].id, 1);
+    assert.equal(catalogue.searchLaunchBox('Game', '---')[0].id, 1);
+
+    const registry = new QueryRegistry();
+    registry.load(
+      'launchbox',
+      path.join(__dirname, '../../src/main/plugins/implementations/launchbox/sql/queries.sql')
+    );
+    const db = new DatabaseSync(file, { readOnly: true });
+    try {
+      const plan = db
+        .prepare(`EXPLAIN QUERY PLAN ${registry.sql('launchbox.search')}`)
+        .all('quest%', 'quest', '["nes"]');
+      assert.ok(plan.some((row) => /SEARCH games USING INDEX games_lookup/.test(String(row.detail))));
+    } finally {
+      db.close();
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('LaunchBox repository builds temporary catalogues and publishes only completed imports', (t) => {
   const defaults = createDefaultSystemCatalogue();
   const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-catalogue-'));

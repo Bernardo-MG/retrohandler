@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { createBuiltinConfigurations } from '../../src/main/desktop/builtin-configurations';
 import { RetroPiePlatformResolver } from '../../src/main/plugins/implementations/retropie/retropie-platform-resolver';
 import { LibretroPlatformResolver } from '../../src/main/plugins/implementations/libretro/libretro-platform-resolver';
-import { LaunchBoxTitleMatcher } from '../../src/main/plugins/implementations/launchbox/launchbox-title-matcher';
+import { LaunchBoxSearch } from '../../src/main/plugins/implementations/launchbox/launchbox-search';
 import { SystemCatalogue } from '../../src/main/systems';
 import { mappingValues } from '../../src/renderer/features/plugins/plugin-management-model';
 
@@ -173,16 +173,10 @@ test('persisted mappings are used by integrations and unresolved system IDs rema
     const mappings = loaded.libretro.snapshot().mappings;
     assert.equal(LibretroPlatformResolver.resolve('Custom', catalogue, mappings), 'Custom Art');
     assert.equal(LibretroPlatformResolver.resolve('Missing Art', catalogue, mappings), null);
-    const matcher = new LaunchBoxTitleMatcher(
+    const search = new LaunchBoxSearch(
       { title: 'Game', platform: 'Custom' },
       catalogue,
       loaded.launchbox.snapshot().mappings
     );
-    assert.equal(
-      matcher.rank([
-        { id: 1, title: 'Game', platform: 'Other', released: '' },
-        { id: 2, title: 'Game', platform: 'Custom Metadata', released: '' }
-      ])[0].id,
-      2
-    );
+    assert.deepEqual(search.normalizedPlatforms, ['custom', 'custommetadata']);
   }));

@@ -406,16 +406,16 @@ test('LaunchBox owns an independent catalogue and the library never creates plug
         .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
         .all();
       assert.deepEqual(tables.map((row) => row.name), ['games']);
-      assert.equal(db.prepare('PRAGMA user_version').get()?.user_version, 2);
+      assert.equal(db.prepare('PRAGMA user_version').get()?.user_version, 3);
       assert.equal(db.prepare('SELECT title FROM games WHERE id = 1').get()?.title, GAME.title);
-      db.exec('PRAGMA user_version = 99');
+      db.exec('PRAGMA user_version = 2');
     });
     useStore(file, (store) => {
       assert.equal(store.roms.queryLibrary(query()).total, 0);
       assert.throws(() => store.launchBox.getLaunchBoxGame(1), /Unsupported LaunchBox catalogue schema/);
     });
     raw(catalogue, (db) => {
-      assert.equal(db.prepare('PRAGMA user_version').get()?.user_version, 99);
+      assert.equal(db.prepare('PRAGMA user_version').get()?.user_version, 2);
       assert.equal(db.prepare('SELECT title FROM games WHERE id = 1').get()?.title, GAME.title);
     });
     // Legacy tables are deliberately left alone; no automatic deletion or migration.

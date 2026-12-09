@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { closeSync, lstatSync, mkdirSync, openSync, readSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { LaunchBoxGame, LaunchBoxMatch, LaunchBoxRepository } from './launchbox-repository';
-import { LaunchBoxTitleMatcher, type LaunchBoxCandidate } from './launchbox-title-matcher';
+import { LaunchBoxSearch } from './launchbox-search';
 import type { SystemCatalogue } from '../../../systems';
 import {
   DatabaseConnection,
@@ -14,7 +14,7 @@ import {
 type MappingSource = () => Readonly<Record<string, readonly string[]>>;
 type CatalogueImport = { connection: DatabaseConnection; file: string };
 
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 const SIDECAR_SUFFIXES = ['-wal', '-shm', '-journal'] as const;
 
 /** Owns the independently stored LaunchBox catalogue. */
@@ -68,7 +68,8 @@ export class SqliteLaunchBoxRepository implements LaunchBoxRepository {
       game.developer,
       game.publisher,
       game.genre,
-      LaunchBoxTitleMatcher.normalizeTitle(game.title)
+      LaunchBoxSearch.normalizeTitle(game.title),
+      LaunchBoxSearch.normalizePlatform(game.platform)
     );
   }
 
@@ -119,15 +120,19 @@ export class SqliteLaunchBoxRepository implements LaunchBoxRepository {
   }
 
   public searchLaunchBox(term: string, platform: string): LaunchBoxMatch[] {
-    const matcher = new LaunchBoxTitleMatcher({ title: term, platform }, this.catalogue(), this.mappings?.());
-    const normalized = matcher.normalizedTitle;
+    const search = new LaunchBoxSearch({ title: term, platform }, this.catalogue(), this.mappings?.());
+    const normalized = search.normalizedTitle;
     if (!normalized || normalized.length > 160) {
       throw new Error('Invalid LaunchBox search.');
     }
-    // Prefix search uses the index; limit candidate work before ranking by platform.
     const escaped = normalized.replace(/[!%_]/g, (c) => `!${c}`);
     return this.read([], (executor) =>
-      matcher.rank(executor.findAll<LaunchBoxCandidate>('launchbox.search', normalized, `${escaped}%`))
+      executor.findAll<LaunchBoxMatch>(
+        'launchbox.search',
+        `${escaped}%`,
+        normalized,
+        JSON.stringify(search.normalizedPlatforms)
+      )
     );
   }
 

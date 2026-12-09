@@ -8,7 +8,8 @@ CREATE TABLE games (
   developer TEXT NOT NULL,
   publisher TEXT NOT NULL,
   genre TEXT NOT NULL,
-  normalized_title TEXT NOT NULL
+  normalized_title TEXT NOT NULL,
+  normalized_platform TEXT NOT NULL
 );
 
-CREATE INDEX games_lookup ON games (normalized_title);
+CREATE INDEX games_lookup ON games (normalized_title COLLATE NOCASE);
