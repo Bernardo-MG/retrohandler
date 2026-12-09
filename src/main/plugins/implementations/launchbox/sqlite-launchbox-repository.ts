@@ -1,4 +1,5 @@
-import { statSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { closeSync, lstatSync, mkdirSync, openSync, readSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { LaunchBoxGame, LaunchBoxMatch, LaunchBoxRepository } from './launchbox-repository';
 import { LaunchBoxTitleMatcher, type LaunchBoxCandidate } from './launchbox-title-matcher';
@@ -11,12 +12,14 @@ import {
 } from '../../../components/sqlite';
 
 type MappingSource = () => Readonly<Record<string, readonly string[]>>;
+type CatalogueImport = { connection: DatabaseConnection; file: string };
 
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
+const SIDECAR_SUFFIXES = ['-wal', '-shm', '-journal'] as const;
 
 /** Owns the independently stored LaunchBox catalogue. */
 export class SqliteLaunchBoxRepository implements LaunchBoxRepository {
-  private importing: DatabaseConnection | null = null;
+  private importing: CatalogueImport | null = null;
 
   constructor(
     private readonly filePath: string,
@@ -30,19 +33,33 @@ export class SqliteLaunchBoxRepository implements LaunchBoxRepository {
     if (this.importing !== null) {
       throw new Error('LaunchBox import already in progress.');
     }
-    const connection = this.open();
+    this.checkCatalogueFile(this.filePath);
+    mkdirSync(path.dirname(this.filePath), { recursive: true });
+    const file = `${this.filePath}.${randomUUID()}.tmp`;
+    writeFileSync(file, '', { flag: 'wx' });
     try {
-      DatabaseConnection.executorFor(connection).execute('launchbox.clearStaging');
-      this.importing = connection;
+      const connection = DatabaseConnection.open(file, this.createRegistry(), this.createDatabase, 'delete');
+      this.importing = { connection, file };
+      const executor = DatabaseConnection.executorFor(connection);
+      executor.transaction(() => {
+        executor.executeBatch('launchbox.create');
+        executor.setUserVersion(SCHEMA_VERSION);
+      });
+      // A single transaction avoids a disk sync for every imported record.
+      executor.executeBatch('launchbox.beginImport');
     } catch (error) {
-      connection.close();
+      if (this.importing !== null) {
+        this.abortLaunchBoxImport();
+      } else {
+        this.removeTemporary(file);
+      }
       throw error;
     }
   }
 
   public addLaunchBoxGame(game: LaunchBoxGame): void {
-    this.importExecutor().execute(
-      'launchbox.insertStagingGame',
+    DatabaseConnection.executorFor(this.requireImport().connection).execute(
+      'launchbox.insertGame',
       game.id,
       game.title,
       game.platform,
@@ -56,27 +73,48 @@ export class SqliteLaunchBoxRepository implements LaunchBoxRepository {
   }
 
   public finishLaunchBoxImport(): number {
-    const executor = this.importExecutor();
-    const count = executor.transaction(() => {
-      const count = executor.findRequired<{ n: number }>('launchbox.countStaging').n;
+    const { connection, file } = this.requireImport();
+    try {
+      const executor = DatabaseConnection.executorFor(connection);
+      const count = executor.findRequired<{ n: number }>('launchbox.countGames').n;
       if (!count) {
         throw new Error('LaunchBox XML contains no usable game records.');
       }
-      executor.executeBatch('launchbox.publishStaging');
+      executor.executeBatch('launchbox.commitImport');
+      const integrity = executor.findAll<{ quick_check: string }>('launchbox.checkIntegrity');
+      if (integrity.length !== 1 || integrity[0].quick_check !== 'ok') {
+        throw new Error('LaunchBox catalogue integrity check failed.');
+      }
+      this.importing = null;
+      connection.close();
+      // Both files are in the same directory. Never unlink the live catalogue before replacement.
+      if (!this.checkCatalogueFile(file)) {
+        throw new Error('Temporary LaunchBox catalogue is missing.');
+      }
+      this.assertStandalone(file);
+      this.checkCatalogueFile(this.filePath);
+      renameSync(file, this.filePath);
       return count;
-    });
-    this.closeImport();
-    return count;
+    } catch (error) {
+      if (this.importing !== null) {
+        this.abortLaunchBoxImport();
+      } else {
+        this.removeTemporary(file);
+      }
+      throw error;
+    }
   }
 
   public abortLaunchBoxImport(): void {
-    if (this.importing === null) {
+    const importing = this.importing;
+    if (importing === null) {
       return;
     }
+    this.importing = null;
     try {
-      this.importExecutor().execute('launchbox.clearStaging');
+      importing.connection.close();
     } finally {
-      this.closeImport();
+      this.removeTemporary(importing.file);
     }
   }
 
@@ -98,66 +136,89 @@ export class SqliteLaunchBoxRepository implements LaunchBoxRepository {
   }
 
   private read<T>(missing: T, operation: (executor: QueryExecutor) => T): T {
-    if (this.importing !== null) {
-      return operation(DatabaseConnection.executorFor(this.importing));
-    }
-    if (!statSync(this.filePath, { throwIfNoEntry: false })) {
+    if (!this.checkCatalogueFile(this.filePath)) {
       return missing;
     }
-    const connection = this.open();
+    this.assertStandalone(this.filePath);
+    const connection = DatabaseConnection.open(
+      this.filePath,
+      this.createRegistry(),
+      this.createDatabase,
+      'readonly'
+    );
     try {
-      return operation(DatabaseConnection.executorFor(connection));
+      const executor = DatabaseConnection.executorFor(connection);
+      const { user_version: version } = executor.findRequired<{ user_version: number }>(
+        'launchbox.readVersion'
+      );
+      const objects = new Set(
+        executor.findAll<{ name: string }>('launchbox.inspectObjects').map(({ name }) => name)
+      );
+      if (
+        version !== SCHEMA_VERSION ||
+        objects.size !== 2 ||
+        !['games', 'games_lookup'].every((name) => objects.has(name))
+      ) {
+        throw new Error('Unsupported LaunchBox catalogue schema. Import the catalogue again.');
+      }
+      return operation(executor);
     } finally {
       connection.close();
     }
   }
 
-  private importExecutor(): QueryExecutor {
+  private requireImport(): CatalogueImport {
     if (this.importing === null) {
       throw new Error('No LaunchBox import in progress.');
     }
-    return DatabaseConnection.executorFor(this.importing);
+    return this.importing;
   }
 
-  private closeImport(): void {
-    const connection = this.importing;
-    this.importing = null;
-    connection?.close();
+  /** A catalogue may be absent, but it must never be accompanied by a live or stale journal. */
+  private checkCatalogueFile(file: string): boolean {
+    const info = lstatSync(file, { throwIfNoEntry: false });
+    if (
+      (info && !info.isFile()) ||
+      SIDECAR_SUFFIXES.some((suffix) => lstatSync(`${file}${suffix}`, { throwIfNoEntry: false }))
+    ) {
+      throw new Error(
+        `LaunchBox catalogue cannot be accessed safely: ${file}. ` +
+          'Close other readers and check SQLite sidecar files before retrying.'
+      );
+    }
+    return info !== undefined;
   }
 
-  private open(): DatabaseConnection {
+  /** A read-only SQLite open of a WAL database can create sidecars, even after a clean shutdown. */
+  private assertStandalone(file: string): void {
+    const handle = openSync(file, 'r');
+    try {
+      const header = Buffer.alloc(20);
+      // SQLite header bytes 18 and 19 must both identify rollback-journal format (1), not WAL (2).
+      if (
+        readSync(handle, header, 0, header.length, 0) !== header.length ||
+        header.toString('utf8', 0, 16) !== 'SQLite format 3\0' ||
+        header[18] !== 1 ||
+        header[19] !== 1
+      ) {
+        throw new Error('Unsupported LaunchBox catalogue format. Import the catalogue again.');
+      }
+    } finally {
+      closeSync(handle);
+    }
+  }
+
+  private removeTemporary(file: string): void {
+    rmSync(file, { force: true });
+    for (const suffix of SIDECAR_SUFFIXES) {
+      rmSync(`${file}${suffix}`, { force: true });
+    }
+  }
+
+  private createRegistry(): QueryRegistry {
     const registry = new QueryRegistry();
     registry.load('launchbox', path.join(__dirname, 'sql', 'queries.sql'));
     registry.load('launchbox', path.join(__dirname, 'sql', 'schema.sql'));
-    const connection = DatabaseConnection.open(this.filePath, registry, this.createDatabase);
-    try {
-      const executor = DatabaseConnection.executorFor(connection);
-      executor.transaction(() => {
-        const { user_version: version } = executor.findRequired<{ user_version: number }>(
-          'launchbox.readVersion'
-        );
-        const objects = new Set(
-          executor.findAll<{ name: string }>('launchbox.inspectObjects').map(({ name }) => name)
-        );
-        if (
-          version === SCHEMA_VERSION &&
-          objects.size === 3 &&
-          ['launchbox_games', 'launchbox_staging', 'launchbox_lookup'].every((name) => objects.has(name))
-        ) {
-          return;
-        }
-        if (version !== 0 || objects.size !== 0) {
-          throw new Error(
-            'Unsupported LaunchBox catalogue schema. Remove the catalogue file and import it again.'
-          );
-        }
-        executor.executeBatch('launchbox.create');
-        executor.setUserVersion(SCHEMA_VERSION);
-      });
-      return connection;
-    } catch (error) {
-      connection.close();
-      throw error;
-    }
+    return registry;
   }
 }

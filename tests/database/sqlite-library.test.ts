@@ -10,7 +10,7 @@ import type { LibraryQuery, ScanResult } from '../../src/shared';
 // Node 22+ includes a SQLite implementation that can exercise the real SQL,
 // without requiring the Electron-specific better-sqlite3 native binary.
 let DatabaseSync:
-  | (new (file: string) => {
+  | (new (file: string, options?: { readOnly: boolean }) => {
       exec(query: string): void;
       prepare(query: string): unknown;
       close(): void;
@@ -22,9 +22,9 @@ try {
   /* Older Node: skip SQLite integration tests. */
 }
 
-function testDatabase(file: string): DatabaseHandle {
+function testDatabase(file: string, readOnly = false): DatabaseHandle {
   if (!DatabaseSync) throw new Error('node:sqlite is unavailable');
-  const db = new DatabaseSync(file);
+  const db = new DatabaseSync(file, { readOnly });
   return {
     pragma: (sql) => db.exec(`PRAGMA ${sql}`),
     exec: (sql) => db.exec(sql),

@@ -1,32 +1,31 @@
--- name: clearStaging
-DELETE FROM launchbox_staging;
+-- name: beginImport
+BEGIN IMMEDIATE;
 
--- name: insertStagingGame
-INSERT OR REPLACE INTO launchbox_staging (
+-- name: insertGame
+INSERT OR REPLACE INTO games (
   id, title, platform, released, description, developer, publisher, genre, normalized_title
 )
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
 
--- name: countStaging
-SELECT COUNT(*) AS n
-FROM launchbox_staging;
+-- name: countGames
+SELECT COUNT(*) AS n FROM games;
 
--- name: publishStaging
-DELETE FROM launchbox_games;
-INSERT INTO launchbox_games
-SELECT * FROM launchbox_staging;
-DELETE FROM launchbox_staging;
+-- name: commitImport
+COMMIT;
+
+-- name: checkIntegrity
+PRAGMA quick_check;
 
 -- name: search
 SELECT id, title, platform, released
-FROM launchbox_games
+FROM games
 WHERE normalized_title = ?
    OR normalized_title LIKE ? ESCAPE '!'
 LIMIT 300;
 
 -- name: getGame
 SELECT id, title, platform, released, description, developer, publisher, genre
-FROM launchbox_games
+FROM games
 WHERE id = ?;
 
 -- name: readVersion

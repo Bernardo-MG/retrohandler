@@ -13,8 +13,8 @@ import { FingerprintReader } from '../../src/main/components/hashing/fingerprint
 import { identificationService } from '../helpers/identification';
 import type { ScanResult } from '../../src/shared';
 
-function adapter(filename: string): DatabaseHandle {
-  const db = new DatabaseSync(filename);
+function adapter(filename: string, readOnly = false): DatabaseHandle {
+  const db = new DatabaseSync(filename, { readOnly });
   return {
     pragma: (sql) => db.exec(`PRAGMA ${sql}`),
     exec: (sql) => db.exec(sql),

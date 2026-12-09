@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -108,4 +108,46 @@ test('SQLite connection closes the driver if connection setup fails', () => {
     /Simulated pragma failure/
   );
   assert.throws(() => db.prepare('SELECT 1'), /not open/i);
+});
+
+test('standalone databases use DELETE journaling and read-only connections do not create or modify files', () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-sqlite-modes-'));
+  try {
+    const file = path.join(root, 'catalogue.sqlite');
+    const registry = new QueryRegistry();
+    const factory = (filename: string, readOnly: boolean) => adapt(new DatabaseSync(filename, { readOnly }));
+    const writer = DatabaseConnection.open(file, registry, factory, 'delete');
+    try {
+      const executor = DatabaseConnection.executorFor(writer);
+      assert.equal(
+        executor.findRequired<{ journal_mode: string }>({ sql: 'PRAGMA journal_mode' }).journal_mode,
+        'delete'
+      );
+      executor.setUserVersion(2);
+    } finally {
+      writer.close();
+    }
+    const reader = DatabaseConnection.open(file, registry, factory, 'readonly');
+    try {
+      const executor = DatabaseConnection.executorFor(reader);
+      assert.equal(
+        executor.findRequired<{ journal_mode: string }>({ sql: 'PRAGMA journal_mode' }).journal_mode,
+        'delete'
+      );
+      assert.equal(
+        executor.findRequired<{ user_version: number }>({ sql: 'PRAGMA user_version' }).user_version,
+        2
+      );
+      assert.throws(() => executor.setUserVersion(3), /readonly|read.only/i);
+    } finally {
+      reader.close();
+    }
+    const missing = path.join(root, 'missing');
+    assert.throws(() =>
+      DatabaseConnection.open(path.join(missing, 'catalogue.sqlite'), registry, factory, 'readonly')
+    );
+    assert.deepEqual(readdirSync(root), ['catalogue.sqlite']);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

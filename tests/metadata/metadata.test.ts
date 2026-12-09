@@ -9,8 +9,8 @@ import { openTestRepositories } from '../helpers/database';
 import type { LibraryQuery } from '../../src/shared';
 import type { GameMetadataInput } from '../../src/contracts/metadata';
 
-function adapter(file: string): DatabaseHandle {
-  const db = new DatabaseSync(file);
+function adapter(file: string, readOnly = false): DatabaseHandle {
+  const db = new DatabaseSync(file, { readOnly });
   return {
     pragma: (sql) => db.exec(`PRAGMA ${sql}`),
     exec: (sql) => db.exec(sql),

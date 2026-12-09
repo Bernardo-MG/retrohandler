@@ -36,8 +36,8 @@ function launchBoxCatalogue(repository: LaunchBoxRepository): LaunchBoxCatalogue
 
 const importControl = { signal: new AbortController().signal, reportProgress: () => {} };
 
-function adapter(file: string): DatabaseHandle {
-  const db = new DatabaseSync(file);
+function adapter(file: string, readOnly = false): DatabaseHandle {
+  const db = new DatabaseSync(file, { readOnly });
   return {
     pragma: (sql) => db.exec(`PRAGMA ${sql}`),
     exec: (sql) => db.exec(sql),

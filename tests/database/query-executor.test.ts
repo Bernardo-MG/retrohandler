@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import fs, { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -200,12 +200,12 @@ test('domain repositories share committed data and artwork references reflect re
   }
 });
 
-test('LaunchBox repository stages, publishes and aborts catalogue updates independently', () => {
+test('LaunchBox repository builds temporary catalogues and publishes only completed imports', (t) => {
   const defaults = createDefaultSystemCatalogue();
   const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-catalogue-'));
   try {
     const file = path.join(root, 'launchbox.sqlite');
-    const adapter = (filename: string) => adapt(new DatabaseSync(filename));
+    const adapter = (filename: string, readOnly: boolean) => adapt(new DatabaseSync(filename, { readOnly }));
     const catalogue = new SqliteLaunchBoxRepository(file, () => defaults, undefined, adapter);
     assert.equal(existsSync(file), false);
     assert.deepEqual(catalogue.searchLaunchBox('Original', 'NES'), []);
@@ -222,10 +222,19 @@ test('LaunchBox repository stages, publishes and aborts catalogue updates indepe
       genre: ''
     };
     catalogue.beginLaunchBoxImport();
+    assert.throws(() => catalogue.beginLaunchBoxImport(), /already in progress/);
     catalogue.addLaunchBoxGame(game);
     assert.equal(catalogue.getLaunchBoxGame(1), null);
+    assert.equal(existsSync(file), false);
+    assert.ok(readdirSync(root).some((name) => name.endsWith('.tmp')));
+    catalogue.abortLaunchBoxImport();
+    assert.deepEqual(readdirSync(root), []);
+    catalogue.beginLaunchBoxImport();
+    catalogue.addLaunchBoxGame(game);
     assert.equal(catalogue.finishLaunchBoxImport(), 1);
     assert.equal(existsSync(file), true);
+    assert.deepEqual(readdirSync(root), ['launchbox.sqlite']);
+    const original = readFileSync(file);
     const reopened = new SqliteLaunchBoxRepository(file, () => defaults, undefined, adapter);
     assert.equal(reopened.getLaunchBoxGame(1)?.title, 'Original');
     assert.equal(catalogue.getLaunchBoxGame(1)?.title, 'Original');
@@ -233,9 +242,93 @@ test('LaunchBox repository stages, publishes and aborts catalogue updates indepe
     catalogue.addLaunchBoxGame({ ...game, id: 2, title: 'Replacement' });
     assert.equal(reopened.getLaunchBoxGame(1)?.title, 'Original');
     assert.equal(reopened.getLaunchBoxGame(2), null);
+    assert.equal(catalogue.getLaunchBoxGame(1)?.title, 'Original');
+    assert.equal(catalogue.getLaunchBoxGame(2), null);
+    assert.deepEqual(readFileSync(file), original);
     catalogue.abortLaunchBoxImport();
     assert.equal(catalogue.getLaunchBoxGame(2), null);
     assert.equal(catalogue.searchLaunchBox('Original', 'NES')[0].id, 1);
+    assert.deepEqual(readFileSync(file), original);
+    assert.deepEqual(readdirSync(root), ['launchbox.sqlite']);
+
+    catalogue.beginLaunchBoxImport();
+    assert.throws(() => catalogue.finishLaunchBoxImport(), /no usable game records/);
+    catalogue.abortLaunchBoxImport();
+    assert.deepEqual(readFileSync(file), original);
+    assert.deepEqual(readdirSync(root), ['launchbox.sqlite']);
+
+    catalogue.beginLaunchBoxImport();
+    catalogue.addLaunchBoxGame({ ...game, id: 2, title: 'Replacement' });
+    const sidecar = `${file}-wal`;
+    writeFileSync(sidecar, 'existing journal');
+    assert.throws(() => catalogue.finishLaunchBoxImport(), /cannot be accessed safely/);
+    assert.deepEqual(readFileSync(file), original);
+    assert.equal(readFileSync(sidecar, 'utf8'), 'existing journal');
+    assert.deepEqual(readdirSync(root).sort(), ['launchbox.sqlite', 'launchbox.sqlite-wal']);
+    assert.throws(() => catalogue.beginLaunchBoxImport(), /cannot be accessed safely/);
+    rmSync(sidecar);
+
+    catalogue.beginLaunchBoxImport();
+    catalogue.addLaunchBoxGame({ ...game, id: 2, title: 'Replacement' });
+    const rename = t.mock.method(fs, 'renameSync', () => {
+      throw new Error('Simulated replacement failure');
+    });
+    try {
+      assert.throws(() => catalogue.finishLaunchBoxImport(), /Simulated replacement failure/);
+      assert.equal(rename.mock.callCount(), 1);
+    } finally {
+      rename.mock.restore();
+    }
+    assert.deepEqual(readFileSync(file), original);
+    assert.deepEqual(readdirSync(root), ['launchbox.sqlite']);
+    assert.equal(reopened.getLaunchBoxGame(1)?.title, 'Original');
+
+    catalogue.beginLaunchBoxImport();
+    catalogue.addLaunchBoxGame({ ...game, id: 2, title: 'Replacement' });
+    catalogue.addLaunchBoxGame({ ...game, id: 2, title: 'Updated replacement' });
+    assert.equal(catalogue.finishLaunchBoxImport(), 1);
+    assert.equal(reopened.getLaunchBoxGame(1), null);
+    assert.equal(reopened.getLaunchBoxGame(2)?.title, 'Updated replacement');
+    assert.deepEqual(readdirSync(root), ['launchbox.sqlite']);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('obsolete WAL catalogues can be rebuilt without opening them or touching their journals', () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-catalogue-'));
+  try {
+    const file = path.join(root, 'launchbox.sqlite');
+    const old = new DatabaseSync(file);
+    try {
+      old.exec(
+        'PRAGMA journal_mode = WAL; CREATE TABLE launchbox_games (title TEXT); PRAGMA user_version = 1;'
+      );
+      old.exec("INSERT INTO launchbox_games VALUES ('Previous catalogue')");
+    } finally {
+      old.close();
+    }
+    const original = readFileSync(file);
+    const defaults = createDefaultSystemCatalogue();
+    const adapter = (filename: string, readOnly: boolean) => adapt(new DatabaseSync(filename, { readOnly }));
+    const catalogue = new SqliteLaunchBoxRepository(file, () => defaults, undefined, adapter);
+    assert.throws(() => catalogue.getLaunchBoxGame(1), /Unsupported LaunchBox catalogue format/);
+    assert.deepEqual(readdirSync(root), ['launchbox.sqlite']);
+    assert.deepEqual(readFileSync(file), original);
+    catalogue.beginLaunchBoxImport();
+    catalogue.addLaunchBoxGame({
+      id: 1,
+      title: 'Replacement',
+      platform: 'NES',
+      released: '',
+      description: '',
+      developer: '',
+      publisher: '',
+      genre: ''
+    });
+    assert.equal(catalogue.finishLaunchBoxImport(), 1);
+    assert.equal(catalogue.getLaunchBoxGame(1)?.title, 'Replacement');
+    assert.deepEqual(readdirSync(root), ['launchbox.sqlite']);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -253,7 +346,7 @@ test('repositories resolve system IDs and rank metadata using their own current 
     const metadata = createMetadataRepository(database);
     const mappings = () => ({ custom: ['Mapped platform'] });
     const file = path.join(root, 'launchbox.sqlite');
-    const adapter = (filename: string) => adapt(new DatabaseSync(filename));
+    const adapter = (filename: string, readOnly: boolean) => adapt(new DatabaseSync(filename, { readOnly }));
     const launchBox = new SqliteLaunchBoxRepository(file, systems, mappings, adapter);
     const isolated = new SqliteLaunchBoxRepository(file, () => defaults, mappings, adapter);
     const source = '/roms';

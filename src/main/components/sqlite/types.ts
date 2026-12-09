@@ -14,4 +14,4 @@ export interface DatabaseHandle {
   close(): void;
 }
 
-export type DatabaseFactory = (filename: string) => DatabaseHandle;
+export type DatabaseFactory = (filename: string, readOnly: boolean) => DatabaseHandle;

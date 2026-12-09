@@ -4,6 +4,8 @@ import { QueryExecutor } from './query-executor';
 import type { QueryRegistry } from './query-registry';
 import type { DatabaseFactory, DatabaseHandle } from './types';
 
+type ConnectionMode = 'wal' | 'delete' | 'readonly';
+
 /** Owns one connection; the public API exposes only its lifecycle. */
 export class DatabaseConnection {
   private constructor(
@@ -14,9 +16,10 @@ export class DatabaseConnection {
   public static open(
     filePath: string,
     registry: QueryRegistry,
-    createDatabase?: DatabaseFactory
+    createDatabase?: DatabaseFactory,
+    mode: ConnectionMode = 'wal'
   ): DatabaseConnection {
-    const handle = this.openHandle(filePath, createDatabase);
+    const handle = this.openHandle(filePath, mode, createDatabase);
 
     try {
       const executor = new QueryExecutor(handle, registry);
@@ -35,13 +38,22 @@ export class DatabaseConnection {
     this.handle.close();
   }
 
-  private static openHandle(filePath: string, createDatabase?: DatabaseFactory): DatabaseHandle {
-    mkdirSync(path.dirname(filePath), { recursive: true });
+  private static openHandle(
+    filePath: string,
+    mode: ConnectionMode,
+    createDatabase?: DatabaseFactory
+  ): DatabaseHandle {
+    const readOnly = mode === 'readonly';
+    if (!readOnly) {
+      mkdirSync(path.dirname(filePath), { recursive: true });
+    }
 
-    const db = createDatabase ? createDatabase(filePath) : this.openNativeDatabase(filePath);
+    const db = createDatabase ? createDatabase(filePath, readOnly) : this.openNativeDatabase(filePath, readOnly);
 
     try {
-      db.pragma('journal_mode = WAL');
+      if (mode !== 'readonly') {
+        db.pragma(mode === 'wal' ? 'journal_mode = WAL' : 'journal_mode = DELETE');
+      }
       db.pragma('foreign_keys = ON');
       return db;
     } catch (error) {
@@ -50,9 +62,12 @@ export class DatabaseConnection {
     }
   }
 
-  private static openNativeDatabase(filePath: string): DatabaseHandle {
-    const Database = require('better-sqlite3') as new (filename: string) => DatabaseHandle;
+  private static openNativeDatabase(filePath: string, readOnly: boolean): DatabaseHandle {
+    const Database = require('better-sqlite3') as new (
+      filename: string,
+      options: { readonly: boolean; fileMustExist: boolean }
+    ) => DatabaseHandle;
 
-    return new Database(filePath);
+    return new Database(filePath, { readonly: readOnly, fileMustExist: readOnly });
   }
 }

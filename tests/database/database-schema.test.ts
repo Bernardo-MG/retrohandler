@@ -14,8 +14,8 @@ import { openTestRepositories, type TestRepositories } from '../helpers/database
 import { SCHEMA_VERSION } from '../../src/main/database/schema';
 import type { LibraryQuery, ScanResult } from '../../src/shared';
 
-function adapter(file: string): DatabaseHandle {
-  const db = new DatabaseSync(file);
+function adapter(file: string, readOnly = false): DatabaseHandle {
+  const db = new DatabaseSync(file, { readOnly });
   return {
     pragma: (value) => db.exec(`PRAGMA ${value}`),
     exec: (value) => db.exec(value),
@@ -405,9 +405,9 @@ test('LaunchBox owns an independent catalogue and the library never creates plug
       const tables = db
         .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
         .all();
-      assert.deepEqual(tables.map((row) => row.name), ['launchbox_games', 'launchbox_staging']);
-      assert.equal(db.prepare('PRAGMA user_version').get()?.user_version, 1);
-      assert.equal(db.prepare('SELECT title FROM launchbox_games WHERE id = 1').get()?.title, GAME.title);
+      assert.deepEqual(tables.map((row) => row.name), ['games']);
+      assert.equal(db.prepare('PRAGMA user_version').get()?.user_version, 2);
+      assert.equal(db.prepare('SELECT title FROM games WHERE id = 1').get()?.title, GAME.title);
       db.exec('PRAGMA user_version = 99');
     });
     useStore(file, (store) => {
@@ -416,7 +416,7 @@ test('LaunchBox owns an independent catalogue and the library never creates plug
     });
     raw(catalogue, (db) => {
       assert.equal(db.prepare('PRAGMA user_version').get()?.user_version, 99);
-      assert.equal(db.prepare('SELECT title FROM launchbox_games WHERE id = 1').get()?.title, GAME.title);
+      assert.equal(db.prepare('SELECT title FROM games WHERE id = 1').get()?.title, GAME.title);
     });
     // Legacy tables are deliberately left alone; no automatic deletion or migration.
     raw(file, (db) => {
