@@ -9,6 +9,7 @@ import { ZipArchiveReader } from '../../src/main/components/archives';
 import {
   LaunchBoxCatalogueManager,
   LaunchBoxCatalogueWriter,
+  LaunchBoxStorage,
   LaunchBoxDownloader,
   LaunchBoxGameReader,
   LaunchBoxProvider
@@ -65,7 +66,8 @@ test('configuration identities match the actual built-in capabilities', () => {
         new ZipArchiveReader({ maxArchiveBytes: 1024, maxEntryBytes: 1024 }),
         new HttpClient()
       ),
-      new LaunchBoxGameReader()
+      new LaunchBoxGameReader(),
+      new LaunchBoxStorage(path.join(root, 'launchbox.sqlite'), unused)
     );
     const libretro = new LibretroProvider(artwork);
     const retropie = new RetroPieExporter(artwork);

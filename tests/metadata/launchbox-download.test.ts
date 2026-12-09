@@ -7,6 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import type { DatabaseHandle, Statement } from '../../src/main/components/sqlite';
 import { createDefaultSystemCatalogue } from '../../src/main/systems';
 import { LaunchBoxCatalogueWriter } from '../../src/main/plugins/implementations/launchbox/launchbox-catalogue-writer';
+import { LaunchBoxStorage } from '../../src/main/plugins/implementations/launchbox/launchbox-storage';
 import { SqliteLaunchBoxRepository } from '../../src/main/plugins/implementations/launchbox/sqlite-launchbox-repository';
 import type { CatalogueProgress } from '../../src/contracts/plugins/metadata-catalogue';
 import { Registry } from '../../src/main/components/registry';
@@ -58,10 +59,12 @@ async function fixture(t: TestContext) {
     };
   };
   const writer = new LaunchBoxCatalogueWriter(file, adapter);
-  const store = new SqliteLaunchBoxRepository(file, createDefaultSystemCatalogue, undefined, adapter);
+  const storage = new LaunchBoxStorage(file, adapter);
+  const store = new SqliteLaunchBoxRepository(storage, createDefaultSystemCatalogue);
   await writer.replace([{ id: 5, title: 'Original', platform: 'NES', released: '', description: '', developer: '', publisher: '', genre: '' }], control());
   return {
     writer,
+    storage,
     store,
     games: (): LaunchBoxGame[] => {
       const db = new DatabaseSync(file, { readOnly: true });
@@ -74,15 +77,16 @@ async function fixture(t: TestContext) {
     files: () => readdirSync(root)
   };
 }
-function createCatalogue(writer: LaunchBoxCatalogueWriter, request: typeof fetch): LaunchBoxCatalogueManager {
+function createCatalogue(db: Awaited<ReturnType<typeof fixture>>, request: typeof fetch): LaunchBoxCatalogueManager {
   const archive = new ZipArchiveReader({
     maxArchiveBytes: MAX_LAUNCHBOX_ARCHIVE_BYTES,
     maxEntryBytes: MAX_LAUNCHBOX_XML_BYTES
   });
   return new LaunchBoxCatalogueManager(
-    writer,
+    db.writer,
     new LaunchBoxDownloader(archive, new HttpClient(request)),
-    new LaunchBoxGameReader()
+    new LaunchBoxGameReader(),
+    db.storage
   );
 }
 function control(): CatalogueOperationControl {
@@ -94,7 +98,7 @@ const response = (bytes: Buffer) =>
 test('downloads fixed official URL, extracts the archive and commits the parsed catalogue', async (t) => {
   const db = await fixture(t);
   const events: CatalogueProgress[] = [];
-  const launchBox = createCatalogue(db.writer, async (url) => {
+  const launchBox = createCatalogue(db, async (url) => {
     assert.equal(String(url), LAUNCHBOX_ARCHIVE_URL);
     return response(createArchiveFixture(sample, 'Metadata.xml'));
   });
@@ -107,6 +111,7 @@ test('downloads fixed official URL, extracts the archive and commits the parsed 
   assert.deepEqual(metadata.identities(), registry.identities());
   assert.deepEqual(registry.identities(), [{ id: 'launchbox', name: 'LaunchBox' }]);
   const provider = registry.require('launchbox');
+  assert.equal(await provider.status(), 'available');
   const result = await provider.refresh({
     ...control(),
     reportProgress: (update) => events.push(update)
@@ -128,7 +133,7 @@ test('Archive extraction rejects corrupted contents and keeps existing catalogue
   const db = await fixture(t);
   const bytes = createArchiveFixture(sample, 'Metadata.xml', { centralChecksum: 12345 });
   await assert.rejects(
-    createCatalogue(db.writer, async () => response(bytes)).refresh(control()),
+    createCatalogue(db, async () => response(bytes)).refresh(control()),
     /integrity/
   );
   assert.equal(db.games()[0]?.title, 'Original');
@@ -137,7 +142,7 @@ test('Archive extraction rejects corrupted contents and keeps existing catalogue
 test('missing Metadata.xml is rejected without replacing the catalogue', async (t) => {
   const db = await fixture(t);
   await assert.rejects(
-    createCatalogue(db.writer, async () => response(createArchiveFixture(sample, 'Other.xml'))).refresh(
+    createCatalogue(db, async () => response(createArchiveFixture(sample, 'Other.xml'))).refresh(
       control()
     ),
     /Metadata.xml/
@@ -149,7 +154,7 @@ test('aborted download preserves old metadata', async (t) => {
   const db = await fixture(t);
   const controller = new AbortController();
   await assert.rejects(
-    createCatalogue(db.writer, async () => response(createArchiveFixture(sample, 'Metadata.xml'))).refresh({
+    createCatalogue(db, async () => response(createArchiveFixture(sample, 'Metadata.xml'))).refresh({
       signal: controller.signal,
       reportProgress: (update) => {
         if (update.phase === 'download') controller.abort();
@@ -163,7 +168,7 @@ test('aborted XML import discards the unpublished database without discarding th
   const db = await fixture(t);
   const controller = new AbortController();
   await assert.rejects(
-    createCatalogue(db.writer, async () => response(createArchiveFixture(sample, 'Metadata.xml'))).refresh({
+    createCatalogue(db, async () => response(createArchiveFixture(sample, 'Metadata.xml'))).refresh({
       signal: controller.signal,
       reportProgress: (update) => {
         if (update.phase === 'import') controller.abort();
@@ -176,7 +181,7 @@ test('aborted XML import discards the unpublished database without discarding th
 
 test('LaunchBox accepts a single Metadata.xml inside an archive directory', async (t) => {
   const db = await fixture(t);
-  const launchBox = createCatalogue(db.writer, async () =>
+  const launchBox = createCatalogue(db, async () =>
     response(createArchiveFixture(sample, 'folder/Metadata.xml'))
   );
   assert.deepEqual(await launchBox.refresh(control()), { count: 1 });
@@ -186,7 +191,7 @@ test('LaunchBox accepts a single Metadata.xml inside an archive directory', asyn
 test('LaunchBox rejects unsafe redirects before requesting the redirected URL', async (t) => {
   const db = await fixture(t);
   const requests: string[] = [];
-  const launchBox = createCatalogue(db.writer, async (url, options) => {
+  const launchBox = createCatalogue(db, async (url, options) => {
     requests.push(String(url));
     assert.equal(options?.redirect, 'manual');
     return new Response(null, { status: 302, headers: { location: 'http://127.0.0.1/Metadata.zip' } });
@@ -199,7 +204,7 @@ test('LaunchBox rejects unsafe redirects before requesting the redirected URL', 
 test('LaunchBox accepts a bounded official HTTPS redirect', async (t) => {
   const db = await fixture(t);
   const requests: string[] = [];
-  const launchBox = createCatalogue(db.writer, async (url) => {
+  const launchBox = createCatalogue(db, async (url) => {
     requests.push(String(url));
     if (requests.length === 1) {
       return new Response(null, { status: 302, headers: { location: '/archives/Metadata.zip' } });
@@ -216,7 +221,7 @@ test('LaunchBox accepts a bounded official HTTPS redirect', async (t) => {
 test('a refresh can be retried after a download failure', async (t) => {
   const db = await fixture(t);
   let fail = true;
-  const launchBox = createCatalogue(db.writer, async () =>
+  const launchBox = createCatalogue(db, async () =>
     fail ? new Response(null, { status: 503 }) : response(createArchiveFixture(sample, 'Metadata.xml'))
   );
   await assert.rejects(launchBox.refresh(control()), /HTTP 503/);
@@ -234,7 +239,7 @@ test('LaunchBox reports import progress and rolls back when cancelled during con
   );
   const db = await fixture(t);
   const bytes = createArchiveFixture(`<LaunchBox>${games.join('')}</LaunchBox>`, 'Metadata.xml');
-  const launchBox = createCatalogue(db.writer, async () => response(bytes));
+  const launchBox = createCatalogue(db, async () => response(bytes));
   const progress: CatalogueProgress[] = [];
   assert.deepEqual(
     await launchBox.refresh({
@@ -273,7 +278,7 @@ test('LaunchBox rejects entity declarations split across stream chunks and disca
   const db = await fixture(t);
   const prefix = ' '.repeat(64 * 1024 - 3);
   const bytes = createArchiveFixture(prefix + '<!DOCTYPE LaunchBox [<!ENTITY x "bad">]>' + sample, 'Metadata.xml');
-  const launchBox = createCatalogue(db.writer, async () => response(bytes));
+  const launchBox = createCatalogue(db, async () => response(bytes));
   await assert.rejects(launchBox.refresh(control()), /entities/);
   assert.equal(db.games()[0]?.title, 'Original');
   assert.deepEqual(db.files(), ['launchbox.sqlite']);
@@ -283,7 +288,7 @@ test('LaunchBox rejects inconsistent archive entry names without replacing the c
   const db = await fixture(t);
   const bytes = createArchiveFixture(sample, 'Metadata.xml', { localName: 'Xetadata.xml' });
   await assert.rejects(
-    createCatalogue(db.writer, async () => response(bytes)).refresh(control()),
+    createCatalogue(db, async () => response(bytes)).refresh(control()),
     /header mismatch/
   );
   assert.equal(db.games()[0]?.title, 'Original');
@@ -291,7 +296,7 @@ test('LaunchBox rejects inconsistent archive entry names without replacing the c
 
 test('empty catalogues are rejected without replacing published games', async (t) => {
   const db = await fixture(t);
-  const catalogue = createCatalogue(db.writer, async () =>
+  const catalogue = createCatalogue(db, async () =>
     response(createArchiveFixture('<LaunchBox/>', 'Metadata.xml'))
   );
   await assert.rejects(catalogue.refresh(control()), /No LaunchBox games found/);
@@ -308,7 +313,7 @@ test('LaunchBox import preserves split UTF-8 characters and rolls back invalid e
       gamePrefix +
       'é &amp; 😀</Name><Platform>NES</Platform></Game></LaunchBox>'
   );
-  const catalogue = createCatalogue(db.writer, async () =>
+  const catalogue = createCatalogue(db, async () =>
     response(createArchiveFixture(xml, 'Metadata.xml'))
   );
   assert.deepEqual(await catalogue.refresh(control()), { count: 1 });

@@ -2,13 +2,22 @@ import type { LibraryEntry } from '../../../shared';
 import type { RomTarget } from '../../../contracts/library';
 import type { GameMetadataInput } from '../../../contracts/metadata';
 import type { MetadataCandidate } from '../../../contracts/plugins/metadata';
-import type { CatalogueProgress } from '../../../contracts/plugins/metadata-catalogue';
+import type {
+  CatalogueProgress,
+  MetadataCatalogueStatus
+} from '../../../contracts/plugins/metadata-catalogue';
 import type { CoverChoice } from '../../../contracts/plugins/artwork';
 import type { MetadataPreferences } from '../../../contracts/settings';
 import type { MetadataApi } from '../../../desktop-api';
 import { detectRomRegion } from '../../../rom/rom-region';
 import { ControllerState } from '../../controllers/controller-state';
 import { cleanTitle, initialMetadata, manualMetadata, type MetadataField } from './metadata-model';
+
+interface CatalogueAvailability {
+  providerId: string;
+  status: MetadataCatalogueStatus | null;
+  error: string;
+}
 
 interface MetadataState {
   metadataProviderId: string;
@@ -19,6 +28,7 @@ interface MetadataState {
   query: string;
   results: MetadataCandidate[];
   catalogueMessage: string;
+  catalogueAvailability: CatalogueAvailability | null;
   coverQuery: string;
   covers: CoverChoice[];
   catalogueUpdating: boolean;
@@ -29,6 +39,7 @@ interface MetadataState {
 }
 
 export class MetadataController extends ControllerState<MetadataState> {
+  private catalogueStatusGeneration = 0;
   private activeCatalogueJobId: string | null = null;
   private entryIdentity: RomTarget;
 
@@ -46,6 +57,7 @@ export class MetadataController extends ControllerState<MetadataState> {
       query: cleanTitle(entry),
       results: [],
       catalogueMessage: '',
+      catalogueAvailability: null,
       coverQuery: cleanTitle(entry),
       covers: [],
       catalogueUpdating: false,
@@ -104,8 +116,21 @@ export class MetadataController extends ControllerState<MetadataState> {
     this.update({ showArtworkSearch: !this.getSnapshot().showArtworkSearch });
 
   public readonly selectMetadataProvider = (metadataProviderId: string): void => {
-    if (!this.getSnapshot().busy) {
-      this.update({ metadataProviderId, results: [], notice: '', error: '', catalogueMessage: '' });
+    const state = this.getSnapshot();
+    if (!state.busy && state.metadataProviderId !== metadataProviderId) {
+      const catalogueAvailability =
+        state.catalogueAvailability?.providerId === metadataProviderId ? state.catalogueAvailability : null;
+      if (!catalogueAvailability) {
+        this.catalogueStatusGeneration++;
+      }
+      this.update({
+        metadataProviderId,
+        results: [],
+        notice: '',
+        error: '',
+        catalogueMessage: '',
+        catalogueAvailability
+      });
     }
   };
 
@@ -115,6 +140,25 @@ export class MetadataController extends ControllerState<MetadataState> {
     }
   };
 
+  public async loadCatalogueStatus(providerId: string, signal?: AbortSignal): Promise<void> {
+    if (signal?.aborted) {
+      return;
+    }
+    const generation = ++this.catalogueStatusGeneration;
+    const active = () => generation === this.catalogueStatusGeneration && !signal?.aborted;
+    this.update({ catalogueAvailability: { providerId, status: null, error: '' } });
+    try {
+      const status = await this.api.getMetadataCatalogueStatus(providerId);
+      if (active()) {
+        this.update({ catalogueAvailability: { providerId, status, error: '' } });
+      }
+    } catch (reason) {
+      if (active()) {
+        this.update({ catalogueAvailability: { providerId, status: null, error: String(reason) } });
+      }
+    }
+  }
+
   public search(entry: LibraryEntry, providerId = this.getSnapshot().metadataProviderId): Promise<void> {
     return this.executeForEntry(entry, async (isCurrent) => {
       const { query, systemOverride } = this.getSnapshot();
@@ -122,13 +166,20 @@ export class MetadataController extends ControllerState<MetadataState> {
       if (!providerId) {
         throw new Error('Choose a metadata provider.');
       }
-      const results = await this.api.searchMetadata(
-        providerId,
-        query,
-        systemOverride || entry.sourceSystemId
-      );
-      if (isCurrent()) {
-        this.update({ results });
+      try {
+        const results = await this.api.searchMetadata(
+          providerId,
+          query,
+          systemOverride || entry.sourceSystemId
+        );
+        if (isCurrent()) {
+          this.update({ results, notice: results.length ? '' : 'No metadata matched this title.' });
+        }
+      } catch (reason) {
+        if (isCurrent() && this.getSnapshot().catalogueAvailability?.providerId === providerId) {
+          await this.loadCatalogueStatus(providerId);
+        }
+        throw reason;
       }
     });
   }
@@ -163,13 +214,20 @@ export class MetadataController extends ControllerState<MetadataState> {
       }
       const jobId = `catalogue_${Date.now()}_${Math.random().toString(36).slice(2)}`;
       this.activeCatalogueJobId = jobId;
-      this.update({ catalogueUpdating: true, catalogueMessage: '', catalogueProgress: '', results: [] });
+      this.update({
+        catalogueUpdating: true,
+        catalogueMessage: '',
+        catalogueProgress: '',
+        results: [],
+        notice: ''
+      });
       try {
         const result = await this.api.refreshMetadataCatalogue(providerId, jobId);
         this.update({ catalogueMessage: `${result.count.toLocaleString()} games available.` });
       } finally {
         this.activeCatalogueJobId = null;
         this.update({ catalogueUpdating: false, catalogueProgress: '' });
+        await this.loadCatalogueStatus(providerId);
       }
     });
   }

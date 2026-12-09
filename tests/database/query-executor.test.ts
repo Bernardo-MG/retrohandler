@@ -20,6 +20,7 @@ import {
   createMetadataRepository,
   createIdentificationRepository
 } from '../../src/main/database';
+import { LaunchBoxStorage } from '../../src/main/plugins/implementations/launchbox/launchbox-storage';
 import { SqliteLaunchBoxRepository } from '../../src/main/plugins/implementations/launchbox/sqlite-launchbox-repository';
 import type { GameMetadataInput } from '../../src/contracts/metadata';
 import type { LibraryQuery, ScanResult } from '../../src/shared';
@@ -243,7 +244,7 @@ test('LaunchBox ranks all prefix matches before limiting results and uses the ti
     const defaults = createDefaultSystemCatalogue();
     const adapter = (filename: string, readOnly: boolean) => adapt(new DatabaseSync(filename, { readOnly }));
     let mappings = { nes: ['Nintendo Entertainment System'] };
-    const catalogue = new SqliteLaunchBoxRepository(file, () => defaults, () => mappings, adapter);
+    const catalogue = new SqliteLaunchBoxRepository(new LaunchBoxStorage(file, adapter), () => defaults, () => mappings);
     const game = {
       id: 1,
       title: 'Game',
@@ -323,10 +324,10 @@ test('LaunchBox writer publishes only completed catalogues and readers remain in
   try {
     const file = path.join(root, 'launchbox.sqlite');
     const adapter = (filename: string, readOnly: boolean) => adapt(new DatabaseSync(filename, { readOnly }));
-    const catalogue = new SqliteLaunchBoxRepository(file, () => defaults, undefined, adapter);
+    const catalogue = new SqliteLaunchBoxRepository(new LaunchBoxStorage(file, adapter), () => defaults);
     const writer = new LaunchBoxCatalogueWriter(file, adapter);
-    assert.deepEqual(catalogue.search('Original', 'NES'), []);
-    assert.equal(catalogue.getGame(1), null);
+    assert.throws(() => catalogue.search('Original', 'NES'), /catalogue is missing/);
+    assert.throws(() => catalogue.getGame(1), /catalogue is missing/);
     assert.equal(existsSync(file), false);
     const game = { id: 1, title: 'Original', platform: 'NES', released: '', description: '', developer: '', publisher: '', genre: '' };
     const replacement = { ...game, id: 2, title: 'Replacement' };
@@ -334,7 +335,7 @@ test('LaunchBox writer publishes only completed catalogues and readers remain in
     await assert.rejects(writer.replace([game], {
       signal: abort.signal,
       reportProgress: () => {
-        assert.equal(catalogue.getGame(1), null);
+        assert.throws(() => catalogue.getGame(1), /catalogue is missing/);
         assert.equal(existsSync(file), false);
         assert.ok(readdirSync(root).some((name) => name.endsWith('.tmp')));
         abort.abort();
@@ -343,7 +344,7 @@ test('LaunchBox writer publishes only completed catalogues and readers remain in
     assert.deepEqual(readdirSync(root), []);
     assert.equal(await writer.replace([game], importControl), 1);
     const original = readFileSync(file);
-    const reopened = new SqliteLaunchBoxRepository(file, () => defaults, undefined, adapter);
+    const reopened = new SqliteLaunchBoxRepository(new LaunchBoxStorage(file, adapter), () => defaults);
     assert.equal(reopened.getGame(1)?.title, 'Original');
     async function* failingRecords() {
       yield replacement;
@@ -415,7 +416,9 @@ test('obsolete WAL catalogues can be rebuilt without opening them or touching th
     const original = readFileSync(file);
     const defaults = createDefaultSystemCatalogue();
     const adapter = (filename: string, readOnly: boolean) => adapt(new DatabaseSync(filename, { readOnly }));
-    const catalogue = new SqliteLaunchBoxRepository(file, () => defaults, undefined, adapter);
+    const storage = new LaunchBoxStorage(file, adapter);
+    const catalogue = new SqliteLaunchBoxRepository(storage, () => defaults);
+    assert.equal(storage.status(), 'incompatible');
     assert.throws(() => catalogue.getGame(1), /Unsupported LaunchBox catalogue format/);
     assert.deepEqual(readdirSync(root), ['launchbox.sqlite']);
     assert.deepEqual(readFileSync(file), original);
@@ -450,8 +453,8 @@ test('repositories resolve system IDs and rank metadata using their own current 
     const mappings = () => ({ custom: ['Mapped platform'] });
     const file = path.join(root, 'launchbox.sqlite');
     const adapter = (filename: string, readOnly: boolean) => adapt(new DatabaseSync(filename, { readOnly }));
-    const launchBox = new SqliteLaunchBoxRepository(file, systems, mappings, adapter);
-    const isolated = new SqliteLaunchBoxRepository(file, () => defaults, mappings, adapter);
+    const launchBox = new SqliteLaunchBoxRepository(new LaunchBoxStorage(file, adapter), systems, mappings);
+    const isolated = new SqliteLaunchBoxRepository(new LaunchBoxStorage(file, adapter), () => defaults, mappings);
     const source = '/roms';
     const scan: ScanResult = {
       source,
@@ -522,7 +525,7 @@ test('LaunchBox reuses SQL resources but opens and validates each published cata
   };
   try {
     const file = path.join(root, 'launchbox.sqlite');
-    const repository = new SqliteLaunchBoxRepository(file, () => defaults, undefined, adapter);
+    const repository = new SqliteLaunchBoxRepository(new LaunchBoxStorage(file, adapter), () => defaults);
     const writer = new LaunchBoxCatalogueWriter(file, adapter);
     const game = {
       id: 1,
@@ -534,7 +537,7 @@ test('LaunchBox reuses SQL resources but opens and validates each published cata
       publisher: '',
       genre: ''
     };
-    assert.deepEqual(repository.search('Original', 'NES'), []);
+    assert.throws(() => repository.search('Original', 'NES'), /catalogue is missing/);
     assert.equal(load.mock.callCount(), 0);
     await writer.replace([game], importControl);
     assert.equal(repository.getGame(1)?.title, 'Original');
@@ -561,6 +564,129 @@ test('LaunchBox reuses SQL resources but opens and validates each published cata
     assert.equal(load.mock.callCount(), 3);
   } finally {
     load.mock.restore();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('LaunchBox availability distinguishes missing, incompatible, invalid and available catalogues without modifying them', async () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-catalogue-status-'));
+  try {
+    const directory = path.join(root, 'plugin');
+    const file = path.join(directory, 'launchbox.sqlite');
+    let opened = 0;
+    let closed = 0;
+    const adapter = (filename: string, readOnly: boolean) => {
+      const handle = adapt(new DatabaseSync(filename, { readOnly }));
+      if (readOnly) {
+        opened++;
+        const close = handle.close;
+        handle.close = () => {
+          close();
+          closed++;
+        };
+      }
+      return handle;
+    };
+    const storage = new LaunchBoxStorage(file, adapter);
+    const repository = new SqliteLaunchBoxRepository(storage, createDefaultSystemCatalogue);
+    const writer = new LaunchBoxCatalogueWriter(file, adapter);
+    const game: LaunchBoxGame = {
+      id: 1,
+      title: 'Original',
+      platform: 'NES',
+      released: '',
+      description: '',
+      developer: '',
+      publisher: '',
+      genre: ''
+    };
+
+    assert.equal(storage.status(), 'missing');
+    assert.throws(() => repository.search('Original', 'nes'), /catalogue is missing/);
+    assert.equal(existsSync(directory), false);
+    assert.equal(opened, 0);
+
+    await writer.replace([game], importControl);
+    assert.equal(storage.status(), 'available');
+    assert.deepEqual(repository.search('No match', 'nes'), []);
+    assert.equal(repository.getGame(1)?.title, 'Original');
+    const original = readFileSync(file);
+    assert.equal(opened, closed);
+
+    // Status remains available for the published file during a replacement, even if it fails.
+    const cancellation = new AbortController();
+    await assert.rejects(writer.replace([{ ...game, title: 'Replacement' }], {
+      signal: cancellation.signal,
+      reportProgress: () => {
+        assert.equal(storage.status(), 'available');
+        assert.equal(repository.getGame(1)?.title, 'Original');
+        cancellation.abort();
+      }
+    }), { name: 'AbortError' });
+    assert.equal(storage.status(), 'available');
+    assert.deepEqual(readFileSync(file), original);
+
+    const old = new DatabaseSync(file);
+    try {
+      old.exec('PRAGMA user_version = 2');
+    } finally {
+      old.close();
+    }
+    const obsolete = readFileSync(file);
+    assert.equal(storage.status(), 'incompatible');
+    assert.throws(() => repository.search('Original', 'nes'), /Unsupported LaunchBox catalogue schema/);
+    assert.deepEqual(readFileSync(file), obsolete);
+    assert.equal(opened, closed);
+    await writer.replace([game], importControl);
+    assert.equal(storage.status(), 'available');
+
+    // A current version with missing schema objects is invalid, not merely incompatible.
+    const invalid = new DatabaseSync(file);
+    try {
+      invalid.exec('DROP INDEX games_lookup');
+    } finally {
+      invalid.close();
+    }
+    const malformedSchema = readFileSync(file);
+    assert.equal(storage.status(), 'invalid');
+    assert.throws(() => repository.getGame(1), /Invalid LaunchBox catalogue schema/);
+    assert.deepEqual(readFileSync(file), malformedSchema);
+    assert.equal(opened, closed);
+    await writer.replace([game], importControl);
+
+    const wrongColumns = new DatabaseSync(file);
+    try {
+      wrongColumns.exec('ALTER TABLE games DROP COLUMN description');
+    } finally {
+      wrongColumns.close();
+    }
+    assert.equal(storage.status(), 'invalid');
+    assert.throws(() => repository.getGame(1), /no such column/);
+    assert.equal(opened, closed);
+    await writer.replace([game], importControl);
+
+    const beforeUnsafe = opened;
+    writeFileSync(`${file}-wal`, 'journal');
+    const published = readFileSync(file);
+    assert.equal(storage.status(), 'invalid');
+    assert.throws(() => repository.getGame(1), /cannot be accessed safely/);
+    assert.deepEqual(readFileSync(file), published);
+    assert.equal(readFileSync(`${file}-wal`, 'utf8'), 'journal');
+    assert.equal(opened, beforeUnsafe);
+    rmSync(`${file}-wal`);
+
+    writeFileSync(file, 'not a database');
+    assert.equal(storage.status(), 'invalid');
+    assert.throws(() => repository.getGame(1), /Unsupported LaunchBox catalogue format/);
+    assert.equal(readFileSync(file, 'utf8'), 'not a database');
+    assert.equal(opened, beforeUnsafe);
+    await writer.replace([game], importControl);
+    assert.equal(storage.status(), 'available');
+    assert.equal(opened, closed);
+    assert.deepEqual(readdirSync(directory), ['launchbox.sqlite']);
+    rmSync(file);
+    assert.equal(storage.status(), 'missing');
+  } finally {
     rmSync(root, { recursive: true, force: true });
   }
 });

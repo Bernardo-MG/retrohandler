@@ -27,6 +27,7 @@ function provider(id: string): MetadataCatalogueManager {
   return {
     id,
     name: id,
+    status: () => id === 'first' ? 'missing' : 'available',
     refresh: async () => ({ count: id === 'first' ? 1 : 2 })
   };
 }
@@ -53,6 +54,8 @@ test('catalogue refresh uses the selected provider', async () => {
   assert.deepEqual(list, [{ id: 'first', name: 'first' }, { id: 'second', name: 'second' }]);
   list[0].name = 'Changed';
   assert.equal(first.name, 'first');
+  assert.equal(await f.invoke(sender, channels.getMetadataCatalogueStatus, 'first'), 'missing');
+  assert.equal(await f.invoke(sender, channels.getMetadataCatalogueStatus, 'second'), 'available');
   assert.deepEqual(await f.invoke(sender, channels.refreshMetadataCatalogue, 'first', 'a'), { count: 1 });
   assert.deepEqual(await f.invoke(sender, channels.refreshMetadataCatalogue, 'second', 'b'), { count: 2 });
 });
@@ -91,6 +94,8 @@ test('catalogue execution forwards progress and cancellation, and releases a fai
 test('catalogue refresh validates provider and job IDs', async () => {
   const sender = new Sender(1);
   const f = fixture(provider('first'));
+  await assert.rejects(f.invoke(sender, channels.getMetadataCatalogueStatus, '../bad'), /Invalid registry ID/);
+  await assert.rejects(f.invoke(sender, channels.getMetadataCatalogueStatus, 'missing'), /Unknown metadata/);
   await assert.rejects(f.invoke(sender, channels.refreshMetadataCatalogue, '../bad', 'a'), /Invalid registry ID/);
   await assert.rejects(f.invoke(sender, channels.refreshMetadataCatalogue, 'first', 'bad job'), /Invalid metadata/);
   await assert.rejects(f.invoke(sender, channels.refreshMetadataCatalogue, 'missing', 'a'), /Unknown metadata/);

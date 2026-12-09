@@ -33,6 +33,7 @@ import {
   MAX_LAUNCHBOX_ARCHIVE_BYTES,
   MAX_LAUNCHBOX_XML_BYTES,
   LaunchBoxCatalogueManager,
+  LaunchBoxStorage,
   LaunchBoxCatalogueWriter,
   LaunchBoxDownloader,
   LaunchBoxGameReader,
@@ -125,8 +126,9 @@ export function createDesktop(root: string) {
     const artworkProviders = new Registry<ArtworkProvider>();
     const exportServices = new Registry<ExportService>();
     const launchBoxPath = path.join(root, 'plugins', 'launchbox', 'launchbox.sqlite');
+    const launchBoxStorage = new LaunchBoxStorage(launchBoxPath);
     const launchBoxRepository = new SqliteLaunchBoxRepository(
-      launchBoxPath,
+      launchBoxStorage,
       catalogue,
       () => plugins.launchbox.snapshot().mappings
     );
@@ -141,7 +143,8 @@ export function createDesktop(root: string) {
       new LaunchBoxCatalogueManager(
         new LaunchBoxCatalogueWriter(launchBoxPath),
         new LaunchBoxDownloader(catalogueArchives, http),
-        new LaunchBoxGameReader()
+        new LaunchBoxGameReader(),
+        launchBoxStorage
       )
     );
     artworkProviders.register(

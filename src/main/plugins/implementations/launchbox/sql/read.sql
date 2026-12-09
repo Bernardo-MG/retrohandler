@@ -16,4 +16,9 @@ WHERE id = ?;
 PRAGMA user_version;
 
 -- name: inspectObjects
-SELECT name FROM sqlite_master WHERE name NOT GLOB 'sqlite_*';
+SELECT name, type, tbl_name FROM sqlite_master WHERE name NOT GLOB 'sqlite_*';
+
+-- name: validateColumns
+SELECT id, title, platform, released, description, developer, publisher, genre, normalized_title, normalized_platform
+FROM games
+LIMIT 0;

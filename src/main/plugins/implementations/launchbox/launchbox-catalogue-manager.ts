@@ -1,11 +1,15 @@
 import path from 'node:path';
 import { withTemporaryDirectory } from '../../../components/filesystem/temporary-directory';
 import { throwIfCancelled } from '../../../utils/cancellation';
-import type { MetadataCatalogueResult } from '../../../../contracts/plugins/metadata-catalogue';
+import type {
+  MetadataCatalogueResult,
+  MetadataCatalogueStatus
+} from '../../../../contracts/plugins/metadata-catalogue';
 import type { CatalogueOperationControl, MetadataCatalogueManager } from '../../capabilities';
 import type { LaunchBoxCatalogueWriter } from './launchbox-catalogue-writer';
 import type { LaunchBoxDownloader } from './launchbox-downloader';
 import type { LaunchBoxGameReader } from './launchbox-game-reader';
+import type { LaunchBoxStorage } from './launchbox-storage';
 import { launchBoxIdentity } from './launchbox-identity';
 
 /** Coordinates acquisition and import of the LaunchBox catalogue. */
@@ -16,8 +20,13 @@ export class LaunchBoxCatalogueManager implements MetadataCatalogueManager {
   constructor(
     private readonly writer: LaunchBoxCatalogueWriter,
     private readonly downloader: LaunchBoxDownloader,
-    private readonly reader: LaunchBoxGameReader
+    private readonly reader: LaunchBoxGameReader,
+    private readonly storage: LaunchBoxStorage
   ) {}
+
+  public status(): MetadataCatalogueStatus {
+    return this.storage.status();
+  }
 
   public async refresh(control: CatalogueOperationControl): Promise<MetadataCatalogueResult> {
     throwIfCancelled(control.signal, 'LaunchBox update cancelled.');

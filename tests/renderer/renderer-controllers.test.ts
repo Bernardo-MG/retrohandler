@@ -426,6 +426,7 @@ test('metadata workflows preserve chosen artwork, clear provider identity on man
       listMetadataProviders: async () => assert.fail('Unexpected provider listing'),
       listArtworkProviders: async () => assert.fail('Unexpected artwork provider listing'),
       listMetadataCatalogueProviders: async () => assert.fail('Unexpected catalogue listing'),
+      getMetadataCatalogueStatus: async () => 'available',
       findArtwork: async () => assert.fail('Unexpected artwork lookup'),
       searchMetadata: async (providerId, query, system) => {
         assert.equal(providerId, 'launchbox');

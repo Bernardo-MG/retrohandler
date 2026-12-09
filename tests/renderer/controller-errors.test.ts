@@ -98,6 +98,7 @@ describe('MetadataController', () => {
         listMetadataProviders: async () => assert.fail('Unexpected provider listing'),
         listArtworkProviders: async () => assert.fail('Unexpected artwork provider listing'),
         listMetadataCatalogueProviders: async () => assert.fail('Unexpected catalogue listing'),
+        getMetadataCatalogueStatus: async () => 'available',
         findArtwork: async () => assert.fail('Unexpected artwork lookup'),
         searchMetadata: async () =>
           failing ? reject() : [{ id: '1', title: 'Game', released: '', slug: null }],

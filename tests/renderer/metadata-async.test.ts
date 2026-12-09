@@ -29,6 +29,7 @@ function fixture(api: Partial<MetadataApi>) {
       listMetadataProviders: async () => assert.fail('Unexpected provider listing'),
       listArtworkProviders: async () => assert.fail('Unexpected artwork provider listing'),
       listMetadataCatalogueProviders: async () => assert.fail('Unexpected catalogue listing'),
+      getMetadataCatalogueStatus: async () => 'available',
       findArtwork: async () => assert.fail('Unexpected artwork lookup'),
       searchMetadata: unexpected,
       applyMetadataCandidate: unexpected,
@@ -257,4 +258,110 @@ test('the metadata editor only offers catalogue operations for the selected prov
   assert.equal(findCatalogueProvider([], 'first'), undefined);
   assert.equal(findCatalogueProvider([catalogue], 'other'), undefined);
   assert.equal(findCatalogueProvider([catalogue], 'first'), catalogue);
+});
+
+test('catalogue status requests ignore obsolete provider selections and aborted requests', async () => {
+  const first = deferred<'missing'>();
+  const second = deferred<'available'>();
+  const controller = fixture({
+    getMetadataCatalogueStatus: (id) => id === 'first' ? first.promise : second.promise
+  });
+  const initial = controller.loadCatalogueStatus('first');
+  assert.deepEqual(controller.getSnapshot().catalogueAvailability, {
+    providerId: 'first', status: null, error: ''
+  });
+  controller.selectMetadataProvider('second');
+  const current = controller.loadCatalogueStatus('second');
+  second.resolve('available');
+  await current;
+  first.resolve('missing');
+  await initial;
+  assert.deepEqual(controller.getSnapshot().catalogueAvailability, {
+    providerId: 'second', status: 'available', error: ''
+  });
+
+  const abort = new AbortController();
+  const request = controller.loadCatalogueStatus('second', abort.signal);
+  abort.abort();
+  const snapshot = controller.getSnapshot();
+  await request;
+  assert.equal(controller.getSnapshot(), snapshot);
+  await controller.loadCatalogueStatus('first', abort.signal);
+  assert.equal(controller.getSnapshot(), snapshot);
+  controller.selectMetadataProvider('unmanaged');
+  assert.equal(controller.getSnapshot().catalogueAvailability, null);
+});
+
+test('a refresh checks the actual catalogue state after both successful and failed operations', async () => {
+  let status: 'missing' | 'available' | 'invalid' = 'missing';
+  let failure = false;
+  const calls: string[] = [];
+  const controller = fixture({
+    getMetadataCatalogueStatus: async (id) => {
+      calls.push(id);
+      return status;
+    },
+    refreshMetadataCatalogue: async () => {
+      if (failure) {
+        throw new Error('Refresh failed');
+      }
+      status = 'available';
+      return { count: 12 };
+    },
+    searchMetadata: async () => []
+  });
+  await controller.loadCatalogueStatus('first');
+  assert.equal(controller.getSnapshot().catalogueAvailability?.status, 'missing');
+  await controller.refreshCatalogue();
+  assert.equal(controller.getSnapshot().catalogueAvailability?.status, 'available');
+  assert.equal(controller.getSnapshot().catalogueMessage, '12 games available.');
+  await controller.search(entry);
+  assert.equal(controller.getSnapshot().notice, 'No metadata matched this title.');
+  failure = true;
+  await controller.refreshCatalogue();
+  assert.equal(controller.getSnapshot().catalogueAvailability?.status, 'available');
+  assert.match(controller.getSnapshot().error, /Refresh failed/);
+  assert.equal(controller.getSnapshot().notice, '');
+  status = 'invalid';
+  await controller.refreshCatalogue();
+  assert.equal(controller.getSnapshot().catalogueAvailability?.status, 'invalid');
+  assert.match(controller.getSnapshot().error, /Refresh failed/);
+  assert.deepEqual(calls, ['first', 'first', 'first', 'first']);
+});
+
+test('catalogue status transport errors are distinct from invalid catalogues and can be retried', async () => {
+  let failure = true;
+  const controller = fixture({
+    getMetadataCatalogueStatus: async () => {
+      if (failure) {
+        throw new Error('Status unavailable');
+      }
+      return 'incompatible';
+    }
+  });
+  await controller.loadCatalogueStatus('first');
+  assert.equal(controller.getSnapshot().catalogueAvailability?.status, null);
+  assert.match(controller.getSnapshot().catalogueAvailability?.error ?? '', /Status unavailable/);
+  failure = false;
+  await controller.loadCatalogueStatus('first');
+  assert.deepEqual(controller.getSnapshot().catalogueAvailability, {
+    providerId: 'first', status: 'incompatible', error: ''
+  });
+});
+
+test('a failed search rechecks availability when the published catalogue has changed externally', async () => {
+  let status: 'available' | 'missing' = 'available';
+  const controller = fixture({
+    getMetadataCatalogueStatus: async () => status,
+    searchMetadata: async () => {
+      status = 'missing';
+      throw new Error('Catalogue is missing');
+    }
+  });
+  await controller.loadCatalogueStatus('first');
+  await controller.search(entry);
+  assert.equal(controller.getSnapshot().catalogueAvailability?.status, 'missing');
+  assert.match(controller.getSnapshot().error, /Catalogue is missing/);
+  assert.equal(controller.getSnapshot().notice, '');
+  assert.deepEqual(controller.getSnapshot().results, []);
 });

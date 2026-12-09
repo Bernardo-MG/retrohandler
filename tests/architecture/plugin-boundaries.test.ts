@@ -22,7 +22,7 @@ test('shared.ts does not own or re-export plugin infrastructure', () => {
   assert.doesNotMatch(source, /\b(?:launchbox|libretro|retropie)\b/i);
   assert.doesNotMatch(
     source,
-    /\b(?:listPlugins|listMetadataCatalogueProviders|refreshMetadataCatalogue|cancelMetadataCatalogueUpdate|onMetadataCatalogueProgress|getPluginConfiguration|savePluginConfiguration|resetPluginConfiguration)\b/
+    /\b(?:listPlugins|listMetadataCatalogueProviders|getMetadataCatalogueStatus|refreshMetadataCatalogue|cancelMetadataCatalogueUpdate|onMetadataCatalogueProgress|getPluginConfiguration|savePluginConfiguration|resetPluginConfiguration)\b/
   );
   const references = imports(path.resolve(mainRoot, '../shared.ts'), source);
   assert.ok(references.every((reference) => !reference.split('/').includes('plugins')));
@@ -217,6 +217,9 @@ test('LaunchBox construction and repository queries are independent', () => {
   const root = path.join(pluginsRoot, 'implementations', 'launchbox');
   const repository = path.join(root, 'sqlite-launchbox-repository.ts');
   const writer = path.join(root, 'launchbox-catalogue-writer.ts');
+  const storage = path.join(root, 'launchbox-storage.ts');
+  assert.ok(imports(storage).every((reference) => !/repository|writer|downloader|reader|parser|catalogue-manager/.test(reference)));
+  assert.ok(imports(repository).includes('./launchbox-storage'));
   assert.ok(imports(repository).every((reference) => !/writer|downloader|reader|parser|catalogue-manager/.test(reference)));
   assert.ok(imports(writer).every((reference) => !/repository|downloader|reader|parser|catalogue-manager/.test(reference)));
   assert.ok(imports(path.join(root, 'launchbox-provider.ts')).every((reference) => !/writer|catalogue-manager/.test(reference)));

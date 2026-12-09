@@ -1,7 +1,15 @@
 import { createPortal } from 'react-dom';
+import type { MetadataCatalogueStatus } from '../../../contracts/plugins/metadata-catalogue';
 import type { SystemDefinition } from '../../../shared';
 import { systemName } from '../../utils/system-name';
 import { useMetadata, type MetadataViewModel, type MetadataPanelProps } from './useMetadata';
+
+const catalogueStatusMessages: Record<MetadataCatalogueStatus, string> = {
+  available: 'Catalogue available. Ready to search.',
+  missing: 'Catalogue is missing. Refresh it before searching.',
+  incompatible: 'Catalogue format is incompatible. Refresh it before searching.',
+  invalid: 'Catalogue cannot be read safely. Close other applications using it and try refreshing.'
+};
 
 export function MetadataPanel({
   systems,
@@ -39,6 +47,8 @@ function MetadataPanelView({
     coverQuery,
     covers,
     catalogue,
+    catalogueAvailability,
+    checkCatalogueStatus,
     catalogueUpdating,
     catalogueProgress,
     busy,
@@ -157,7 +167,22 @@ function MetadataPanelView({
           </label>
           {catalogue && (
             <>
-              <p>Refresh the local metadata catalogue.</p>
+              {catalogueAvailability?.error ? (
+                <>
+                  <p role="alert" className="error">
+                    Could not check catalogue status: {catalogueAvailability.error}
+                  </p>
+                  <button className="secondary" disabled={busy} onClick={() => void checkCatalogueStatus()}>
+                    Check catalogue status
+                  </button>
+                </>
+              ) : (
+                <p role="status">
+                  {catalogueAvailability?.status
+                    ? catalogueStatusMessages[catalogueAvailability.status]
+                    : 'Checking catalogue availability…'}
+                </p>
+              )}
               <button className="secondary" disabled={busy} onClick={() => void refreshCatalogue()}>
                 Refresh {catalogue.name} catalogue
               </button>
@@ -182,7 +207,12 @@ function MetadataPanelView({
           </label>
           <button
             className="secondary"
-            disabled={busy || !metadataProviderId || !query.trim()}
+            disabled={
+              busy ||
+              !metadataProviderId ||
+              !query.trim() ||
+              (!!catalogue && catalogueAvailability?.status !== 'available')
+            }
             onClick={() => void search()}
           >
             Search metadata

@@ -28,6 +28,8 @@ test('configuration entry points do not load provider or persistence implementat
     'launchbox/launchbox-downloader',
     'launchbox/launchbox-game-reader',
     'launchbox/sqlite-launchbox-repository',
+    'launchbox/launchbox-storage',
+    'launchbox/launchbox-catalogue-writer',
     'libretro/libretro-provider',
     'retropie/retropie-exporter'
   ]) {

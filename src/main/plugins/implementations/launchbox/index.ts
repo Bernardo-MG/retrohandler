@@ -1,3 +1,4 @@
+export { LaunchBoxStorage } from './launchbox-storage';
 export { SqliteLaunchBoxRepository } from './sqlite-launchbox-repository';
 export { LaunchBoxProvider } from './launchbox-provider';
 export { LaunchBoxCatalogueManager } from './launchbox-catalogue-manager';

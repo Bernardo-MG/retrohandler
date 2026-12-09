@@ -45,6 +45,10 @@ export function registerMetadataCatalogueIpc(
     }
   );
 
+  ipcMain.handle(channels.getMetadataCatalogueStatus, (_event: IpcMainInvokeEvent, rawId: unknown) => {
+    const id = parseRegistryId(rawId);
+    return providers.require(id, `Unknown metadata catalogue provider: ${id}.`).status();
+  });
   ipcMain.handle(channels.listMetadataCatalogueProviders, (): RegistryIdentity[] => providers.identities());
   ipcMain.handle(channels.cancelMetadataCatalogueUpdate, (event, jobId: unknown) =>
     jobs.cancel(event.sender.id, jobId)

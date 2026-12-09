@@ -37,6 +37,7 @@ const requests: [keyof DesktopApi, string, unknown[]][] = [
   ['runExport', 'export:run', ['preparation', 'selections']],
   ['discardExport', 'export:discard', ['preparation']],
   ['listMetadataCatalogueProviders', 'metadata:catalogue-providers', []],
+  ['getMetadataCatalogueStatus', 'metadata:catalogue-status', ['provider']],
   ['refreshMetadataCatalogue', 'metadata:catalogue-refresh', ['provider', 'job']],
   ['cancelMetadataCatalogueUpdate', 'metadata:catalogue-cancel', ['job']],
   ['searchMetadata', 'metadata:search', ['launchbox', 'query', 'system']],

@@ -24,6 +24,7 @@ function metadataFixture() {
     listMetadataProviders: async () => assert.fail('Unexpected provider listing'),
     listArtworkProviders: async () => assert.fail('Unexpected artwork provider listing'),
     listMetadataCatalogueProviders: async () => assert.fail('Unexpected catalogue listing'),
+    getMetadataCatalogueStatus: async () => 'available',
     findArtwork: async () => assert.fail('Unexpected artwork lookup'),
     searchMetadata: async (id) => {
       searches.push(id);

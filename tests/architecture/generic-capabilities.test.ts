@@ -80,6 +80,7 @@ test('metadata catalogue operations use explicit transport without concrete inte
   assert.equal(Object.hasOwn(channels, 'cancelPluginAction'), false);
   assert.equal(Object.hasOwn(channels, 'onPluginActionProgress'), false);
   assert.equal(channels.listMetadataCatalogueProviders, 'metadata:catalogue-providers');
+  assert.equal(channels.getMetadataCatalogueStatus, 'metadata:catalogue-status');
   assert.equal(channels.refreshMetadataCatalogue, 'metadata:catalogue-refresh');
   assert.equal(channels.cancelMetadataCatalogueUpdate, 'metadata:catalogue-cancel');
   assert.equal(channels.onMetadataCatalogueProgress, 'metadata:catalogue-progress');

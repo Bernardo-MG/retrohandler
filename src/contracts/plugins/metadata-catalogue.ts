@@ -14,8 +14,11 @@ export interface MetadataCatalogueResult {
   count: number;
 }
 
+export type MetadataCatalogueStatus = 'missing' | 'available' | 'incompatible' | 'invalid';
+
 export interface MetadataCatalogueApi {
   listMetadataCatalogueProviders(): Promise<RegistryIdentity[]>;
+  getMetadataCatalogueStatus(providerId: string): Promise<MetadataCatalogueStatus>;
   refreshMetadataCatalogue(providerId: string, jobId: string): Promise<MetadataCatalogueResult>;
   cancelMetadataCatalogueUpdate(jobId: string): Promise<boolean>;
   onMetadataCatalogueProgress(listener: (update: MetadataCatalogueProgress) => void): () => void;

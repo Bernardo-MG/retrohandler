@@ -13,6 +13,7 @@ export function createMetadataApi(client: IpcClient): MetadataApi {
       client.invoke('searchCovers', providerId, system, query, region),
     metadataSave: (target, data) => client.invoke('metadataSave', target, data),
     listMetadataCatalogueProviders: () => client.invoke('listMetadataCatalogueProviders'),
+    getMetadataCatalogueStatus: (providerId) => client.invoke('getMetadataCatalogueStatus', providerId),
     refreshMetadataCatalogue: (providerId, jobId) =>
       client.invoke('refreshMetadataCatalogue', providerId, jobId),
     cancelMetadataCatalogueUpdate: (jobId) => client.invoke('cancelMetadataCatalogueUpdate', jobId),

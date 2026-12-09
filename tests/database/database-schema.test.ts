@@ -394,8 +394,8 @@ test('LaunchBox owns an independent catalogue and the library never creates plug
   fixture(async (file) => {
     const catalogue = path.join(path.dirname(file), 'launchbox.sqlite');
     await useStore(file, async (store) => {
-      assert.deepEqual(store.launchBox.search('Example', 'NES'), []);
-      assert.equal(store.launchBox.getGame(1), null);
+      assert.throws(() => store.launchBox.search('Example', 'NES'), /catalogue is missing/);
+      assert.throws(() => store.launchBox.getGame(1), /catalogue is missing/);
       assert.equal(existsSync(catalogue), false);
       assert.equal(await store.launchBoxWriter.replace([GAME], importControl), 1);
     });
@@ -423,7 +423,7 @@ test('LaunchBox owns an independent catalogue and the library never creates plug
     });
     rmSync(catalogue);
     await useStore(file, async (store) => {
-      assert.deepEqual(store.launchBox.search('Example', 'NES'), []);
+      assert.throws(() => store.launchBox.search('Example', 'NES'), /catalogue is missing/);
       assert.equal(existsSync(catalogue), false);
     });
     raw(file, (db) => {

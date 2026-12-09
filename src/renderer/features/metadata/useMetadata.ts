@@ -35,6 +35,9 @@ export function useMetadata({ entry, onClose, onSaved, preferences }: MetadataPa
     metadataProviders[0]?.id ??
     '';
   const catalogue = findCatalogueProvider(catalogueDiscovery.plugins, metadataProviderId);
+  const catalogueId = catalogue?.id;
+  const catalogueAvailability =
+    state.catalogueAvailability?.providerId === catalogueId ? state.catalogueAvailability : null;
   const artworkProviderId =
     artworkProviders.find((plugin) => plugin.id === state.artworkProviderId)?.id ??
     artworkProviders[0]?.id ??
@@ -48,6 +51,13 @@ export function useMetadata({ entry, onClose, onSaved, preferences }: MetadataPa
     [controller, entry]
   );
   useEffect(() => controller.connect(), [controller]);
+  useEffect(() => {
+    const abort = new AbortController();
+    if (catalogueId) {
+      void controller.loadCatalogueStatus(catalogueId, abort.signal);
+    }
+    return () => abort.abort();
+  }, [controller, catalogueId]);
   useEffect(
     function handleEscape() {
       function onKeyDown(event: KeyboardEvent) {
@@ -78,6 +88,9 @@ export function useMetadata({ entry, onClose, onSaved, preferences }: MetadataPa
     selectMetadataProvider: controller.selectMetadataProvider,
     selectArtworkProvider: controller.selectArtworkProvider,
     catalogue,
+    catalogueAvailability,
+    checkCatalogueStatus: () =>
+      catalogue ? controller.loadCatalogueStatus(catalogue.id) : Promise.resolve(),
     toggleArtworkSearch: controller.toggleArtworkSearch,
     set: controller.set,
     setSystemOverride: controller.setSystemOverride,

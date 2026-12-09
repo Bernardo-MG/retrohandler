@@ -1,7 +1,8 @@
 import type { RegistryIdentity } from '../../../contracts/registry-identity';
 import type {
   CatalogueProgress,
-  MetadataCatalogueResult
+  MetadataCatalogueResult,
+  MetadataCatalogueStatus
 } from '../../../contracts/plugins/metadata-catalogue';
 
 export interface CatalogueOperationControl {
@@ -11,5 +12,6 @@ export interface CatalogueOperationControl {
 
 /** Independent capability for providers that maintain a local metadata catalogue. */
 export interface MetadataCatalogueManager extends RegistryIdentity {
+  status(): MetadataCatalogueStatus | Promise<MetadataCatalogueStatus>;
   refresh(control: CatalogueOperationControl): Promise<MetadataCatalogueResult>;
 }
