@@ -15,3 +15,6 @@ COMMIT;
 
 -- name: checkIntegrity
 PRAGMA quick_check;
+
+-- name: saveRefreshInfo
+INSERT INTO refresh_info (id, count, url, etag, last_modified) VALUES (1, ?, ?, ?, ?);

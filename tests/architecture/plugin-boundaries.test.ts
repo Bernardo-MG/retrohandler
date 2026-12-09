@@ -203,7 +203,9 @@ test('LaunchBox catalogue acquisition and XML reading are independent of persist
   const downloader = references('launchbox-downloader');
   assert.ok(downloader.includes('../../../components/archives'));
   assert.ok(downloader.includes('../../../components/http/http-client'));
-  assert.ok(downloader.every((reference) => !reference.startsWith('./')));
+  assert.ok(
+    downloader.every((reference) => !reference.startsWith('./') || reference === './launchbox-refresh-info')
+  );
   const reader = references('launchbox-game-reader');
   assert.ok(reader.includes('./launchbox-game-parser'));
   assert.ok(reader.every((reference) => !/archives|http|sqlite|downloader|catalogue-manager/.test(reference)));

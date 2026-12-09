@@ -7,8 +7,9 @@ import {
   type DatabaseFactory,
   type QueryExecutor
 } from '../../../components/sqlite';
+import type { LaunchBoxRefreshInfo } from './launchbox-refresh-info';
 
-export const LAUNCHBOX_SCHEMA_VERSION = 3;
+export const LAUNCHBOX_SCHEMA_VERSION = 4;
 export const LAUNCHBOX_SIDECAR_SUFFIXES = ['-wal', '-shm', '-journal'] as const;
 
 type CatalogueAccess =
@@ -33,6 +34,23 @@ export class LaunchBoxStorage {
       return access.status;
     } catch {
       return 'invalid';
+    }
+  }
+
+  /** Validators are usable only when the corresponding published database is readable. */
+  public refreshInfo(): LaunchBoxRefreshInfo | null {
+    try {
+      return this.read((executor) => {
+        const { count, url, etag, lastModified } = executor.findRequired<{
+          count: number;
+          url: string | null;
+          etag: string | null;
+          lastModified: string | null;
+        }>('launchbox.refreshInfo');
+        return { count, validator: url === null ? null : { url, etag, lastModified } };
+      });
+    } catch {
+      return null;
     }
   }
 
@@ -82,7 +100,10 @@ export class LaunchBoxStorage {
         'launchbox.inspectObjects'
       );
       if (
-        objects.length !== 2 ||
+        objects.length !== 3 ||
+        !objects.some(
+          ({ name, type, tbl_name }) => name === 'refresh_info' && type === 'table' && tbl_name === 'refresh_info'
+        ) ||
         !objects.some(
           ({ name, type, tbl_name }) => name === 'games' && type === 'table' && tbl_name === 'games'
         ) ||
@@ -93,6 +114,7 @@ export class LaunchBoxStorage {
         throw new Error('Invalid LaunchBox catalogue schema. Refresh the catalogue.');
       }
       executor.findAll('launchbox.validateColumns');
+      executor.findRequired('launchbox.refreshInfo');
       validated = true;
       return { status: 'available', connection };
     } finally {

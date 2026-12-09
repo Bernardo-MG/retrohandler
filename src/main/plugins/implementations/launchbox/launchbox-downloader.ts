@@ -11,11 +11,16 @@ import type { HttpClient } from '../../../components/http/http-client';
 import { ResponseBodyError } from '../../../components/http/response-body-error';
 import { throwIfCancelled } from '../../../utils/cancellation';
 import type { CatalogueOperationControl } from '../../capabilities';
+import type { LaunchBoxValidator } from './launchbox-refresh-info';
 
 export const LAUNCHBOX_ARCHIVE_URL = 'https://gamesdb.launchbox-app.com/Metadata.zip';
 export const MAX_LAUNCHBOX_ARCHIVE_BYTES = 512 * 1024 * 1024;
 const MAX_REDIRECTS = 5;
 const METADATA_FILENAME = 'Metadata.xml';
+
+type DownloadResult =
+  | { kind: 'downloaded'; validator: LaunchBoxValidator | null }
+  | { kind: 'unchanged' };
 
 /** Acquires the remote catalogue XML without accessing game records or persistence. */
 export class LaunchBoxDownloader {
@@ -24,25 +29,62 @@ export class LaunchBoxDownloader {
     private readonly http: HttpClient
   ) {}
 
-  public async download(destination: string, control: CatalogueOperationControl): Promise<void> {
+  public async download(
+    destination: string,
+    control: CatalogueOperationControl,
+    previous: LaunchBoxValidator | null = null
+  ): Promise<DownloadResult> {
     throwIfCancelled(control.signal, 'LaunchBox update cancelled.');
-    await withTemporaryDirectory('retrohandler-launchbox-archive-', async (folder) => {
+    return withTemporaryDirectory('retrohandler-launchbox-archive-', async (folder) => {
       const archiveFile = path.join(folder, path.posix.basename(new URL(LAUNCHBOX_ARCHIVE_URL).pathname));
-      await this.downloadArchive(archiveFile, control);
-      await this.extractArchive(archiveFile, destination, control);
+      const result = await this.downloadArchive(archiveFile, control, previous);
+      if (result.kind === 'downloaded') {
+        await this.extractArchive(archiveFile, destination, control);
+      }
+      return result;
     });
   }
 
-  private async downloadArchive(destination: string, options: CatalogueOperationControl): Promise<void> {
+  private async downloadArchive(
+    destination: string,
+    options: CatalogueOperationControl,
+    previous: LaunchBoxValidator | null
+  ): Promise<DownloadResult> {
+    let requestedUrl = LAUNCHBOX_ARCHIVE_URL;
+    let conditional = false;
     const response = await this.http.getWithRedirects(LAUNCHBOX_ARCHIVE_URL, {
       signal: options.signal,
       maxRedirects: MAX_REDIRECTS,
-      assertUrl: (url) => this.assertOfficialUrl(url)
+      assertUrl: (url) => this.assertOfficialUrl(url),
+      headers: (url) => {
+        requestedUrl = url.href;
+        const headers = new Headers();
+        if (previous?.url === requestedUrl) {
+          const etag = this.validEtag(previous.etag);
+          const lastModified = this.validLastModified(previous.lastModified);
+          if (etag !== null) {
+            headers.set('If-None-Match', etag);
+          } else if (lastModified !== null) {
+            headers.set('If-Modified-Since', lastModified);
+          }
+        }
+        conditional = headers.has('If-None-Match') || headers.has('If-Modified-Since');
+        return headers;
+      }
     });
-    if (!response.ok || !response.body) {
+    if (response.status === 304 && conditional && (!response.url || response.url === requestedUrl)) {
+      await response.body?.cancel().catch(() => undefined);
+      throwIfCancelled(options.signal, 'LaunchBox update cancelled.');
+      return { kind: 'unchanged' };
+    }
+    if (response.status !== 200 || !response.body) {
       await response.body?.cancel().catch(() => undefined);
       throw new Error(`LaunchBox download failed (HTTP ${response.status}).`);
     }
+    const etag = this.validEtag(response.headers.get('etag'));
+    const lastModified = this.validLastModified(response.headers.get('last-modified'));
+    const validator =
+      etag !== null || lastModified !== null ? { url: response.url || requestedUrl, etag, lastModified } : null;
     let bytes: number;
     try {
       bytes = await this.http.download(response, destination, {
@@ -61,6 +103,19 @@ export class LaunchBoxDownloader {
     if ((await stat(destination)).size !== bytes) {
       throw new Error('Incomplete LaunchBox archive download.');
     }
+    return { kind: 'downloaded', validator };
+  }
+
+  private validEtag(value: string | null): string | null {
+    return value !== null && value.length <= 1024 && /^(?:W\/)?"[!#-~]*"$/.test(value) ? value : null;
+  }
+
+  private validLastModified(value: string | null): string | null {
+    if (value === null || value.length !== 29) {
+      return null;
+    }
+    const date = new Date(value);
+    return Number.isFinite(date.getTime()) && date.toUTCString() === value ? value : null;
   }
 
   private async extractArchive(

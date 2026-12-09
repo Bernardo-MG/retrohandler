@@ -157,3 +157,23 @@ test('redirect transport follows relative locations and validates every requeste
     { name: 'AbortError' }
   );
 });
+
+test('redirect transport computes request headers separately for each validated URL', async () => {
+  const requests: Array<[string, string | null]> = [];
+  const client = new HttpClient(async (url, options) => {
+    requests.push([String(url), new Headers(options?.headers).get('if-none-match')]);
+    return requests.length === 1
+      ? new Response(null, { status: 302, headers: { location: '/archive.zip' } })
+      : new Response(null, { status: 304 });
+  });
+  const response = await client.getWithRedirects('https://example.com/start', {
+    maxRedirects: 1,
+    assertUrl: (url) => assert.equal(url.origin, 'https://example.com'),
+    headers: (url) => new Headers(url.pathname === '/archive.zip' ? { 'If-None-Match': '"v1"' } : {})
+  });
+  assert.equal(response.status, 304);
+  assert.deepEqual(requests, [
+    ['https://example.com/start', null],
+    ['https://example.com/archive.zip', '"v1"']
+  ]);
+});

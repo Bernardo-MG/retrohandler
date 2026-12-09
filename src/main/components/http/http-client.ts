@@ -16,6 +16,7 @@ type DownloadOptions = {
 type RedirectOptions = {
   signal?: AbortSignal;
   maxRedirects: number;
+  headers?: (url: URL) => HeadersInit;
   assertUrl: (url: URL) => void;
 };
 
@@ -33,7 +34,11 @@ export class HttpClient {
     for (let redirects = 0; redirects <= options.maxRedirects; redirects++) {
       throwIfCancelled(options.signal);
       options.assertUrl(url);
-      const response = await this.get(url.href, { signal: options.signal, redirect: 'manual' });
+      const response = await this.get(url.href, {
+        signal: options.signal,
+        redirect: 'manual',
+        headers: options.headers?.(url)
+      });
       try {
         if (response.url) {
           options.assertUrl(new URL(response.url));

@@ -61,9 +61,10 @@ async function fixture(t: TestContext) {
   const writer = new LaunchBoxCatalogueWriter(file, adapter);
   const storage = new LaunchBoxStorage(file, adapter);
   const store = new SqliteLaunchBoxRepository(storage, createDefaultSystemCatalogue);
-  await writer.replace([{ id: 5, title: 'Original', platform: 'NES', released: '', description: '', developer: '', publisher: '', genre: '' }], control());
+  await writer.write([{ id: 5, title: 'Original', platform: 'NES', released: '', description: '', developer: '', publisher: '', genre: '' }], control());
   return {
     writer,
+    file,
     storage,
     store,
     games: (): LaunchBoxGame[] => {
@@ -322,4 +323,78 @@ test('LaunchBox import preserves split UTF-8 characters and rolls back invalid e
   await assert.rejects(catalogue.refresh(control()), /UTF-8/i);
   assert.equal(db.games()[0].title, 'é & 😀');
   assert.deepEqual(db.files(), ['launchbox.sqlite']);
+});
+
+test('conditional refresh skips extraction and import when the published catalogue is unchanged', async (t) => {
+  const db = await fixture(t);
+  const etag = '"catalogue-v1"';
+  const archive = createArchiveFixture(sample, 'Metadata.xml');
+  let requests = 0;
+  const manager = createCatalogue(db, async (_url, options) => {
+    const headers = new Headers(options?.headers);
+    requests++;
+    if (requests === 1) {
+      assert.equal(headers.get('if-none-match'), null);
+      return new Response(new Uint8Array(archive), { headers: { etag } });
+    }
+    assert.equal(headers.get('if-none-match'), etag);
+    return new Response(null, { status: 304 });
+  });
+  assert.deepEqual(await manager.refresh(control()), { count: 1 });
+  const events: CatalogueProgress[] = [];
+  assert.deepEqual(await manager.refresh({ ...control(), reportProgress: (event) => events.push(event) }), {
+    count: 1
+  });
+  assert.equal(requests, 2);
+  assert.deepEqual(events, []);
+  assert.equal(db.games()[0]?.title, 'Retro Test');
+  assert.equal(db.storage.refreshInfo()?.validator?.etag, etag);
+});
+
+test('a catalogue disappearing during a conditional request triggers an unconditional download', async (t) => {
+  const db = await fixture(t);
+  const etag = '"catalogue-v1"';
+  const archive = createArchiveFixture(sample, 'Metadata.xml');
+  let requests = 0;
+  const manager = createCatalogue(db, async (_url, options) => {
+    const headers = new Headers(options?.headers);
+    requests++;
+    if (requests === 2) {
+      assert.equal(headers.get('if-none-match'), etag);
+      rmSync(db.file);
+      return new Response(null, { status: 304 });
+    }
+    assert.equal(headers.get('if-none-match'), null);
+    return new Response(new Uint8Array(archive), { headers: { etag } });
+  });
+  await manager.refresh(control());
+  assert.deepEqual(await manager.refresh(control()), { count: 1 });
+  assert.equal(requests, 3);
+  assert.equal(db.storage.status(), 'available');
+});
+
+test('Last-Modified is used when ETag is absent and unsolicited 304 is rejected', async (t) => {
+  const db = await fixture(t);
+  const lastModified = 'Wed, 09 Dec 2026 12:00:00 GMT';
+  const archive = createArchiveFixture(sample, 'Metadata.xml');
+  let requests = 0;
+  const manager = createCatalogue(db, async (_url, options) => {
+    const headers = new Headers(options?.headers);
+    requests++;
+    assert.equal(headers.get('if-none-match'), null);
+    if (requests === 1) {
+      assert.equal(headers.get('if-modified-since'), null);
+      return new Response(new Uint8Array(archive), { headers: { 'last-modified': lastModified } });
+    }
+    assert.equal(headers.get('if-modified-since'), lastModified);
+    return new Response(null, { status: 304 });
+  });
+  await manager.refresh(control());
+  assert.deepEqual(await manager.refresh(control()), { count: 1 });
+  rmSync(db.file);
+  await assert.rejects(
+    createCatalogue(db, async () => new Response(null, { status: 304 })).refresh(control()),
+    /HTTP 304/
+  );
+  assert.equal(db.storage.status(), 'missing');
 });

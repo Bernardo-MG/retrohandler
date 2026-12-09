@@ -22,3 +22,6 @@ SELECT name, type, tbl_name FROM sqlite_master WHERE name NOT GLOB 'sqlite_*';
 SELECT id, title, platform, released, description, developer, publisher, genre, normalized_title, normalized_platform
 FROM games
 LIMIT 0;
+
+-- name: refreshInfo
+SELECT count, url, etag, last_modified AS lastModified FROM refresh_info WHERE id = 1;

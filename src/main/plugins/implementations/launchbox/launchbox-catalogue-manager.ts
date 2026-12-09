@@ -32,8 +32,30 @@ export class LaunchBoxCatalogueManager implements MetadataCatalogueManager {
     throwIfCancelled(control.signal, 'LaunchBox update cancelled.');
     return withTemporaryDirectory('retrohandler-launchbox-', async (folder) => {
       const xml = path.join(folder, 'Metadata.xml');
-      await this.downloader.download(xml, control);
-      return { count: await this.writer.replace(this.reader.read(xml, control.signal), control) };
+      const previous = this.storage.refreshInfo();
+      let result = await this.downloader.download(xml, control, previous?.validator ?? null);
+      throwIfCancelled(control.signal, 'LaunchBox update cancelled.');
+      if (result.kind === 'unchanged') {
+        // The local catalogue might have disappeared or changed while the request was in flight.
+        const current = this.storage.refreshInfo();
+        if (
+          current?.validator &&
+          previous?.validator &&
+          current.count === previous.count &&
+          current.validator.url === previous.validator.url &&
+          current.validator.etag === previous.validator.etag &&
+          current.validator.lastModified === previous.validator.lastModified
+        ) {
+          return { count: current.count };
+        }
+        result = await this.downloader.download(xml, control);
+      }
+      if (result.kind !== 'downloaded') {
+        throw new Error('Unexpected unchanged LaunchBox catalogue.');
+      }
+      return {
+        count: await this.writer.write(this.reader.read(xml, control.signal), control, result.validator)
+      };
     });
   }
 }
