@@ -1,5 +1,4 @@
 import type { AppSettings } from '../shared';
-import { defaultPluginSelections } from '../main/plugins/defaults';
 
 export function defaultSettings(): AppSettings {
   return {
@@ -16,9 +15,9 @@ export function defaultSettings(): AppSettings {
       destination: '',
       includeArtwork: true,
       overrides: {},
-      exporterId: defaultPluginSelections.exporterId
+      exporterId: 'retropie'
     },
-    metadata: { startWith: 'manual', artwork: defaultPluginSelections.artworkProviderId },
+    metadata: { startWith: 'manual', artwork: 'libretro' },
     appearance: { theme: 'dark' },
     window: { bounds: null, maximized: false }
   };

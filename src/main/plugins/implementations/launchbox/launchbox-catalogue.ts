@@ -15,7 +15,7 @@ import type { MetadataCatalogueResult } from '../../../../contracts/plugins/meta
 import type { CatalogueOperationControl, MetadataCatalogueManager } from '../../capabilities';
 import type { LaunchBoxGame, LaunchBoxImportRepository } from './launchbox-repository';
 import { LaunchBoxGameParser } from './launchbox-game-parser';
-import { launchBoxIdentity } from '../../identities';
+import { launchBoxIdentity } from './launchbox-identity';
 
 export const LAUNCHBOX_ARCHIVE_URL = 'https://gamesdb.launchbox-app.com/Metadata.zip';
 export const MAX_LAUNCHBOX_ARCHIVE_BYTES = 512 * 1024 * 1024;

@@ -1,7 +1,7 @@
 import { isExportFolderMapping } from '../../../../contracts/plugins/export';
 import type { MappingDefinition } from '../../configuration/mapping-configuration';
 import defaults from './default-mappings.json';
-import { retroPieIdentity } from '../../identities';
+import { retroPieIdentity } from './retropie-identity';
 
 export const retroPieConfiguration: MappingDefinition<'string'> = {
   ...retroPieIdentity,

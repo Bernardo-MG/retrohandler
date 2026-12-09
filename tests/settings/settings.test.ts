@@ -27,6 +27,13 @@ function fixture(run: (root: string, file: string) => void) {
   }
 }
 
+test('application defaults select the existing built-in plugin IDs', () => {
+  const settings = defaultSettings();
+  assert.equal(settings.export.exporterId, 'retropie');
+  assert.equal(settings.metadata.artwork, 'libretro');
+  assert.equal(settings.metadata.startWith, 'manual');
+});
+
 test('a missing settings file starts with independent defaults', () =>
   fixture((_root, file) => {
     const store = new SettingsStore(new JsonConfigurationFile(file));

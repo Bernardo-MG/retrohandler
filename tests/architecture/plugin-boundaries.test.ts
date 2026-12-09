@@ -75,11 +75,29 @@ test('plugin contracts are separate from implementation packages', () => {
     assert.ok(tree.statements.every((statement) => !ts.isExportDeclaration(statement)));
     assert.doesNotMatch(source, /\b(?:launchbox|libretro|retropie)\b/i);
   }
-  assert.deepEqual(imports(path.join(pluginsRoot, 'defaults.ts')), []);
 });
 
 test('built-in configuration construction belongs to the desktop composition layer', () => {
   assert.ok(existsSync(configurations));
+  for (const directory of packages) {
+    const name = path.basename(directory);
+    assert.ok(existsSync(path.join(directory, `${name}-configuration.ts`)));
+    assert.ok(existsSync(path.join(directory, `${name}-identity.ts`)));
+  }
+  assert.equal(existsSync(path.join(pluginsRoot, 'identities.ts')), false);
+  assert.equal(existsSync(path.join(pluginsRoot, 'defaults.ts')), false);
+});
+
+test('application settings are independent of main-process implementation modules', () => {
+  const settings = path.resolve(mainRoot, '../settings');
+  const violations = sourceFiles(settings).flatMap((file) =>
+    imports(file)
+      .filter(
+        (reference) => reference.startsWith('.') && inside(mainRoot, path.resolve(path.dirname(file), reference))
+      )
+      .map((reference) => `${path.relative(settings, file)}: ${reference}`)
+  );
+  assert.deepEqual(violations, []);
 });
 
 test('concrete plugins are isolated and reached only through public entry points', () => {

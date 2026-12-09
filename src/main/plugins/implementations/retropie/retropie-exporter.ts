@@ -6,7 +6,7 @@ import type { ImageCache } from '../../../components/images';
 import { RetroPieGameList, type RetroPieGame } from './retropie-gamelist';
 import { retroPiePaths } from './retropie-paths';
 import { SystemExportError, type Exporter, type SystemExport } from '../../capabilities';
-import { retroPieIdentity } from '../../identities';
+import { retroPieIdentity } from './retropie-identity';
 
 const MAX_XML_BYTES = 32 * 1024 * 1024;
 const MAX_SYSTEM_BYTES = 256 * 1024 * 1024;

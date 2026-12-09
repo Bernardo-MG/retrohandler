@@ -1,7 +1,7 @@
 import type { MappingDefinition } from '../../configuration/mapping-configuration';
 import defaults from './default-mappings.json';
 import { LibretroPlatformResolver } from './libretro-platform-resolver';
-import { libretroIdentity } from '../../identities';
+import { libretroIdentity } from './libretro-identity';
 
 export const libretroConfiguration: MappingDefinition<'string'> = {
   ...libretroIdentity,

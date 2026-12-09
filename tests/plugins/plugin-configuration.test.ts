@@ -21,6 +21,19 @@ function fixture(run: (root: string) => void): void {
   }
 }
 
+test('configuration entry points do not load provider or persistence implementations', () => {
+  for (const module of [
+    'launchbox/launchbox-provider',
+    'launchbox/launchbox-catalogue',
+    'launchbox/sqlite-launchbox-repository',
+    'libretro/libretro-provider',
+    'retropie/retropie-exporter'
+  ]) {
+    const filename = require.resolve(`../../src/main/plugins/implementations/${module}`);
+    assert.equal(require.cache[filename], undefined);
+  }
+});
+
 test('built-in plugins provide default system mappings without creating configuration files', () =>
   fixture((root) => {
     const configurations = createBuiltinConfigurations(root);
