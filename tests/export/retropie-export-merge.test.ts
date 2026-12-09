@@ -152,9 +152,7 @@ test('standard absolute paths and XML entities match without changing the existi
   const entry = game('', 'A&B.zip');
   entry.metadata!.title = 'New name';
   for (const reference of ['~/RetroPie/roms/nes/A&#38;B.zip', '/home/pi/RetroPie/roms/nes/A&#38;B.zip']) {
-    const merged = gamelist
-      .generateOrMerge([{ entry, image: null }], Buffer.from(doc(oldGame(reference))))
-      .toString('utf8');
+    const merged = gamelist.generateOrMerge([{ entry, image: null }], doc(oldGame(reference)));
     assert.ok(merged.includes(`<path>${reference.replace('&#38;', '&amp;')}</path><name>New name</name>`));
     assert.equal((merged.match(/<game\b/g) ?? []).length, 1);
   }
@@ -172,17 +170,15 @@ test('gamelist normalization rejects conflicting unsupported references and pres
     '~other/Game.zip'
   ]) {
     assert.throws(
-      () => gamelist.generateOrMerge(games, Buffer.from(doc(oldGame(reference)))),
+      () => gamelist.generateOrMerge(games, doc(oldGame(reference))),
       /Unmapped existing ROM path may conflict/
     );
   }
   for (const reference of ['./Game.zip', 'Game.zip', '~/RetroPie/roms/custom/Game.zip']) {
-    const merged = gamelist.generateOrMerge(games, Buffer.from(doc(oldGame(reference)))).toString('utf8');
+    const merged = gamelist.generateOrMerge(games, doc(oldGame(reference)));
     assert.equal((merged.match(/<game\b/g) ?? []).length, 1);
   }
-  const nested = gamelist
-    .generateOrMerge(games, Buffer.from(doc(oldGame('./nested/Game.zip'))))
-    .toString('utf8');
+  const nested = gamelist.generateOrMerge(games, doc(oldGame('./nested/Game.zip')));
   assert.ok(nested.includes('<path>./nested/Game.zip</path>'));
   assert.ok(nested.includes('<path>./Game.zip</path>'));
   assert.equal((nested.match(/<game\b/g) ?? []).length, 2);
@@ -193,12 +189,10 @@ test('supports a self-closing empty gamelist, comments and empty metadata elemen
   const entry = game('');
   entry.metadata!.title = 'New';
   const games = [{ entry, image: null }];
-  const filled = gamelist
-    .generateOrMerge(games, Buffer.from('<?xml version="1.0"?><gameList />\n'))
-    .toString('utf8');
+  const filled = gamelist.generateOrMerge(games, '<?xml version="1.0"?><gameList />\n');
   assert.match(filled, /<gameList>[\s\S]*<path>\.\/Game.zip<\/path>[\s\S]*<\/gameList>/);
   const existing = doc('<!----><game><path>Game.zip</path><name /></game>');
-  const merged = gamelist.generateOrMerge(games, Buffer.from(existing)).toString('utf8');
+  const merged = gamelist.generateOrMerge(games, existing);
   assert.ok(merged.includes('<!---->'));
   assert.match(merged, /<name>New<\/name>/);
 });
@@ -355,4 +349,21 @@ test('invalid XML in a later system preserves the earlier completed system', asy
     await assert.rejects(exportConfiguration(service, f.options), /Malformed or unsupported gamelist XML/);
     assert.match(await readFile(f.xml, 'utf8'), /<gameList>/);
     assert.equal(await readFile(target, 'utf8'), '<invalid>');
+  }));
+
+test('invalid UTF-8 in existing gamelist prevents export without changing its bytes', async () =>
+  fixture(async (f) => {
+    const invalid = Buffer.concat([
+      Buffer.from('<gameList><!--'),
+      Buffer.from([0xff]),
+      Buffer.from('--></gameList>')
+    ]);
+    await writeFile(f.xml, invalid);
+    const service = retroPieExportService(
+      new ExportInputPreparer(library([f.entry]), { listRomSources: () => [] }),
+      createTestImageCache(f.cache)
+    );
+    await assert.rejects(exportConfiguration(service, f.options), /UTF-8/i);
+    assert.deepEqual(await readFile(f.xml), invalid);
+    assert.deepEqual(await readdir(f.system), ['gamelist.xml']);
   }));

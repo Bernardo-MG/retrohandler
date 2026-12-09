@@ -16,9 +16,8 @@ test('Libretro boxart collection deduplicates names and rejects unsafe or oversi
   const raw = ['Game.png', 'Game.png', 'Game.PNG', '../bad.png', 'folder\\bad.png', 'Game%20Name.png'];
   assert.deepEqual(LibretroCatalogue.collectBoxartNames(raw), ['Game.png', 'Game.PNG']);
   assert.deepEqual(
-    LibretroCatalogue.collectBoxartNames(
-      ['Game%20Name.png', 'Game Name.png', 'folder%2Fbad.png', '%ZZ.png', 'After.png'],
-      true
+    LibretroCatalogue.parseBoxartIndex(
+      ['Game%20Name.png', 'Game Name.png', 'folder%2Fbad.png', '%ZZ.png', 'After.png'].join('\n')
     ),
     ['Game Name.png', 'After.png']
   );

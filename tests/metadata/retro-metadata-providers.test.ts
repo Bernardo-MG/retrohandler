@@ -16,9 +16,9 @@ import { LaunchBoxProvider } from '../../src/main/plugins/implementations/launch
 import { ZipArchiveReader } from '../../src/main/components/archives';
 import {
   LaunchBoxCatalogue,
-  MAX_LAUNCHBOX_ARCHIVE_BYTES
+  MAX_LAUNCHBOX_ARCHIVE_BYTES,
+  MAX_LAUNCHBOX_XML_BYTES
 } from '../../src/main/plugins/implementations/launchbox/launchbox-catalogue';
-import { MAX_LAUNCHBOX_XML_BYTES } from '../../src/main/plugins/implementations/launchbox/launchbox-game-parser';
 import { HttpClient } from '../../src/main/components/http/http-client';
 
 function launchBoxCatalogue(repository: LaunchBoxRepository): LaunchBoxCatalogue {

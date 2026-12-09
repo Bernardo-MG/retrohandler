@@ -15,28 +15,24 @@ export type RetroPieGame = {
 export class RetroPieGameList {
   constructor(private readonly systemId: string) {}
 
-  public generateOrMerge(games: readonly RetroPieGame[], previousContent: Buffer | null): Buffer {
+  public generateOrMerge(games: readonly RetroPieGame[], previousXml: string | null): string {
     const generated = GameListDocument.fromEntries(games.map((game) => this.toGameListEntry(game)));
-    if (previousContent === null) {
-      return Buffer.from(generated.toXml(), 'utf8');
+    if (previousXml === null) {
+      return generated.toXml();
     }
-    const xml = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(previousContent);
-    const existing = GameListDocument.parse(xml);
+    const existing = GameListDocument.parse(previousXml);
     const merger = new GameListMerger((value) => this.normalizeGameReference(value));
     const fallbackTitles = new Set(
       games
         .filter(({ entry }) => !entry.metadata?.title?.trim() && !entry.identifiedTitle?.trim())
         .map(({ entry }) => entry.filename)
     );
-    return Buffer.from(
-      merger.merge(existing, generated, {
-        shouldPreserveField: ({ normalizedPath, incoming, existing: fields }) =>
-          incoming.tagName === 'name' &&
-          fallbackTitles.has(normalizedPath) &&
-          fields.some((field) => field.textContent?.trim())
-      }),
-      'utf8'
-    );
+    return merger.merge(existing, generated, {
+      shouldPreserveField: ({ normalizedPath, incoming, existing: fields }) =>
+        incoming.tagName === 'name' &&
+        fallbackTitles.has(normalizedPath) &&
+        fields.some((field) => field.textContent?.trim())
+    });
   }
 
   // Match local system-relative paths and standard RetroPie home-directory paths.

@@ -1,3 +1,4 @@
+import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import path from 'node:path';
 import {
@@ -18,6 +19,7 @@ import { launchBoxIdentity } from '../../identities';
 
 export const LAUNCHBOX_ARCHIVE_URL = 'https://gamesdb.launchbox-app.com/Metadata.zip';
 export const MAX_LAUNCHBOX_ARCHIVE_BYTES = 512 * 1024 * 1024;
+export const MAX_LAUNCHBOX_XML_BYTES = 750 * 1024 * 1024;
 const MAX_REDIRECTS = 5;
 const METADATA_FILENAME = 'Metadata.xml';
 
@@ -43,7 +45,7 @@ export class LaunchBoxCatalogue implements MetadataCatalogueManager {
     this.repository.beginLaunchBoxImport();
     try {
       const count = await this.stageRecords(
-        LaunchBoxGameParser.readFile(file, control.signal),
+        this.readRecords(file, control.signal),
         control.signal,
         reportProgress
       );
@@ -69,6 +71,30 @@ export class LaunchBoxCatalogue implements MetadataCatalogueManager {
       await this.extractArchive(archiveFile, xml, control);
       return this.importFile(xml, control);
     });
+  }
+
+  private async *readRecords(file: string, signal: AbortSignal): AsyncGenerator<LaunchBoxGame> {
+    const info = await stat(file);
+    if (!info.isFile() || info.size > MAX_LAUNCHBOX_XML_BYTES) {
+      throw new Error('LaunchBox XML is too large or unavailable.');
+    }
+    throwIfCancelled(signal, 'LaunchBox import cancelled.');
+    const records = new LaunchBoxGameParser();
+    const decoder = new TextDecoder('utf-8', { fatal: true });
+    const stream = createReadStream(file, { highWaterMark: 64 * 1024, signal });
+    // Also bound the raw stream in case the input file grows after stat().
+    let totalBytes = 0;
+    for await (const chunk of stream) {
+      throwIfCancelled(signal, 'LaunchBox import cancelled.');
+      totalBytes += chunk.length;
+      if (totalBytes > MAX_LAUNCHBOX_XML_BYTES) {
+        throw new Error('LaunchBox XML is too large or unavailable.');
+      }
+      yield* records.write(decoder.decode(chunk, { stream: true }));
+    }
+    yield* records.write(decoder.decode());
+    records.finish();
+    throwIfCancelled(signal, 'LaunchBox import cancelled.');
   }
 
   private async stageRecords(

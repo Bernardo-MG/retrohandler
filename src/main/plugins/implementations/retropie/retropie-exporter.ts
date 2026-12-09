@@ -10,6 +10,7 @@ import { retroPieIdentity } from '../../identities';
 
 const MAX_XML_BYTES = 32 * 1024 * 1024;
 const MAX_SYSTEM_BYTES = 256 * 1024 * 1024;
+const UTF8_DECODER = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
 /** Export one destination system; ROMs are references only. */
 export class RetroPieExporter implements Exporter {
@@ -83,7 +84,9 @@ export class RetroPieExporter implements Exporter {
   ): Promise<void> {
     const target = path.posix.join(retroPiePaths.system(systemId), retroPiePaths.gamelist);
     const previous = await destination.readFile(target, MAX_XML_BYTES);
-    const content = new RetroPieGameList(systemId).generateOrMerge(games, previous);
+    const previousXml = previous === null ? null : UTF8_DECODER.decode(previous);
+    const xml = new RetroPieGameList(systemId).generateOrMerge(games, previousXml);
+    const content = Buffer.from(xml, 'utf8');
     await batch.add({ path: target, content, previous, maxBytes: MAX_XML_BYTES });
   }
 }

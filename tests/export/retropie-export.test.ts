@@ -63,9 +63,7 @@ async function fixture(fn: (root: string, source: string, destination: string) =
 }
 
 test('gamelist contains escaped metadata and relative image paths', () => {
-  const xml = gamelist
-    .generateOrMerge([{ entry: entry('/roms', 'foo.zip'), image: 'a.png' }], null)
-    .toString('utf8');
+  const xml = gamelist.generateOrMerge([{ entry: entry('/roms', 'foo.zip'), image: 'a.png' }], null);
   assert.match(xml, /<name>Hello &amp; &lt;World&gt;<\/name>/);
   assert.match(xml, /<desc>Line &lt;1&gt; &amp; next<\/desc>/);
   assert.match(xml, /<releasedate>19920304T000000<\/releasedate>/);
@@ -77,7 +75,7 @@ test('release year and year-month are exported as valid EmulationStation dates',
   const game = entry('/roms', 'Game.zip');
   const render = (released: string) => {
     game.metadata = { ...game.metadata!, released };
-    return gamelist.generateOrMerge([{ entry: game, image: null }], null).toString('utf8');
+    return gamelist.generateOrMerge([{ entry: game, image: null }], null);
   };
   assert.match(render('1992'), /<releasedate>19920101T000000<\/releasedate>/);
   assert.match(render('1992-03'), /<releasedate>19920301T000000<\/releasedate>/);
@@ -101,7 +99,7 @@ test('invalid or impossible release dates are omitted', () => {
     'about 1992'
   ]) {
     game.metadata = { ...game.metadata!, released };
-    const xml = gamelist.generateOrMerge([{ entry: game, image: null }], null).toString('utf8');
+    const xml = gamelist.generateOrMerge([{ entry: game, image: null }], null);
     assert.doesNotMatch(xml, /<releasedate>/, `invalid date: ${released}`);
   }
 });

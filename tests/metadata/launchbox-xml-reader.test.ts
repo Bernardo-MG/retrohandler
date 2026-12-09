@@ -1,7 +1,4 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import os from 'node:os';
-import path from 'node:path';
 import { test } from 'node:test';
 import type { LaunchBoxGame } from '../../src/main/contracts/persistence';
 import { LaunchBoxGameParser } from '../../src/main/plugins/implementations/launchbox/launchbox-game-parser';
@@ -91,33 +88,4 @@ test('LaunchBox bounds unfinished parser tokens outside game records', () => {
       parser.write(chunk);
     }
   }, /Oversized XML token/);
-});
-
-test('LaunchBox reader preserves split UTF-8 characters and rejects invalid encoding', async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), 'rh-launchbox-chunks-'));
-  try {
-    const file = path.join(root, 'Metadata.xml');
-    const prefix = '<LaunchBox>';
-    const gamePrefix = '<Game><ID>31</ID><Name>';
-    await writeFile(
-      file,
-      prefix.padEnd(64 * 1024 - 1 - gamePrefix.length, ' ') +
-        gamePrefix +
-        'é &amp; 😀</Name><Platform>NES</Platform></Game></LaunchBox>'
-    );
-    const games: LaunchBoxGame[] = [];
-    for await (const game of LaunchBoxGameParser.readFile(file)) {
-      games.push(game);
-    }
-    assert.equal(games.length, 1);
-    assert.equal(games[0].title, 'é & 😀');
-    await writeFile(file, Buffer.concat([Buffer.from('<LaunchBox>'), Buffer.from([0xff])]));
-    await assert.rejects(async () => {
-      for await (const game of LaunchBoxGameParser.readFile(file)) {
-        games.push(game);
-      }
-    });
-  } finally {
-    await rm(root, { recursive: true, force: true });
-  }
 });

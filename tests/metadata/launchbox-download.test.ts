@@ -18,9 +18,9 @@ import { LaunchBoxProvider } from '../../src/main/plugins/implementations/launch
 import {
   LaunchBoxCatalogue,
   LAUNCHBOX_ARCHIVE_URL,
-  MAX_LAUNCHBOX_ARCHIVE_BYTES
+  MAX_LAUNCHBOX_ARCHIVE_BYTES,
+  MAX_LAUNCHBOX_XML_BYTES
 } from '../../src/main/plugins/implementations/launchbox/launchbox-catalogue';
-import { MAX_LAUNCHBOX_XML_BYTES } from '../../src/main/plugins/implementations/launchbox/launchbox-game-parser';
 import type { LaunchBoxGame, LaunchBoxRepository } from '../../src/main/contracts/persistence';
 
 const sample =
@@ -313,3 +313,26 @@ test('empty manual catalogues are rejected without replacing published games', a
   await assert.rejects(catalogue.importFile(filename, control()), /No LaunchBox games found/);
   assert.equal(db.games()[0]?.title, 'Original');
 });
+
+test('LaunchBox import preserves split UTF-8 characters and rolls back invalid encoding', async () =>
+  withTestDirectory('rh-launchbox-chunks-', async (root) => {
+    const db = fakeStore();
+    const catalogue = createCatalogue(db.store, async () => {
+      throw new Error('Unexpected HTTP request');
+    });
+    const file = path.join(root, 'Metadata.xml');
+    const prefix = '<LaunchBox>';
+    const gamePrefix = '<Game><ID>31</ID><Name>';
+    await writeFile(
+      file,
+      prefix.padEnd(64 * 1024 - 1 - gamePrefix.length, ' ') +
+        gamePrefix +
+        'é &amp; 😀</Name><Platform>NES</Platform></Game></LaunchBox>'
+    );
+    assert.deepEqual(await catalogue.importFile(file, control()), { count: 1 });
+    assert.equal(db.games()[0].title, 'é & 😀');
+    await writeFile(file, Buffer.concat([Buffer.from('<LaunchBox>'), Buffer.from([0xff])]));
+    await assert.rejects(catalogue.importFile(file, control()), /UTF-8/i);
+    assert.equal(db.games()[0].title, 'é & 😀');
+    assert.equal(db.aborted(), 1);
+  }));
