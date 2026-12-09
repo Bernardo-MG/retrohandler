@@ -1,8 +1,7 @@
 import type { LaunchBoxGame, LaunchBoxMatch, LaunchBoxRepository } from '../../contracts/persistence';
 import { LaunchBoxTitleMatcher, type LaunchBoxCandidate } from '../../plugins/implementations/launchbox';
 import type { SystemCatalogue } from '../../systems';
-import { DatabaseConnection } from '../database-connection';
-import { QueryExecutor } from '../sql/query-executor';
+import { DatabaseConnection, type QueryExecutor } from '../../components/sqlite';
 
 type MappingSource = () => Readonly<Record<string, readonly string[]>>;
 

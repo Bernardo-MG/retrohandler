@@ -1,19 +1,19 @@
 import { createDefaultSystemCatalogue } from '../../src/main/systems';
-import { DatabaseConnection } from '../../src/main/database/database-connection';
 import {
+  openDatabase,
   createRomSourceRepository,
   createRomRepository,
   createIdentificationRepository,
   createMetadataRepository,
   createLaunchBoxRepository
 } from '../../src/main/database';
-import type { DatabaseFactory } from '../../src/main/database/sql/types';
+import type { DatabaseFactory } from '../../src/main/components/sqlite';
 
 /** Integration-test fixture. Production code constructs only the repositories it needs. */
 export function openTestRepositories(file: string, adapter: DatabaseFactory) {
   const defaults = createDefaultSystemCatalogue();
   const systems = () => defaults;
-  const database = DatabaseConnection.open(file, adapter);
+  const database = openDatabase(file, adapter);
   return {
     database,
     romSources: createRomSourceRepository(database),

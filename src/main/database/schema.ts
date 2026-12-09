@@ -1,13 +1,10 @@
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import type { QueryExecutor } from './sql/query-executor';
-import type { DatabaseHandle } from './sql/types';
+import type { QueryExecutor } from '../components/sqlite';
 
 /** Initial release schema, stored in SQLite's user_version field. */
 export const SCHEMA_VERSION = 1;
 
-export function initializeSchema(db: DatabaseHandle, executor: QueryExecutor): void {
-  const initialize = db.transaction(() => {
+export function initializeSchema(executor: QueryExecutor): void {
+  executor.transaction(() => {
     const { user_version: version } = executor.findRequired<{
       user_version: number;
     }>('schema.readVersion');
@@ -37,8 +34,7 @@ export function initializeSchema(db: DatabaseHandle, executor: QueryExecutor): v
       throw new Error('Cannot initialize an unversioned, nonempty database.');
     }
 
-    db.exec(readFileSync(path.join(__dirname, 'schema', 'schema.sql'), 'utf8'));
-    db.pragma(`user_version = ${SCHEMA_VERSION}`);
+    executor.executeBatch('schema.create');
+    executor.setUserVersion(SCHEMA_VERSION);
   });
-  initialize();
 }

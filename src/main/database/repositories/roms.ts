@@ -2,8 +2,7 @@ import type { LibraryPage, LibraryQuery, SystemCount } from '../../../shared';
 import { isLibraryFilter, type IdentificationStatus } from '../../../contracts/library';
 import { isIntegerInRange } from '../../../contracts/validation';
 import type { RomRepository } from '../../contracts/persistence';
-import { DatabaseConnection } from '../database-connection';
-import { QueryExecutor } from '../sql/query-executor';
+import { DatabaseConnection, type QueryExecutor } from '../../components/sqlite';
 import { buildFilter } from './library-filter';
 
 type LibraryRow = {

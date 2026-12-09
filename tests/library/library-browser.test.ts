@@ -4,15 +4,17 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
-import type { DatabaseHandle, Statement } from '../../src/main/database/sql/types';
-import { DatabaseConnection } from '../../src/main/database/database-connection';
-import { createRomSourceRepository } from '../../src/main/database/repositories/rom-sources';
-import { createRomRepository } from '../../src/main/database/repositories/roms';
-import { createMetadataRepository } from '../../src/main/database/repositories/metadata';
-import { createIdentificationRepository } from '../../src/main/database/repositories/identification';
+import type { DatabaseHandle, Statement } from '../../src/main/components/sqlite';
+import {
+  openDatabase,
+  createRomSourceRepository,
+  createRomRepository,
+  createMetadataRepository,
+  createIdentificationRepository
+} from '../../src/main/database';
 
 function openLibrary(file: string) {
-  const database = DatabaseConnection.open(file, adapter);
+  const database = openDatabase(file, adapter);
   return {
     database,
     romSources: createRomSourceRepository(database),

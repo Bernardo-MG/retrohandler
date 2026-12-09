@@ -1,9 +1,8 @@
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
-import { initializeSchema } from './schema';
-import { QueryExecutor } from './sql/query-executor';
-import { QueryRegistry } from './sql/query-registry';
-import type { DatabaseFactory, DatabaseHandle } from './sql/types';
+import { QueryExecutor } from './query-executor';
+import type { QueryRegistry } from './query-registry';
+import type { DatabaseFactory, DatabaseHandle } from './types';
 
 /** Owns one connection; the public API exposes only its lifecycle. */
 export class DatabaseConnection {
@@ -12,16 +11,15 @@ export class DatabaseConnection {
     private readonly executor: QueryExecutor
   ) {}
 
-  public static open(filePath: string, createDatabase?: DatabaseFactory): DatabaseConnection {
-    const registry = new QueryRegistry();
-    registry.loadDirectory(path.join(__dirname, 'queries'));
-
+  public static open(
+    filePath: string,
+    registry: QueryRegistry,
+    createDatabase?: DatabaseFactory
+  ): DatabaseConnection {
     const handle = this.openHandle(filePath, createDatabase);
 
     try {
       const executor = new QueryExecutor(handle, registry);
-      initializeSchema(handle, executor);
-
       return new DatabaseConnection(handle, executor);
     } catch (error) {
       handle.close();

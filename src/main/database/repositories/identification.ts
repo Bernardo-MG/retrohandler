@@ -6,8 +6,7 @@ import {
   matchFingerprintCandidates,
   type FingerprintMatchCandidate
 } from '../../identification/fingerprint-matcher';
-import { DatabaseConnection } from '../database-connection';
-import { QueryExecutor } from '../sql/query-executor';
+import { DatabaseConnection, type QueryExecutor } from '../../components/sqlite';
 
 type FingerprintRow = Omit<FileFingerprint, 'size'> & {
   bytes: number;

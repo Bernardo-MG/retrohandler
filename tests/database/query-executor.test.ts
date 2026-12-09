@@ -5,17 +5,20 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { createDefaultSystemCatalogue, SystemCatalogue } from '../../src/main/systems';
-import { QueryExecutor } from '../../src/main/database/sql/query-executor';
-import { QueryRegistry } from '../../src/main/database/sql/query-registry';
-import { DatabaseConnection } from '../../src/main/database/database-connection';
 import {
+  QueryExecutor,
+  QueryRegistry,
+  type DatabaseHandle,
+  type Statement
+} from '../../src/main/components/sqlite';
+import {
+  openDatabase,
   createRomSourceRepository,
   createRomRepository,
   createMetadataRepository,
   createIdentificationRepository,
   createLaunchBoxRepository
 } from '../../src/main/database';
-import type { DatabaseHandle, Statement } from '../../src/main/database/sql/types';
 import type { GameMetadataInput } from '../../src/contracts/metadata';
 import type { LibraryQuery, ScanResult } from '../../src/shared';
 
@@ -129,7 +132,7 @@ test('executor returns transaction results and rolls back batch and single state
   }));
 
 test('domain repositories share committed data and artwork references reflect removals immediately', () => {
-  const database = DatabaseConnection.open(':memory:', () => adapt(new DatabaseSync(':memory:')));
+  const database = openDatabase(':memory:', () => adapt(new DatabaseSync(':memory:')));
   try {
     const romSources = createRomSourceRepository(database);
     const roms = createRomRepository(database);
@@ -199,7 +202,7 @@ test('domain repositories share committed data and artwork references reflect re
 
 test('LaunchBox repository stages, publishes and aborts catalogue updates independently', () => {
   const defaults = createDefaultSystemCatalogue();
-  const database = DatabaseConnection.open(':memory:', () => adapt(new DatabaseSync(':memory:')));
+  const database = openDatabase(':memory:', () => adapt(new DatabaseSync(':memory:')));
   try {
     const catalogue = createLaunchBoxRepository(database, () => defaults);
     const game = {
@@ -231,7 +234,7 @@ test('repositories resolve system IDs and rank metadata using their own current 
   const native = new DatabaseSync(':memory:');
   const defaults = createDefaultSystemCatalogue();
   let current = defaults;
-  const database = DatabaseConnection.open(':memory:', () => adapt(native));
+  const database = openDatabase(':memory:', () => adapt(native));
   try {
     const systems = () => current;
     const romSources = createRomSourceRepository(database);

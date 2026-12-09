@@ -9,8 +9,7 @@ import { isImageId } from '../../components/images';
 import { isRegistryId } from '../../components/registry';
 import { isProviderRecordId } from '../../components/validation/provider-record-id';
 import { isSystemId } from '../../../contracts/system-id';
-import { DatabaseConnection } from '../database-connection';
-import { QueryExecutor } from '../sql/query-executor';
+import { DatabaseConnection, type QueryExecutor } from '../../components/sqlite';
 import { isLibraryFilter, isRomTarget, type LibraryFilter, type RomTarget } from '../../../contracts/library';
 import { buildFilter } from './library-filter';
 

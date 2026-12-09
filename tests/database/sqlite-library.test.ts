@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import type { DatabaseHandle, Statement } from '../../src/main/database/sql/types';
+import type { DatabaseHandle, Statement } from '../../src/main/components/sqlite';
 import { openTestRepositories } from '../helpers/database';
 import type { LibraryQuery, ScanResult } from '../../src/shared';
 

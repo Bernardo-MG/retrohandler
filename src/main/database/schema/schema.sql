@@ -1,3 +1,4 @@
+-- name: create
 -- Initial release schema. SQLite user_version is set by schema.ts.
 CREATE TABLE rom_sources (
   id INTEGER PRIMARY KEY,

@@ -1,7 +1,6 @@
 import type { RomSourceInfo, ScanResult, ScanWarning } from '../../../shared';
 import type { RomSourceRepository } from '../../contracts/persistence';
-import { DatabaseConnection } from '../database-connection';
-import { QueryExecutor } from '../sql/query-executor';
+import { DatabaseConnection, type QueryExecutor } from '../../components/sqlite';
 
 type RomSourceListRow = Omit<RomSourceInfo, 'warningCount'> & {
   warningsJson: string;

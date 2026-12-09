@@ -6,7 +6,7 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { test } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
-import type { DatabaseHandle, Statement } from '../../src/main/database/sql/types';
+import type { DatabaseHandle, Statement } from '../../src/main/components/sqlite';
 import { openTestRepositories, type TestRepositories } from '../helpers/database';
 import { DatReader } from '../../src/main/identification/dat/dat-reader';
 import { FingerprintReader } from '../../src/main/components/hashing/fingerprint-reader';

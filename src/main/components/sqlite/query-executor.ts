@@ -50,6 +50,14 @@ export class QueryExecutor {
     this.db.exec(text);
   }
 
+  /** Each database owner controls its own SQLite schema version. */
+  public setUserVersion(version: number): void {
+    if (!Number.isInteger(version) || version < 0 || version > 0x7fffffff) {
+      throw new Error('Invalid SQLite schema version.');
+    }
+    this.db.pragma(`user_version = ${version}`);
+  }
+
   public transaction<T>(operation: () => T): T {
     return this.db.transaction(operation)();
   }

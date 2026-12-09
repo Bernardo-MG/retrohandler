@@ -4,7 +4,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { test } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
-import type { DatabaseHandle, Statement } from '../../src/main/database/sql/types';
+import type { DatabaseHandle, Statement } from '../../src/main/components/sqlite';
 import { openTestRepositories } from '../helpers/database';
 import type { ArtworkProvider, MetadataCatalogueManager } from '../../src/main/plugins/capabilities';
 import type { LaunchBoxRepository } from '../../src/main/contracts/persistence';

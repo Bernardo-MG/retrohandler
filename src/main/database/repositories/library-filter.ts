@@ -1,5 +1,5 @@
 import type { LibraryFilter } from '../../../contracts/library';
-import type { QueryExecutor } from '../sql/query-executor';
+import type { QueryExecutor } from '../../components/sqlite';
 
 /** All data values are bound parameters. SQL fragments come from the catalog only. */
 export function buildFilter(

@@ -4,12 +4,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import { DatabaseConnection } from '../../src/main/database/database-connection';
-import { createRomSourceRepository } from '../../src/main/database/repositories/rom-sources';
-import { createIdentificationRepository } from '../../src/main/database/repositories/identification';
-import { createMetadataRepository } from '../../src/main/database/repositories/metadata';
-import { createRomRepository } from '../../src/main/database/repositories/roms';
-import type { DatabaseHandle, Statement } from '../../src/main/database/sql/types';
+import {
+  openDatabase,
+  createRomSourceRepository,
+  createIdentificationRepository,
+  createMetadataRepository,
+  createRomRepository
+} from '../../src/main/database';
+import type { DatabaseHandle, Statement } from '../../src/main/components/sqlite';
 import { romId } from '../../src/main/rom/rom-identity';
 import type { GameMetadataInput } from '../../src/contracts/metadata';
 import type { LibraryQuery, ScanResult } from '../../src/shared';
@@ -105,7 +107,7 @@ function withRepositories(
     roms: ReturnType<typeof createRomRepository>;
   }) => void
 ): void {
-  const db = DatabaseConnection.open(file, adapter);
+  const db = openDatabase(file, adapter);
   try {
     run({
       romSources: createRomSourceRepository(db),
@@ -173,7 +175,7 @@ test('ROM locations and source membership are independent; rescans preserve ID-b
 
 test('library and identification return stable system IDs and library filters use effective IDs', () =>
   fixture((file) => {
-    const db = DatabaseConnection.open(file, adapter);
+    const db = openDatabase(file, adapter);
     try {
       const sources = createRomSourceRepository(db);
       const roms = createRomRepository(db);

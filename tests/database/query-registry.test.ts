@@ -4,9 +4,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
-import { QueryExecutor } from '../../src/main/database/sql/query-executor';
-import { QueryRegistry } from '../../src/main/database/sql/query-registry';
-import type { DatabaseHandle, Statement } from '../../src/main/database/sql/types';
+import {
+  QueryExecutor,
+  QueryRegistry,
+  type DatabaseHandle,
+  type Statement
+} from '../../src/main/components/sqlite';
 
 function fixture(run: (file: (name: string, contents: string) => string) => void) {
   const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-queries-'));

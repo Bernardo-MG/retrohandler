@@ -8,6 +8,7 @@ import { imports, inside, sourceFiles } from '../helpers/source-inspection';
 const mainRoot = path.resolve(__dirname, '../../../src/main');
 const contractsRoot = path.join(mainRoot, 'contracts');
 const componentsRoot = path.join(mainRoot, 'components');
+const sqliteConnection = path.join(componentsRoot, 'sqlite', 'database-connection.ts');
 const ipcRoot = path.join(mainRoot, 'ipc');
 const shared = path.resolve(mainRoot, '../shared');
 const sharedContracts = path.resolve(mainRoot, '../contracts');
@@ -74,7 +75,8 @@ test('backend features and reusable components do not depend on desktop transpor
     imports(file)
       .filter(
         (reference) =>
-          forbiddenExternal(reference) ||
+          (forbiddenExternal(reference) &&
+            !(file === sqliteConnection && reference === 'better-sqlite3')) ||
           forbidden.some((directory) => resolvesTo(file, reference, directory))
       )
       .map((reference) => referenceName(file, reference))

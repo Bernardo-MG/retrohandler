@@ -4,11 +4,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import type { DatabaseHandle, Statement } from '../../src/main/database/sql/types';
+import {
+  type DatabaseHandle,
+  type Statement,
+  QueryExecutor,
+  QueryRegistry
+} from '../../src/main/components/sqlite';
 import { openTestRepositories, type TestRepositories } from '../helpers/database';
 import { SCHEMA_VERSION } from '../../src/main/database/schema';
-import { QueryExecutor } from '../../src/main/database/sql/query-executor';
-import { QueryRegistry } from '../../src/main/database/sql/query-registry';
 import type { LibraryQuery, ScanResult } from '../../src/shared';
 
 function adapter(file: string): DatabaseHandle {
