@@ -47,7 +47,7 @@ export function startApplication(): void {
   }
   registerImageScheme(ARTWORK_PROTOCOL_OPTIONS.scheme);
 
-  // A single instance owns settings and artwork cleanup.
+  // A single instance owns settings, artwork cleanup and catalogue recovery.
   if (app.isPackaged && process.argv.includes('--retrohandler-package-smoke')) {
     preparePackageSmoke(failStartup);
   } else if (!app.requestSingleInstanceLock()) {

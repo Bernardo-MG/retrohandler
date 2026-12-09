@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { setImmediate } from 'node:timers/promises';
+import { resolveSafeDirectorySync } from '../../../components/filesystem/paths';
 import { DatabaseConnection, QueryRegistry, type DatabaseFactory } from '../../../components/sqlite';
 import { throwIfCancelled } from '../../../utils/cancellation';
 import type { CatalogueOperationControl } from '../../capabilities';
@@ -8,6 +10,11 @@ import type { LaunchBoxGame } from './launchbox-game';
 import type { LaunchBoxValidator } from './launchbox-refresh-info';
 import { LaunchBoxSearch } from './launchbox-search';
 import { LaunchBoxStorage, LAUNCHBOX_SCHEMA_VERSION, LAUNCHBOX_SIDECAR_SUFFIXES } from './launchbox-storage';
+
+// Only names produced by randomUUID(), including SQLite's temporary sidecars.
+const TEMPORARY_SUFFIX = new RegExp(
+  `^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}\\.tmp(?:${LAUNCHBOX_SIDECAR_SUFFIXES.join('|')})?$`
+);
 
 /** Builds and publishes a complete replacement without modifying the live catalogue. */
 export class LaunchBoxCatalogueWriter {
@@ -18,6 +25,30 @@ export class LaunchBoxCatalogueWriter {
     private readonly filePath: string,
     private readonly createDatabase?: DatabaseFactory
   ) {}
+
+  /** Call only at startup while the application exclusively owns this storage directory. */
+  public recoverAbandonedFiles(): void {
+    if (this.writing) {
+      throw new Error('Cannot recover LaunchBox files during an active import.');
+    }
+    const directory = resolveSafeDirectorySync(path.dirname(this.filePath));
+    if (!lstatSync(directory, { throwIfNoEntry: false })) {
+      return;
+    }
+    const prefix = `${path.basename(this.filePath)}.`;
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      if (
+        entry.isFile() &&
+        entry.name.startsWith(prefix) &&
+        TEMPORARY_SUFFIX.test(entry.name.slice(prefix.length))
+      ) {
+        const file = path.join(resolveSafeDirectorySync(directory), entry.name);
+        if (lstatSync(file, { throwIfNoEntry: false })?.isFile()) {
+          rmSync(file, { force: true });
+        }
+      }
+    }
+  }
 
   public async write(
     games: AsyncIterable<LaunchBoxGame> | Iterable<LaunchBoxGame>,
@@ -36,6 +67,8 @@ export class LaunchBoxCatalogueWriter {
       writeFileSync(file, '', { flag: 'wx' });
       try {
         const count = await this.build(file, games, control, validator);
+        // Observe queued cancellation before publishing, even if integrity checking blocked the loop.
+        await setImmediate();
         throwIfCancelled(control.signal, 'LaunchBox import cancelled.');
         if (!LaunchBoxStorage.checkCatalogueFile(file)) {
           throw new Error('Temporary LaunchBox catalogue is missing.');
@@ -91,6 +124,9 @@ export class LaunchBoxCatalogueWriter {
         processed++;
         if (processed % 500 === 0) {
           reportProgress();
+          // Async iterables can resolve entirely through microtasks. Let IPC and timers run.
+          await setImmediate();
+          throwIfCancelled(control.signal, 'LaunchBox import cancelled.');
         }
       }
       const count = executor.findRequired<{ n: number }>('launchbox.countGames').n;
@@ -99,6 +135,7 @@ export class LaunchBoxCatalogueWriter {
       }
       throwIfCancelled(control.signal, 'LaunchBox import cancelled.');
       reportProgress();
+      await setImmediate();
       throwIfCancelled(control.signal, 'LaunchBox import cancelled.');
       executor.execute(
         'launchbox.saveRefreshInfo',
@@ -108,6 +145,8 @@ export class LaunchBoxCatalogueWriter {
         validator?.lastModified ?? null
       );
       executor.executeBatch('launchbox.commitImport');
+      await setImmediate();
+      throwIfCancelled(control.signal, 'LaunchBox import cancelled.');
       const integrity = executor.findAll<{ quick_check: string }>('launchbox.checkIntegrity');
       if (integrity.length !== 1 || integrity[0].quick_check !== 'ok') {
         throw new Error('LaunchBox catalogue integrity check failed.');

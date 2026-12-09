@@ -123,6 +123,13 @@ export function createDesktop(root: string) {
     const exportServices = new Registry<ExportService>();
     const launchBoxPath = path.join(root, 'plugins', 'launchbox', 'launchbox.sqlite');
     const launchBoxStorage = new LaunchBoxStorage(launchBoxPath);
+    const launchBoxWriter = new LaunchBoxCatalogueWriter(launchBoxPath);
+    // Normal startup holds the single-instance lock; package smoke uses an isolated directory.
+    try {
+      launchBoxWriter.recoverAbandonedFiles();
+    } catch (error) {
+      console.warn('LaunchBox abandoned catalogue cleanup failed.', error);
+    }
     const launchBoxRepository = new SqliteLaunchBoxRepository(
       launchBoxStorage,
       catalogue,
@@ -137,7 +144,7 @@ export function createDesktop(root: string) {
     const metadataCatalogues = new Registry<MetadataCatalogueManager>();
     metadataCatalogues.register(
       new LaunchBoxCatalogueManager(
-        new LaunchBoxCatalogueWriter(launchBoxPath),
+        launchBoxWriter,
         new LaunchBoxDownloader(catalogueArchives, http),
         new LaunchBoxGameReader(),
         launchBoxStorage

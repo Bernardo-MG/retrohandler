@@ -1,7 +1,16 @@
 import { LaunchBoxCatalogueWriter } from '../../src/main/plugins/implementations/launchbox/launchbox-catalogue-writer';
 import type { LaunchBoxGame } from '../../src/main/plugins/implementations/launchbox/launchbox-game';
 import assert from 'node:assert/strict';
-import fs, { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import fs, {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync
+} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -799,6 +808,197 @@ test('LaunchBox publishes HTTP validators together with the catalogue and discar
     assert.equal(storage.refreshInfo(), null);
     rmSync(file);
     assert.equal(storage.refreshInfo(), null);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('LaunchBox startup recovery removes only recognized abandoned temporary files', () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-catalogue-recovery-'));
+  try {
+    const directory = path.join(root, 'plugin');
+    const file = path.join(directory, 'launchbox.sqlite');
+    const writer = new LaunchBoxCatalogueWriter(file);
+    writer.recoverAbandonedFiles();
+    assert.equal(existsSync(directory), false);
+    mkdirSync(directory);
+    const temporary = 'launchbox.sqlite.00000000-0000-4000-8000-000000000001.tmp';
+    const orphanJournal = 'launchbox.sqlite.00000000-0000-4000-8000-000000000002.tmp-journal';
+    const abandoned = [
+      temporary,
+      `${temporary}-wal`,
+      `${temporary}-shm`,
+      `${temporary}-journal`,
+      orphanJournal
+    ];
+    const retained = [
+      'launchbox.sqlite',
+      'launchbox.sqlite-wal',
+      'launchbox.sqlite-shm',
+      'launchbox.sqlite-journal',
+      'launchbox.sqlite.backup.tmp',
+      `${temporary}.bak`,
+      `other-${temporary}`,
+      'launchbox.sqlite.00000000-0000-1000-8000-000000000001.tmp'
+    ];
+    for (const name of [...abandoned, ...retained]) {
+      writeFileSync(path.join(directory, name), name);
+    }
+    const nested = 'launchbox.sqlite.00000000-0000-4000-8000-000000000003.tmp';
+    mkdirSync(path.join(directory, nested));
+    writeFileSync(path.join(directory, nested, 'retain'), 'nested');
+    writer.recoverAbandonedFiles();
+    writer.recoverAbandonedFiles();
+    assert.deepEqual(readdirSync(directory).sort(), [...retained, nested].sort());
+    for (const name of retained) {
+      assert.equal(readFileSync(path.join(directory, name), 'utf8'), name);
+    }
+    assert.equal(readFileSync(path.join(directory, nested, 'retain'), 'utf8'), 'nested');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('LaunchBox recovery refuses a redirected catalogue directory', () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-catalogue-recovery-'));
+  try {
+    const outside = path.join(root, 'outside');
+    mkdirSync(outside);
+    const temporary = path.join(outside, 'launchbox.sqlite.00000000-0000-4000-8000-000000000001.tmp');
+    writeFileSync(temporary, 'retain');
+    const link = path.join(root, 'plugin');
+    symlinkSync(outside, link, process.platform === 'win32' ? 'junction' : 'dir');
+    const writer = new LaunchBoxCatalogueWriter(path.join(link, 'launchbox.sqlite'));
+    assert.throws(() => writer.recoverAbandonedFiles(), /redirected/);
+    assert.equal(readFileSync(temporary, 'utf8'), 'retain');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('LaunchBox recovery skips linked temporary files', { skip: process.platform === 'win32' }, () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-catalogue-recovery-'));
+  try {
+    const directory = path.join(root, 'plugin');
+    mkdirSync(directory);
+    const outside = path.join(root, 'outside');
+    writeFileSync(outside, 'retain');
+    const link = path.join(directory, 'launchbox.sqlite.00000000-0000-4000-8000-000000000001.tmp');
+    symlinkSync(outside, link, 'file');
+    const writer = new LaunchBoxCatalogueWriter(path.join(directory, 'launchbox.sqlite'));
+    writer.recoverAbandonedFiles();
+    assert.equal(fs.lstatSync(link).isSymbolicLink(), true);
+    assert.equal(readFileSync(outside, 'utf8'), 'retain');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('LaunchBox writing yields to queued searches and cancellation without publishing partial records', async () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-catalogue-yield-'));
+  try {
+    const file = path.join(root, 'launchbox.sqlite');
+    const adapter = (filename: string, readOnly: boolean) => adapt(new DatabaseSync(filename, { readOnly }));
+    const writer = new LaunchBoxCatalogueWriter(file, adapter);
+    const repository = new SqliteLaunchBoxRepository(
+      new LaunchBoxStorage(file, adapter),
+      createDefaultSystemCatalogue
+    );
+    const game: LaunchBoxGame = {
+      id: 1,
+      title: 'Original',
+      platform: 'NES',
+      released: '',
+      description: '',
+      developer: '',
+      publisher: '',
+      genre: ''
+    };
+    await writer.write([game], importControl);
+    const original = readFileSync(file);
+    const controller = new AbortController();
+    let produced = 0;
+    function* records() {
+      for (let id = 2; id <= 5001; id++) {
+        produced++;
+        yield { ...game, id, title: 'Replacement' };
+      }
+    }
+    const writing = writer.write(records(), { ...importControl, signal: controller.signal });
+    const interrupt = new Promise<void>((resolve, reject) => {
+      setImmediate(() => {
+        try {
+          assert.equal(produced, 500);
+          assert.equal(repository.search('Original', 'NES')[0]?.id, 1);
+          assert.deepEqual(repository.search('Replacement', 'NES'), []);
+          assert.throws(() => writer.recoverAbandonedFiles(), /active import/);
+          assert.ok(readdirSync(root).some((name) => name.endsWith('.tmp')));
+          resolve();
+        } catch (error) {
+          reject(error);
+        } finally {
+          controller.abort();
+        }
+      });
+    });
+    await Promise.all([assert.rejects(writing, { name: 'AbortError' }), interrupt]);
+    assert.equal(produced, 500);
+    assert.deepEqual(readFileSync(file), original);
+    assert.deepEqual(readdirSync(root), ['launchbox.sqlite']);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('LaunchBox cancellation queued during commit or integrity checking prevents publication', async () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-catalogue-finalize-'));
+  try {
+    const file = path.join(root, 'launchbox.sqlite');
+    const game: LaunchBoxGame = {
+      id: 1,
+      title: 'Original',
+      platform: 'NES',
+      released: '',
+      description: '',
+      developer: '',
+      publisher: '',
+      genre: ''
+    };
+    const initial = new LaunchBoxCatalogueWriter(file, (filename, readOnly) =>
+      adapt(new DatabaseSync(filename, { readOnly }))
+    );
+    await initial.write([game], importControl);
+    const original = readFileSync(file);
+    for (const phase of ['commit', 'integrity'] as const) {
+      const controller = new AbortController();
+      let queued = false;
+      const writer = new LaunchBoxCatalogueWriter(file, (filename, readOnly) => {
+        const queueCancellation = () => {
+          queued = true;
+          setImmediate(() => controller.abort());
+        };
+        const handle = adapt(new DatabaseSync(filename, { readOnly }), (sql) => {
+          if (phase === 'integrity' && sql === 'PRAGMA quick_check;') {
+            queueCancellation();
+          }
+        });
+        const exec = handle.exec;
+        handle.exec = (sql) => {
+          exec(sql);
+          if (phase === 'commit' && sql === 'COMMIT;') {
+            queueCancellation();
+          }
+        };
+        return handle;
+      });
+      await assert.rejects(
+        writer.write([{ ...game, title: 'Replacement' }], { ...importControl, signal: controller.signal }),
+        { name: 'AbortError' }
+      );
+      assert.equal(queued, true);
+      assert.deepEqual(readFileSync(file), original);
+      assert.deepEqual(readdirSync(root), ['launchbox.sqlite']);
+    }
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
