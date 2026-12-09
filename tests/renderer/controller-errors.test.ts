@@ -102,8 +102,7 @@ describe('MetadataController', () => {
         searchMetadata: async () =>
           failing ? reject() : [{ id: '1', title: 'Game', released: '', slug: null }],
         applyMetadataCandidate: reject,
-        downloadMetadataCatalogue: reject,
-        importMetadataCatalogue: reject,
+        refreshMetadataCatalogue: reject,
         cancelMetadataCatalogueUpdate: reject,
         searchCovers: async () => [],
         metadataSave: reject,
@@ -125,7 +124,7 @@ describe('MetadataController', () => {
     assert.equal(controller.getSnapshot().error, '');
     await controller.artwork(entry);
     assert.match(controller.getSnapshot().notice, /No downloadable box art/);
-    await controller.downloadCatalogue();
+    await controller.refreshCatalogue();
     assert.match(controller.getSnapshot().error, /Unavailable/);
     await controller.cancelCatalogueUpdate();
   });

@@ -1,76 +1,51 @@
-import type { Dialog, IpcMain, IpcMainInvokeEvent } from 'electron';
+import type { IpcMain, IpcMainInvokeEvent } from 'electron';
 import { channels } from '../../ipc-channels';
 import type { RegistryIdentity } from '../../contracts/registry-identity';
 import type { RegistryView } from '../components/registry';
-import type { CatalogueOperationControl, MetadataCatalogueManager } from '../plugins/capabilities';
+import type { MetadataCatalogueManager } from '../plugins/capabilities';
 import { throwIfCancelled } from '../utils/cancellation';
 import { RendererJobs, sendProgress } from './renderer-jobs';
 import { isJobId, parseRegistryId } from './validation';
 
 export function registerMetadataCatalogueIpc(
   providers: RegistryView<MetadataCatalogueManager>,
-  ipcMain: Pick<IpcMain, 'handle'>,
-  dialog: Pick<Dialog, 'showOpenDialog'>
+  ipcMain: Pick<IpcMain, 'handle'>
 ): void {
   const jobs = new RendererJobs({
     busy: 'A metadata catalogue update is already running.',
     destroyed: 'Metadata catalogue sender is no longer available.'
   });
-  // Reserve the provider while the native file chooser is open, as well as during execution.
   const active = new Set<string>();
 
-  function run<T>(
-    event: IpcMainInvokeEvent,
-    rawId: unknown,
-    jobId: unknown,
-    work: (provider: MetadataCatalogueManager, control: CatalogueOperationControl) => Promise<T>
-  ): Promise<T> {
-    const id = parseRegistryId(rawId);
-    if (!isJobId(jobId)) {
-      throw new Error('Invalid metadata catalogue job ID.');
+  ipcMain.handle(
+    channels.refreshMetadataCatalogue,
+    (event: IpcMainInvokeEvent, rawId: unknown, jobId: unknown) => {
+      const id = parseRegistryId(rawId);
+      if (!isJobId(jobId)) {
+        throw new Error('Invalid metadata catalogue job ID.');
+      }
+      const sender = event.sender;
+      return jobs.run(sender, jobId, async (signal) => {
+        if (active.has(id)) {
+          throw new Error('A metadata catalogue update is already running.');
+        }
+        const provider = providers.require(id, `Unknown metadata catalogue provider: ${id}.`);
+        active.add(id);
+        try {
+          throwIfCancelled(signal);
+          return await provider.refresh({
+            signal,
+            reportProgress: (progress) =>
+              sendProgress(sender, channels.onMetadataCatalogueProgress, { jobId, progress })
+          });
+        } finally {
+          active.delete(id);
+        }
+      });
     }
-    const sender = event.sender;
-    return jobs.run(sender, jobId, async (signal) => {
-      if (active.has(id)) {
-        throw new Error('A metadata catalogue update is already running.');
-      }
-      const provider = providers.require(id, `Unknown metadata catalogue provider: ${id}.`);
-      active.add(id);
-      try {
-        throwIfCancelled(signal);
-        return await work(provider, {
-          signal,
-          reportProgress: (progress) =>
-            sendProgress(sender, channels.onMetadataCatalogueProgress, { jobId, progress })
-        });
-      } finally {
-        active.delete(id);
-      }
-    });
-  }
+  );
 
   ipcMain.handle(channels.listMetadataCatalogueProviders, (): RegistryIdentity[] => providers.identities());
-  ipcMain.handle(channels.downloadMetadataCatalogue, (event, id: unknown, jobId: unknown) =>
-    run(event, id, jobId, (provider, control) => provider.download(control))
-  );
-  ipcMain.handle(channels.importMetadataCatalogue, (event, id: unknown, jobId: unknown) =>
-    run(event, id, jobId, async (provider, control) => {
-      const { name, extensions } = provider.fileFormat;
-      const selection = await dialog.showOpenDialog({
-        properties: ['openFile'],
-        filters: [{ name, extensions: [...extensions] }]
-      });
-      throwIfCancelled(control.signal);
-      if (selection.canceled || selection.filePaths.length === 0) {
-        return null;
-      }
-      const file = selection.filePaths[0];
-      if (typeof file !== 'string' || !file.trim() || file.includes('\0')) {
-        throw new Error('A valid catalogue input file is required.');
-      }
-      return provider.importFile(file, control);
-    })
-  );
   ipcMain.handle(channels.cancelMetadataCatalogueUpdate, (event, jobId: unknown) =>
     jobs.cancel(event.sender.id, jobId)
   );

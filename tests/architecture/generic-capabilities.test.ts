@@ -80,8 +80,7 @@ test('metadata catalogue operations use explicit transport without concrete inte
   assert.equal(Object.hasOwn(channels, 'cancelPluginAction'), false);
   assert.equal(Object.hasOwn(channels, 'onPluginActionProgress'), false);
   assert.equal(channels.listMetadataCatalogueProviders, 'metadata:catalogue-providers');
-  assert.equal(channels.downloadMetadataCatalogue, 'metadata:catalogue-download');
-  assert.equal(channels.importMetadataCatalogue, 'metadata:catalogue-import');
+  assert.equal(channels.refreshMetadataCatalogue, 'metadata:catalogue-refresh');
   assert.equal(channels.cancelMetadataCatalogueUpdate, 'metadata:catalogue-cancel');
   assert.equal(channels.onMetadataCatalogueProgress, 'metadata:catalogue-progress');
 });
@@ -94,7 +93,7 @@ test('metadata presentation exposes catalogue operations rather than generic plu
       source,
       /\b(?:runPluginAction|cancelPluginAction|actionRunning|actionProgress|actionMessage)\b/
     );
-    for (const operation of ['downloadCatalogue', 'importCatalogue', 'cancelCatalogueUpdate']) {
+    for (const operation of ['refreshCatalogue', 'cancelCatalogueUpdate']) {
       assert.ok(source.includes(operation), `${file}: missing ${operation}`);
     }
   }

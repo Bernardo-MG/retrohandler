@@ -164,7 +164,7 @@ export class SqliteLaunchBoxRepository implements LaunchBoxRepository {
         objects.size !== 2 ||
         !['games', 'games_lookup'].every((name) => objects.has(name))
       ) {
-        throw new Error('Unsupported LaunchBox catalogue schema. Import the catalogue again.');
+        throw new Error('Unsupported LaunchBox catalogue schema. Refresh the catalogue.');
       }
       return operation(executor);
     } finally {
@@ -206,7 +206,7 @@ export class SqliteLaunchBoxRepository implements LaunchBoxRepository {
         header[18] !== 1 ||
         header[19] !== 1
       ) {
-        throw new Error('Unsupported LaunchBox catalogue format. Import the catalogue again.');
+        throw new Error('Unsupported LaunchBox catalogue format. Refresh the catalogue.');
       }
     } finally {
       closeSync(handle);

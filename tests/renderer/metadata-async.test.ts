@@ -32,8 +32,7 @@ function fixture(api: Partial<MetadataApi>) {
       findArtwork: async () => assert.fail('Unexpected artwork lookup'),
       searchMetadata: unexpected,
       applyMetadataCandidate: unexpected,
-      downloadMetadataCatalogue: unexpected,
-      importMetadataCatalogue: unexpected,
+      refreshMetadataCatalogue: unexpected,
       cancelMetadataCatalogueUpdate: unexpected,
       searchCovers: unexpected,
       metadataSave: unexpected,
@@ -182,7 +181,7 @@ test('catalogue progress and cancellation are scoped to the current job', async 
   let cancelled = '';
   let calls = 0;
   const controller = fixture({
-    downloadMetadataCatalogue: (providerId, jobId) => {
+    refreshMetadataCatalogue: (providerId, jobId) => {
       calls++;
       assert.equal(providerId, 'first');
       job = jobId;
@@ -200,7 +199,7 @@ test('catalogue progress and cancellation are scoped to the current job', async 
   const disconnect = controller.connect();
   await controller.cancelCatalogueUpdate();
   assert.equal(cancelled, '');
-  const running = controller.downloadCatalogue();
+  const running = controller.refreshCatalogue();
   assert.equal(controller.getSnapshot().catalogueUpdating, true);
   assert.equal(controller.getSnapshot().busy, true);
   listener({ jobId: 'old', progress: { phase: 'import', processed: 99, total: null, unit: 'records' } });
@@ -214,7 +213,7 @@ test('catalogue progress and cancellation are scoped to the current job', async 
   assert.equal(controller.getSnapshot().catalogueProgress, 'Extracting 0.5 MiB');
   listener({ jobId: job, progress: { phase: 'import', processed: 42, total: 50, unit: 'records' } });
   assert.equal(controller.getSnapshot().catalogueProgress, 'Importing 42 / 50 games…');
-  await controller.importCatalogue('second');
+  await controller.refreshCatalogue('second');
   assert.equal(calls, 1);
   controller.selectMetadataProvider('second');
   assert.equal(controller.getSnapshot().metadataProviderId, 'first');
@@ -223,7 +222,7 @@ test('catalogue progress and cancellation are scoped to the current job', async 
   assert.match(controller.getSnapshot().error, /Cancel failed/);
   pending.resolve({ count: 42 });
   await running;
-  assert.equal(controller.getSnapshot().catalogueMessage, '42 games downloaded and imported.');
+  assert.equal(controller.getSnapshot().catalogueMessage, '42 games available.');
   assert.equal(controller.getSnapshot().catalogueUpdating, false);
   assert.equal(controller.getSnapshot().busy, false);
   listener({ jobId: job, progress: { phase: 'import', processed: 43, total: null, unit: 'records' } });
@@ -233,40 +232,24 @@ test('catalogue progress and cancellation are scoped to the current job', async 
   disconnect();
 });
 
-test('catalogue operations dispatch explicit commands for the selected metadata provider', async () => {
-  const calls: [string, string][] = [];
+test('catalogue refresh dispatches to the selected metadata provider', async () => {
+  const calls: string[] = [];
   const controller = fixture({
-    downloadMetadataCatalogue: async (providerId, jobId) => {
+    refreshMetadataCatalogue: async (providerId, jobId) => {
       assert.match(jobId, /^catalogue_/);
-      calls.push([providerId, 'download']);
-      return { count: 42 };
-    },
-    importMetadataCatalogue: async (providerId, jobId) => {
-      assert.match(jobId, /^catalogue_/);
-      calls.push([providerId, 'import']);
-      return { count: 0 };
+      calls.push(providerId);
+      return { count: providerId === 'first' ? 42 : 0 };
     }
   });
-  await controller.downloadCatalogue();
-  assert.equal(controller.getSnapshot().catalogueMessage, '42 games downloaded and imported.');
+  await controller.refreshCatalogue();
+  assert.equal(controller.getSnapshot().catalogueMessage, '42 games available.');
   controller.selectMetadataProvider('second');
-  await controller.importCatalogue();
-  assert.equal(controller.getSnapshot().catalogueMessage, '0 games imported.');
-  await controller.downloadCatalogue('');
+  await controller.refreshCatalogue();
+  assert.equal(controller.getSnapshot().catalogueMessage, '0 games available.');
+  await controller.refreshCatalogue('');
   assert.match(controller.getSnapshot().error, /Choose a metadata provider/);
-  assert.deepEqual(calls, [
-    ['first', 'download'],
-    ['second', 'import']
-  ]);
+  assert.deepEqual(calls, ['first', 'second']);
   assert.equal(controller.getSnapshot().catalogueUpdating, false);
-});
-
-test('a dismissed import picker does not report a completed catalogue update', async () => {
-  const controller = fixture({ importMetadataCatalogue: async () => null });
-  await controller.importCatalogue();
-  assert.equal(controller.getSnapshot().catalogueMessage, '');
-  assert.equal(controller.getSnapshot().catalogueUpdating, false);
-  assert.equal(controller.getSnapshot().busy, false);
 });
 
 test('the metadata editor only offers catalogue operations for the selected provider ID', () => {

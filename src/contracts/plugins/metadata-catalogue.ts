@@ -16,8 +16,7 @@ export interface MetadataCatalogueResult {
 
 export interface MetadataCatalogueApi {
   listMetadataCatalogueProviders(): Promise<RegistryIdentity[]>;
-  downloadMetadataCatalogue(providerId: string, jobId: string): Promise<MetadataCatalogueResult>;
-  importMetadataCatalogue(providerId: string, jobId: string): Promise<MetadataCatalogueResult | null>;
+  refreshMetadataCatalogue(providerId: string, jobId: string): Promise<MetadataCatalogueResult>;
   cancelMetadataCatalogueUpdate(jobId: string): Promise<boolean>;
   onMetadataCatalogueProgress(listener: (update: MetadataCatalogueProgress) => void): () => void;
 }

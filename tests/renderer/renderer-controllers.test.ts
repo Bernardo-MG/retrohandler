@@ -446,10 +446,7 @@ test('metadata workflows preserve chosen artwork, clear provider identity on man
         providerSlug: 'match',
         artworkId: null
       }),
-      downloadMetadataCatalogue: async () => {
-        throw new Error('offline');
-      },
-      importMetadataCatalogue: async () => {
+      refreshMetadataCatalogue: async () => {
         throw new Error('offline');
       },
       cancelMetadataCatalogueUpdate: async () => true,
@@ -480,7 +477,7 @@ test('metadata workflows preserve chosen artwork, clear provider identity on man
   assert.equal(saves[0].artworkId, 'cover');
   assert.equal(saves[0].systemOverride, 'nes');
   assert.equal(refreshes, 2);
-  await controller.downloadCatalogue();
+  await controller.refreshCatalogue();
   assert.equal(controller.getSnapshot().busy, false);
   assert.equal(controller.getSnapshot().catalogueUpdating, false);
   assert.match(controller.getSnapshot().error, /offline/);

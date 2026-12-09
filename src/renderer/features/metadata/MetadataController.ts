@@ -156,12 +156,22 @@ export class MetadataController extends ControllerState<MetadataState> {
     });
   }
 
-  public downloadCatalogue(providerId = this.getSnapshot().metadataProviderId): Promise<void> {
-    return this.runCatalogueOperation(providerId, 'download');
-  }
-
-  public importCatalogue(providerId = this.getSnapshot().metadataProviderId): Promise<void> {
-    return this.runCatalogueOperation(providerId, 'import');
+  public refreshCatalogue(providerId = this.getSnapshot().metadataProviderId): Promise<void> {
+    return this.execute(async () => {
+      if (!providerId) {
+        throw new Error('Choose a metadata provider.');
+      }
+      const jobId = `catalogue_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+      this.activeCatalogueJobId = jobId;
+      this.update({ catalogueUpdating: true, catalogueMessage: '', catalogueProgress: '', results: [] });
+      try {
+        const result = await this.api.refreshMetadataCatalogue(providerId, jobId);
+        this.update({ catalogueMessage: `${result.count.toLocaleString()} games available.` });
+      } finally {
+        this.activeCatalogueJobId = null;
+        this.update({ catalogueUpdating: false, catalogueProgress: '' });
+      }
+    });
   }
 
   public readonly cancelCatalogueUpdate = async (): Promise<void> => {
@@ -215,30 +225,6 @@ export class MetadataController extends ControllerState<MetadataState> {
         this.update({ form: saved, notice: 'Manual metadata saved.' });
       }
       onSaved();
-    });
-  }
-
-  private runCatalogueOperation(providerId: string, operation: 'download' | 'import'): Promise<void> {
-    return this.execute(async () => {
-      if (!providerId) {
-        throw new Error('Choose a metadata provider.');
-      }
-      const jobId = `catalogue_${Date.now()}_${Math.random().toString(36).slice(2)}`;
-      this.activeCatalogueJobId = jobId;
-      this.update({ catalogueUpdating: true, catalogueMessage: '', catalogueProgress: '', results: [] });
-      try {
-        const result =
-          operation === 'download'
-            ? await this.api.downloadMetadataCatalogue(providerId, jobId)
-            : await this.api.importMetadataCatalogue(providerId, jobId);
-        if (result) {
-          const action = operation === 'download' ? 'downloaded and imported' : 'imported';
-          this.update({ catalogueMessage: `${result.count.toLocaleString()} games ${action}.` });
-        }
-      } finally {
-        this.activeCatalogueJobId = null;
-        this.update({ catalogueUpdating: false, catalogueProgress: '' });
-      }
     });
   }
 

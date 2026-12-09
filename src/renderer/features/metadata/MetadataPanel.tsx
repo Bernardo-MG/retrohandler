@@ -50,8 +50,7 @@ function MetadataPanelView({
     setCoverQuery,
     search,
     apply,
-    downloadCatalogue,
-    importCatalogue,
+    refreshCatalogue,
     cancelCatalogueUpdate,
     artwork,
     selectCover,
@@ -158,13 +157,9 @@ function MetadataPanelView({
           </label>
           {catalogue && (
             <>
-              <p>Download or update the local metadata catalogue.</p>
-              <button className="secondary" disabled={busy} onClick={() => void downloadCatalogue()}>
-                Download / Update {catalogue.name} catalogue
-              </button>
-              <p>Import metadata from a local catalogue file.</p>
-              <button className="secondary" disabled={busy} onClick={() => void importCatalogue()}>
-                Import {catalogue.name} catalogue
+              <p>Refresh the local metadata catalogue.</p>
+              <button className="secondary" disabled={busy} onClick={() => void refreshCatalogue()}>
+                Refresh {catalogue.name} catalogue
               </button>
             </>
           )}

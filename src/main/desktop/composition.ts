@@ -167,7 +167,7 @@ export function createDesktop(root: string) {
     );
     registerExportIpc(exportServices, ipcMain, dialog);
     registerPluginConfigurationsIpc(configurations);
-    registerMetadataCatalogueIpc(metadataCatalogues, ipcMain, dialog);
+    registerMetadataCatalogueIpc(metadataCatalogues, ipcMain);
     registerImageProtocol(artwork, ARTWORK_PROTOCOL_OPTIONS);
 
     return { database, settings };

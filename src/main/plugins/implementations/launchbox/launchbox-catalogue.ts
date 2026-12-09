@@ -27,7 +27,6 @@ const METADATA_FILENAME = 'Metadata.xml';
 export class LaunchBoxCatalogue implements MetadataCatalogueManager {
   public readonly id = launchBoxIdentity.id;
   public readonly name = launchBoxIdentity.name;
-  public readonly fileFormat = { name: 'LaunchBox Metadata XML', extensions: ['xml'] };
 
   constructor(
     private readonly repository: LaunchBoxImportRepository,
@@ -35,7 +34,7 @@ export class LaunchBoxCatalogue implements MetadataCatalogueManager {
     private readonly http: HttpClient
   ) {}
 
-  public async importFile(
+  private async importFile(
     file: string,
     control: CatalogueOperationControl
   ): Promise<MetadataCatalogueResult> {
@@ -50,7 +49,7 @@ export class LaunchBoxCatalogue implements MetadataCatalogueManager {
         reportProgress
       );
       if (!count) {
-        throw new Error('No LaunchBox games found. Select the extracted Metadata.xml, not the archive.');
+        throw new Error('No LaunchBox games found.');
       }
       throwIfCancelled(control.signal, 'LaunchBox import cancelled.');
       reportProgress(count);
@@ -62,7 +61,7 @@ export class LaunchBoxCatalogue implements MetadataCatalogueManager {
     }
   }
 
-  public async download(control: CatalogueOperationControl): Promise<MetadataCatalogueResult> {
+  public async refresh(control: CatalogueOperationControl): Promise<MetadataCatalogueResult> {
     throwIfCancelled(control.signal, 'LaunchBox update cancelled.');
     return withTemporaryDirectory('retrohandler-launchbox-', async (folder) => {
       const archiveFile = path.join(folder, path.posix.basename(new URL(LAUNCHBOX_ARCHIVE_URL).pathname));

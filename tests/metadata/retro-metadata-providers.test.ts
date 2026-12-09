@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { test } from 'node:test';
@@ -19,18 +19,17 @@ import {
   MAX_LAUNCHBOX_ARCHIVE_BYTES,
   MAX_LAUNCHBOX_XML_BYTES
 } from '../../src/main/plugins/implementations/launchbox/launchbox-catalogue';
+import { createArchiveFixture } from '../helpers/archive-fixtures';
 import { HttpClient } from '../../src/main/components/http/http-client';
 
-function launchBoxCatalogue(repository: LaunchBoxRepository): LaunchBoxCatalogue {
+function launchBoxCatalogue(repository: LaunchBoxRepository, xml: () => string): LaunchBoxCatalogue {
   return new LaunchBoxCatalogue(
     repository,
     new ZipArchiveReader({
       maxArchiveBytes: MAX_LAUNCHBOX_ARCHIVE_BYTES,
       maxEntryBytes: MAX_LAUNCHBOX_XML_BYTES
     }),
-    new HttpClient(async () => {
-      throw new Error('Manual imports must not request the network.');
-    })
+    new HttpClient(async () => new Response(new Uint8Array(createArchiveFixture(xml(), 'Metadata.xml'))))
   );
 }
 
@@ -62,14 +61,11 @@ const sample = (id: number, name: string, platform = 'Nintendo Entertainment Sys
 test('LaunchBox import is searchable offline, persists and protects existing metadata', async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'rh-launchbox-'));
   try {
-    const file = path.join(dir, 'Metadata.xml');
-    await writeFile(
-      file,
+    const xml =
       '<LaunchBox>' +
-        sample(17, 'A &amp; B') +
-        sample(18, 'A &amp; Better', 'Super Nintendo Entertainment System') +
-        '</LaunchBox>'
-    );
+      sample(17, 'A &amp; B') +
+      sample(18, 'A &amp; Better', 'Super Nintendo Entertainment System') +
+      '</LaunchBox>';
     const dbfile = path.join(dir, 'retrohandler.sqlite');
     const store = openTestRepositories(dbfile, adapter);
     store.romSources.saveScan({
@@ -101,7 +97,7 @@ test('LaunchBox import is searchable offline, persists and protects existing met
       artworkId: null,
       systemOverride: 'snes'
     });
-    assert.deepEqual(await launchBoxCatalogue(store.launchBox).importFile(file, importControl), { count: 2 });
+    assert.deepEqual(await launchBoxCatalogue(store.launchBox, () => xml).refresh(importControl), { count: 2 });
     assert.equal(store.launchBox.searchLaunchBox('A & B', 'Nintendo Entertainment System')[0].id, 17);
     assert.equal(store.launchBox.getLaunchBoxGame(17)?.description, 'Good & old');
     assert.equal(
@@ -127,19 +123,18 @@ test('LaunchBox import is searchable offline, persists and protects existing met
 test('malformed import never replaces an existing LaunchBox catalogue', async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'rh-launchbox-'));
   try {
-    const file = path.join(dir, 'catalogue.xml'),
-      store = openTestRepositories(path.join(dir, 'retrohandler.sqlite'), adapter);
-    await writeFile(file, sample(1, 'Existing'));
-    const provider = launchBoxCatalogue(store.launchBox);
-    assert.deepEqual(await provider.importFile(file, importControl), { count: 1 });
-    await writeFile(file, '<!DOCTYPE foo [<!ENTITY x "bad">]>' + sample(2, 'New'));
-    await assert.rejects(provider.importFile(file, importControl), /entities/);
+    const store = openTestRepositories(path.join(dir, 'retrohandler.sqlite'), adapter);
+    let xml = sample(1, 'Existing');
+    const provider = launchBoxCatalogue(store.launchBox, () => xml);
+    assert.deepEqual(await provider.refresh(importControl), { count: 1 });
+    xml = '<!DOCTYPE foo [<!ENTITY x "bad">]>' + sample(2, 'New');
+    await assert.rejects(provider.refresh(importControl), /entities/);
     assert.equal(store.launchBox.getLaunchBoxGame(1)?.title, 'Existing');
     assert.equal(store.launchBox.getLaunchBoxGame(2), null);
     // A valid record before a malformed closing tag must not publish a partial catalogue.
     const partial = ('<LaunchBox>' + sample(2, 'New')).padEnd(64 * 1024, ' ');
-    await writeFile(file, partial + '</WrongRoot>');
-    await assert.rejects(provider.importFile(file, importControl), /Malformed/);
+    xml = partial + '</WrongRoot>';
+    await assert.rejects(provider.refresh(importControl), /Malformed/);
     assert.equal(store.launchBox.getLaunchBoxGame(1)?.title, 'Existing');
     assert.equal(store.launchBox.getLaunchBoxGame(2), null);
     store.database.close();
@@ -173,12 +168,12 @@ test('metadata IPC applies a LaunchBox candidate while retaining artwork and the
       artworkId,
       systemOverride: 'snes'
     });
-    const filename = path.join(root, 'Metadata.xml');
-    await writeFile(filename, sample(17, 'Imported title'));
-    const catalogues = registryOf<MetadataCatalogueManager>(launchBoxCatalogue(repositories.launchBox));
+    const catalogues = registryOf<MetadataCatalogueManager>(
+      launchBoxCatalogue(repositories.launchBox, () => sample(17, 'Imported title'))
+    );
     const providers = registryOf(new LaunchBoxProvider(repositories.launchBox));
     assert.deepEqual(catalogues.identities(), providers.identities());
-    await catalogues.require('launchbox').importFile(filename, {
+    await catalogues.require('launchbox').refresh({
       signal: new AbortController().signal,
       reportProgress: () => {}
     });

@@ -22,7 +22,7 @@ test('shared.ts does not own or re-export plugin infrastructure', () => {
   assert.doesNotMatch(source, /\b(?:launchbox|libretro|retropie)\b/i);
   assert.doesNotMatch(
     source,
-    /\b(?:listPlugins|listMetadataCatalogueProviders|downloadMetadataCatalogue|importMetadataCatalogue|cancelMetadataCatalogueUpdate|onMetadataCatalogueProgress|getPluginConfiguration|savePluginConfiguration|resetPluginConfiguration)\b/
+    /\b(?:listPlugins|listMetadataCatalogueProviders|refreshMetadataCatalogue|cancelMetadataCatalogueUpdate|onMetadataCatalogueProgress|getPluginConfiguration|savePluginConfiguration|resetPluginConfiguration)\b/
   );
   const references = imports(path.resolve(mainRoot, '../shared.ts'), source);
   assert.ok(references.every((reference) => !reference.split('/').includes('plugins')));
