@@ -1,13 +1,13 @@
 import type { SystemConfigurationSnapshot } from '../../../shared';
 import { systemName } from '../../utils/system-name';
-import { isExportFolderMapping, isExportMappings } from '../../../contracts/plugins/export';
+import { isExportMappingValue, isExportMappings } from '../../../contracts/plugins/export';
 import type { ExportPreferences } from '../../../contracts/settings';
 
 export function normalizedOverrides(overrides: ExportPreferences['overrides']): Record<string, string> {
   return Object.fromEntries(Object.entries(overrides).filter(([, value]) => value !== ''));
 }
 
-/** Do not persist incomplete mapping edits. The backend still validates every export. */
+/** Do not persist empty or invalid transport values. Exporters validate their own mappings. */
 export function validPreferences(preferences: ExportPreferences): ExportPreferences | null {
   const overrides = normalizedOverrides(preferences.overrides);
   if (!isExportMappings(overrides)) {
@@ -32,7 +32,7 @@ export function mappingRows(
       name: systemName(catalogue?.systems ?? [], systemId),
       folder:
         (Object.hasOwn(overrides, systemId) ? overrides[systemId] : undefined) ??
-        (isExportFolderMapping(configured) ? configured : '')
+        (isExportMappingValue(configured) ? configured : '')
     };
   });
 }

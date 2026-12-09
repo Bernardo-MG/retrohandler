@@ -259,7 +259,7 @@ test('export request validation shares safe path checks and returns only approve
   }
 });
 
-test('export request validation rejects prototype keys and unsafe system mappings', () => {
+test('export request validation rejects prototype keys and invalid transport mapping values', () => {
   const input = { systemId: null, destination: path.resolve('export'), includeArtwork: false };
   for (const overrides of [
     JSON.parse('{"__proto__":"nes"}'),
@@ -267,9 +267,11 @@ test('export request validation rejects prototype keys and unsafe system mapping
     { prototype: 'nes' },
     { 'Nintendo Entertainment System': 'nes' },
     { nes: '' },
-    { nes: '../nes' },
-    { nes: 'UPPER' },
-    { nes: 'a'.repeat(51) },
+    { nes: 'a'.repeat(257) },
+    { nes: 'bad\0value' },
+    { nes: 'bad\nvalue' },
+    { nes: 'bad\u007fvalue' },
+    Object.fromEntries(Array.from({ length: 1001 }, (_, index) => [`system-${index}`, 'value'])),
     { nes: 1 },
     { ['x'.repeat(257)]: 'nes' }
   ]) {
@@ -294,27 +296,33 @@ test('export collision selections accept explicit ROM IDs and reject invalid sel
   }
 });
 
-test('export mappings have consistent syntax in preferences, settings and export requests', () => {
+test('export mappings have consistent transport limits in preferences, settings and export requests', () => {
   const destination = path.resolve('export');
   const input = { ...defaultSettings().export, destination };
-  const valid = { nes: 'nes', 'custom-system': 'custom_1', snes: 'nul' };
-  assert.deepEqual(validPreferences({ ...input, overrides: valid })?.overrides, valid);
-  assert.deepEqual(
-    validateSettingsPatch({ export: { ...input, overrides: valid } }).export?.overrides,
-    valid
-  );
-  assert.deepEqual(
-    { ...parseExportOptions({ ...input, systemId: null, overrides: valid }).overrides },
-    valid
-  );
+  for (const valid of [
+    { nes: 'NES / Arcade', 'custom-system': 'a'.repeat(256), snes: '../relative' },
+    Object.fromEntries(Array.from({ length: 1000 }, (_, index) => [`system-${index}`, 'value']))
+  ]) {
+    assert.deepEqual(validPreferences({ ...input, overrides: valid })?.overrides, valid);
+    assert.deepEqual(
+      validateSettingsPatch({ export: { ...input, overrides: valid } }).export?.overrides,
+      valid
+    );
+    assert.deepEqual(
+      { ...parseExportOptions({ ...input, systemId: null, overrides: valid }).overrides },
+      valid
+    );
+  }
   const invalidMappings: Record<string, string>[] = [
     { constructor: 'nes' },
     { prototype: 'nes' },
     { ['__proto__']: 'nes' },
     { 'invalid system': 'nes' },
-    { nes: '../nes' },
-    { nes: 'UPPER' },
-    { nes: 'a'.repeat(51) }
+    { nes: 'a'.repeat(257) },
+    { nes: 'bad\0value' },
+    { nes: 'bad\nvalue' },
+    { nes: 'bad\u0085value' },
+    Object.fromEntries(Array.from({ length: 1001 }, (_, index) => [`system-${index}`, 'value']))
   ];
   for (const overrides of invalidMappings) {
     assert.equal(validPreferences({ ...input, overrides }), null);

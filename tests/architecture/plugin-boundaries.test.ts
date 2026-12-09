@@ -28,7 +28,7 @@ test('shared.ts does not own or re-export plugin infrastructure', () => {
   assert.ok(references.every((reference) => !reference.split('/').includes('plugins')));
   assert.doesNotMatch(
     source,
-    /\b(?:ExportOptions|ExportFile|ExportPlan|ExportReceipt|isExportFolderMapping)\b/
+    /\b(?:ExportOptions|ExportFile|ExportPlan|ExportReceipt|isExportMappingValue)\b/
   );
 });
 

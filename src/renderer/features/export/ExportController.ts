@@ -89,7 +89,7 @@ export class ExportController extends ControllerState<ExportState> {
   public readonly changeMapping = (system: string, value: string): void => {
     const { busy, overrides } = this.getSnapshot();
     if (!busy) {
-      this.changeOptions({ overrides: { ...overrides, [system]: value.toLowerCase() } });
+      this.changeOptions({ overrides: { ...overrides, [system]: value } });
     }
   };
 

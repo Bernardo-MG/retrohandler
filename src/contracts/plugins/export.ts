@@ -39,12 +39,23 @@ export interface ExporterApi {
   discardExport(preparationId: string): Promise<void>;
 }
 
-/** Syntax of system-folder mappings; destination filesystem rules are checked during export. */
-export function isExportFolderMapping(value: unknown): value is string {
-  return typeof value === 'string' && /^[a-z0-9][a-z0-9_-]{0,49}$/.test(value);
+/** Transport and settings limits, independent of the selected exporter. */
+export const MAX_EXPORT_MAPPING_LENGTH = 256;
+
+export function isExportMappingValue(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.length > 0 &&
+    value.length <= MAX_EXPORT_MAPPING_LENGTH &&
+    !/[\x00-\x1f\x7f-\x9f]/.test(value)
+  );
 }
 
-/** Mapping keys and values share the same syntax at every input boundary. */
+/** Exporters define the meaning and destination-specific syntax of mapping values. */
 export function isExportMappings(value: Record<string, unknown>): value is Record<string, string> {
-  return Object.entries(value).every(([key, folder]) => isSystemId(key) && isExportFolderMapping(folder));
+  const entries = Object.entries(value);
+  return (
+    entries.length <= 1000 &&
+    entries.every(([key, mapping]) => isSystemId(key) && isExportMappingValue(mapping))
+  );
 }

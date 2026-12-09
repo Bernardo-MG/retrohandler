@@ -1,3 +1,4 @@
+import { MAX_EXPORT_MAPPING_LENGTH } from '../../../contracts/plugins/export';
 import { useExport, type ExportViewModel, type ExportPanelProps } from './useExport';
 
 export function ExportPanel(props: ExportPanelProps) {
@@ -111,8 +112,8 @@ function ExportPanelView({ model }: { model: ExportViewModel }) {
               <input
                 aria-label={`Export mapping for ${name}`}
                 value={folder}
-                placeholder="e.g. nes"
-                maxLength={50}
+                placeholder="System mapping"
+                maxLength={MAX_EXPORT_MAPPING_LENGTH}
                 disabled={busy}
                 onChange={(e) => changeMapping(systemId, e.target.value)}
               />

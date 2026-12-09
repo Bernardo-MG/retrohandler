@@ -406,12 +406,12 @@ test('export prepares current options automatically and reports completion', asy
     defaultSettings().export
   );
   await controller.choose();
-  controller.changeMapping('nes', 'NES');
+  controller.changeMapping('nes', 'NES / Arcade');
   await controller.run('snes');
   await controller.run('nes', 'other-exporter');
   assert.equal(generated.length, 0);
   await controller.run('nes');
-  assert.deepEqual(generated[0].overrides, { nes: 'nes' });
+  assert.deepEqual(generated[0].overrides, { nes: 'NES / Arcade' });
   assert.deepEqual(controller.getSnapshot().completed?.backups, ['backup']);
   assert.deepEqual(controller.getSnapshot().completed?.warnings, ['Skipped game']);
   assert.match(controller.getSnapshot().done, /1 ROMs skipped/);

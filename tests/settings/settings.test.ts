@@ -131,7 +131,7 @@ test('invalid settings patches are rejected before touching the current file', (
       { library: { ...defaultSettings().library, systemId: '../roms' } },
       { library: { ...defaultSettings().library, identification: 'made-up' } },
       { export: { ...defaultSettings().export, destination: '../outside' } },
-      { export: { ...defaultSettings().export, overrides: { nes: '../outside' } } },
+      { export: { ...defaultSettings().export, overrides: { nes: 'bad\0value' } } },
       { export: { ...defaultSettings().export, overrides: JSON.parse('{"__proto__":"nes"}') } },
       { metadata: { startWith: '../invalid', artwork: 'libretro' } },
       { metadata: { startWith: 'manual', artwork: '' } },
@@ -360,10 +360,10 @@ test('window restoration clamps an off-screen or oversized window to an availabl
   });
 });
 
-test('export mappings do not enforce destination-specific reserved names', () =>
+test('export mappings preserve exporter-specific values', () =>
   fixture((_root, file) => {
     const store = new SettingsStore(new JsonConfigurationFile(file));
-    const preferences = { ...defaultSettings().export, overrides: { nes: 'nul' } };
+    const preferences = { ...defaultSettings().export, overrides: { nes: 'NES / Arcade', snes: '../relative', custom: 'nul' } };
     store.update({ export: preferences });
     assert.deepEqual(
       new SettingsStore(new JsonConfigurationFile(file)).snapshot().settings.export,

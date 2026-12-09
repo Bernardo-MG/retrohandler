@@ -6,6 +6,7 @@ import { isImageId } from '../../../components/images';
 import { hasInvalidXmlChars } from '../../../components/xml/xml-text';
 import { portablePathKey } from '../../../components/filesystem/paths';
 import type { ExportValidator, SystemExport } from '../../capabilities';
+import { isRetroPieFolder } from './retropie-folder';
 import { retroPiePaths } from './retropie-paths';
 import { RetroPiePlatformResolver } from './retropie-platform-resolver';
 
@@ -18,6 +19,9 @@ export class RetroPieExportValidator implements ExportValidator {
   ) {}
 
   public validate(entries: readonly LibraryEntry[], overrides: Readonly<Record<string, string>>) {
+    for (const folder of Object.values(overrides)) {
+      this.validateFolder(folder);
+    }
     const platforms = this.createPlatformResolver(overrides);
     const references = new Map<string, { systemId: string; entries: LibraryEntry[] }>();
     const warnings: string[] = [];
@@ -25,16 +29,17 @@ export class RetroPieExportValidator implements ExportValidator {
       const systemId = platforms.resolveSystem(entry.systemId);
       if (!systemId) {
         warnings.push(`Unmapped system: ${entry.systemId}`);
-      } else if (!isPortableFilename(systemId)) {
-        throw new Error(`Invalid export destination path: ${systemId}`);
-      } else if (!isFilenameSegment(entry.filename) || hasInvalidXmlChars(entry.filename)) {
-        warnings.push(`Unsupported filename: ${entry.filename}`);
       } else {
-        const romPath = path.posix.join(retroPiePaths.system(systemId), entry.filename);
-        const key = portablePathKey(romPath);
-        const group = references.get(key) ?? { systemId, entries: [] };
-        group.entries.push(entry);
-        references.set(key, group);
+        this.validateFolder(systemId);
+        if (!isFilenameSegment(entry.filename) || hasInvalidXmlChars(entry.filename)) {
+          warnings.push(`Unsupported filename: ${entry.filename}`);
+        } else {
+          const romPath = path.posix.join(retroPiePaths.system(systemId), entry.filename);
+          const key = portablePathKey(romPath);
+          const group = references.get(key) ?? { systemId, entries: [] };
+          group.entries.push(entry);
+          references.set(key, group);
+        }
       }
     }
     if (!references.size) {
@@ -67,8 +72,15 @@ export class RetroPieExportValidator implements ExportValidator {
     return { references, validation };
   }
 
+  private validateFolder(folder: string): void {
+    if (!isRetroPieFolder(folder) || !isPortableFilename(folder)) {
+      throw new Error(`Invalid export destination path: ${folder}`);
+    }
+  }
+
   /** Reserve the artwork directory before execution, without reading the cache. */
   public validateSystem({ systemId, entries, includeArtwork }: SystemExport): void {
+    this.validateFolder(systemId);
     const { artworkDirectory } = retroPiePaths;
     if (
       includeArtwork &&

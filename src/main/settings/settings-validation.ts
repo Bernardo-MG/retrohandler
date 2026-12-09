@@ -77,7 +77,7 @@ function exportPreferences(value: unknown): ExportPreferences {
     return invalid();
   }
   const raw = record(v.overrides);
-  if (Object.keys(raw).length > 1000 || !isExportMappings(raw)) {
+  if (!isExportMappings(raw)) {
     return invalid();
   }
   return {

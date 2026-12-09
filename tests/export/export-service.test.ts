@@ -8,6 +8,7 @@ import type { LibraryEntry } from '../../src/shared';
 import { SystemExportError, type Exporter } from '../../src/main/plugins/capabilities';
 import { ExportInputPreparer, ExportService } from '../../src/main/plugins/export';
 import { RetroPieExportValidator } from '../../src/main/plugins/implementations/retropie/retropie-export-validator';
+import { RetroPiePlatformResolver } from '../../src/main/plugins/implementations/retropie/retropie-platform-resolver';
 import { withTestDirectory } from '../helpers/test-directory';
 
 function entry(source: string, id: string, filename: string, systemId = 'nes'): LibraryEntry {
@@ -139,4 +140,69 @@ test('partial system failures aggregate previously completed systems and stop ex
       return true;
     });
     assert.deepEqual(calls, ['nes', 'snes']);
+  }));
+
+test('RetroPie validates all overrides before export, including unused systems', async () =>
+  fixture(async (source, options) => {
+    const workflow = service([entry(source, 'first', 'First.zip')], async () => {
+      assert.fail('Invalid mappings must not reach an exporter');
+    });
+    for (const folder of ['', '../outside', 'NES', 'nested/nes', 'a b', 'a'.repeat(51), 'con']) {
+      for (const systemId of ['nes', 'unused']) {
+        await assert.rejects(
+          workflow.prepare({ ...options, overrides: { [systemId]: folder } }),
+          /Invalid export destination path/
+        );
+      }
+    }
+    const valid = await workflow.prepare({
+      ...options,
+      overrides: { nes: 'a'.repeat(50), unused: 'ok_1' }
+    });
+    assert.equal(valid.validation.exportableRoms, 1);
+    assert.equal([...valid.references.values()][0].systemId, 'a'.repeat(50));
+    await assert.rejects(readdir(options.destination), { code: 'ENOENT' });
+  }));
+
+test('RetroPie validates resolved configuration values before constructing destination paths', () => {
+  const game = entry(path.resolve('source'), 'first', 'First.zip');
+  for (const folder of ['NES', '../outside', 'nul']) {
+    const validator = new RetroPieExportValidator(
+      (overrides) => new RetroPiePlatformResolver(overrides, undefined, { nes: folder })
+    );
+    assert.throws(() => validator.validate([game], {}), /Invalid export destination path/);
+  }
+});
+
+test('generic export service passes exporter-defined mapping values unchanged to its validator', async () =>
+  fixture(async (source, options) => {
+    const game = entry(source, 'first', 'First.zip');
+    const input = new ExportInputPreparer(
+      { queryLibrary: () => ({ items: [game], total: 1 }) },
+      romSources()
+    );
+    const mapping = 'Nintendo / NES';
+    const workflow = new ExportService(
+      input,
+      {
+        id: 'alternative',
+        name: 'Alternative',
+        export: async ({ systemId }) => {
+          assert.equal(systemId, 'nes');
+          return { copied: 1 };
+        }
+      },
+      {
+        validate: (entries, overrides) => {
+          assert.deepEqual(overrides, { nes: mapping });
+          return {
+            references: new Map([['First.zip', { systemId: 'nes', entries }]]),
+            validation: { exportableRoms: 1, skippedRoms: 0, warnings: [], collisions: [] }
+          };
+        },
+        validateSystem: ({ systemId }) => assert.equal(systemId, 'nes')
+      }
+    );
+    const selection = await workflow.prepare({ ...options, overrides: { nes: mapping } });
+    assert.equal((await workflow.execute(workflow.plan(selection, {}))).copied, 1);
   }));
