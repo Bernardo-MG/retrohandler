@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { lstatSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync, type Stats } from 'node:fs';
 import path from 'node:path';
 import { setImmediate } from 'node:timers/promises';
 import { resolveSafeDirectorySync } from '../../../components/filesystem/paths';
+import { RegularFileIdentity } from '../../../components/filesystem/regular-file-identity';
 import { DatabaseConnection, QueryRegistry, type DatabaseFactory } from '../../../components/sqlite';
 import { throwIfCancelled } from '../../../utils/cancellation';
 import type { CatalogueOperationControl } from '../../capabilities';
@@ -63,21 +64,27 @@ export class LaunchBoxCatalogueWriter {
     try {
       LaunchBoxStorage.checkCatalogueFile(this.filePath);
       mkdirSync(path.dirname(this.filePath), { recursive: true });
-      const file = `${this.filePath}.${randomUUID()}.tmp`;
+      const directory = resolveSafeDirectorySync(path.dirname(this.filePath));
+      const directoryIdentity = lstatSync(directory);
+      const destination = path.join(directory, path.basename(this.filePath));
+      const file = `${destination}.${randomUUID()}.tmp`;
       writeFileSync(file, '', { flag: 'wx' });
       try {
         const count = await this.build(file, games, control, validator);
         // Observe queued cancellation before publishing, even if integrity checking blocked the loop.
         await setImmediate();
         throwIfCancelled(control.signal, 'LaunchBox import cancelled.');
+        this.assertDirectory(directory, directoryIdentity);
         if (!LaunchBoxStorage.checkCatalogueFile(file)) {
           throw new Error('Temporary LaunchBox catalogue is missing.');
         }
         LaunchBoxStorage.assertStandalone(file);
-        LaunchBoxStorage.checkCatalogueFile(this.filePath);
-        renameSync(file, this.filePath);
+        LaunchBoxStorage.checkCatalogueFile(destination);
+        renameSync(file, destination);
         return count;
       } finally {
+        // Never remove a temporary filename from a directory that no longer belongs to this import.
+        this.assertDirectory(directory, directoryIdentity);
         rmSync(file, { force: true });
         for (const suffix of LAUNCHBOX_SIDECAR_SUFFIXES) {
           rmSync(`${file}${suffix}`, { force: true });
@@ -85,6 +92,14 @@ export class LaunchBoxCatalogueWriter {
       }
     } finally {
       this.writing = false;
+    }
+  }
+
+  private assertDirectory(directory: string, identity: Stats): void {
+    const current = resolveSafeDirectorySync(path.dirname(this.filePath));
+    const info = lstatSync(current, { throwIfNoEntry: false });
+    if (current !== directory || !info?.isDirectory() || !RegularFileIdentity.sameFile(identity, info)) {
+      throw new Error('LaunchBox catalogue directory changed during import.');
     }
   }
 

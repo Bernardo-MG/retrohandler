@@ -1,5 +1,6 @@
 import { closeSync, lstatSync, openSync, readSync } from 'node:fs';
 import path from 'node:path';
+import { resolveSafeDirectorySync } from '../../../components/filesystem/paths';
 import type { MetadataCatalogueStatus } from '../../../../contracts/plugins/metadata-catalogue';
 import {
   DatabaseConnection,
@@ -135,6 +136,7 @@ export class LaunchBoxStorage {
 
   /** A catalogue may be absent, but it must never be accompanied by a live or stale journal. */
   public static checkCatalogueFile(file: string): boolean {
+    resolveSafeDirectorySync(path.dirname(file));
     const info = lstatSync(file, { throwIfNoEntry: false });
     if (
       (info && !info.isFile()) ||

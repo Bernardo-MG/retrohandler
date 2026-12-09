@@ -876,6 +876,108 @@ test('LaunchBox recovery refuses a redirected catalogue directory', () => {
   }
 });
 
+test('LaunchBox reads and writes refuse redirected catalogue directories', async () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-catalogue-directory-'));
+  try {
+    const outside = path.join(root, 'outside');
+    mkdirSync(outside);
+    const file = path.join(outside, 'launchbox.sqlite');
+    const adapter = (filename: string, readOnly: boolean) => adapt(new DatabaseSync(filename, { readOnly }));
+    const game: LaunchBoxGame = {
+      id: 1,
+      title: 'Original',
+      platform: 'NES',
+      released: '',
+      description: '',
+      developer: '',
+      publisher: '',
+      genre: ''
+    };
+    await new LaunchBoxCatalogueWriter(file, adapter).write([game], importControl);
+    const original = readFileSync(file);
+    const link = path.join(root, 'plugin');
+    symlinkSync(outside, link, process.platform === 'win32' ? 'junction' : 'dir');
+    const redirected = path.join(link, 'launchbox.sqlite');
+    const storage = new LaunchBoxStorage(redirected, adapter);
+    const repository = new SqliteLaunchBoxRepository(storage, createDefaultSystemCatalogue);
+    assert.equal(storage.status(), 'invalid');
+    assert.equal(storage.refreshInfo(), null);
+    assert.throws(() => repository.getGame(1), /redirected/);
+    assert.throws(() => repository.search('Original', 'NES'), /redirected/);
+    const writer = new LaunchBoxCatalogueWriter(redirected, adapter);
+    await assert.rejects(writer.write([{ ...game, title: 'Replacement' }], importControl), /redirected/);
+    assert.deepEqual(readFileSync(file), original);
+    assert.deepEqual(readdirSync(outside), ['launchbox.sqlite']);
+    // Missing descendants must not be created through a redirected ancestor either.
+    const nested = path.join(link, 'nested', 'launchbox.sqlite');
+    assert.equal(new LaunchBoxStorage(nested, adapter).status(), 'invalid');
+    await assert.rejects(
+      new LaunchBoxCatalogueWriter(nested, adapter).write([game], importControl),
+      /redirected/
+    );
+    assert.equal(existsSync(path.join(outside, 'nested')), false);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('LaunchBox publication and cleanup refuse a changed catalogue directory', async () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-catalogue-directory-'));
+  try {
+    for (const redirected of [false, true]) {
+      const directory = path.join(root, redirected ? 'redirected' : 'replaced');
+      const moved = `${directory}-old`;
+      const outside = `${directory}-outside`;
+      mkdirSync(directory);
+      mkdirSync(outside);
+      const file = path.join(directory, 'launchbox.sqlite');
+      const game: LaunchBoxGame = {
+        id: 1,
+        title: 'Original',
+        platform: 'NES',
+        released: '',
+        description: '',
+        developer: '',
+        publisher: '',
+        genre: ''
+      };
+      const adapter = (filename: string, readOnly: boolean) =>
+        adapt(new DatabaseSync(filename, { readOnly }));
+      await new LaunchBoxCatalogueWriter(file, adapter).write([game], importControl);
+      const original = readFileSync(file);
+      let temporary = '';
+      const writer = new LaunchBoxCatalogueWriter(file, (filename, readOnly) => {
+        const handle = adapter(filename, readOnly);
+        const close = handle.close;
+        handle.close = () => {
+          close();
+          temporary = path.basename(filename);
+          fs.renameSync(directory, moved);
+          if (redirected) {
+            symlinkSync(outside, directory, process.platform === 'win32' ? 'junction' : 'dir');
+          } else {
+            mkdirSync(directory);
+          }
+          writeFileSync(path.join(directory, temporary), 'unrelated temporary file');
+          writeFileSync(path.join(directory, 'launchbox.sqlite'), 'unrelated catalogue');
+        };
+        return handle;
+      });
+      await assert.rejects(
+        writer.write([{ ...game, title: 'Replacement' }], importControl),
+        /redirected|directory changed/
+      );
+      assert.ok(temporary);
+      assert.deepEqual(readFileSync(path.join(moved, 'launchbox.sqlite')), original);
+      assert.equal(readFileSync(path.join(directory, temporary), 'utf8'), 'unrelated temporary file');
+      assert.equal(readFileSync(path.join(directory, 'launchbox.sqlite'), 'utf8'), 'unrelated catalogue');
+      assert.equal(existsSync(path.join(moved, temporary)), true);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('LaunchBox recovery skips linked temporary files', { skip: process.platform === 'win32' }, () => {
   const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-catalogue-recovery-'));
   try {
