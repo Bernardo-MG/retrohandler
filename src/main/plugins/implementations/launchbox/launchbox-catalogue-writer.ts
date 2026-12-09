@@ -11,6 +11,7 @@ import { LaunchBoxStorage, LAUNCHBOX_SCHEMA_VERSION, LAUNCHBOX_SIDECAR_SUFFIXES 
 /** Builds and publishes a complete replacement without modifying the live catalogue. */
 export class LaunchBoxCatalogueWriter {
   private replacing = false;
+  private registry?: QueryRegistry;
 
   constructor(
     private readonly filePath: string,
@@ -57,9 +58,7 @@ export class LaunchBoxCatalogueWriter {
     games: AsyncIterable<LaunchBoxGame> | Iterable<LaunchBoxGame>,
     control: CatalogueOperationControl
   ): Promise<number> {
-    const registry = new QueryRegistry();
-    registry.load('launchbox', path.join(__dirname, 'sql', 'write.sql'));
-    registry.load('launchbox', path.join(__dirname, 'sql', 'schema.sql'));
+    const registry = this.registry ??= this.createRegistry();
     const connection = DatabaseConnection.open(file, registry, this.createDatabase, 'delete');
     try {
       const executor = DatabaseConnection.executorFor(connection);
@@ -107,5 +106,12 @@ export class LaunchBoxCatalogueWriter {
     } finally {
       connection.close();
     }
+  }
+
+  private createRegistry(): QueryRegistry {
+    const registry = new QueryRegistry();
+    registry.load('launchbox', path.join(__dirname, 'sql', 'write.sql'));
+    registry.load('launchbox', path.join(__dirname, 'sql', 'schema.sql'));
+    return registry;
   }
 }

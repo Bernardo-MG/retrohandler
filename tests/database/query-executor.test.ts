@@ -501,3 +501,66 @@ test('repositories resolve system IDs and rank metadata using their own current 
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('LaunchBox reuses SQL resources but opens and validates each published catalogue anew', async (t) => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-catalogue-registry-'));
+  const load = t.mock.method(QueryRegistry.prototype, 'load');
+  const defaults = createDefaultSystemCatalogue();
+  let reads = 0;
+  let closed = 0;
+  const adapter = (filename: string, readOnly: boolean) => {
+    const handle = adapt(new DatabaseSync(filename, { readOnly }));
+    if (readOnly) {
+      reads++;
+      const close = handle.close;
+      handle.close = () => {
+        close();
+        closed++;
+      };
+    }
+    return handle;
+  };
+  try {
+    const file = path.join(root, 'launchbox.sqlite');
+    const repository = new SqliteLaunchBoxRepository(file, () => defaults, undefined, adapter);
+    const writer = new LaunchBoxCatalogueWriter(file, adapter);
+    const game = {
+      id: 1,
+      title: 'Original',
+      platform: 'NES',
+      released: '',
+      description: '',
+      developer: '',
+      publisher: '',
+      genre: ''
+    };
+    assert.deepEqual(repository.search('Original', 'NES'), []);
+    assert.equal(load.mock.callCount(), 0);
+    await writer.replace([game], importControl);
+    assert.equal(repository.getGame(1)?.title, 'Original');
+    assert.equal(repository.search('Original', 'NES').length, 1);
+    await writer.replace([{ ...game, title: 'Replacement' }], importControl);
+    assert.equal(repository.getGame(1)?.title, 'Replacement');
+    assert.deepEqual(repository.search('Original', 'NES'), []);
+    assert.deepEqual(load.mock.calls.map(({ arguments: args }) => path.basename(String(args[1]))), [
+      'write.sql',
+      'schema.sql',
+      'read.sql'
+    ]);
+    assert.equal(reads, 4);
+    assert.equal(closed, reads);
+    const db = new DatabaseSync(file);
+    try {
+      db.exec('PRAGMA user_version = 999');
+    } finally {
+      db.close();
+    }
+    assert.throws(() => repository.getGame(1), /Unsupported LaunchBox catalogue schema/);
+    assert.equal(reads, 5);
+    assert.equal(closed, reads);
+    assert.equal(load.mock.callCount(), 3);
+  } finally {
+    load.mock.restore();
+    rmSync(root, { recursive: true, force: true });
+  }
+});

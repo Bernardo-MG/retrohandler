@@ -15,6 +15,8 @@ type MappingSource = () => Readonly<Record<string, readonly string[]>>;
 
 /** Reads only the published LaunchBox catalogue. */
 export class SqliteLaunchBoxRepository implements LaunchBoxRepository {
+  private registry?: QueryRegistry;
+
   constructor(
     private readonly filePath: string,
     private readonly catalogue: () => SystemCatalogue,
@@ -50,7 +52,7 @@ export class SqliteLaunchBoxRepository implements LaunchBoxRepository {
     LaunchBoxStorage.assertStandalone(this.filePath);
     const connection = DatabaseConnection.open(
       this.filePath,
-      this.createRegistry(),
+      (this.registry ??= this.createRegistry()),
       this.createDatabase,
       'readonly'
     );
