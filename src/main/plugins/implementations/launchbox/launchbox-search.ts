@@ -1,4 +1,5 @@
 import { createDefaultSystemCatalogue, type SystemCatalogue } from '../../../systems';
+import { normalizeTitle, normalizePlatform } from './launchbox-normalization';
 import defaultMappings from './default-mappings.json';
 
 /** Resolves catalogue search criteria using the same normalization as imported records. */
@@ -11,19 +12,11 @@ export class LaunchBoxSearch {
     catalogue: SystemCatalogue = createDefaultSystemCatalogue(),
     mappings: Readonly<Partial<Record<string, readonly string[]>>> = defaultMappings
   ) {
-    this.normalizedTitle = LaunchBoxSearch.normalizeTitle(query.title);
+    this.normalizedTitle = normalizeTitle(query.title);
     const id = catalogue.lookup(query.platform)?.id;
     const configured = id && Object.hasOwn(mappings, id) ? (mappings[id] ?? []) : [];
     this.normalizedPlatforms = Array.from(
-      new Set([query.platform, ...configured].map(LaunchBoxSearch.normalizePlatform).filter(Boolean))
+      new Set([query.platform, ...configured].map(normalizePlatform).filter(Boolean))
     );
-  }
-
-  public static normalizeTitle(title: string): string {
-    return title.trim().toLowerCase().replace(/\s+/g, ' ');
-  }
-
-  public static normalizePlatform(platform: string): string {
-    return platform.toLowerCase().replace(/[^a-z0-9]/g, '');
   }
 }

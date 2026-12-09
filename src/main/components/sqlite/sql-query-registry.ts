@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 
 /** SQL definitions belong to their registering module, not to the registry. */
-export class QueryRegistry {
+export class SqlQueryRegistry {
   private readonly queries = new Map<string, string>();
 
   public load(namespace: string, file: string): void {

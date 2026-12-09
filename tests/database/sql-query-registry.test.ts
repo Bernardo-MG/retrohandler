@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import {
   QueryExecutor,
-  QueryRegistry,
+  SqlQueryRegistry,
   type DatabaseHandle,
   type Statement
 } from '../../src/main/components/sqlite';
@@ -26,19 +26,19 @@ function fixture(run: (file: (name: string, contents: string) => string) => void
 
 test('independent namespaces need no core name registration', () =>
   fixture((file) => {
-    const registry = new QueryRegistry();
+    const registry = new SqlQueryRegistry();
     const catalog = file('extension.sql', '-- name: find\r\nSELECT ? AS value;\r\n');
     registry.load('extension-one', catalog);
     registry.load('extension-two', catalog);
     assert.equal(registry.sql('extension-one.find'), 'SELECT ? AS value;');
     assert.equal(registry.sql('extension-two.find'), 'SELECT ? AS value;');
     assert.throws(() => registry.sql('extension-three.find'), /Unknown SQL statement/);
-    assert.throws(() => new QueryRegistry().sql('extension-one.find'), /Unknown SQL statement/);
+    assert.throws(() => new SqlQueryRegistry().sql('extension-one.find'), /Unknown SQL statement/);
   }));
 
 test('duplicate registration fails atomically without changing existing definitions', () =>
   fixture((file) => {
-    const registry = new QueryRegistry();
+    const registry = new SqlQueryRegistry();
     registry.load('plugin', file('first.sql', '-- name: existing\nSELECT 1;'));
     assert.throws(
       () =>
@@ -60,7 +60,7 @@ test('duplicate registration fails atomically without changing existing definiti
 
 test('registry validates namespaces, empty catalogs and templates', () =>
   fixture((file) => {
-    const registry = new QueryRegistry();
+    const registry = new SqlQueryRegistry();
     const catalog = file('template.sql', '-- name: select\nSELECT {{column}};');
     assert.throws(() => registry.load('bad.namespace', catalog), /Invalid SQL namespace/);
     assert.throws(
@@ -78,7 +78,7 @@ test('registry validates namespaces, empty catalogs and templates', () =>
 
 test('prepared statements are cached per connection and use bound parameters', () =>
   fixture((file) => {
-    const registry = new QueryRegistry();
+    const registry = new SqlQueryRegistry();
     registry.load('plugin', file('plugin.sql', '-- name: echo\nSELECT value FROM records WHERE id = ?;'));
     const first = new DatabaseSync(':memory:');
     const second = new DatabaseSync(':memory:');
@@ -109,7 +109,7 @@ test('prepared statements are cached per connection and use bound parameters', (
   }));
 
 test('built-in catalogs are discovered from packaged SQL resources', () => {
-  const registry = new QueryRegistry();
+  const registry = new SqlQueryRegistry();
   registry.loadDirectory(path.join(__dirname, '../../src/main/database/queries'));
   assert.match(registry.sql('metadata.getAssignments'), /SELECT/i);
   assert.throws(() => registry.sql('custom.missing'), /Unknown SQL statement/);
@@ -120,8 +120,8 @@ test('directory discovery uses only the supplied directory and independent regis
   fixture((file) => {
     const catalog = file('custom.sql', '-- name: read\nSELECT 42;');
     file('ignored.txt', 'not SQL');
-    const first = new QueryRegistry();
-    const second = new QueryRegistry();
+    const first = new SqlQueryRegistry();
+    const second = new SqlQueryRegistry();
     first.loadDirectory(path.dirname(catalog));
     assert.equal(first.sql('custom.read'), 'SELECT 42;');
     assert.throws(() => second.sql('custom.read'), /Unknown SQL statement/);

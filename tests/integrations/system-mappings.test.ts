@@ -4,6 +4,7 @@ import { createDefaultSystemCatalogue, SystemCatalogue } from '../../src/main/sy
 import { RetroPiePlatformResolver } from '../../src/main/plugins/implementations/retropie/retropie-platform-resolver';
 import retroPieMappings from '../../src/main/plugins/implementations/retropie/default-mappings.json';
 import { LaunchBoxSearch } from '../../src/main/plugins/implementations/launchbox/launchbox-search';
+import { normalizePlatform } from '../../src/main/plugins/implementations/launchbox/launchbox-normalization';
 import launchBoxMappings from '../../src/main/plugins/implementations/launchbox/default-mappings.json';
 import { LibretroPlatformResolver } from '../../src/main/plugins/implementations/libretro/libretro-platform-resolver';
 import libretroMappings from '../../src/main/plugins/implementations/libretro/default-mappings.json';
@@ -62,7 +63,7 @@ test('LaunchBox search criteria use plugin mappings when the system has been ren
   const search = new LaunchBoxSearch({ title: 'Game', platform: 'Renamed console' }, renamed);
   assert.deepEqual(search.normalizedPlatforms, [
     'renamedconsole',
-    LaunchBoxSearch.normalizePlatform(launchBoxMappings.snes[0])
+    normalizePlatform(launchBoxMappings.snes[0])
   ]);
   const customSearch = new LaunchBoxSearch({ title: 'Game', platform: 'custom' }, renamed, {
     custom: ['Other platform']

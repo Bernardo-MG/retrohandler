@@ -1,4 +1,4 @@
-import type { QueryRegistry } from './query-registry';
+import type { SqlQueryRegistry } from './sql-query-registry';
 import type { DatabaseHandle, Statement } from './types';
 
 /** A name from a registered catalog, or SQL rendered by an internal query builder. */
@@ -10,16 +10,8 @@ export class QueryExecutor {
 
   constructor(
     private readonly db: DatabaseHandle,
-    private readonly registry: QueryRegistry
+    public readonly queries: Pick<SqlQueryRegistry, 'sql' | 'render'>
   ) {}
-
-  public sql(name: string): string {
-    return this.registry.sql(name);
-  }
-
-  public render(name: string, fragments: Readonly<Record<string, string>>): string {
-    return this.registry.render(name, fragments);
-  }
 
   public findOne<T>(query: Query, ...params: unknown[]): T | null {
     return (this.prepare(query).get(...params) as T | undefined) ?? null;
@@ -43,7 +35,7 @@ export class QueryExecutor {
 
   /** Only trusted, registered, parameter-free SQL scripts are allowed here. */
   public executeBatch(name: string): void {
-    const text = this.registry.sql(name);
+    const text = this.queries.sql(name);
     if (/\{\{|\}\}/.test(text)) {
       throw new Error(`SQL script requires explicit fragments: ${name}`);
     }
@@ -70,7 +62,7 @@ export class QueryExecutor {
     }
     let statement = this.statements.get(query);
     if (!statement) {
-      const sql = this.registry.sql(query);
+      const sql = this.queries.sql(query);
       if (/\{\{|\}\}/.test(sql)) {
         throw new Error(`SQL template requires explicit fragments: ${query}`);
       }

@@ -3,7 +3,7 @@ import { isLibraryFilter, type IdentificationStatus } from '../../../contracts/l
 import { MAX_EXPORT_ENTRIES } from '../../../contracts/plugins/export';
 import { isIntegerInRange } from '../../../contracts/validation';
 import type { RomRepository } from '../../contracts/persistence';
-import { DatabaseConnection, type QueryExecutor } from '../../components/sqlite';
+import type { QueryExecutor } from '../../components/sqlite';
 import { buildFilter } from './library-filter';
 
 type LibraryRow = {
@@ -37,7 +37,7 @@ const SORT_COLUMNS = {
   bytes: 'library.sortBytes'
 } as const;
 
-class SqliteRomRepository implements RomRepository {
+export class SqliteRomRepository implements RomRepository {
   constructor(private readonly executor: QueryExecutor) {}
 
   public queryLibrary(query: LibraryQuery): LibraryPage {
@@ -53,8 +53,8 @@ class SqliteRomRepository implements RomRepository {
     if (!Object.hasOwn(SORT_COLUMNS, query.sort)) {
       throw new Error('Invalid sort order.');
     }
-    const { where, params } = buildFilter(this.executor, query);
-    const countSql = this.executor.render('library.countGames', { where });
+    const { where, params } = buildFilter(this.executor.queries, query);
+    const countSql = this.executor.queries.render('library.countGames', { where });
     const count = this.executor.findRequired<{ total: number }>({ sql: countSql }, ...params);
     return { items: this.readEntries(query, query.limit, query.offset), total: count.total };
   }
@@ -76,10 +76,10 @@ class SqliteRomRepository implements RomRepository {
     limit: number,
     offset: number
   ): LibraryEntry[] {
-    const { where, params } = buildFilter(this.executor, query);
-    const pageSql = this.executor.render('library.pageGames', {
+    const { where, params } = buildFilter(this.executor.queries, query);
+    const pageSql = this.executor.queries.render('library.pageGames', {
       where,
-      order: this.executor.sql(SORT_COLUMNS[query.sort]),
+      order: this.executor.queries.sql(SORT_COLUMNS[query.sort]),
       direction: query.descending ? 'DESC' : 'ASC'
     });
     const rows = this.executor.findAll<LibraryRow>({ sql: pageSql }, ...params, limit, offset);
@@ -117,8 +117,4 @@ class SqliteRomRepository implements RomRepository {
   public listSystems(): SystemCount[] {
     return this.executor.findAll<SystemCount>('library.listSystems');
   }
-}
-
-export function createRomRepository(database: DatabaseConnection): RomRepository {
-  return new SqliteRomRepository(DatabaseConnection.executorFor(database));
 }

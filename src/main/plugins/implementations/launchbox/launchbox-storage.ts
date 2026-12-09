@@ -1,25 +1,25 @@
-import { closeSync, lstatSync, openSync, readSync } from 'node:fs';
 import path from 'node:path';
-import { resolveSafeDirectorySync } from '../../../components/filesystem/paths';
 import type { MetadataCatalogueStatus } from '../../../../contracts/plugins/metadata-catalogue';
 import {
   DatabaseConnection,
-  QueryRegistry,
+  SqlQueryRegistry,
   type DatabaseFactory,
   type QueryExecutor
 } from '../../../components/sqlite';
 import type { LaunchBoxRefreshInfo } from './launchbox-refresh-info';
-
-export const LAUNCHBOX_SCHEMA_VERSION = 4;
-export const LAUNCHBOX_SIDECAR_SUFFIXES = ['-wal', '-shm', '-journal'] as const;
+import {
+  checkCatalogueFile,
+  readCatalogueFormat,
+  LAUNCHBOX_SCHEMA_VERSION
+} from './launchbox-catalogue-file';
 
 type CatalogueAccess =
   | { status: 'available'; connection: DatabaseConnection }
   | { status: 'missing' | 'incompatible'; message: string };
 
-/** Owns published catalogue access and file safety rules shared with the writer. */
+/** Owns read-only access to the published catalogue, including schema validation. */
 export class LaunchBoxStorage {
-  private registry?: QueryRegistry;
+  private registry?: SqlQueryRegistry;
 
   constructor(
     private readonly filePath: string,
@@ -61,17 +61,17 @@ export class LaunchBoxStorage {
       throw new Error(access.message);
     }
     try {
-      return operation(DatabaseConnection.executorFor(access.connection));
+      return operation(access.connection.executor);
     } finally {
       access.connection.close();
     }
   }
 
   private open(): CatalogueAccess {
-    if (!LaunchBoxStorage.checkCatalogueFile(this.filePath)) {
+    if (!checkCatalogueFile(this.filePath)) {
       return { status: 'missing', message: 'LaunchBox catalogue is missing. Refresh the catalogue.' };
     }
-    const format = LaunchBoxStorage.readFormat(this.filePath);
+    const format = readCatalogueFormat(this.filePath);
     if (format === 'wal') {
       return {
         status: 'incompatible',
@@ -89,7 +89,7 @@ export class LaunchBoxStorage {
     );
     let validated = false;
     try {
-      const executor = DatabaseConnection.executorFor(connection);
+      const executor = connection.executor;
       const { user_version: version } = executor.findRequired<{ user_version: number }>(
         'launchbox.readVersion'
       );
@@ -128,52 +128,9 @@ export class LaunchBoxStorage {
     }
   }
 
-  private createRegistry(): QueryRegistry {
-    const registry = new QueryRegistry();
+  private createRegistry(): SqlQueryRegistry {
+    const registry = new SqlQueryRegistry();
     registry.load('launchbox', path.join(__dirname, 'sql', 'read.sql'));
     return registry;
-  }
-
-  /** A catalogue may be absent, but it must never be accompanied by a live or stale journal. */
-  public static checkCatalogueFile(file: string): boolean {
-    resolveSafeDirectorySync(path.dirname(file));
-    const info = lstatSync(file, { throwIfNoEntry: false });
-    if (
-      (info && !info.isFile()) ||
-      LAUNCHBOX_SIDECAR_SUFFIXES.some((suffix) => lstatSync(`${file}${suffix}`, { throwIfNoEntry: false }))
-    ) {
-      throw new Error(
-        `LaunchBox catalogue cannot be accessed safely: ${file}. ` +
-          'Close other readers and check SQLite sidecar files before retrying.'
-      );
-    }
-    return info !== undefined;
-  }
-
-  /** A read-only SQLite open of a WAL database can create sidecars, even after a clean shutdown. */
-  public static assertStandalone(file: string): void {
-    if (this.readFormat(file) !== 'standalone') {
-      throw new Error('Unsupported LaunchBox catalogue format. Refresh the catalogue.');
-    }
-  }
-
-  private static readFormat(file: string): 'standalone' | 'wal' | 'invalid' {
-    const handle = openSync(file, 'r');
-    try {
-      const header = Buffer.alloc(20);
-      if (
-        readSync(handle, header, 0, header.length, 0) !== header.length ||
-        header.toString('utf8', 0, 16) !== 'SQLite format 3\0'
-      ) {
-        return 'invalid';
-      }
-      // SQLite header bytes 18 and 19 identify rollback-journal format (1) or WAL (2).
-      if (header[18] === 1 && header[19] === 1) {
-        return 'standalone';
-      }
-      return header[18] === 2 && header[19] === 2 ? 'wal' : 'invalid';
-    } finally {
-      closeSync(handle);
-    }
   }
 }

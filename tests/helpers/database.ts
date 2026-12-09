@@ -5,10 +5,10 @@ import { SqliteLaunchBoxRepository } from '../../src/main/plugins/implementation
 import { createDefaultSystemCatalogue } from '../../src/main/systems';
 import {
   openDatabase,
-  createRomSourceRepository,
-  createRomRepository,
-  createIdentificationRepository,
-  createMetadataRepository
+  SqliteRomSourceRepository,
+  SqliteRomRepository,
+  SqliteIdentificationRepository,
+  SqliteMetadataRepository
 } from '../../src/main/database';
 import type { DatabaseFactory } from '../../src/main/components/sqlite';
 
@@ -21,10 +21,10 @@ export function openTestRepositories(file: string, adapter: DatabaseFactory) {
   const launchBoxStorage = new LaunchBoxStorage(launchBoxPath, adapter);
   return {
     database,
-    romSources: createRomSourceRepository(database),
-    roms: createRomRepository(database),
-    identification: createIdentificationRepository(database),
-    metadata: createMetadataRepository(database),
+    romSources: new SqliteRomSourceRepository(database.executor),
+    roms: new SqliteRomRepository(database.executor),
+    identification: new SqliteIdentificationRepository(database.executor),
+    metadata: new SqliteMetadataRepository(database.executor),
     launchBoxWriter: new LaunchBoxCatalogueWriter(launchBoxPath, adapter),
     launchBoxStorage,
     launchBox: new SqliteLaunchBoxRepository(launchBoxStorage, systems)

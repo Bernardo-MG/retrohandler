@@ -9,7 +9,7 @@ import { isImageId } from '../../components/images';
 import { isRegistryId } from '../../components/registry';
 import { isProviderRecordId } from '../../components/validation/provider-record-id';
 import { isSystemId } from '../../../contracts/system-id';
-import { DatabaseConnection, type QueryExecutor } from '../../components/sqlite';
+import type { QueryExecutor } from '../../components/sqlite';
 import { isLibraryFilter, isRomTarget, type LibraryFilter, type RomTarget } from '../../../contracts/library';
 import { buildFilter } from './library-filter';
 
@@ -18,7 +18,9 @@ type BulkTargetRow = {
   name: string;
 };
 
-class SqliteMetadataRepository implements MetadataRepository, SystemOverrideRepository, ArtworkReferences {
+export class SqliteMetadataRepository
+  implements MetadataRepository, SystemOverrideRepository, ArtworkReferences
+{
   constructor(private readonly executor: QueryExecutor) {}
 
   public saveMetadata(romId: string, metadata: GameMetadataInput): GameMetadata {
@@ -133,18 +135,12 @@ class SqliteMetadataRepository implements MetadataRepository, SystemOverrideRepo
     if (!isLibraryFilter(filter)) {
       throw new Error('Invalid bulk filter.');
     }
-    const { where, params } = buildFilter(this.executor, filter);
-    const sql = this.executor.render('library.bulkTargets', { where });
+    const { where, params } = buildFilter(this.executor.queries, filter);
+    const sql = this.executor.queries.render('library.bulkTargets', { where });
     const targets = this.executor.findAll<BulkTargetRow>({ sql }, ...params);
     if (targets.length > 250000) {
       throw new Error('Too many matching ROMs; narrow the filter.');
     }
     return targets;
   }
-}
-
-export function createMetadataRepository(
-  database: DatabaseConnection
-): MetadataRepository & SystemOverrideRepository & ArtworkReferences {
-  return new SqliteMetadataRepository(DatabaseConnection.executorFor(database));
 }

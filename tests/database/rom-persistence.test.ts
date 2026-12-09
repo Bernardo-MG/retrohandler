@@ -6,10 +6,10 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import {
   openDatabase,
-  createRomSourceRepository,
-  createIdentificationRepository,
-  createMetadataRepository,
-  createRomRepository
+  SqliteRomSourceRepository,
+  SqliteIdentificationRepository,
+  SqliteMetadataRepository,
+  SqliteRomRepository
 } from '../../src/main/database';
 import type { DatabaseHandle, Statement } from '../../src/main/components/sqlite';
 import { romId } from '../../src/main/rom/rom-identity';
@@ -101,19 +101,19 @@ function withDatabase(file: string, run: (db: DatabaseSync) => void): void {
 function withRepositories(
   file: string,
   run: (store: {
-    romSources: ReturnType<typeof createRomSourceRepository>;
-    identification: ReturnType<typeof createIdentificationRepository>;
-    metadata: ReturnType<typeof createMetadataRepository>;
-    roms: ReturnType<typeof createRomRepository>;
+    romSources: SqliteRomSourceRepository;
+    identification: SqliteIdentificationRepository;
+    metadata: SqliteMetadataRepository;
+    roms: SqliteRomRepository;
   }) => void
 ): void {
   const db = openDatabase(file, adapter);
   try {
     run({
-      romSources: createRomSourceRepository(db),
-      identification: createIdentificationRepository(db),
-      metadata: createMetadataRepository(db),
-      roms: createRomRepository(db)
+      romSources: new SqliteRomSourceRepository(db.executor),
+      identification: new SqliteIdentificationRepository(db.executor),
+      metadata: new SqliteMetadataRepository(db.executor),
+      roms: new SqliteRomRepository(db.executor)
     });
   } finally {
     db.close();
@@ -180,10 +180,10 @@ test('library and identification return stable system IDs and library filters us
   fixture((file) => {
     const db = openDatabase(file, adapter);
     try {
-      const sources = createRomSourceRepository(db);
-      const roms = createRomRepository(db);
-      const identification = createIdentificationRepository(db);
-      const metadataRepository = createMetadataRepository(db);
+      const sources = new SqliteRomSourceRepository(db.executor);
+      const roms = new SqliteRomRepository(db.executor);
+      const identification = new SqliteIdentificationRepository(db.executor);
+      const metadataRepository = new SqliteMetadataRepository(db.executor);
       sources.saveScan(scan);
       assert.equal(sources.listRomSources()[0].systemId, 'nes');
       assert.equal(roms.queryLibrary({ ...query, systemId: 'nes' }).total, 2);

@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import {
   DatabaseConnection,
-  QueryRegistry,
+  SqlQueryRegistry,
   type DatabaseHandle,
   type Statement
 } from '../../src/main/components/sqlite';
@@ -50,17 +50,18 @@ test('SQLite connections use only their supplied queries and have independent sc
         'PRAGMA user_version;'
       ].join('\n')
     );
-    const registry = new QueryRegistry();
+    const registry = new SqlQueryRegistry();
     registry.load('catalogue', file);
     const first = DatabaseConnection.open(path.join(root, 'first.sqlite'), registry, (filename) =>
       adapt(new DatabaseSync(filename))
     );
     try {
-      const a = DatabaseConnection.executorFor(first);
+      const a = first.executor;
+      assert.equal(a.queries, registry);
       assert.deepEqual(a.findAll('catalogue.objects'), []);
       assert.equal(a.findRequired<{ user_version: number }>('catalogue.version').user_version, 0);
-      assert.throws(() => a.sql('library.pageGames'), /Unknown SQL statement/);
-      assert.throws(() => a.sql('schema.create'), /Unknown SQL statement/);
+      assert.throws(() => a.queries.sql('library.pageGames'), /Unknown SQL statement/);
+      assert.throws(() => a.queries.sql('schema.create'), /Unknown SQL statement/);
       a.transaction(() => {
         a.executeBatch('catalogue.create');
         a.execute('catalogue.insert', 1, 'First');
@@ -70,7 +71,9 @@ test('SQLite connections use only their supplied queries and have independent sc
         adapt(new DatabaseSync(filename))
       );
       try {
-        const b = DatabaseConnection.executorFor(second);
+        const b = second.executor;
+        assert.notEqual(a, b);
+        assert.equal(b.queries, registry);
         assert.deepEqual(b.findAll('catalogue.objects'), []);
         assert.equal(b.findRequired<{ user_version: number }>('catalogue.version').user_version, 0);
         b.transaction(() => {
@@ -104,7 +107,7 @@ test('SQLite connection closes the driver if connection setup fails', () => {
     throw new Error('Simulated pragma failure');
   };
   assert.throws(
-    () => DatabaseConnection.open(':memory:', new QueryRegistry(), () => handle),
+    () => DatabaseConnection.open(':memory:', new SqlQueryRegistry(), () => handle),
     /Simulated pragma failure/
   );
   assert.throws(() => db.prepare('SELECT 1'), /not open/i);
@@ -114,11 +117,11 @@ test('standalone databases use DELETE journaling and read-only connections do no
   const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-sqlite-modes-'));
   try {
     const file = path.join(root, 'catalogue.sqlite');
-    const registry = new QueryRegistry();
+    const registry = new SqlQueryRegistry();
     const factory = (filename: string, readOnly: boolean) => adapt(new DatabaseSync(filename, { readOnly }));
     const writer = DatabaseConnection.open(file, registry, factory, 'delete');
     try {
-      const executor = DatabaseConnection.executorFor(writer);
+      const executor = writer.executor;
       assert.equal(
         executor.findRequired<{ journal_mode: string }>({ sql: 'PRAGMA journal_mode' }).journal_mode,
         'delete'
@@ -129,7 +132,7 @@ test('standalone databases use DELETE journaling and read-only connections do no
     }
     const reader = DatabaseConnection.open(file, registry, factory, 'readonly');
     try {
-      const executor = DatabaseConnection.executorFor(reader);
+      const executor = reader.executor;
       assert.equal(
         executor.findRequired<{ journal_mode: string }>({ sql: 'PRAGMA journal_mode' }).journal_mode,
         'delete'

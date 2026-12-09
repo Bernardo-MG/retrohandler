@@ -10,7 +10,10 @@ import type { RomSourceTarget } from './rom/rom-source';
 /** Coordinates DAT importing and fingerprint matching independently of Electron. */
 export class IdentificationService {
   constructor(
-    private readonly repository: IdentificationRepository,
+    private readonly repository: Pick<
+      IdentificationRepository,
+      'importDat' | 'entriesForIdentification' | 'matchFingerprint' | 'saveIdentification'
+    >,
     private readonly fingerprints: RomFingerprintReader,
     private readonly datReader: DatReader
   ) {}

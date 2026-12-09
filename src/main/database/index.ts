@@ -1,19 +1,19 @@
 import path from 'node:path';
-import { DatabaseConnection, QueryRegistry, type DatabaseFactory } from '../components/sqlite';
+import { DatabaseConnection, SqlQueryRegistry, type DatabaseFactory } from '../components/sqlite';
 import { initializeSchema } from './schema';
 
-export { createRomSourceRepository } from './repositories/rom-sources';
-export { createIdentificationRepository } from './repositories/identification';
-export { createMetadataRepository } from './repositories/metadata';
-export { createRomRepository } from './repositories/roms';
+export { SqliteRomSourceRepository } from './repositories/rom-sources';
+export { SqliteIdentificationRepository } from './repositories/identification';
+export { SqliteMetadataRepository } from './repositories/metadata';
+export { SqliteRomRepository } from './repositories/roms';
 
 export function openDatabase(filePath: string, createDatabase?: DatabaseFactory): DatabaseConnection {
-  const registry = new QueryRegistry();
+  const registry = new SqlQueryRegistry();
   registry.loadDirectory(path.join(__dirname, 'queries'));
   registry.load('schema', path.join(__dirname, 'schema', 'schema.sql'));
   const connection = DatabaseConnection.open(filePath, registry, createDatabase);
   try {
-    initializeSchema(DatabaseConnection.executorFor(connection));
+    initializeSchema(connection.executor);
     return connection;
   } catch (error) {
     connection.close();

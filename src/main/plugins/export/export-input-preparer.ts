@@ -12,7 +12,7 @@ export type ExportLibrary = {
 export class ExportInputPreparer {
   constructor(
     private readonly library: ExportLibrary,
-    private readonly sources: RomSourceRepository
+    private readonly sources: Pick<RomSourceRepository, 'listRomSources'>
   ) {}
 
   public async prepare(

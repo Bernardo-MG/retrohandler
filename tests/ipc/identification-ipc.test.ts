@@ -52,7 +52,6 @@ test('identification IPC prevents overlapping DAT and identification requests un
     {
       importDat: () => assert.fail('Unexpected DAT persistence'),
       entriesForIdentification: () => assert.fail('Unexpected library query'),
-      cachedFingerprint: () => assert.fail('Unexpected cache lookup'),
       matchFingerprint: () => assert.fail('Unexpected fingerprint match'),
       saveIdentification: () => assert.fail('Unexpected identification persistence')
     },

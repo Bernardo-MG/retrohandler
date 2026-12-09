@@ -18,16 +18,16 @@ import { test } from 'node:test';
 import { createDefaultSystemCatalogue, SystemCatalogue } from '../../src/main/systems';
 import {
   QueryExecutor,
-  QueryRegistry,
+  SqlQueryRegistry,
   type DatabaseHandle,
   type Statement
 } from '../../src/main/components/sqlite';
 import {
   openDatabase,
-  createRomSourceRepository,
-  createRomRepository,
-  createMetadataRepository,
-  createIdentificationRepository
+  SqliteRomSourceRepository,
+  SqliteRomRepository,
+  SqliteMetadataRepository,
+  SqliteIdentificationRepository
 } from '../../src/main/database';
 import { LaunchBoxStorage } from '../../src/main/plugins/implementations/launchbox/launchbox-storage';
 import { SqliteLaunchBoxRepository } from '../../src/main/plugins/implementations/launchbox/sqlite-launchbox-repository';
@@ -80,7 +80,7 @@ function executorFixture(run: (executor: QueryExecutor, prepared: string[]) => v
         'SELECT {{column}} FROM records;'
       ].join('\n')
     );
-    const registry = new QueryRegistry();
+    const registry = new SqlQueryRegistry();
     registry.load('example', catalog);
     const prepared: string[] = [];
     run(
@@ -148,10 +148,10 @@ test('executor returns transaction results and rolls back batch and single state
 test('domain repositories share committed data and artwork references reflect removals immediately', () => {
   const database = openDatabase(':memory:', () => adapt(new DatabaseSync(':memory:')));
   try {
-    const romSources = createRomSourceRepository(database);
-    const roms = createRomRepository(database);
-    const metadataRepository = createMetadataRepository(database);
-    const identification = createIdentificationRepository(database);
+    const romSources = new SqliteRomSourceRepository(database.executor);
+    const roms = new SqliteRomRepository(database.executor);
+    const metadataRepository = new SqliteMetadataRepository(database.executor);
+    const identification = new SqliteIdentificationRepository(database.executor);
     const source = '/roms';
     const scan: ScanResult = {
       source,
@@ -217,7 +217,7 @@ test('domain repositories share committed data and artwork references reflect re
 test('identification consistently attributes equivalent strongest matches to the same DAT', () => {
   const database = openDatabase(':memory:', () => adapt(new DatabaseSync(':memory:')));
   try {
-    const identification = createIdentificationRepository(database);
+    const identification = new SqliteIdentificationRepository(database.executor);
     const hashes = {
       sha1: 'a'.repeat(40),
       md5: 'b'.repeat(32),
@@ -325,7 +325,7 @@ test('LaunchBox ranks all prefix matches before limiting results and uses the ti
     assert.equal(catalogue.search('Game', 'nes')[0].id, 1);
     assert.equal(catalogue.search('Game', '---')[0].id, 1);
 
-    const registry = new QueryRegistry();
+    const registry = new SqlQueryRegistry();
     registry.load(
       'launchbox',
       path.join(__dirname, '../../src/main/plugins/implementations/launchbox/sql/read.sql')
@@ -508,8 +508,8 @@ test('repositories resolve system IDs and rank metadata using their own current 
   const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-catalogue-'));
   try {
     const systems = () => current;
-    const romSources = createRomSourceRepository(database);
-    const metadata = createMetadataRepository(database);
+    const romSources = new SqliteRomSourceRepository(database.executor);
+    const metadata = new SqliteMetadataRepository(database.executor);
     const mappings = () => ({ custom: ['Mapped platform'] });
     const file = path.join(root, 'launchbox.sqlite');
     const adapter = (filename: string, readOnly: boolean) => adapt(new DatabaseSync(filename, { readOnly }));
@@ -574,7 +574,7 @@ test('repositories resolve system IDs and rank metadata using their own current 
 
 test('LaunchBox reuses SQL resources but opens and validates each published catalogue anew', async (t) => {
   const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-catalogue-registry-'));
-  const load = t.mock.method(QueryRegistry.prototype, 'load');
+  const load = t.mock.method(SqlQueryRegistry.prototype, 'load');
   const defaults = createDefaultSystemCatalogue();
   let reads = 0;
   let closed = 0;

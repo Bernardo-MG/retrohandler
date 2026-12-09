@@ -6,13 +6,13 @@ import {
   matchFingerprintCandidates,
   type FingerprintMatchCandidate
 } from '../../identification/fingerprint-matcher';
-import { DatabaseConnection, type QueryExecutor } from '../../components/sqlite';
+import type { QueryExecutor } from '../../components/sqlite';
 
 type FingerprintRow = Omit<FileFingerprint, 'size'> & {
   bytes: number;
 };
 
-class SqliteIdentificationRepository implements IdentificationRepository {
+export class SqliteIdentificationRepository implements IdentificationRepository {
   constructor(private readonly executor: QueryExecutor) {}
 
   public importDat(dat: ParsedDat, replaceExisting: boolean): DatImportReceipt | null {
@@ -99,8 +99,4 @@ class SqliteIdentificationRepository implements IdentificationRepository {
       }
     });
   }
-}
-
-export function createIdentificationRepository(database: DatabaseConnection): IdentificationRepository {
-  return new SqliteIdentificationRepository(DatabaseConnection.executorFor(database));
 }

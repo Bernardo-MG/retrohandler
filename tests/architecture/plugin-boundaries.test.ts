@@ -126,11 +126,12 @@ test('concrete plugins are isolated and reached only through public entry points
   assert.deepEqual(violations, []);
 });
 
-test('plugin, component, ROM strategy and settings modules do not mix classes and standalone functions', () => {
+test('plugin, component, database, ROM strategy and settings modules do not mix classes and standalone functions', () => {
   const violations: string[] = [];
   const files = [
     ...sourceFiles(pluginsRoot),
     ...sourceFiles(path.join(mainRoot, 'components')),
+    ...sourceFiles(path.join(mainRoot, 'database')),
     ...sourceFiles(path.join(mainRoot, 'settings')),
     ...sourceFiles(path.join(mainRoot, 'identification', 'rom'))
   ];
@@ -228,6 +229,9 @@ test('LaunchBox construction and repository queries are independent', () => {
       (reference) => !/repository|writer|downloader|reader|parser|catalogue-manager/.test(reference)
     )
   );
+  assert.ok(imports(storage).includes('./launchbox-catalogue-file'));
+  assert.ok(imports(writer).includes('./launchbox-catalogue-file'));
+  assert.ok(imports(writer).includes('./launchbox-normalization'));
   assert.ok(imports(repository).includes('./launchbox-storage'));
   assert.ok(
     imports(repository).every(
@@ -236,7 +240,7 @@ test('LaunchBox construction and repository queries are independent', () => {
   );
   assert.ok(
     imports(writer).every(
-      (reference) => !/repository|downloader|reader|parser|catalogue-manager/.test(reference)
+      (reference) => !/repository|storage|search|downloader|reader|parser|catalogue-manager/.test(reference)
     )
   );
   assert.ok(

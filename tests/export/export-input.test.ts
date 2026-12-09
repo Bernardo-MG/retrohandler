@@ -40,7 +40,7 @@ test('export input protects every indexed directory in one selection', async () 
         return [...entries];
       }
     };
-    const preparer = new ExportInputPreparer(library, romSources());
+    const preparer = new ExportInputPreparer(library, { listRomSources: () => [] });
     const destination = path.join(second, 'export');
     await assert.rejects(preparer.prepare(optionsFor(destination)), /overlaps a ROM source/);
     assert.deepEqual(selections, [null]);

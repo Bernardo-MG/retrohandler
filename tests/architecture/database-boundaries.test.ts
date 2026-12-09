@@ -62,7 +62,7 @@ test('boundary checker catches type imports, dynamic imports and native driver r
     import type { DatabaseHandle } from '../components/sqlite/types';
     const db = require('better-sqlite3');
     import { DatabaseConnection } from '../components/sqlite';
-    const registry = import('../components/sqlite/query-registry');
+    const registry = import('../components/sqlite/sql-query-registry');
     export type T = import('../components/sqlite/types').Statement;
     import type { ArtworkReferences } from '../contracts/persistence';
   `
@@ -71,7 +71,7 @@ test('boundary checker catches type imports, dynamic imports and native driver r
       '../components/sqlite/types',
       'better-sqlite3',
       '../components/sqlite',
-      '../components/sqlite/query-registry',
+      '../components/sqlite/sql-query-registry',
       '../components/sqlite/types'
     ]
   );

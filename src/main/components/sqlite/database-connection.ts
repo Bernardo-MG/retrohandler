@@ -1,21 +1,21 @@
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { QueryExecutor } from './query-executor';
-import type { QueryRegistry } from './query-registry';
+import type { SqlQueryRegistry } from './sql-query-registry';
 import type { DatabaseFactory, DatabaseHandle } from './types';
 
 type ConnectionMode = 'wal' | 'delete' | 'readonly';
 
-/** Owns one connection; the public API exposes only its lifecycle. */
+/** Owns one connection; exposes its associated query executor and lifecycle. */
 export class DatabaseConnection {
   private constructor(
     private readonly handle: DatabaseHandle,
-    private readonly executor: QueryExecutor
+    public readonly executor: QueryExecutor
   ) {}
 
   public static open(
     filePath: string,
-    registry: QueryRegistry,
+    registry: SqlQueryRegistry,
     createDatabase?: DatabaseFactory,
     mode: ConnectionMode = 'wal'
   ): DatabaseConnection {
@@ -28,10 +28,6 @@ export class DatabaseConnection {
       handle.close();
       throw error;
     }
-  }
-
-  public static executorFor(connection: DatabaseConnection): QueryExecutor {
-    return connection.executor;
   }
 
   public close(): void {

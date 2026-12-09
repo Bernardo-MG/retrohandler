@@ -1,6 +1,6 @@
 import type { RomSourceInfo, ScanResult, ScanWarning } from '../../../shared';
 import type { RomSourceRepository } from '../../contracts/persistence';
-import { DatabaseConnection, type QueryExecutor } from '../../components/sqlite';
+import type { QueryExecutor } from '../../components/sqlite';
 
 type RomSourceListRow = Omit<RomSourceInfo, 'warningCount'> & {
   warningsJson: string;
@@ -14,7 +14,7 @@ type RomRow = {
   bytes: number;
 };
 
-class SqliteRomSourceRepository implements RomSourceRepository {
+export class SqliteRomSourceRepository implements RomSourceRepository {
   constructor(private readonly executor: QueryExecutor) {}
 
   public saveScan(result: ScanResult): void {
@@ -81,8 +81,4 @@ class SqliteRomSourceRepository implements RomSourceRepository {
       throw new Error('ROM source not found.');
     }
   }
-}
-
-export function createRomSourceRepository(database: DatabaseConnection): RomSourceRepository {
-  return new SqliteRomSourceRepository(DatabaseConnection.executorFor(database));
 }

@@ -7,20 +7,20 @@ import { DatabaseSync } from 'node:sqlite';
 import type { DatabaseHandle, Statement } from '../../src/main/components/sqlite';
 import {
   openDatabase,
-  createRomSourceRepository,
-  createRomRepository,
-  createMetadataRepository,
-  createIdentificationRepository
+  SqliteRomSourceRepository,
+  SqliteRomRepository,
+  SqliteMetadataRepository,
+  SqliteIdentificationRepository
 } from '../../src/main/database';
 
 function openLibrary(file: string) {
   const database = openDatabase(file, adapter);
   return {
     database,
-    romSources: createRomSourceRepository(database),
-    roms: createRomRepository(database),
-    identification: createIdentificationRepository(database),
-    metadata: createMetadataRepository(database)
+    romSources: new SqliteRomSourceRepository(database.executor),
+    roms: new SqliteRomRepository(database.executor),
+    identification: new SqliteIdentificationRepository(database.executor),
+    metadata: new SqliteMetadataRepository(database.executor)
   };
 }
 type TestRepositories = ReturnType<typeof openLibrary>;

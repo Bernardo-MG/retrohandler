@@ -8,7 +8,7 @@ import {
   type DatabaseHandle,
   type Statement,
   QueryExecutor,
-  QueryRegistry
+  SqlQueryRegistry
 } from '../../src/main/components/sqlite';
 import { openTestRepositories, type TestRepositories } from '../helpers/database';
 import { SCHEMA_VERSION } from '../../src/main/database/schema';
@@ -337,7 +337,7 @@ test('database queries reject incomplete SQL templates', () =>
     await useStore(file, () => undefined);
     const db = adapter(file);
     try {
-      const registry = new QueryRegistry();
+      const registry = new SqlQueryRegistry();
       registry.loadDirectory(path.join(__dirname, '../../src/main/database/queries'));
       const executor = new QueryExecutor(db, registry);
       assert.throws(() => executor.findAll('library.pageGames'), /requires explicit fragments/);

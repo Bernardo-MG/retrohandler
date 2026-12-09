@@ -16,10 +16,10 @@ import { FileSystemLibraryService, LibraryOperations } from '../services/library
 import { registerImageProtocol, type ImageProtocolOptions } from './protocols/image-protocol';
 import {
   openDatabase,
-  createRomSourceRepository,
-  createRomRepository,
-  createIdentificationRepository,
-  createMetadataRepository
+  SqliteRomSourceRepository,
+  SqliteRomRepository,
+  SqliteIdentificationRepository,
+  SqliteMetadataRepository
 } from '../database';
 import { registerMetadataIpc } from '../ipc/metadata-ipc';
 import { ImageCache } from '../components/images';
@@ -106,9 +106,9 @@ export function createDesktop(root: string) {
         console.warn(warning);
       }
     }
-    const romSources = createRomSourceRepository(database);
-    const metadata = createMetadataRepository(database);
-    const roms = createRomRepository(database);
+    const romSources = new SqliteRomSourceRepository(database.executor);
+    const metadata = new SqliteMetadataRepository(database.executor);
+    const roms = new SqliteRomRepository(database.executor);
     const scanner = new FileSystemLibraryService(romSources, new RomScanner(catalogue));
     const settings = new SettingsStore(new JsonConfigurationFile(path.join(root, 'settings.json')));
     const artwork = new ImageCache(path.join(root, 'artwork'), {
@@ -116,7 +116,10 @@ export function createDesktop(root: string) {
       retentionMs: 7 * 24 * 60 * 60 * 1000,
       temporaryRetentionMs: 24 * 60 * 60 * 1000
     });
-    const identification = createIdentificationService(createIdentificationRepository(database), formats);
+    const identification = createIdentificationService(
+      new SqliteIdentificationRepository(database.executor),
+      formats
+    );
 
     const http = new HttpClient();
     const metadataProviders = new Registry<MetadataProvider>();

@@ -1,4 +1,4 @@
 export { DatabaseConnection } from './database-connection';
 export { QueryExecutor } from './query-executor';
-export { QueryRegistry } from './query-registry';
+export { SqlQueryRegistry } from './sql-query-registry';
 export type { DatabaseFactory, DatabaseHandle, Statement } from './types';

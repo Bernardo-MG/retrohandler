@@ -5,13 +5,18 @@ import { setImmediate } from 'node:timers/promises';
 import { resolveSafeDirectorySync } from '../../../components/filesystem/paths';
 import { DirectoryIdentity } from '../../../components/filesystem/directory-identity';
 import { RegularFileIdentity } from '../../../components/filesystem/regular-file-identity';
-import { DatabaseConnection, QueryRegistry, type DatabaseFactory } from '../../../components/sqlite';
+import { DatabaseConnection, SqlQueryRegistry, type DatabaseFactory } from '../../../components/sqlite';
 import { throwIfCancelled } from '../../../utils/cancellation';
 import type { CatalogueOperationControl } from '../../capabilities';
 import type { LaunchBoxGame } from './launchbox-game';
 import type { LaunchBoxValidator } from './launchbox-refresh-info';
-import { LaunchBoxSearch } from './launchbox-search';
-import { LaunchBoxStorage, LAUNCHBOX_SCHEMA_VERSION, LAUNCHBOX_SIDECAR_SUFFIXES } from './launchbox-storage';
+import { normalizeTitle, normalizePlatform } from './launchbox-normalization';
+import {
+  checkCatalogueFile,
+  assertStandaloneCatalogue,
+  LAUNCHBOX_SCHEMA_VERSION,
+  LAUNCHBOX_SIDECAR_SUFFIXES
+} from './launchbox-catalogue-file';
 
 // Only names produced by randomUUID(), including SQLite's temporary sidecars.
 const TEMPORARY_SUFFIX = new RegExp(
@@ -21,7 +26,7 @@ const TEMPORARY_SUFFIX = new RegExp(
 /** Builds and publishes a complete replacement without modifying the live catalogue. */
 export class LaunchBoxCatalogueWriter {
   private writing = false;
-  private registry?: QueryRegistry;
+  private registry?: SqlQueryRegistry;
 
   constructor(
     private readonly filePath: string,
@@ -63,7 +68,7 @@ export class LaunchBoxCatalogueWriter {
     }
     this.writing = true;
     try {
-      LaunchBoxStorage.checkCatalogueFile(this.filePath);
+      checkCatalogueFile(this.filePath);
       mkdirSync(path.dirname(this.filePath), { recursive: true });
       const directory = DirectoryIdentity.observe(path.dirname(this.filePath));
       const destination = path.join(directory.canonical, path.basename(this.filePath));
@@ -85,11 +90,11 @@ export class LaunchBoxCatalogueWriter {
         throwIfCancelled(control.signal, 'LaunchBox import cancelled.');
         directory.assertUnchanged();
         RegularFileIdentity.assertOwnedSync(file, identity);
-        if (!LaunchBoxStorage.checkCatalogueFile(file)) {
+        if (!checkCatalogueFile(file)) {
           throw new Error('Temporary LaunchBox catalogue is missing.');
         }
-        LaunchBoxStorage.assertStandalone(file);
-        LaunchBoxStorage.checkCatalogueFile(destination);
+        assertStandaloneCatalogue(file);
+        checkCatalogueFile(destination);
         directory.assertUnchanged();
         RegularFileIdentity.assertOwnedSync(file, identity);
         renameSync(file, destination);
@@ -125,7 +130,7 @@ export class LaunchBoxCatalogueWriter {
     const registry = (this.registry ??= this.createRegistry());
     const connection = DatabaseConnection.open(file, registry, this.createDatabase, 'delete');
     try {
-      const executor = DatabaseConnection.executorFor(connection);
+      const executor = connection.executor;
       executor.transaction(() => {
         executor.executeBatch('launchbox.create');
         executor.setUserVersion(LAUNCHBOX_SCHEMA_VERSION);
@@ -146,8 +151,8 @@ export class LaunchBoxCatalogueWriter {
           game.developer,
           game.publisher,
           game.genre,
-          LaunchBoxSearch.normalizeTitle(game.title),
-          LaunchBoxSearch.normalizePlatform(game.platform)
+          normalizeTitle(game.title),
+          normalizePlatform(game.platform)
         );
         processed++;
         if (processed % 500 === 0) {
@@ -185,8 +190,8 @@ export class LaunchBoxCatalogueWriter {
     }
   }
 
-  private createRegistry(): QueryRegistry {
-    const registry = new QueryRegistry();
+  private createRegistry(): SqlQueryRegistry {
+    const registry = new SqlQueryRegistry();
     registry.load('launchbox', path.join(__dirname, 'sql', 'write.sql'));
     registry.load('launchbox', path.join(__dirname, 'sql', 'schema.sql'));
     return registry;
