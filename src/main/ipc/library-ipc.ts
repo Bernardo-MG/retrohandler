@@ -1,4 +1,4 @@
-import { ipcMain } from 'electron';
+import type { IpcMain } from 'electron';
 import { channels } from '../../ipc-channels';
 import { registerScanIpc } from './scan-ipc';
 import type {
@@ -32,14 +32,12 @@ interface LibraryIpcDependencies {
   };
 }
 
-export function registerLibraryIpc({
-  scanner,
-  operations,
-  romSources,
-  roms,
-  systemOverrides
-}: LibraryIpcDependencies): void {
-  registerScanIpc(scanner, operations);
+export function registerLibraryIpc(
+  { scanner, operations, romSources, roms, systemOverrides }: LibraryIpcDependencies,
+  ipcMain: Pick<IpcMain, 'handle'>,
+  shutdown: AbortSignal
+): void {
+  registerScanIpc(scanner, operations, ipcMain, shutdown);
   ipcMain.handle(channels.bulkAssignSystem, (_event, selection: unknown, systemOverride: unknown) => {
     operations.assertIdle();
     return systemOverrides.bulkAssignSystem(

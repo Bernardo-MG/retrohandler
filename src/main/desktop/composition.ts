@@ -1,5 +1,6 @@
 import path from 'node:path';
-import { dialog, ipcMain } from 'electron';
+import { dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
+import { IpcLifecycle } from '../ipc/ipc-lifecycle';
 import { registerLibraryIpc } from '../ipc/library-ipc';
 import { registerIdentificationIpc } from '../ipc/identification-ipc';
 import { IdentificationService } from '../identification';
@@ -171,25 +172,26 @@ export function createDesktop(root: string) {
     );
 
     const operations = new LibraryOperations();
-    registerSystemsIpc(systems);
-    registerLibraryIpc({ scanner, romSources, roms, systemOverrides: metadata, operations });
-    registerIdentificationIpc(identification, roms, ipcMain, dialog, operations);
-    registerSettingsIpc(settings, databasePath, artwork, metadata);
+    const ipc = new IpcLifecycle<IpcMainInvokeEvent>(ipcMain);
+    registerSystemsIpc(systems, ipc);
+    registerLibraryIpc({ scanner, romSources, roms, systemOverrides: metadata, operations }, ipc, ipc.signal);
+    registerIdentificationIpc(identification, roms, ipc, dialog, operations, ipc.signal);
+    registerSettingsIpc(settings, databasePath, artwork, metadata, ipc);
     registerMetadataIpc(
       {
         metadataProviders,
         repository: metadata,
         artwork: artworkProviders
       },
-      ipcMain,
+      ipc,
       operations
     );
-    registerExportIpc(exportServices, ipcMain, dialog, operations);
-    registerPluginConfigurationsIpc(configurations);
-    registerMetadataCatalogueIpc(metadataCatalogues, ipcMain);
+    registerExportIpc(exportServices, ipc, dialog, operations);
+    registerPluginConfigurationsIpc(configurations, ipc);
+    registerMetadataCatalogueIpc(metadataCatalogues, ipc, ipc.signal);
     registerImageProtocol(artwork, ARTWORK_PROTOCOL_OPTIONS);
 
-    return { database, settings };
+    return { database, settings, ipc };
   } catch (error) {
     database.close();
     throw error;

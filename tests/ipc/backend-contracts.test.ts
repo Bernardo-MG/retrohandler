@@ -38,8 +38,8 @@ class Sender extends EventEmitter implements JobSender {
   }
 }
 
-function registry(): RendererJobs {
-  return new RendererJobs({ busy: 'Job already running.', destroyed: 'Sender unavailable.' });
+function registry(shutdown = new AbortController().signal): RendererJobs {
+  return new RendererJobs({ busy: 'Job already running.', destroyed: 'Sender unavailable.' }, shutdown);
 }
 
 function waitForCancellation(signal: AbortSignal): Promise<void> {
@@ -378,4 +378,18 @@ test('library identification and sort values are accepted consistently in querie
       /Invalid application settings/
     );
   }
+});
+
+test('application shutdown cancels all renderer jobs and rejects new jobs', async () => {
+  const shutdown = new AbortController();
+  const jobs = registry(shutdown.signal);
+  const first = new Sender(1);
+  const second = new Sender(2);
+  const a = jobs.run(first, 'first', waitForCancellation);
+  const b = jobs.run(second, 'second', waitForCancellation);
+  shutdown.abort();
+  await Promise.all([assert.rejects(a, { name: 'AbortError' }), assert.rejects(b, { name: 'AbortError' })]);
+  assert.equal(first.listenerCount('destroyed'), 0);
+  assert.equal(second.listenerCount('destroyed'), 0);
+  await assert.rejects(jobs.run(first, 'new', async () => 1), { name: 'AbortError' });
 });

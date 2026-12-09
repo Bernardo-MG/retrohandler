@@ -128,3 +128,61 @@ test('Libretro reports catalogue outages and loads catalogues after recovery', a
   available = true;
   assert.deepEqual(await catalogue.filenames('Nintendo - Game Boy'), ['Game.png']);
 });
+
+test('Libretro evicts least recently used platforms and refreshes expired entries', async () => {
+  let now = 0;
+  let requests = 0;
+  const catalogue = new LibretroCatalogue(
+    new HttpClient(async () => {
+      requests++;
+      return new Response('Game.png');
+    }),
+    () => now
+  );
+  for (let index = 0; index < 8; index++) {
+    await catalogue.filenames(`Platform ${index}`);
+  }
+  await catalogue.filenames('Platform 0');
+  await catalogue.filenames('Platform 8');
+  await catalogue.filenames('Platform 0');
+  assert.equal(requests, 9);
+  await catalogue.filenames('Platform 1');
+  assert.equal(requests, 10);
+  now += 60 * 60 * 1000;
+  await catalogue.filenames('Platform 0');
+  assert.equal(requests, 11);
+});
+
+test('Libretro shares pending requests, bounds concurrency and releases failed loads', async () => {
+  let requests = 0;
+  let release!: () => void;
+  const blocked = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let fail = true;
+  const catalogue = new LibretroCatalogue(
+    new HttpClient(async (url) => {
+      requests++;
+      await blocked;
+      if (fail && String(url).includes('Failed')) {
+        return new Response(null, { status: 404 });
+      }
+      return new Response('Game.png');
+    })
+  );
+  const first = catalogue.filenames('First');
+  const duplicate = catalogue.filenames('First');
+  const second = catalogue.filenames('Second');
+  const third = catalogue.filenames('Third');
+  const failed = catalogue.filenames('Failed');
+  const rejection = assert.rejects(failed, /catalogue unavailable/);
+  assert.equal(requests, 4);
+  await assert.rejects(catalogue.filenames('Fifth'), /Too many/);
+  release();
+  const results = await Promise.all([first, duplicate, second, third]);
+  assert.equal(results[0], results[1]);
+  await rejection;
+  fail = false;
+  assert.deepEqual(await catalogue.filenames('Failed'), ['Game.png']);
+  assert.deepEqual(await catalogue.filenames('Fifth'), ['Game.png']);
+});

@@ -9,12 +9,16 @@ import { isJobId, parseRegistryId } from './validation';
 
 export function registerMetadataCatalogueIpc(
   providers: RegistryView<MetadataCatalogueManager>,
-  ipcMain: Pick<IpcMain, 'handle'>
+  ipcMain: Pick<IpcMain, 'handle'>,
+  shutdown: AbortSignal
 ): void {
-  const jobs = new RendererJobs({
-    busy: 'A metadata catalogue update is already running.',
-    destroyed: 'Metadata catalogue sender is no longer available.'
-  });
+  const jobs = new RendererJobs(
+    {
+      busy: 'A metadata catalogue update is already running.',
+      destroyed: 'Metadata catalogue sender is no longer available.'
+    },
+    shutdown
+  );
   const active = new Set<string>();
 
   ipcMain.handle(

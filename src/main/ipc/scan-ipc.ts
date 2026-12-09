@@ -1,4 +1,4 @@
-import { dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
+import { dialog, type IpcMain, type IpcMainInvokeEvent } from 'electron';
 import { channels } from '../../ipc-channels';
 import { isSystemId } from '../../contracts/system-id';
 import type { ScanReceipt } from '../../shared';
@@ -6,11 +6,19 @@ import type { FileSystemLibraryService, LibraryOperations } from '../services/li
 import { RendererJobs, sendProgress } from './renderer-jobs';
 import { isAbsoluteDirectoryPath, isJobId } from './validation';
 
-export function registerScanIpc(scanner: FileSystemLibraryService, operations: LibraryOperations): void {
-  const jobs = new RendererJobs({
-    busy: 'A scan is already running.',
-    destroyed: 'Scan sender is no longer available.'
-  });
+export function registerScanIpc(
+  scanner: FileSystemLibraryService,
+  operations: LibraryOperations,
+  ipcMain: Pick<IpcMain, 'handle'>,
+  shutdown: AbortSignal
+): void {
+  const jobs = new RendererJobs(
+    {
+      busy: 'A scan is already running.',
+      destroyed: 'Scan sender is no longer available.'
+    },
+    shutdown
+  );
 
   async function chooseFolder(): Promise<string | null> {
     const result = await dialog.showOpenDialog({ properties: ['openDirectory'] });

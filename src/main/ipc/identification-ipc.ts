@@ -12,12 +12,16 @@ export function registerIdentificationIpc(
   roms: { listSystems(): SystemCount[] },
   ipcMain: Pick<IpcMain, 'handle'>,
   dialog: Pick<Dialog, 'showOpenDialog' | 'showMessageBox'>,
-  operations: LibraryOperations
+  operations: LibraryOperations,
+  shutdown: AbortSignal
 ): void {
-  const jobs = new RendererJobs({
-    busy: 'Identification is already running.',
-    destroyed: 'Identification sender is no longer available.'
-  });
+  const jobs = new RendererJobs(
+    {
+      busy: 'Identification is already running.',
+      destroyed: 'Identification sender is no longer available.'
+    },
+    shutdown
+  );
 
   async function importDat() {
     return operations.run('DAT import', async () => {

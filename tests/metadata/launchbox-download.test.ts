@@ -181,6 +181,44 @@ test('aborted download preserves old metadata', async (t) => {
   assert.equal(db.games()[0]?.title, 'Original');
 });
 
+test('LaunchBox network deadline cancels a stalled request without changing the catalogue', async (t) => {
+  const db = await fixture(t);
+  const deadline = new AbortController();
+  t.mock.method(AbortSignal, 'timeout', (milliseconds: number) => {
+    assert.equal(milliseconds, 15 * 60 * 1000);
+    return deadline.signal;
+  });
+  const launchBox = createCatalogue(db, async (_url, options) => {
+    const signal = options?.signal;
+    assert.ok(signal);
+    deadline.abort();
+    signal.throwIfAborted();
+    assert.fail('Expected network cancellation');
+  });
+  const operation = control();
+  await assert.rejects(launchBox.refresh(operation), { name: 'AbortError' });
+  assert.equal(operation.signal.aborted, false);
+  assert.equal(db.games()[0]?.title, 'Original');
+});
+
+test('LaunchBox network deadline does not cancel local extraction or import', async (t) => {
+  const db = await fixture(t);
+  const deadline = new AbortController();
+  t.mock.method(AbortSignal, 'timeout', () => deadline.signal);
+  const launchBox = createCatalogue(db, async () => response(createArchiveFixture(sample, 'Metadata.xml')));
+  const result = await launchBox.refresh({
+    ...control(),
+    reportProgress: (progress) => {
+      if (progress.phase === 'extract') {
+        deadline.abort();
+      }
+    }
+  });
+  assert.equal(deadline.signal.aborted, true);
+  assert.deepEqual(result, { count: 1 });
+  assert.equal(db.games()[0]?.title, 'Retro Test');
+});
+
 test('aborted XML import discards the unpublished database without discarding the old catalogue', async (t) => {
   const db = await fixture(t);
   const controller = new AbortController();

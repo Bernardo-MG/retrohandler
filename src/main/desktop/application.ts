@@ -11,7 +11,25 @@ function startDesktop(): void {
     const windows = new WindowManager(core.settings);
     windows.open();
     app.on('activate', () => windows.openIfAbsent());
-    app.once('before-quit', () => core.database.close());
+    let stopping = false;
+    let stopped = false;
+    app.on('before-quit', (event) => {
+      if (stopped) {
+        return;
+      }
+      event.preventDefault();
+      if (!stopping) {
+        stopping = true;
+        void core.ipc
+          .stop()
+          .then(() => {
+            core.database.close();
+            stopped = true;
+            app.quit();
+          })
+          .catch(failStartup);
+      }
+    });
   } catch (error) {
     core.database.close();
     throw error;

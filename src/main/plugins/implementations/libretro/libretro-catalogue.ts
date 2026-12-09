@@ -11,6 +11,8 @@ const MAX_GITHUB_TREE_BYTES = 32 * 1024 * 1024;
 const BOXART_TIMEOUT_MS = 12000;
 const INDEX_TIMEOUT_MS = 15000;
 const MAX_INDEX_ITEMS = 80000;
+const MAX_CACHED_PLATFORMS = 8;
+const MAX_PENDING_INDEXES = 4;
 const INDEX_TTL_MS = 60 * 60 * 1000;
 const INDEX_PATHS = ['.index', ''] as const;
 
@@ -19,6 +21,7 @@ type CachedIndex = { expires: number; files: readonly string[] };
 /** Remote artwork access and per-instance catalogue cache. */
 export class LibretroCatalogue {
   private readonly cache = new Map<string, CachedIndex>();
+  private readonly pending = new Map<string, Promise<readonly string[]>>();
 
   constructor(
     private readonly http = new HttpClient(),
@@ -26,13 +29,42 @@ export class LibretroCatalogue {
   ) {}
 
   public async filenames(platform: string): Promise<readonly string[]> {
+    const now = this.now();
+    for (const [key, entry] of this.cache) {
+      if (entry.expires <= now) {
+        this.cache.delete(key);
+      }
+    }
     const cached = this.cache.get(platform);
-    if (cached && cached.expires > this.now()) {
+    if (cached) {
+      this.cache.delete(platform);
+      this.cache.set(platform, cached);
       return cached.files;
     }
-    const files = Object.freeze(await this.loadBoxartNames(platform));
-    this.cache.set(platform, { expires: this.now() + INDEX_TTL_MS, files });
-    return files;
+    const pending = this.pending.get(platform);
+    if (pending) {
+      return pending;
+    }
+    if (this.pending.size >= MAX_PENDING_INDEXES) {
+      throw new Error('Too many Libretro catalogue requests are running.');
+    }
+    const request = this.loadBoxartNames(platform).then((names) => {
+      const files = Object.freeze(names);
+      if (this.cache.size >= MAX_CACHED_PLATFORMS) {
+        const oldest = this.cache.keys().next();
+        if (!oldest.done) {
+          this.cache.delete(oldest.value);
+        }
+      }
+      this.cache.set(platform, { expires: this.now() + INDEX_TTL_MS, files });
+      return files;
+    });
+    this.pending.set(platform, request);
+    try {
+      return await request;
+    } finally {
+      this.pending.delete(platform);
+    }
   }
 
   /** A missing image is not an error. Preview searches also skip invalid response bodies. */

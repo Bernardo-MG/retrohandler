@@ -1,4 +1,4 @@
-import { ipcMain } from 'electron';
+import type { IpcMain } from 'electron';
 import { channels } from '../../ipc-channels';
 import type { MappingConfigurationSnapshot } from '../../contracts/plugins/configuration';
 import type { RegistryIdentity } from '../../contracts/registry-identity';
@@ -7,7 +7,8 @@ import type { PluginConfiguration } from '../plugins/configuration/plugin-config
 import { parseRegistryId } from './validation';
 
 export function registerPluginConfigurationsIpc(
-  configurations: RegistryView<PluginConfiguration<MappingConfigurationSnapshot>>
+  configurations: RegistryView<PluginConfiguration<MappingConfigurationSnapshot>>,
+  ipcMain: Pick<IpcMain, 'handle'>
 ): void {
   function configuration(id: unknown): PluginConfiguration<MappingConfigurationSnapshot> {
     const pluginId = parseRegistryId(id);

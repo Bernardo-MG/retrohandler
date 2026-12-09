@@ -16,6 +16,7 @@ import type { LaunchBoxValidator } from './launchbox-refresh-info';
 export const LAUNCHBOX_ARCHIVE_URL = 'https://gamesdb.launchbox-app.com/Metadata.zip';
 export const MAX_LAUNCHBOX_ARCHIVE_BYTES = 512 * 1024 * 1024;
 const MAX_REDIRECTS = 5;
+const DOWNLOAD_TIMEOUT_MS = 15 * 60 * 1000;
 const METADATA_FILENAME = 'Metadata.xml';
 
 type DownloadResult = { kind: 'downloaded'; validator: LaunchBoxValidator | null } | { kind: 'unchanged' };
@@ -48,10 +49,12 @@ export class LaunchBoxDownloader {
     options: CatalogueOperationControl,
     previous: LaunchBoxValidator | null
   ): Promise<DownloadResult> {
+    const timeout = AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS);
+    const signal = AbortSignal.any([options.signal, timeout]);
     let requestedUrl = LAUNCHBOX_ARCHIVE_URL;
     let conditional = false;
     const response = await this.http.getWithRedirects(LAUNCHBOX_ARCHIVE_URL, {
-      signal: options.signal,
+      signal,
       maxRedirects: MAX_REDIRECTS,
       assertUrl: (url) => this.assertOfficialUrl(url),
       headers: (url) => {
@@ -72,7 +75,7 @@ export class LaunchBoxDownloader {
     });
     if (response.status === 304 && conditional && (!response.url || response.url === requestedUrl)) {
       await response.body?.cancel().catch(() => undefined);
-      throwIfCancelled(options.signal, 'LaunchBox update cancelled.');
+      throwIfCancelled(signal, 'LaunchBox download cancelled or timed out.');
       return { kind: 'unchanged' };
     }
     if (response.status !== 200 || !response.body) {
@@ -89,7 +92,7 @@ export class LaunchBoxDownloader {
     try {
       bytes = await this.http.download(response, destination, {
         maxBytes: MAX_LAUNCHBOX_ARCHIVE_BYTES,
-        signal: options.signal,
+        signal,
         onProgress: (processed, total) =>
           options.reportProgress({ phase: 'download', processed, total, unit: 'bytes' })
       });
@@ -99,7 +102,7 @@ export class LaunchBoxDownloader {
       }
       throw error;
     }
-    throwIfCancelled(options.signal, 'LaunchBox update cancelled.');
+    throwIfCancelled(signal, 'LaunchBox download cancelled or timed out.');
     if ((await stat(destination)).size !== bytes) {
       throw new Error('Incomplete LaunchBox archive download.');
     }

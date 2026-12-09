@@ -36,9 +36,11 @@ function fixture(...entries: MetadataCatalogueManager[]) {
   const registry = new Registry<MetadataCatalogueManager>();
   entries.forEach((entry) => registry.register(entry));
   const handlers = new Map<string, Parameters<IpcMain['handle']>[1]>();
-  registerMetadataCatalogueIpc(registry, {
-    handle: (channel, handler) => void handlers.set(channel, handler)
-  });
+  registerMetadataCatalogueIpc(
+    registry,
+    { handle: (channel, handler) => void handlers.set(channel, handler) },
+    new AbortController().signal
+  );
   return {
     invoke: async (sender: Sender, channel: string, ...args: unknown[]): Promise<unknown> => {
       const handler = handlers.get(channel);

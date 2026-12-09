@@ -90,7 +90,8 @@ test('identification IPC prevents overlapping DAT and identification requests un
       showOpenDialog: () => choice,
       showMessageBox: async () => assert.fail('Unexpected replacement prompt')
     },
-    operations
+    operations,
+    new AbortController().signal
   );
   async function invoke(sender: Sender, channel: string, ...args: unknown[]): Promise<unknown> {
     const handler = handlers.get(channel);

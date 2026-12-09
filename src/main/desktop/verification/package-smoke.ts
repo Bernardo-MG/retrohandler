@@ -10,6 +10,7 @@ async function runPackageSmoke(root: string): Promise<void> {
   try {
     await verifyPackagedRenderer();
   } finally {
+    await core.ipc.stop();
     core.database.close();
   }
   app.exit(0);
