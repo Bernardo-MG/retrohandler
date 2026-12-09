@@ -978,6 +978,83 @@ test('LaunchBox publication and cleanup refuse a changed catalogue directory', a
   }
 });
 
+test('LaunchBox publication and cleanup refuse a substituted temporary database', async () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-catalogue-file-'));
+  try {
+    const file = path.join(root, 'launchbox.sqlite');
+    const game: LaunchBoxGame = {
+      id: 1,
+      title: 'Original',
+      platform: 'NES',
+      released: '',
+      description: '',
+      developer: '',
+      publisher: '',
+      genre: ''
+    };
+    const adapter = (filename: string, readOnly: boolean) => adapt(new DatabaseSync(filename, { readOnly }));
+    await new LaunchBoxCatalogueWriter(file, adapter).write([game], importControl);
+    const original = readFileSync(file);
+    let temporary = '';
+    const writer = new LaunchBoxCatalogueWriter(file, (filename, readOnly) => {
+      const handle = adapter(filename, readOnly);
+      const close = handle.close;
+      handle.close = () => {
+        close();
+        temporary = filename;
+        fs.renameSync(filename, path.join(root, 'original-temp'));
+        // A different but structurally valid SQLite database must not be published or deleted.
+        fs.copyFileSync(file, filename);
+      };
+      return handle;
+    });
+    await assert.rejects(writer.write([{ ...game, title: 'Replacement' }], importControl), /File identity changed/);
+    assert.ok(temporary);
+    assert.deepEqual(readFileSync(file), original);
+    assert.deepEqual(readFileSync(temporary), original);
+    assert.ok(existsSync(path.join(root, 'original-temp')));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('LaunchBox leaves an unexpected temporary sidecar for exclusive startup recovery', async () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-catalogue-sidecar-'));
+  try {
+    const file = path.join(root, 'launchbox.sqlite');
+    const game: LaunchBoxGame = {
+      id: 1,
+      title: 'Original',
+      platform: 'NES',
+      released: '',
+      description: '',
+      developer: '',
+      publisher: '',
+      genre: ''
+    };
+    const adapter = (filename: string, readOnly: boolean) => adapt(new DatabaseSync(filename, { readOnly }));
+    await new LaunchBoxCatalogueWriter(file, adapter).write([game], importControl);
+    const original = readFileSync(file);
+    let temporary = '';
+    const writer = new LaunchBoxCatalogueWriter(file, (filename, readOnly) => {
+      const handle = adapter(filename, readOnly);
+      const close = handle.close;
+      handle.close = () => {
+        close();
+        temporary = filename;
+        writeFileSync(`${filename}-wal`, 'unexpected sidecar');
+      };
+      return handle;
+    });
+    await assert.rejects(writer.write([{ ...game, title: 'Replacement' }], importControl), /cannot be accessed safely/);
+    assert.deepEqual(readFileSync(file), original);
+    assert.ok(existsSync(temporary));
+    assert.equal(readFileSync(`${temporary}-wal`, 'utf8'), 'unexpected sidecar');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('LaunchBox recovery skips linked temporary files', { skip: process.platform === 'win32' }, () => {
   const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-catalogue-recovery-'));
   try {

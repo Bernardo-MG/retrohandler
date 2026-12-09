@@ -1,4 +1,4 @@
-import type { Stats } from 'node:fs';
+import { lstatSync, type Stats } from 'node:fs';
 import { lstat, realpath } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -13,6 +13,18 @@ export class RegularFileIdentity {
   /** Compare filesystem objects independently of their contents or type. */
   public static sameFile(first: Stats, second: Stats): boolean {
     return first.dev === second.dev && first.ino === second.ino;
+  }
+
+  /** Check ownership before publishing or removing a named file. */
+  public static assertOwnedSync(filename: string, identity: Stats, allowMissing = false): Stats | null {
+    const current = lstatSync(filename, { throwIfNoEntry: false });
+    if (!current && allowMissing) {
+      return null;
+    }
+    if (!current?.isFile() || !RegularFileIdentity.sameFile(identity, current)) {
+      throw new Error(`File identity changed: ${filename}`);
+    }
+    return current;
   }
 
   /** Stronger in-process check; not a persistent fingerprint cache key. */

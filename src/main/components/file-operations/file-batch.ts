@@ -52,7 +52,7 @@ export class FileBatch {
       if (file.content !== file.previous) {
         const targetPath = await this.destination.ensureParentDirectory(file.path);
         if (file.previous === null) {
-          await this.writer.createExclusive(targetPath, file.content);
+          await FileWriter.createExclusive(targetPath, file.content);
         } else {
           await this.writer.replaceWithBackup({
             targetPath,

@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { lstatSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync, type Stats } from 'node:fs';
+import { closeSync, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, renameSync, rmSync, type Stats } from 'node:fs';
 import path from 'node:path';
 import { setImmediate } from 'node:timers/promises';
 import { resolveSafeDirectorySync } from '../../../components/filesystem/paths';
+import { DirectoryIdentity } from '../../../components/filesystem/directory-identity';
 import { RegularFileIdentity } from '../../../components/filesystem/regular-file-identity';
 import { DatabaseConnection, QueryRegistry, type DatabaseFactory } from '../../../components/sqlite';
 import { throwIfCancelled } from '../../../utils/cancellation';
@@ -64,42 +65,54 @@ export class LaunchBoxCatalogueWriter {
     try {
       LaunchBoxStorage.checkCatalogueFile(this.filePath);
       mkdirSync(path.dirname(this.filePath), { recursive: true });
-      const directory = resolveSafeDirectorySync(path.dirname(this.filePath));
-      const directoryIdentity = lstatSync(directory);
-      const destination = path.join(directory, path.basename(this.filePath));
+      const directory = DirectoryIdentity.observe(path.dirname(this.filePath));
+      const destination = path.join(directory.canonical, path.basename(this.filePath));
       const file = `${destination}.${randomUUID()}.tmp`;
-      writeFileSync(file, '', { flag: 'wx' });
+      const fd = openSync(file, 'wx', 0o600);
+      let identity: Stats;
       try {
+        identity = fstatSync(fd);
+      } finally {
+        closeSync(fd);
+      }
+      let published = false;
+      try {
+        directory.assertUnchanged();
+        RegularFileIdentity.assertOwnedSync(file, identity);
         const count = await this.build(file, games, control, validator);
         // Observe queued cancellation before publishing, even if integrity checking blocked the loop.
         await setImmediate();
         throwIfCancelled(control.signal, 'LaunchBox import cancelled.');
-        this.assertDirectory(directory, directoryIdentity);
+        directory.assertUnchanged();
+        RegularFileIdentity.assertOwnedSync(file, identity);
         if (!LaunchBoxStorage.checkCatalogueFile(file)) {
           throw new Error('Temporary LaunchBox catalogue is missing.');
         }
         LaunchBoxStorage.assertStandalone(file);
         LaunchBoxStorage.checkCatalogueFile(destination);
+        directory.assertUnchanged();
+        RegularFileIdentity.assertOwnedSync(file, identity);
         renameSync(file, destination);
+        published = true;
         return count;
       } finally {
         // Never remove a temporary filename from a directory that no longer belongs to this import.
-        this.assertDirectory(directory, directoryIdentity);
-        rmSync(file, { force: true });
-        for (const suffix of LAUNCHBOX_SIDECAR_SUFFIXES) {
-          rmSync(`${file}${suffix}`, { force: true });
+        if (!published) {
+          directory.assertUnchanged();
+          // SQLite normally removes its own journals on close. Leave unexpected sidecars
+          // and their database for exclusive startup recovery rather than unlink unknown files.
+          if (
+            RegularFileIdentity.assertOwnedSync(file, identity, true) &&
+            LAUNCHBOX_SIDECAR_SUFFIXES.every(
+              (suffix) => !lstatSync(`${file}${suffix}`, { throwIfNoEntry: false })
+            )
+          ) {
+            rmSync(file, { force: true });
+          }
         }
       }
     } finally {
       this.writing = false;
-    }
-  }
-
-  private assertDirectory(directory: string, identity: Stats): void {
-    const current = resolveSafeDirectorySync(path.dirname(this.filePath));
-    const info = lstatSync(current, { throwIfNoEntry: false });
-    if (current !== directory || !info?.isDirectory() || !RegularFileIdentity.sameFile(identity, info)) {
-      throw new Error('LaunchBox catalogue directory changed during import.');
     }
   }
 

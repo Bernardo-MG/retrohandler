@@ -1,4 +1,4 @@
-import { constants, lstatSync, type Stats } from 'node:fs';
+import { closeSync, constants, fstatSync, lstatSync, openSync, readSync, type Stats } from 'node:fs';
 import { lstat, open } from 'node:fs/promises';
 import path from 'node:path';
 import { readAtMost } from './binary-reader';
@@ -77,5 +77,45 @@ export async function readRegular(file: string, maxBytes: number): Promise<Buffe
     return bytes;
   } finally {
     await handle.close();
+  }
+}
+
+/** Read a required regular file synchronously, retaining at most the observed size plus one byte. */
+export function readRegularSync(file: string, maxBytes: number): Buffer {
+  const before = lstatSync(file);
+  if (!before.isFile()) {
+    throw new Error(`Path is not a regular file: ${file}`);
+  }
+  if (before.size > maxBytes) {
+    throw new RangeError(`File exceeds the size limit: ${file}`);
+  }
+  const fd = openSync(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+  try {
+    const opened = fstatSync(fd);
+    if (!RegularFileIdentity.sameVersion(opened, before)) {
+      throw new Error(`File changed: ${file}`);
+    }
+    const bytes = Buffer.alloc(opened.size + 1);
+    let received = 0;
+    while (received < bytes.length) {
+      const count = readSync(fd, bytes, received, bytes.length - received, received);
+      if (!count) {
+        break;
+      }
+      received += count;
+    }
+    const after = fstatSync(fd);
+    const named = statIfExistsSync(file);
+    if (
+      received !== opened.size ||
+      !RegularFileIdentity.sameVersion(after, opened) ||
+      !named ||
+      !RegularFileIdentity.sameVersion(named, opened)
+    ) {
+      throw new Error(`File changed: ${file}`);
+    }
+    return bytes.subarray(0, received);
+  } finally {
+    closeSync(fd);
   }
 }

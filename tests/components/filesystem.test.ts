@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from 'node:fs/promises';
+import fs from 'node:fs';
+import { mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -7,10 +8,12 @@ import { withTestDirectory } from '../helpers/test-directory';
 import { withTemporaryDirectory } from '../../src/main/components/filesystem/temporary-directory';
 import {
   readRegular,
+  readRegularSync,
   statIfExists,
   statIfExistsSync
 } from '../../src/main/components/filesystem/file-reader';
 import { FileWriter } from '../../src/main/components/filesystem/file-writer';
+import { JsonConfigurationFile } from '../../src/main/components/filesystem/json-configuration-file';
 import {
   assertSafeDirectory,
   ensureSafeDirectory,
@@ -87,8 +90,8 @@ test(
 test('exclusive writes never overwrite or delete existing files', async () =>
   withTestDirectory('rh-filesystem-', async (root) => {
     const file = path.join(root, 'file');
-    await writer.createExclusive(file, Buffer.from('original'));
-    await assert.rejects(writer.createExclusive(file, Buffer.from('replacement')), /EEXIST/);
+    await FileWriter.createExclusive(file, Buffer.from('original'));
+    await assert.rejects(FileWriter.createExclusive(file, Buffer.from('replacement')), /EEXIST/);
     assert.equal(await readFile(file, 'utf8'), 'original');
   }));
 
@@ -162,4 +165,155 @@ test('atomic synchronous writes create parents and replace bytes without tempora
     assert.deepEqual(await readFile(file), Buffer.from([0, 255]));
     assert.throws(() => FileWriter.writeAtomicSync(directory, 'invalid'), /not a regular file/);
     assert.deepEqual(await readdir(directory), ['settings.json']);
+  }));
+
+test('synchronous regular reads are bounded even when a file grows after it is opened', async (t) =>
+  withTestDirectory('rh-filesystem-', async (root) => {
+    const file = path.join(root, 'config.json');
+    const initial = '{}';
+    await writeFile(file, initial);
+    assert.deepEqual(readRegularSync(file, initial.length), Buffer.from(initial));
+    assert.throws(() => readRegularSync(file, initial.length - 1), RangeError);
+    const read = fs.readSync;
+    const mock = t.mock.method(
+      fs,
+      'readSync',
+      (fd: number, buffer: Buffer, offset: number, length: number, position: number) => {
+        assert.ok(length <= initial.length + 1);
+        fs.appendFileSync(file, ' '.repeat(64 * 1024));
+        return read(fd, buffer, offset, length, position);
+      }
+    );
+    try {
+      assert.throws(() => new JsonConfigurationFile(file, 8).read(), /File changed/);
+      assert.equal(mock.mock.callCount(), 1);
+    } finally {
+      mock.mock.restore();
+    }
+  }));
+
+test('configuration access rejects redirected ancestors before reading or creating files', async () =>
+  withTestDirectory('rh-filesystem-', async (root) => {
+    const actual = path.join(root, 'actual');
+    const nested = path.join(actual, 'nested');
+    await mkdir(nested, { recursive: true });
+    const original = path.join(nested, 'config.json');
+    await writeFile(original, '{}');
+    const link = path.join(root, 'redirect');
+    await symlink(actual, link, process.platform === 'win32' ? 'junction' : 'dir');
+    const configuration = new JsonConfigurationFile(path.join(link, 'nested', 'config.json'));
+    assert.throws(() => configuration.read(), /redirected/);
+    assert.throws(() => configuration.write({ changed: true }), /redirected/);
+    assert.throws(
+      () => new JsonConfigurationFile(path.join(link, 'missing', 'config.json')).write({}),
+      /redirected/
+    );
+    assert.equal(await readFile(original, 'utf8'), '{}');
+    assert.deepEqual(await readdir(actual), ['nested']);
+  }));
+
+test('replacement refuses a changed directory and preserves the new directory contents', async () =>
+  withTestDirectory('rh-filesystem-', async (root) => {
+    const folder = path.join(root, 'target');
+    const moved = path.join(root, 'moved');
+    await mkdir(folder);
+    const file = path.join(folder, 'data');
+    await writeFile(file, 'original');
+    let temporary = '';
+    let backup = '';
+    await assert.rejects(
+      writer.replaceWithBackup({
+        targetPath: file,
+        newContent: Buffer.from('new'),
+        previousContent: Buffer.from('original'),
+        maxBytes: 100,
+        onBackup: (filename) => {
+          backup = path.basename(filename);
+          temporary = fs.readdirSync(folder).find((name) => name.endsWith('.tmp')) ?? '';
+          assert.ok(temporary);
+          fs.renameSync(folder, moved);
+          fs.mkdirSync(folder);
+          fs.writeFileSync(file, 'unrelated destination');
+          fs.writeFileSync(path.join(folder, temporary), 'unrelated temporary file');
+        }
+      }),
+      /directory changed/
+    );
+    assert.equal(await readFile(file, 'utf8'), 'unrelated destination');
+    assert.equal(await readFile(path.join(folder, temporary), 'utf8'), 'unrelated temporary file');
+    assert.equal(await readFile(path.join(moved, 'data'), 'utf8'), 'original');
+    assert.equal(await readFile(path.join(moved, backup), 'utf8'), 'original');
+  }));
+
+test('replacement refuses to publish or unlink a substituted temporary file', async () =>
+  withTestDirectory('rh-filesystem-', async (root) => {
+    const file = path.join(root, 'data');
+    await writeFile(file, 'old');
+    let temporary = '';
+    await assert.rejects(
+      writer.replaceWithBackup({
+        targetPath: file,
+        newContent: Buffer.from('new'),
+        previousContent: Buffer.from('old'),
+        maxBytes: 100,
+        onBackup: () => {
+          temporary = fs.readdirSync(root).find((name) => name.endsWith('.tmp')) ?? '';
+          assert.ok(temporary);
+          fs.renameSync(path.join(root, temporary), path.join(root, 'original-temp'));
+          fs.writeFileSync(path.join(root, temporary), 'unrelated');
+        }
+      }),
+      /identity/
+    );
+    assert.equal(await readFile(file, 'utf8'), 'old');
+    assert.equal(await readFile(path.join(root, temporary), 'utf8'), 'unrelated');
+    assert.equal(await readFile(path.join(root, 'original-temp'), 'utf8'), 'new');
+  }));
+
+test('atomic asynchronous publication rejects a substituted file without deleting it', async (t) =>
+  withTestDirectory('rh-filesystem-', async (root) => {
+    const file = path.join(root, 'data');
+    const temporary = path.join(root, 'temporary');
+    await writeFile(file, 'old');
+    const create = FileWriter.createExclusive.bind(FileWriter);
+    const mock = t.mock.method(FileWriter, 'createExclusive', async (filename: string, content: Buffer) => {
+      const identity = await create(filename, content);
+      await rename(filename, path.join(root, 'original-temp'));
+      await writeFile(filename, 'unrelated');
+      return identity;
+    });
+    try {
+      await assert.rejects(FileWriter.writeAtomic(file, Buffer.from('new'), 'temporary'), /identity/);
+      assert.equal(await readFile(file, 'utf8'), 'old');
+      assert.equal(await readFile(temporary, 'utf8'), 'unrelated');
+      assert.equal(await readFile(path.join(root, 'original-temp'), 'utf8'), 'new');
+    } finally {
+      mock.mock.restore();
+    }
+  }));
+
+test('backed-up replacement refuses to overwrite a file if its backup was substituted', async () =>
+  withTestDirectory('rh-filesystem-', async (root) => {
+    const file = path.join(root, 'data');
+    const savedBackup = path.join(root, 'saved-backup');
+    await writeFile(file, 'old');
+    let backup = '';
+    await assert.rejects(
+      writer.replaceWithBackup({
+        targetPath: file,
+        newContent: Buffer.from('new'),
+        previousContent: Buffer.from('old'),
+        maxBytes: 100,
+        onBackup: (filename) => {
+          backup = filename;
+          fs.renameSync(filename, savedBackup);
+          fs.writeFileSync(filename, 'unrelated');
+        }
+      }),
+      /identity/
+    );
+    assert.equal(await readFile(file, 'utf8'), 'old');
+    assert.equal(await readFile(savedBackup, 'utf8'), 'old');
+    assert.equal(await readFile(backup, 'utf8'), 'unrelated');
+    assert.equal((await readdir(root)).filter((name) => name.endsWith('.tmp')).length, 0);
   }));

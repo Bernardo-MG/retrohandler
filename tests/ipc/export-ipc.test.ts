@@ -131,9 +131,23 @@ test('export IPC rejects invalid options before invoking an exporter', async () 
     /Invalid export options/
   );
   await assert.rejects(
-    invoke(channels.prepareExport, 'first', { ...options, overrides: { nes: '../escape' } }),
+    invoke(channels.prepareExport, 'first', { ...options, overrides: { nes: '' } }),
     /Invalid system mapping/
   );
+});
+
+test('export IPC passes exporter-specific mappings through unchanged', async () => {
+  const overrides = { nes: '../escape', snes: 'Super Nintendo' };
+  const { invoke } = fixture({
+    ...workflow('first', 1),
+    async prepare(input) {
+      assert.deepEqual({ ...input.overrides }, overrides);
+      return selection(1);
+    }
+  });
+  const review = (await invoke(channels.prepareExport, 'first', { ...options, overrides })) as ExportReview;
+  assert.equal(review.exportableRoms, 1);
+  await invoke(channels.discardExport, review.preparationId);
 });
 
 test('export IPC restricts preparations to their owner and discards cancelled preparations', async () => {

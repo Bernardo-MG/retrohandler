@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
-import { open, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { open, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { test } from 'node:test';
 import { withTestDirectory } from '../helpers/test-directory';
 import { ImageCache, ImageValidationError } from '../../src/main/components/images';
 import { createTestImageCache } from '../helpers/image-cache';
+import { FileWriter } from '../../src/main/components/filesystem/file-writer';
 
 const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0x01]);
 const DAY = 86400000;
@@ -66,6 +67,28 @@ test('image cache rejects linked files without changing their targets', async (t
     }
     await assert.rejects(cache.read(id), /Invalid cached image/);
     assert.deepEqual(await readFile(external), jpeg);
+  }));
+
+test('image cache refuses substituted temporary files and preserves the published image', async (t) =>
+  withTestDirectory('rh-image-cache-', async (root) => {
+    const cache = createTestImageCache(root);
+    const id = await cache.store(jpeg);
+    const create = FileWriter.createExclusive.bind(FileWriter);
+    let temporary = '';
+    const mock = t.mock.method(FileWriter, 'createExclusive', async (filename: string, content: Buffer) => {
+      const identity = await create(filename, content);
+      temporary = filename;
+      await rename(filename, path.join(root, 'original-temp'));
+      await writeFile(filename, 'unrelated');
+      return identity;
+    });
+    try {
+      await assert.rejects(cache.store(jpeg), /identity/);
+      assert.deepEqual((await cache.read(id)).body, jpeg);
+      assert.equal(await readFile(temporary, 'utf8'), 'unrelated');
+    } finally {
+      mock.mock.restore();
+    }
   }));
 
 test('image cache applies its configured byte limit before creating files', async () =>

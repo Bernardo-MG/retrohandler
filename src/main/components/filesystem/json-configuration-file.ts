@@ -1,30 +1,41 @@
-import { lstatSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { FileWriter } from './file-writer';
+import { readRegularSync } from './file-reader';
+import { DirectoryIdentity } from './directory-identity';
 
 /** Owns JSON file access and its size policy, not the configuration schema. */
 export class JsonConfigurationFile {
   constructor(
     public readonly filePath: string,
     private readonly maxBytes = 1024 * 1024
-  ) {}
+  ) {
+    if (!Number.isSafeInteger(maxBytes) || maxBytes < 0) {
+      throw new Error('Invalid configuration size limit.');
+    }
+  }
 
   public static isMissing(error: unknown): boolean {
     return (error as NodeJS.ErrnoException)?.code === 'ENOENT';
   }
 
   public read(): unknown {
-    if (!lstatSync(path.dirname(this.filePath)).isDirectory()) {
-      throw new Error('Configuration directory is not a regular directory.');
+    const directory = DirectoryIdentity.observe(path.dirname(this.filePath));
+    const file = path.join(directory.canonical, path.basename(this.filePath));
+    let bytes: Buffer;
+    try {
+      bytes = readRegularSync(file, this.maxBytes);
+    } catch (error) {
+      directory.assertUnchanged();
+      if (error instanceof RangeError) {
+        throw new RangeError('Invalid configuration file: exceeds the size limit.', { cause: error });
+      }
+      if (JsonConfigurationFile.isMissing(error)) {
+        throw error;
+      }
+      throw new Error(`Invalid configuration file: ${String(error)}`, { cause: error });
     }
-    const stat = lstatSync(this.filePath);
-    if (!stat.isFile()) {
-      throw new Error('Invalid configuration file: path is not a regular file.');
-    }
-    if (stat.size > this.maxBytes) {
-      throw new RangeError('Invalid configuration file: exceeds the size limit.');
-    }
-    return JSON.parse(readFileSync(this.filePath, 'utf8'));
+    directory.assertUnchanged();
+    return JSON.parse(bytes.toString('utf8'));
   }
 
   public write(value: unknown): void {

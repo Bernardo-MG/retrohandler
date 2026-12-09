@@ -50,7 +50,7 @@ test('configuration file component bounds reads and writes and replaces JSON wit
     assert.throws(() => invalid.write({}), /not a regular file/);
     assert.throws(
       () => new JsonConfigurationFile(path.join(file, 'child.json'), 100).read(),
-      /not a regular directory/
+      /not a directory/
     );
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -73,8 +73,8 @@ test(
       symlinkSync(directory, linkedDirectory, 'dir');
       for (const file of [link, path.join(linkedDirectory, 'settings.json')]) {
         const configuration = new JsonConfigurationFile(file);
-        assert.throws(() => configuration.read(), /not a regular/);
-        assert.throws(() => configuration.write({ value: 2 }), /not a regular/);
+        assert.throws(() => configuration.read(), /not a regular|redirected/);
+        assert.throws(() => configuration.write({ value: 2 }), /not a regular|redirected/);
         assert.equal(readFileSync(actual, 'utf8'), '{"value":1}');
       }
     } finally {
