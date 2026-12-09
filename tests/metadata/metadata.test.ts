@@ -69,7 +69,7 @@ const query: LibraryQuery = {
 
 test('metadata survives reopen/rescan, and removal cascades', async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'retrohandler-metadata-'));
-  const file = path.join(dir, 'library.sqlite');
+  const file = path.join(dir, 'retrohandler.sqlite');
   try {
     const store = openTestRepositories(file, adapter);
     store.romSources.saveScan(scan(['one', 'two']));
@@ -181,7 +181,7 @@ test('manual metadata validates bad input and artwork names', async () => {
 
 test('metadata and manual system survive rescans and reopen', async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'retrohandler-system-'));
-  const file = path.join(dir, 'library.sqlite');
+  const file = path.join(dir, 'retrohandler.sqlite');
   try {
     const initial = openTestRepositories(file, adapter);
     initial.romSources.saveScan(scan(['one', 'two']));
@@ -224,7 +224,7 @@ test('metadata and manual system survive rescans and reopen', async () => {
 test('bulk system edits affect selected ROMs only and preserve saved metadata', async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'retrohandler-bulk-'));
   try {
-    const store = openTestRepositories(path.join(dir, 'library.sqlite'), adapter);
+    const store = openTestRepositories(path.join(dir, 'retrohandler.sqlite'), adapter);
     store.romSources.saveScan(scan(['one', 'two', 'three']));
     store.metadata.saveMetadata('one', {
       ...input,
@@ -260,7 +260,7 @@ test('bulk system edits affect selected ROMs only and preserve saved metadata', 
     store.romSources.saveScan(scan(['one', 'two', 'three']));
     assert.equal(store.roms.queryLibrary(query).items.find((r) => r.name === 'two')?.systemId, 'snes');
     store.database.close();
-    const reopened = openTestRepositories(path.join(dir, 'library.sqlite'), adapter);
+    const reopened = openTestRepositories(path.join(dir, 'retrohandler.sqlite'), adapter);
     assert.equal(reopened.roms.queryLibrary(query).items.find((r) => r.name === 'two')?.systemId, 'snes');
     assert.equal(
       reopened.metadata.bulkAssignSystem(
@@ -286,7 +286,7 @@ test('bulk system edits affect selected ROMs only and preserve saved metadata', 
 test('bulk select-all matches filtered result across pages and respects identification and system filters', async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'retrohandler-bulk-all-'));
   try {
-    const store = openTestRepositories(path.join(dir, 'library.sqlite'), adapter);
+    const store = openTestRepositories(path.join(dir, 'retrohandler.sqlite'), adapter);
     store.romSources.saveScan(
       scan(Array.from({ length: 235 }, (_, i) => `Game-${String(i).padStart(3, '0')}`))
     );
@@ -346,7 +346,7 @@ test('bulk select-all matches filtered result across pages and respects identifi
 test('system assignment affects all its directories across pages and can be cleared', async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'retrohandler-source-system-'));
   try {
-    const store = openTestRepositories(path.join(dir, 'library.sqlite'), adapter);
+    const store = openTestRepositories(path.join(dir, 'retrohandler.sqlite'), adapter);
     store.romSources.saveScan(scan(Array.from({ length: 214 }, (_, i) => `C-${String(i).padStart(3, '0')}`)));
     const otherSource = source + '-another';
     const other = scan(['Other']);

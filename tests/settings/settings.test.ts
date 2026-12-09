@@ -240,7 +240,7 @@ test('failed writes do not change the in-memory settings or leave temporary file
 
 test('settings reset does not delete the database, ROMs or artwork', () =>
   fixture((root, file) => {
-    const database = path.join(root, 'library.sqlite');
+    const database = path.join(root, 'retrohandler.sqlite');
     const artwork = path.join(root, 'artwork');
     const rom = path.join(root, 'game.zip');
     mkdirSync(artwork);

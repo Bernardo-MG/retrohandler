@@ -70,7 +70,7 @@ test('LaunchBox import is searchable offline, persists and protects existing met
         sample(18, 'A &amp; Better', 'Super Nintendo Entertainment System') +
         '</LaunchBox>'
     );
-    const dbfile = path.join(dir, 'library.sqlite');
+    const dbfile = path.join(dir, 'retrohandler.sqlite');
     const store = openTestRepositories(dbfile, adapter);
     store.romSources.saveScan({
       source: '/games',
@@ -128,7 +128,7 @@ test('malformed import never replaces an existing LaunchBox catalogue', async ()
   const dir = await mkdtemp(path.join(os.tmpdir(), 'rh-launchbox-'));
   try {
     const file = path.join(dir, 'catalogue.xml'),
-      store = openTestRepositories(path.join(dir, 'library.sqlite'), adapter);
+      store = openTestRepositories(path.join(dir, 'retrohandler.sqlite'), adapter);
     await writeFile(file, sample(1, 'Existing'));
     const provider = launchBoxCatalogue(store.launchBox);
     assert.deepEqual(await provider.importFile(file, importControl), { count: 1 });
@@ -150,7 +150,7 @@ test('malformed import never replaces an existing LaunchBox catalogue', async ()
 
 test('metadata IPC applies a LaunchBox candidate while retaining artwork and the system override', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'rh-metadata-ipc-'));
-  const repositories = openTestRepositories(path.join(root, 'library.sqlite'), adapter);
+  const repositories = openTestRepositories(path.join(root, 'retrohandler.sqlite'), adapter);
   try {
     repositories.romSources.saveScan({
       source: '/games',

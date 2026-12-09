@@ -48,7 +48,7 @@ function xml(games: string[]) {
 }
 async function fixture(fn: (source: string, store: TestRepositories) => Promise<void>) {
   const source = await mkdtemp(path.join(os.tmpdir(), 'retrohandler-identification-'));
-  const store = openTestRepositories(path.join(source, 'library.sqlite'), adapter);
+  const store = openTestRepositories(path.join(source, 'retrohandler.sqlite'), adapter);
   try {
     await writeFile(path.join(source, 'test.nes'), romData);
     await writeFile(path.join(source, 'packed.zip'), 'placeholder');

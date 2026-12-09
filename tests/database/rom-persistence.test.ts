@@ -83,7 +83,7 @@ const scan: ScanResult = {
 function fixture(run: (file: string) => void): void {
   const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-rom-persistence-'));
   try {
-    run(path.join(root, 'library.sqlite'));
+    run(path.join(root, 'retrohandler.sqlite'));
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

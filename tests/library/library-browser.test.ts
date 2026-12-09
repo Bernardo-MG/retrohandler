@@ -76,7 +76,7 @@ function query(overrides: Partial<LibraryQuery> = {}): LibraryQuery {
 }
 function withStore(callback: (store: TestRepositories, file: string) => void) {
   const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-browser-'));
-  const file = path.join(root, 'library.sqlite');
+  const file = path.join(root, 'retrohandler.sqlite');
   try {
     const store = openLibrary(file);
     try {

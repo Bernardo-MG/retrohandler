@@ -204,7 +204,7 @@ test('LaunchBox repository stages, publishes and aborts catalogue updates indepe
   const defaults = createDefaultSystemCatalogue();
   const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-catalogue-'));
   try {
-    const file = path.join(root, 'catalogue.sqlite');
+    const file = path.join(root, 'launchbox.sqlite');
     const adapter = (filename: string) => adapt(new DatabaseSync(filename));
     const catalogue = new SqliteLaunchBoxRepository(file, () => defaults, undefined, adapter);
     assert.equal(existsSync(file), false);
@@ -252,7 +252,7 @@ test('repositories resolve system IDs and rank metadata using their own current 
     const romSources = createRomSourceRepository(database);
     const metadata = createMetadataRepository(database);
     const mappings = () => ({ custom: ['Mapped platform'] });
-    const file = path.join(root, 'catalogue.sqlite');
+    const file = path.join(root, 'launchbox.sqlite');
     const adapter = (filename: string) => adapt(new DatabaseSync(filename));
     const launchBox = new SqliteLaunchBoxRepository(file, systems, mappings, adapter);
     const isolated = new SqliteLaunchBoxRepository(file, () => defaults, mappings, adapter);

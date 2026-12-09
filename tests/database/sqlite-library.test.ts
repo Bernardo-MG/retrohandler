@@ -76,7 +76,7 @@ test(
   { skip: !DatabaseSync },
   async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), 'retrohandler-db-'));
-    const file = path.join(root, 'app', 'library.sqlite');
+    const file = path.join(root, 'app', 'retrohandler.sqlite');
     try {
       const first = openTestRepositories(file, testDatabase);
       first.romSources.saveScan(result('C:\\roms', ['Game A', 'Game B']));
@@ -102,7 +102,7 @@ test(
   async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), 'retrohandler-db-'));
     try {
-      const store = openTestRepositories(path.join(root, 'library.sqlite'), testDatabase);
+      const store = openTestRepositories(path.join(root, 'retrohandler.sqlite'), testDatabase);
       store.romSources.saveScan(result('/roms', ['A', 'B']));
       store.romSources.saveScan(
         result('/roms', ['A'], [{ relativePath: 'unreadable', message: 'permission denied' }])

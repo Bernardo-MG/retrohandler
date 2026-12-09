@@ -38,7 +38,7 @@ function adapter(file: string): DatabaseHandle {
 function fixture(run: (file: string) => void): void {
   const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-schema-'));
   try {
-    run(path.join(root, 'library.sqlite'));
+    run(path.join(root, 'retrohandler.sqlite'));
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -391,7 +391,7 @@ test('metadata edits, fingerprint cache, catalogue cancellation and cascade dele
 
 test('LaunchBox owns an independent catalogue and the library never creates plugin tables', () =>
   fixture((file) => {
-    const catalogue = path.join(path.dirname(file), 'catalogue.sqlite');
+    const catalogue = path.join(path.dirname(file), 'launchbox.sqlite');
     useStore(file, (store) => {
       assert.deepEqual(store.launchBox.searchLaunchBox('Example', 'NES'), []);
       assert.equal(store.launchBox.getLaunchBoxGame(1), null);

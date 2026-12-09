@@ -50,6 +50,7 @@ import {
   RetroPiePlatformResolver
 } from '../plugins/implementations/retropie';
 import { createBuiltinConfigurations } from './builtin-configurations';
+import { resolveLibraryDatabasePath } from './library-database-path';
 import type { PluginConfiguration } from '../plugins/configuration/plugin-configuration';
 import type { MappingConfigurationSnapshot } from '../../contracts/plugins/configuration';
 import { registerPluginConfigurationsIpc } from '../ipc/plugins-ipc';
@@ -89,7 +90,7 @@ function createIdentificationService(
 
 /** Compose and register the same desktop capabilities for normal startup and package verification. */
 export function createDesktop(root: string) {
-  const databasePath = path.join(root, 'library.sqlite');
+  const databasePath = resolveLibraryDatabasePath(root);
   const systems = new SystemConfigurationStore(new JsonConfigurationFile(path.join(root, 'systems.json')));
   const catalogue = () => systems.catalogue();
   const formats = new RomFormats(catalogue);
@@ -121,7 +122,7 @@ export function createDesktop(root: string) {
     const artworkProviders = new Registry<ArtworkProvider>();
     const exportServices = new Registry<ExportService>();
     const launchBoxRepository = new SqliteLaunchBoxRepository(
-      path.join(root, 'plugins', 'launchbox', 'catalogue.sqlite'),
+      path.join(root, 'plugins', 'launchbox', 'launchbox.sqlite'),
       catalogue,
       () => plugins.launchbox.snapshot().mappings
     );

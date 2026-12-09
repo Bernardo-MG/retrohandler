@@ -22,7 +22,7 @@ export function openTestRepositories(file: string, adapter: DatabaseFactory) {
     identification: createIdentificationRepository(database),
     metadata: createMetadataRepository(database),
     launchBox: new SqliteLaunchBoxRepository(
-      path.join(path.dirname(file), 'catalogue.sqlite'),
+      path.join(path.dirname(file), 'launchbox.sqlite'),
       systems,
       undefined,
       adapter
