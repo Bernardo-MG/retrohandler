@@ -1,16 +1,20 @@
 import type { MappingDefinition } from '../../configuration/mapping-configuration';
 import defaults from './default-mappings.json';
-import { LibretroPlatformResolver } from './libretro-platform-resolver';
-import { libretroIdentity } from './libretro-identity';
+import { isSafeUrlPathSegment } from '../../../components/http/url-path-segment';
+
+export function isLibretroPlatform(value: unknown): value is string {
+  return isSafeUrlPathSegment(value) && /^[A-Za-z0-9][A-Za-z0-9 _().+-]{0,199}$/.test(value);
+}
 
 export const libretroConfiguration: MappingDefinition<'string'> = {
-  ...libretroIdentity,
+  id: 'libretro',
+  name: 'Libretro',
   kind: 'string',
   label: 'Artwork platform',
   defaults,
   validateValue(entry: unknown): string {
     const platform = typeof entry === 'string' ? entry.trim() : '';
-    if (!LibretroPlatformResolver.isValidPlatform(platform)) {
+    if (!isLibretroPlatform(platform)) {
       throw new Error('Invalid Libretro platform.');
     }
     return platform;

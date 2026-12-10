@@ -34,12 +34,7 @@ import {
   LaunchBoxDownloader,
   LaunchBoxParser
 } from '../plugins/implementations/launchbox';
-import {
-  LibretroCatalogue,
-  Libretro,
-  LibretroPlatformResolver,
-  LibretroTitleMatcher
-} from '../plugins/implementations/libretro';
+import { Libretro } from '../plugins/implementations/libretro';
 import { ExportInputPreparer, ExportService } from '../plugins/export';
 import { registerExportIpc } from '../ipc/export-ipc';
 import {
@@ -149,13 +144,7 @@ export function createDesktop(root: string) {
     const metadataCatalogues = new Registry<MetadataCatalogueManager>();
     metadataCatalogues.register(launchBox);
     artworkProviders.register(
-      new Libretro(
-        artwork,
-        new LibretroCatalogue(http),
-        (system) =>
-          LibretroPlatformResolver.resolve(system, catalogue(), plugins.libretro.snapshot().mappings),
-        new LibretroTitleMatcher(formats)
-      )
+      new Libretro(artwork, http, catalogue, () => plugins.libretro.snapshot().mappings)
     );
     exportServices.register(
       new ExportService(

@@ -1,23 +1,32 @@
 import { ImageValidationError, type ImageCache } from '../../../components/images';
+import { HttpClient } from '../../../components/http/http-client';
+import { RomFormats } from '../../../rom/rom-formats';
+import { createDefaultSystemCatalogue, SystemCatalogue } from '../../../systems';
 import type { CoverChoice, CoverLookup, CoverSearch } from '../../../../contracts/plugins/artwork';
 import type { ArtworkProvider } from '../../capabilities/artwork-provider';
 import { LibretroCatalogue } from './libretro-catalogue';
-import { LibretroPlatformResolver } from './libretro-platform-resolver';
 import { LibretroTitleMatcher } from './libretro-title-matcher';
-import { libretroIdentity } from './libretro-identity';
+import { libretroConfiguration, isLibretroPlatform } from './libretro-configuration';
 
 const MAX_PREVIEWS = 8;
 
 export class Libretro implements ArtworkProvider {
-  public readonly id = libretroIdentity.id;
-  public readonly name = libretroIdentity.name;
+  public readonly id = libretroConfiguration.id;
+  public readonly name = libretroConfiguration.name;
+
+  private readonly catalogue: LibretroCatalogue;
+  private readonly matcher: LibretroTitleMatcher;
 
   constructor(
     private readonly artwork: ImageCache,
-    private readonly catalogue = new LibretroCatalogue(),
-    private readonly resolvePlatform: (system: string) => string | null = LibretroPlatformResolver.resolve,
-    private readonly matcher = new LibretroTitleMatcher()
-  ) {}
+    http = new HttpClient(),
+    private readonly systems: () => SystemCatalogue = createDefaultSystemCatalogue,
+    private readonly mappings: () => Readonly<Partial<Record<string, string>>> = () =>
+      libretroConfiguration.defaults
+  ) {
+    this.catalogue = new LibretroCatalogue(http);
+    this.matcher = new LibretroTitleMatcher(new RomFormats(systems));
+  }
 
   public async findCover(query: CoverLookup): Promise<string | null> {
     const platform = this.requirePlatform(query.system);
@@ -50,8 +59,42 @@ export class Libretro implements ArtworkProvider {
     return results;
   }
 
+  public static resolvePlatform(
+    system: string,
+    catalogue: SystemCatalogue = createDefaultSystemCatalogue(),
+    mappings: Readonly<Partial<Record<string, string>>> = libretroConfiguration.defaults
+  ): string | null {
+    const resolved = catalogue.lookup(system);
+    if (resolved) {
+      const platform = Object.hasOwn(mappings, resolved.id) ? mappings[resolved.id] : undefined;
+      return isLibretroPlatform(platform) ? platform : null;
+    }
+
+    const platform = Libretro.findByPlatformName(system, catalogue, mappings);
+    return isLibretroPlatform(platform) ? platform : null;
+  }
+
+  private static findByPlatformName(
+    system: string,
+    catalogue: SystemCatalogue,
+    mappings: Readonly<Partial<Record<string, string>>>
+  ): string | undefined {
+    const key = SystemCatalogue.normalizeName(system);
+    let match: string | undefined;
+    for (const { id } of catalogue.list()) {
+      const name = Object.hasOwn(mappings, id) ? mappings[id] : undefined;
+      if (typeof name === 'string' && SystemCatalogue.normalizeName(name) === key) {
+        if (match !== undefined) {
+          return undefined;
+        }
+        match = name;
+      }
+    }
+    return match;
+  }
+
   private requirePlatform(system: string): string {
-    const platform = this.resolvePlatform(system);
+    const platform = Libretro.resolvePlatform(system, this.systems(), this.mappings());
     if (!platform) {
       throw new Error(
         `No Libretro artwork catalogue for system: ${system || '(unassigned)'}. Assign a supported system to the ROM first.`

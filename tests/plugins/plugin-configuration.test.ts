@@ -5,7 +5,6 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { createBuiltinConfigurations } from '../../src/main/desktop/builtin-configurations';
 import { RetroPiePlatformResolver } from '../../src/main/plugins/implementations/retropie/retropie-platform-resolver';
-import { LibretroPlatformResolver } from '../../src/main/plugins/implementations/libretro/libretro-platform-resolver';
 import { LaunchBoxSearch } from '../../src/main/plugins/implementations/launchbox/launchbox-search';
 import { SystemCatalogue } from '../../src/main/systems';
 import { mappingValues } from '../../src/renderer/features/plugins/plugin-management-model';
@@ -28,6 +27,8 @@ test('configuration entry points do not load provider or persistence implementat
     'launchbox/launchbox-parser',
     'launchbox/launchbox-database',
     'libretro/libretro',
+    'libretro/libretro-catalogue',
+    'libretro/libretro-title-matcher',
     'retropie/retropie'
   ]) {
     const filename = require.resolve(`../../src/main/plugins/implementations/${module}`);
@@ -160,7 +161,8 @@ test('invalid configuration files provide read-only defaults and preserve their 
     }
   }));
 
-test('persisted mappings are used by integrations and unresolved system IDs remain inactive', () =>
+test('persisted mappings are used by integrations and unresolved system IDs remain inactive', async () => {
+  const { Libretro } = await import('../../src/main/plugins/implementations/libretro/libretro');
   fixture((root) => {
     const stores = createBuiltinConfigurations(root);
     stores.retropie.save({ custom: 'custom-folder', missing: 'missing-folder' });
@@ -172,12 +174,13 @@ test('persisted mappings are used by integrations and unresolved system IDs rema
     assert.equal(platforms.resolveSystem('custom'), 'custom-folder');
     assert.equal(platforms.resolveSystem('missing'), undefined);
     const mappings = loaded.libretro.snapshot().mappings;
-    assert.equal(LibretroPlatformResolver.resolve('Custom', catalogue, mappings), 'Custom Art');
-    assert.equal(LibretroPlatformResolver.resolve('Missing Art', catalogue, mappings), null);
+    assert.equal(Libretro.resolvePlatform('Custom', catalogue, mappings), 'Custom Art');
+    assert.equal(Libretro.resolvePlatform('Missing Art', catalogue, mappings), null);
     const search = new LaunchBoxSearch(
       { title: 'Game', platform: 'Custom' },
       catalogue,
       loaded.launchbox.snapshot().mappings
     );
     assert.deepEqual(search.normalizedPlatforms, ['custom', 'custommetadata']);
-  }));
+  });
+});

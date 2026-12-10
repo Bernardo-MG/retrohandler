@@ -82,7 +82,6 @@ test('built-in configuration construction belongs to the desktop composition lay
   for (const directory of packages) {
     const name = path.basename(directory);
     assert.ok(existsSync(path.join(directory, `${name}-configuration.ts`)));
-    assert.ok(existsSync(path.join(directory, `${name}-identity.ts`)));
   }
   assert.equal(existsSync(path.join(pluginsRoot, 'identities.ts')), false);
   assert.equal(existsSync(path.join(pluginsRoot, 'defaults.ts')), false);
@@ -125,6 +124,11 @@ test('concrete plugins are isolated and reached only through public entry points
     }
   }
   assert.deepEqual(violations, []);
+});
+
+test('Libretro exposes only its main component through the public package entry point', () => {
+  const entry = path.join(pluginsRoot, 'implementations', 'libretro', 'index.ts');
+  assert.deepEqual(imports(entry), ['./libretro']);
 });
 
 test('plugin, component, database, ROM strategy and settings modules do not mix classes and standalone functions', () => {

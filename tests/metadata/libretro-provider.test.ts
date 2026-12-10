@@ -5,13 +5,13 @@ import os from 'node:os';
 import { test } from 'node:test';
 import { Libretro } from '../../src/main/plugins/implementations/libretro/libretro';
 import { LibretroTitleMatcher } from '../../src/main/plugins/implementations/libretro/libretro-title-matcher';
-import { LibretroPlatformResolver } from '../../src/main/plugins/implementations/libretro/libretro-platform-resolver';
 import { LibretroCatalogue } from '../../src/main/plugins/implementations/libretro/libretro-catalogue';
 import { HttpClient } from '../../src/main/components/http/http-client';
+import { SystemCatalogue } from '../../src/main/systems';
 import { createTestImageCache } from '../helpers/image-cache';
 
 function createProvider(root: string, request: typeof fetch): Libretro {
-  return new Libretro(createTestImageCache(root), new LibretroCatalogue(new HttpClient(request)));
+  return new Libretro(createTestImageCache(root), new HttpClient(request));
 }
 
 const png = Buffer.from(
@@ -61,14 +61,14 @@ test('Libretro cover is platform-restricted, cached, and returns null on 404', a
 });
 
 test('Libretro accepts catalogue IDs, names and platform mappings and preserves exact regional game matches', async () => {
-  assert.equal(LibretroPlatformResolver.resolve('SNES'), 'Nintendo - Super Nintendo Entertainment System');
-  assert.equal(LibretroPlatformResolver.resolve('nes'), 'Nintendo - Nintendo Entertainment System');
+  assert.equal(Libretro.resolvePlatform('SNES'), 'Nintendo - Super Nintendo Entertainment System');
+  assert.equal(Libretro.resolvePlatform('nes'), 'Nintendo - Nintendo Entertainment System');
   assert.equal(
-    LibretroPlatformResolver.resolve('Nintendo - Super Nintendo Entertainment System'),
+    Libretro.resolvePlatform('Nintendo - Super Nintendo Entertainment System'),
     'Nintendo - Super Nintendo Entertainment System'
   );
-  assert.equal(LibretroPlatformResolver.resolve('Mega Drive / Genesis'), 'Sega - Mega Drive - Genesis');
-  assert.equal(LibretroPlatformResolver.resolve('Needs identification'), null);
+  assert.equal(Libretro.resolvePlatform('Mega Drive / Genesis'), 'Sega - Mega Drive - Genesis');
+  assert.equal(Libretro.resolvePlatform('Needs identification'), null);
   const candidates = new LibretroTitleMatcher().candidates(['Alien 3 (Europe).zip', 'Alien 3']);
   assert.equal(candidates[0], 'Alien 3 (Europe)');
   assert.ok(candidates.includes('Alien 3 (USA, Europe)'));
@@ -182,7 +182,7 @@ test('Libretro cover search skips invalid images but reports cache storage failu
           throw failure;
         }
       }),
-      new LibretroCatalogue(new HttpClient(request))
+      new HttpClient(request)
     );
     await assert.rejects(provider.searchCovers(query), (error) => error === failure);
   } finally {
@@ -191,15 +191,15 @@ test('Libretro cover search skips invalid images but reports cache storage failu
 });
 
 test('PS2 aliases resolve to PlayStation 2 and inherited object keys are not platform names', () => {
-  assert.equal(LibretroPlatformResolver.resolve('ps2'), 'Sony - PlayStation 2');
-  assert.equal(LibretroPlatformResolver.resolve('PlayStation 2'), 'Sony - PlayStation 2');
-  assert.equal(LibretroPlatformResolver.resolve('constructor'), null);
+  assert.equal(Libretro.resolvePlatform('ps2'), 'Sony - PlayStation 2');
+  assert.equal(Libretro.resolvePlatform('PlayStation 2'), 'Sony - PlayStation 2');
+  assert.equal(Libretro.resolvePlatform('constructor'), null);
 });
 
 test('Libretro rejects ambiguous mapped platform names but prefers known system IDs', () => {
   const mappings = { nes: 'Shared Platform', snes: 'Shared Platform' };
-  assert.equal(LibretroPlatformResolver.resolve('Shared Platform', undefined, mappings), null);
-  assert.equal(LibretroPlatformResolver.resolve('nes', undefined, mappings), 'Shared Platform');
+  assert.equal(Libretro.resolvePlatform('Shared Platform', undefined, mappings), null);
+  assert.equal(Libretro.resolvePlatform('nes', undefined, mappings), 'Shared Platform');
 });
 
 test('Libretro rejects invalid cover search input before making network requests', async () => {
@@ -207,7 +207,7 @@ test('Libretro rejects invalid cover search input before making network requests
     Object.assign(createTestImageCache(os.tmpdir(), 1024), {
       store: async () => assert.fail('Unexpected artwork storage')
     }),
-    new LibretroCatalogue(new HttpClient(async () => assert.fail('Unexpected network request')))
+    new HttpClient(async () => assert.fail('Unexpected network request'))
   );
   for (const query of ['', '   ', 'a'.repeat(121)]) {
     await assert.rejects(provider.searchCovers({ system: 'NES', query }), /Enter a game title/);
@@ -219,10 +219,8 @@ test('Libretro search returns at most eight ranked cover previews', async () => 
   const files = Array.from({ length: 12 }, (_, index) => `Game (Edition ${index}).png`);
   const provider = new Libretro(
     Object.assign(createTestImageCache(os.tmpdir(), 1024), { store: async () => 'cover.png' }),
-    new LibretroCatalogue(
-      new HttpClient(async (url) =>
-        String(url).endsWith('/.index') ? new Response(files.join('\n')) : new Response(png)
-      )
+    new HttpClient(async (url) =>
+      String(url).endsWith('/.index') ? new Response(files.join('\n')) : new Response(png)
     )
   );
   const results = await provider.searchCovers({ system: 'NES', query: 'Game' });
@@ -230,4 +228,34 @@ test('Libretro search returns at most eight ranked cover previews', async () => 
   assert.equal(new Set(results.map(({ title }) => title)).size, 8);
   assert.ok(results.every(({ artworkId }) => artworkId === 'cover.png'));
   assert.deepEqual(await provider.searchCovers({ system: 'NES', query: 'Unrelated' }), []);
+});
+
+test('Libretro uses current platform mappings and ROM extensions without recreating the provider', async () => {
+  const system = { id: 'custom', name: 'Custom', manufacturer: null, extensions: ['.custom'] };
+  let systems = new SystemCatalogue({ systems: [] });
+  let mappings: Readonly<Record<string, string>> = { custom: 'First Platform' };
+  const urls: string[] = [];
+  const artwork = Object.assign(createTestImageCache(os.tmpdir(), 1024), {
+    store: async () => 'cover.png'
+  });
+  const http = new HttpClient(async (url) => {
+    urls.push(String(url));
+    return new Response(png);
+  });
+  const provider = new Libretro(artwork, http, () => systems, () => mappings);
+  const query = { system: 'Custom', names: ['Game.custom'] };
+
+  await assert.rejects(provider.findCover(query), /No Libretro/);
+  assert.deepEqual(urls, []);
+  systems = new SystemCatalogue({ systems: [system] });
+  assert.equal(await provider.findCover(query), 'cover.png');
+  mappings = { custom: 'Second Platform' };
+  assert.equal(await provider.findCover(query), 'cover.png');
+  assert.deepEqual(urls, [
+    'https://thumbnails.libretro.com/First%20Platform/Named_Boxarts/Game.png',
+    'https://thumbnails.libretro.com/Second%20Platform/Named_Boxarts/Game.png'
+  ]);
+  mappings = {};
+  await assert.rejects(provider.findCover(query), /No Libretro/);
+  assert.equal(urls.length, 2);
 });
