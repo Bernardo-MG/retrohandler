@@ -5,19 +5,38 @@ import type { FileDestination } from '../../../components/file-operations/file-d
 import type { ImageCache } from '../../../components/images';
 import { RetroPieGameList, type RetroPieGame } from './retropie-gamelist';
 import { retroPiePaths } from './retropie-paths';
-import { SystemExportError, type Exporter, type SystemExport } from '../../capabilities';
-import { retroPieIdentity } from './retropie-identity';
+import { SystemExportError, type Exporter, type ExportValidator, type SystemExport } from '../../capabilities';
+import { retroPieConfiguration } from './retropie-configuration';
+import { RetroPieValidator } from './retropie-validator';
+import { createDefaultSystemCatalogue, type SystemCatalogue } from '../../../systems';
+import type { LibraryEntry } from '../../../../shared';
 
 const MAX_XML_BYTES = 32 * 1024 * 1024;
 const MAX_SYSTEM_BYTES = 256 * 1024 * 1024;
 const UTF8_DECODER = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
-/** Export one destination system; ROMs are references only. */
-export class RetroPie implements Exporter {
-  public readonly id = retroPieIdentity.id;
-  public readonly name = retroPieIdentity.name;
+/** Validate and export RetroPie metadata; ROMs are references only. */
+export class RetroPie implements Exporter, ExportValidator {
+  public readonly id = retroPieConfiguration.id;
+  public readonly name = retroPieConfiguration.name;
 
-  constructor(private readonly artwork: ImageCache) {}
+  private readonly validator: RetroPieValidator;
+
+  constructor(
+    private readonly artwork: ImageCache,
+    systems: () => SystemCatalogue = createDefaultSystemCatalogue,
+    mappings: () => Readonly<Partial<Record<string, string>>> = () => retroPieConfiguration.defaults
+  ) {
+    this.validator = new RetroPieValidator(systems, mappings);
+  }
+
+  public validate(entries: readonly LibraryEntry[], overrides: Readonly<Record<string, string>>) {
+    return this.validator.validate(entries, overrides);
+  }
+
+  public validateSystem(system: SystemExport): void {
+    this.validator.validateSystem(system);
+  }
 
   public async export({
     destination,

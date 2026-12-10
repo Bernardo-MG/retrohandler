@@ -80,15 +80,17 @@ test('export input preparation belongs to the service, not the exporter', () => 
     /ExportInputPreparer|ExportLibrary|PlatformResolver|collectReferences|selectGames/
   );
   assert.match(composition, /new ExportInputPreparer\(roms, romSources\)/);
-  assert.match(composition, /new RetroPie\(artwork\)/);
+  assert.match(composition, /new RetroPie\(artwork, catalogue,/);
+  assert.match(
+    composition,
+    /new ExportService\(new ExportInputPreparer\(roms, romSources\), retroPie, retroPie\)/
+  );
 });
 
 test('RetroPie resolves systems in validation, not in export execution', () => {
-  const resolver = readFileSync(path.join(retropieRoot, 'retropie-platform-resolver.ts'), 'utf8');
-  const validator = readFileSync(path.join(retropieRoot, 'retropie-export-validator.ts'), 'utf8');
+  const validator = readFileSync(path.join(retropieRoot, 'retropie-validator.ts'), 'utf8');
   const exporter = readFileSync(path.join(retropieRoot, 'retropie.ts'), 'utf8');
-  assert.match(resolver, /public resolveSystem\(/);
-  assert.doesNotMatch(resolver, /resolveRom|LibraryEntry|archive-formats|node:path/);
+  assert.match(validator, /public static resolveSystem\(/);
   assert.match(validator, /\.resolveSystem\(/);
   assert.match(exporter, /public async export\(/);
   assert.doesNotMatch(exporter, /\.resolveSystem\(|\bprepare\(|gamesBySystem/);

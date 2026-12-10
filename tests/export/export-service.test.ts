@@ -7,8 +7,7 @@ import type { ExportOptions } from '../../src/contracts/plugins/export';
 import type { LibraryEntry } from '../../src/shared';
 import { SystemExportError, type Exporter } from '../../src/main/plugins/capabilities';
 import { ExportInputPreparer, ExportService } from '../../src/main/plugins/export';
-import { RetroPieExportValidator } from '../../src/main/plugins/implementations/retropie/retropie-export-validator';
-import { RetroPiePlatformResolver } from '../../src/main/plugins/implementations/retropie/retropie-platform-resolver';
+import { RetroPieValidator } from '../../src/main/plugins/implementations/retropie/retropie-validator';
 import { withTestDirectory } from '../helpers/test-directory';
 
 function entry(source: string, id: string, filename: string, systemId = 'nes'): LibraryEntry {
@@ -32,7 +31,7 @@ function service(entries: readonly LibraryEntry[], run: Exporter['export']): Exp
     },
     romSources()
   );
-  return new ExportService(input, { id: 'test', name: 'Test', export: run }, new RetroPieExportValidator());
+  return new ExportService(input, { id: 'test', name: 'Test', export: run }, new RetroPieValidator());
 }
 
 async function fixture(run: (source: string, options: ExportOptions) => Promise<void>): Promise<void> {
@@ -168,9 +167,7 @@ test('RetroPie validates all overrides before export, including unused systems',
 test('RetroPie validates resolved configuration values before constructing destination paths', () => {
   const game = entry(path.resolve('source'), 'first', 'First.zip');
   for (const folder of ['NES', '../outside', 'nul']) {
-    const validator = new RetroPieExportValidator(
-      (overrides) => new RetroPiePlatformResolver(overrides, undefined, { nes: folder })
-    );
+    const validator = new RetroPieValidator(undefined, () => ({ nes: folder }));
     assert.throws(() => validator.validate([game], {}), /Invalid export destination path/);
   }
 });

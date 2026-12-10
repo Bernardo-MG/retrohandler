@@ -37,11 +37,7 @@ import {
 import { Libretro } from '../plugins/implementations/libretro';
 import { ExportInputPreparer, ExportService } from '../plugins/export';
 import { registerExportIpc } from '../ipc/export-ipc';
-import {
-  RetroPie,
-  RetroPieExportValidator,
-  RetroPiePlatformResolver
-} from '../plugins/implementations/retropie';
+import { RetroPie } from '../plugins/implementations/retropie';
 import { createBuiltinConfigurations } from './builtin-configurations';
 import { resolveLibraryDatabasePath } from './library-database-path';
 import type { PluginConfiguration } from '../plugins/configuration/plugin-configuration';
@@ -146,16 +142,8 @@ export function createDesktop(root: string) {
     artworkProviders.register(
       new Libretro(artwork, http, catalogue, () => plugins.libretro.snapshot().mappings)
     );
-    exportServices.register(
-      new ExportService(
-        new ExportInputPreparer(roms, romSources),
-        new RetroPie(artwork),
-        new RetroPieExportValidator(
-          (overrides) =>
-            new RetroPiePlatformResolver(overrides, catalogue(), plugins.retropie.snapshot().mappings)
-        )
-      )
-    );
+    const retroPie = new RetroPie(artwork, catalogue, () => plugins.retropie.snapshot().mappings);
+    exportServices.register(new ExportService(new ExportInputPreparer(roms, romSources), retroPie, retroPie));
 
     const operations = new LibraryOperations();
     const ipc = new IpcLifecycle<IpcMainInvokeEvent>(ipcMain);

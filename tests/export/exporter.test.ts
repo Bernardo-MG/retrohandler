@@ -8,7 +8,7 @@ import { exportConfiguration, retroPieExportService } from '../helpers/export-co
 import type { LibraryEntry } from '../../src/shared';
 import type { ExportOptions } from '../../src/contracts/plugins/export';
 import { ExportInputPreparer, type ExportLibrary } from '../../src/main/plugins/export';
-import { RetroPiePlatformResolver } from '../../src/main/plugins/implementations/retropie/retropie-platform-resolver';
+import { RetroPieValidator } from '../../src/main/plugins/implementations/retropie/retropie-validator';
 import { retroPiePaths } from '../../src/main/plugins/implementations/retropie/retropie-paths';
 import { createTestImageCache } from '../helpers/image-cache';
 
@@ -152,8 +152,7 @@ test('export preparation reads one complete selection', async () =>
   }));
 
 test('RetroPie layout consistently resolves target paths for the same system', () => {
-  const platforms = new RetroPiePlatformResolver({ custom: 'custom' });
-  assert.equal(platforms.resolveSystem('custom'), 'custom');
+  assert.equal(RetroPieValidator.resolveSystem('custom', { custom: 'custom' }), 'custom');
   assert.equal(
     path.posix.join(retroPiePaths.system('custom'), retroPiePaths.artwork('cover.png')),
     'roms/custom/images/cover.png'

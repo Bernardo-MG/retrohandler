@@ -6,27 +6,28 @@ import { isImageId } from '../../../components/images';
 import { hasInvalidXmlChars } from '../../../components/xml/xml-text';
 import { portablePathKey } from '../../../components/filesystem/paths';
 import type { ExportValidator, SystemExport } from '../../capabilities';
-import { isRetroPieFolder } from './retropie-folder';
+import { isRetroPieFolder, retroPieConfiguration } from './retropie-configuration';
+import { createDefaultSystemCatalogue, type SystemCatalogue } from '../../../systems';
 import { retroPiePaths } from './retropie-paths';
-import { RetroPiePlatformResolver } from './retropie-platform-resolver';
 
-type PlatformResolverFactory = (overrides: Readonly<Record<string, string>>) => RetroPiePlatformResolver;
-
-export class RetroPieExportValidator implements ExportValidator {
+export class RetroPieValidator implements ExportValidator {
   constructor(
-    private readonly createPlatformResolver: PlatformResolverFactory = (overrides) =>
-      new RetroPiePlatformResolver(overrides)
+    private readonly systems: () => SystemCatalogue = createDefaultSystemCatalogue,
+    private readonly mappings: () => Readonly<Partial<Record<string, string>>> = () =>
+      retroPieConfiguration.defaults
   ) {}
 
   public validate(entries: readonly LibraryEntry[], overrides: Readonly<Record<string, string>>) {
     for (const folder of Object.values(overrides)) {
       this.validateFolder(folder);
     }
-    const platforms = this.createPlatformResolver(overrides);
+    const catalogue = this.systems();
+    const configured = { ...this.mappings() };
+    const selected = { ...overrides };
     const references = new Map<string, { systemId: string; entries: LibraryEntry[] }>();
     const warnings: string[] = [];
     for (const entry of entries) {
-      const systemId = platforms.resolveSystem(entry.systemId);
+      const systemId = RetroPieValidator.resolveSystem(entry.systemId, selected, catalogue, configured);
       if (!systemId) {
         warnings.push(`Unmapped system: ${entry.systemId}`);
       } else {
@@ -70,6 +71,18 @@ export class RetroPieExportValidator implements ExportValidator {
       collisions
     };
     return { references, validation };
+  }
+
+  public static resolveSystem(
+    systemId: string,
+    overrides: Readonly<Record<string, string>>,
+    catalogue: SystemCatalogue = createDefaultSystemCatalogue(),
+    mappings: Readonly<Partial<Record<string, string>>> = retroPieConfiguration.defaults
+  ): string | undefined {
+    if (Object.hasOwn(overrides, systemId)) {
+      return overrides[systemId];
+    }
+    return catalogue.get(systemId) && Object.hasOwn(mappings, systemId) ? mappings[systemId] : undefined;
   }
 
   private validateFolder(folder: string): void {

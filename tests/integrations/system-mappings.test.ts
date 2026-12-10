@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createDefaultSystemCatalogue, SystemCatalogue } from '../../src/main/systems';
-import { RetroPiePlatformResolver } from '../../src/main/plugins/implementations/retropie/retropie-platform-resolver';
+import { RetroPieValidator } from '../../src/main/plugins/implementations/retropie/retropie-validator';
 import retroPieMappings from '../../src/main/plugins/implementations/retropie/default-mappings.json';
 import { LaunchBoxSearch } from '../../src/main/plugins/implementations/launchbox/launchbox-search';
 import { normalizePlatform } from '../../src/main/plugins/implementations/launchbox/launchbox-normalization';
@@ -31,11 +31,9 @@ test('all bundled integration mappings refer to existing system IDs', () => {
 });
 
 test('RetroPie layout and renderer use the same explicit mappings by stable ID', () => {
-  const platforms = new RetroPiePlatformResolver({}, renamed);
-  assert.equal(platforms.resolveSystem('snes'), 'snes');
-  assert.equal(platforms.resolveSystem('custom'), undefined);
-  const configured = new RetroPiePlatformResolver({}, renamed, { custom: 'new-folder' });
-  assert.equal(configured.resolveSystem('custom'), 'new-folder');
+  assert.equal(RetroPieValidator.resolveSystem('snes', {}, renamed), 'snes');
+  assert.equal(RetroPieValidator.resolveSystem('custom', {}, renamed), undefined);
+  assert.equal(RetroPieValidator.resolveSystem('custom', {}, renamed, { custom: 'new-folder' }), 'new-folder');
   assert.deepEqual(mappingRows(['snes', 'custom'], {}, renamed.snapshot(), retroPieMappings), [
     { systemId: 'snes', name: 'Renamed console', folder: 'snes' },
     { systemId: 'custom', name: 'Custom system', folder: '' }

@@ -1,10 +1,14 @@
 import type { MappingDefinition } from '../../configuration/mapping-configuration';
 import defaults from './default-mappings.json';
-import { isRetroPieFolder } from './retropie-folder';
-import { retroPieIdentity } from './retropie-identity';
+
+/** RetroPie system folders use a restricted lowercase identifier. */
+export function isRetroPieFolder(value: unknown): value is string {
+  return typeof value === 'string' && /^[a-z0-9][a-z0-9_-]{0,49}$/.test(value);
+}
 
 export const retroPieConfiguration: MappingDefinition<'string'> = {
-  ...retroPieIdentity,
+  id: 'retropie',
+  name: 'RetroPie',
   kind: 'string',
   label: 'Export folder',
   defaults,
