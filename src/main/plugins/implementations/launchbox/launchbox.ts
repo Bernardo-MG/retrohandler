@@ -49,11 +49,6 @@ export class LaunchBox implements MetadataProvider, MetadataCatalogueManager {
     );
   }
 
-  /** Call only at startup while the application exclusively owns the storage directory. */
-  public recoverAbandonedFiles(): void {
-    this.database.recoverAbandonedFiles();
-  }
-
   public search(request: MetadataSearch): MetadataCandidate[] {
     return this.database.search(request.query, request.system).map((candidate) => ({
       ...candidate,
@@ -61,7 +56,7 @@ export class LaunchBox implements MetadataProvider, MetadataCatalogueManager {
     }));
   }
 
-  public getCandidate(id: string): ProviderMetadata | null {
+  public getMetadata(id: string): ProviderMetadata | null {
     const numericId = Number(id);
     if (!/^[1-9][0-9]*$/.test(id) || !Number.isSafeInteger(numericId)) {
       return null;
@@ -81,11 +76,11 @@ export class LaunchBox implements MetadataProvider, MetadataCatalogueManager {
     };
   }
 
-  public status(): MetadataCatalogueStatus {
-    return this.database.status();
+  public getCatalogueStatus(): MetadataCatalogueStatus {
+    return this.database.getCatalogueStatus();
   }
 
-  public async refresh(control: CatalogueOperationControl): Promise<MetadataCatalogueResult> {
+  public async refreshCatalogue(control: CatalogueOperationControl): Promise<MetadataCatalogueResult> {
     throwIfCancelled(control.signal, 'LaunchBox update cancelled.');
     return withTemporaryDirectory('retrohandler-launchbox-', async (folder) => {
       const xml = path.join(folder, 'Metadata.xml');
@@ -110,8 +105,9 @@ export class LaunchBox implements MetadataProvider, MetadataCatalogueManager {
       if (result.kind !== 'downloaded') {
         throw new Error('Unexpected unchanged LaunchBox catalogue.');
       }
+      const parser = new LaunchBoxParser();
       return {
-        count: await this.database.write(LaunchBoxParser.read(xml, control.signal), control, result.validator)
+        count: await this.database.write(parser.read(xml, control.signal), control, result.validator)
       };
     });
   }

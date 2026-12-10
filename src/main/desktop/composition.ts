@@ -112,12 +112,6 @@ export function createDesktop(root: string) {
       catalogue,
       () => plugins.launchbox.snapshot().mappings
     );
-    // Normal startup holds the single-instance lock; package smoke uses an isolated directory.
-    try {
-      launchBox.recoverAbandonedFiles();
-    } catch (error) {
-      console.warn('LaunchBox abandoned catalogue cleanup failed.', error);
-    }
     metadataProviders.register(launchBox);
     const metadataCatalogues = new Registry<MetadataCatalogueManager>();
     metadataCatalogues.register(launchBox);

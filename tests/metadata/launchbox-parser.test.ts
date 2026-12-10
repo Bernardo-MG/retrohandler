@@ -101,7 +101,7 @@ test('LaunchBox parser streams UTF-8 records and rejects invalid input', async (
     const xml = '<LaunchBox>'.padEnd(64 * 1024 - 1 - game.indexOf('é'), ' ') + game + '</LaunchBox>';
     await writeFile(file, xml);
     const records: LaunchBoxGame[] = [];
-    for await (const record of LaunchBoxParser.read(file, new AbortController().signal)) {
+    for await (const record of new LaunchBoxParser().read(file, new AbortController().signal)) {
       records.push(record);
     }
     assert.deepEqual(records, parse(xml));
@@ -109,13 +109,13 @@ test('LaunchBox parser streams UTF-8 records and rejects invalid input', async (
 
     const controller = new AbortController();
     controller.abort();
-    await assert.rejects(LaunchBoxParser.read(file, controller.signal).next(), { name: 'AbortError' });
+    await assert.rejects(new LaunchBoxParser().read(file, controller.signal).next(), { name: 'AbortError' });
     await assert.rejects(
-      LaunchBoxParser.read(root, new AbortController().signal).next(),
+      new LaunchBoxParser().read(root, new AbortController().signal).next(),
       /too large or unavailable/
     );
     await writeFile(file, Buffer.from([0xff]));
-    await assert.rejects(LaunchBoxParser.read(file, new AbortController().signal).next(), /UTF-8/i);
+    await assert.rejects(new LaunchBoxParser().read(file, new AbortController().signal).next(), /UTF-8/i);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -129,8 +129,8 @@ test('LaunchBox file streams have independent parser state and cancellation', as
     await writeFile(first, `<LaunchBox>${sample('First')}${sample('First next')}</LaunchBox>`);
     await writeFile(second, `<LaunchBox>${sample('Second')}${sample('Second next')}</LaunchBox>`);
     const controller = new AbortController();
-    const firstStream = LaunchBoxParser.read(first, controller.signal);
-    const secondStream = LaunchBoxParser.read(second, new AbortController().signal);
+    const firstStream = new LaunchBoxParser().read(first, controller.signal);
+    const secondStream = new LaunchBoxParser().read(second, new AbortController().signal);
     try {
       const [firstGame, secondGame] = await Promise.all([firstStream.next(), secondStream.next()]);
       assert.equal(firstGame.done, false);
@@ -143,7 +143,9 @@ test('LaunchBox file streams have independent parser state and cancellation', as
       assert.equal(next.done, false);
       assert.equal(next.value.title, 'Second next');
       assert.equal((await secondStream.next()).done, true);
-      await assert.rejects(LaunchBoxParser.read(first, controller.signal).next(), { name: 'AbortError' });
+      await assert.rejects(new LaunchBoxParser().read(first, controller.signal).next(), {
+        name: 'AbortError'
+      });
     } finally {
       await Promise.all([firstStream.return(undefined), secondStream.return(undefined)]);
     }

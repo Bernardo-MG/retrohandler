@@ -1,4 +1,5 @@
 import { createWriteStream } from 'node:fs';
+import { stat } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { throwIfCancelled } from '../../utils/cancellation';
@@ -29,22 +30,27 @@ export class HttpClient {
   }
 
   /** Follow only redirects accepted by the caller's URL policy. */
-  public async getWithRedirects(initialUrl: string, options: RedirectOptions): Promise<Response> {
+  public async getWithRedirects(
+    initialUrl: string,
+    options: RedirectOptions
+  ): Promise<{ response: Response; url: string; requestHeaders: Headers }> {
     let url = new URL(initialUrl);
     for (let redirects = 0; redirects <= options.maxRedirects; redirects++) {
       throwIfCancelled(options.signal);
       options.assertUrl(url);
+      const requestHeaders = new Headers(options.headers?.(url));
       const response = await this.get(url.href, {
         signal: options.signal,
         redirect: 'manual',
-        headers: options.headers?.(url)
+        headers: requestHeaders
       });
       try {
+        throwIfCancelled(options.signal);
         if (response.url) {
           options.assertUrl(new URL(response.url));
         }
         if (!REDIRECT_STATUS_CODES.has(response.status)) {
-          return response;
+          return { response, url: url.href, requestHeaders };
         }
         const location = response.headers.get('location');
         if (!location) {
@@ -103,6 +109,10 @@ export class HttpClient {
       createWriteStream(destination, { flags: 'wx' }),
       { signal: options.signal }
     );
+    if ((await stat(destination)).size !== processed) {
+      throw new Error('Incomplete HTTP download.');
+    }
+    throwIfCancelled(options.signal);
     return processed;
   }
 

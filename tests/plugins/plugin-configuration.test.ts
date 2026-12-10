@@ -7,6 +7,7 @@ import { createBuiltinConfigurations } from '../../src/main/desktop/builtin-conf
 import { RetroPieValidator } from '../../src/main/plugins/implementations/retropie/retropie-validator';
 import { SystemCatalogue } from '../../src/main/systems';
 import { mappingValues } from '../../src/renderer/features/plugins/plugin-management-model';
+import { sqliteTestAdapter } from '../helpers/sqlite-test-adapter';
 
 const system = { id: 'custom', name: 'Custom', manufacturer: null, extensions: ['.abc'] };
 
@@ -160,30 +161,38 @@ test('invalid configuration files provide read-only defaults and preserve their 
     }
   }));
 
-test('persisted mappings are used by integrations and unresolved system IDs remain inactive', async () => {
+test('persisted mappings are used by integrations and unresolved system IDs remain inactive', async (t) => {
   const { Libretro } = await import('../../src/main/plugins/implementations/libretro/libretro');
   const { LaunchBoxDatabase } = await import(
     '../../src/main/plugins/implementations/launchbox/launchbox-database'
   );
-  fixture((root) => {
-    const stores = createBuiltinConfigurations(root);
-    stores.retropie.save({ custom: 'custom-folder', missing: 'missing-folder' });
-    stores.libretro.save({ custom: 'Custom Art', missing: 'Missing Art' });
-    stores.launchbox.save({ custom: ['Custom Metadata'] });
-    const loaded = createBuiltinConfigurations(root);
-    const catalogue = new SystemCatalogue({ systems: [system] });
-    const folders = loaded.retropie.snapshot().mappings;
-    assert.equal(RetroPieValidator.resolveSystem('custom', {}, catalogue, folders), 'custom-folder');
-    assert.equal(RetroPieValidator.resolveSystem('missing', {}, catalogue, folders), undefined);
-    const mappings = loaded.libretro.snapshot().mappings;
-    assert.equal(Libretro.resolvePlatform('Custom', catalogue, mappings), 'Custom Art');
-    assert.equal(Libretro.resolvePlatform('Missing Art', catalogue, mappings), null);
-    const search = LaunchBoxDatabase.searchCriteria(
-      'Game',
-      'Custom',
-      catalogue,
-      loaded.launchbox.snapshot().mappings
-    );
-    assert.deepEqual(search.normalizedPlatforms, ['custom', 'custommetadata']);
-  });
+  const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-plugins-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const stores = createBuiltinConfigurations(root);
+  stores.retropie.save({ custom: 'custom-folder', missing: 'missing-folder' });
+  stores.libretro.save({ custom: 'Custom Art', missing: 'Missing Art' });
+  stores.launchbox.save({ custom: ['Custom Metadata'] });
+  const loaded = createBuiltinConfigurations(root);
+  const catalogue = new SystemCatalogue({ systems: [system] });
+  const folders = loaded.retropie.snapshot().mappings;
+  assert.equal(RetroPieValidator.resolveSystem('custom', {}, catalogue, folders), 'custom-folder');
+  assert.equal(RetroPieValidator.resolveSystem('missing', {}, catalogue, folders), undefined);
+  const mappings = loaded.libretro.snapshot().mappings;
+  assert.equal(Libretro.resolvePlatform('Custom', catalogue, mappings), 'Custom Art');
+  assert.equal(Libretro.resolvePlatform('Missing Art', catalogue, mappings), null);
+  const database = new LaunchBoxDatabase(
+    path.join(root, 'catalogue.sqlite'),
+    sqliteTestAdapter,
+    () => catalogue,
+    () => loaded.launchbox.snapshot().mappings
+  );
+  const game = { title: 'Game', released: '', description: '', developer: '', publisher: '', genre: '' };
+  await database.write(
+    [
+      { ...game, id: 1, platform: 'Other' },
+      { ...game, id: 2, platform: 'Custom Metadata' }
+    ],
+    { signal: new AbortController().signal, reportProgress: () => {} }
+  );
+  assert.equal(database.search('Game', 'Custom')[0].id, 2);
 });

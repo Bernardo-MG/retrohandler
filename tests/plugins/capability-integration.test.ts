@@ -20,7 +20,7 @@ function metadataProvider(id: string): MetadataProvider {
     id,
     name: id,
     search: async () => [{ id: candidateId, title: id, released: '', slug: null }],
-    getCandidate: async (candidate) =>
+    getMetadata: async (candidate) =>
       candidate === candidateId
         ? {
             title: id,

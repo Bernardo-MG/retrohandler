@@ -63,7 +63,7 @@ test('one instance can register independently in multiple capability registries'
     id: 'combined',
     name: 'Combined',
     search: async () => [],
-    getCandidate: async () => null,
+    getMetadata: async () => null,
     findCover: async () => null,
     searchCovers: async () => [],
     export: async () => {

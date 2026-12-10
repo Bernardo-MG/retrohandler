@@ -7,5 +7,5 @@ import type {
 
 export interface MetadataProvider extends RegistryIdentity {
   search(request: MetadataSearch): MetadataCandidate[] | Promise<MetadataCandidate[]>;
-  getCandidate(id: string): ProviderMetadata | null | Promise<ProviderMetadata | null>;
+  getMetadata(id: string): ProviderMetadata | null | Promise<ProviderMetadata | null>;
 }

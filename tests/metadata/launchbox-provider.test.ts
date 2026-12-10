@@ -34,7 +34,7 @@ test('LaunchBox searches the published catalogue and retrieves complete metadata
   };
   const { provider, write } = fixture(t);
   await write([game]);
-  assert.deepEqual(provider.getCandidate('17'), {
+  assert.deepEqual(provider.getMetadata('17'), {
     title: 'Original',
     description: 'Game description',
     released: '1992-03-01',
@@ -45,12 +45,12 @@ test('LaunchBox searches the published catalogue and retrieves complete metadata
   });
   game = { ...game, title: 'Updated' };
   await write([game]);
-  assert.equal(provider.getCandidate('17')?.title, 'Updated');
+  assert.equal(provider.getMetadata('17')?.title, 'Updated');
   assert.deepEqual(provider.search({ query: 'Updated', system: 'NES' }), [
     { id: '17', title: 'Updated', platform: 'NES', released: '1992-03-01', slug: null }
   ]);
   for (const id of ['0', '017', '1e1', '999', '9007199254740992']) {
-    assert.equal(provider.getCandidate(id), null);
+    assert.equal(provider.getMetadata(id), null);
   }
 });
 
@@ -69,7 +69,7 @@ test('LaunchBox returns no candidates for an empty search result or unknown ID',
     }
   ]);
   assert.deepEqual(provider.search({ query: 'Missing', system: 'NES' }), []);
-  assert.equal(provider.getCandidate('42'), null);
+  assert.equal(provider.getMetadata('42'), null);
 });
 
 test('LaunchBox uses current platform mappings without reconstructing the plugin', async (t) => {

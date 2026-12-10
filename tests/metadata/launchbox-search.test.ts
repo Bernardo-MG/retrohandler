@@ -1,17 +1,53 @@
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { test } from 'node:test';
 import { LaunchBoxDatabase } from '../../src/main/plugins/implementations/launchbox/launchbox-database';
+import { sqliteTestAdapter } from '../helpers/sqlite-test-adapter';
 
-test('LaunchBox normalizes titles and resolves deduplicated platform mappings', () => {
-  const search = LaunchBoxDatabase.searchCriteria('  A\t Game ', 'NES');
-  assert.equal(search.normalizedTitle, 'a game');
-  assert.deepEqual(search.normalizedPlatforms, ['nes', 'nintendoentertainmentsystem']);
+const game = {
+  title: 'A Game',
+  released: '',
+  description: '',
+  developer: '',
+  publisher: '',
+  genre: ''
+};
+
+test('LaunchBox searches original titles and ranks platform mappings case-insensitively', async (t) => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-launchbox-search-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const database = new LaunchBoxDatabase(path.join(root, 'catalogue.sqlite'), sqliteTestAdapter);
+  await database.write(
+    [
+      { ...game, id: 1, platform: 'Other' },
+      { ...game, id: 2, platform: 'Nintendo Entertainment System' },
+      { ...game, id: 3, platform: 'Nintendo-Entertainment-System' },
+      { ...game, id: 4, platform: 'NES', title: 'A  Game' }
+    ],
+    { signal: new AbortController().signal, reportProgress: () => {} }
+  );
+  assert.deepEqual(database.search('  A GAME ', 'nes').map(({ id }) => id), [2, 1, 3]);
+  assert.deepEqual(database.search('A  Game', 'nes').map(({ id }) => id), [4]);
 });
 
-test('LaunchBox search criteria ignore empty normalized names and duplicate aliases', () => {
-  const search = LaunchBoxDatabase.searchCriteria('Game', 'NES', undefined, {
-    nes: ['N.E.S.', '---', 'Nintendo NES', 'Nintendo-NES']
-  });
-  assert.deepEqual(search.normalizedPlatforms, ['nes', 'nintendones']);
-  assert.deepEqual(LaunchBoxDatabase.searchCriteria('Game', '---').normalizedPlatforms, []);
+test('LaunchBox ranks explicit aliases without merging distinct punctuation', async (t) => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-launchbox-search-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const database = new LaunchBoxDatabase(
+    path.join(root, 'catalogue.sqlite'),
+    sqliteTestAdapter,
+    undefined,
+    () => ({ nes: ['N.E.S.', 'N.E.S.', 'Nintendo NES'] })
+  );
+  await database.write(
+    [
+      { ...game, id: 1, platform: 'Nintendo-NES' },
+      { ...game, id: 2, platform: 'Nintendo NES' },
+      { ...game, id: 3, platform: 'n.e.s.' }
+    ],
+    { signal: new AbortController().signal, reportProgress: () => {} }
+  );
+  assert.deepEqual(database.search('A Game', 'NES').map(({ id }) => id), [2, 3, 1]);
 });

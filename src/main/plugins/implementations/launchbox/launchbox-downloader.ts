@@ -1,4 +1,3 @@
-import { stat } from 'node:fs/promises';
 import path from 'node:path';
 import {
   ArchiveSource,
@@ -9,7 +8,6 @@ import {
 import { withTemporaryDirectory } from '../../../components/filesystem/temporary-directory';
 import type { HttpClient } from '../../../components/http/http-client';
 import { ResponseBodyError } from '../../../components/http/response-body-error';
-import { throwIfCancelled } from '../../../utils/cancellation';
 import type { CatalogueOperationControl } from '../../capabilities';
 import type { LaunchBoxValidator } from './launchbox-types';
 
@@ -33,7 +31,6 @@ export class LaunchBoxDownloader {
     control: CatalogueOperationControl,
     previous: LaunchBoxValidator | null = null
   ): Promise<DownloadResult> {
-    throwIfCancelled(control.signal, 'LaunchBox update cancelled.');
     return withTemporaryDirectory('retrohandler-launchbox-archive-', async (folder) => {
       const archiveFile = path.join(folder, path.posix.basename(new URL(LAUNCHBOX_ARCHIVE_URL).pathname));
       const result = await this.downloadArchive(archiveFile, control, previous);
@@ -49,48 +46,23 @@ export class LaunchBoxDownloader {
     options: CatalogueOperationControl,
     previous: LaunchBoxValidator | null
   ): Promise<DownloadResult> {
-    const timeout = AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS);
-    const signal = AbortSignal.any([options.signal, timeout]);
-    let requestedUrl = LAUNCHBOX_ARCHIVE_URL;
-    let conditional = false;
-    const response = await this.http.getWithRedirects(LAUNCHBOX_ARCHIVE_URL, {
+    const signal = AbortSignal.any([options.signal, AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS)]);
+    const { response, url, requestHeaders } = await this.http.getWithRedirects(LAUNCHBOX_ARCHIVE_URL, {
       signal,
       maxRedirects: MAX_REDIRECTS,
       assertUrl: (url) => this.assertOfficialUrl(url),
-      headers: (url) => {
-        requestedUrl = url.href;
-        const headers = new Headers();
-        if (previous?.url === requestedUrl) {
-          const etag = this.validEtag(previous.etag);
-          const lastModified = this.validLastModified(previous.lastModified);
-          if (etag !== null) {
-            headers.set('If-None-Match', etag);
-          } else if (lastModified !== null) {
-            headers.set('If-Modified-Since', lastModified);
-          }
-        }
-        conditional = headers.has('If-None-Match') || headers.has('If-Modified-Since');
-        return headers;
-      }
+      headers: (url) => this.conditionalHeaders(url, previous)
     });
-    if (response.status === 304 && conditional && (!response.url || response.url === requestedUrl)) {
-      await response.body?.cancel().catch(() => undefined);
-      throwIfCancelled(signal, 'LaunchBox download cancelled or timed out.');
+    const conditional = requestHeaders.has('If-None-Match') || requestHeaders.has('If-Modified-Since');
+    if (response.status === 304 && conditional && (!response.url || response.url === url)) {
       return { kind: 'unchanged' };
     }
     if (response.status !== 200 || !response.body) {
       await response.body?.cancel().catch(() => undefined);
       throw new Error(`LaunchBox download failed (HTTP ${response.status}).`);
     }
-    const etag = this.validEtag(response.headers.get('etag'));
-    const lastModified = this.validLastModified(response.headers.get('last-modified'));
-    const validator =
-      etag !== null || lastModified !== null
-        ? { url: response.url || requestedUrl, etag, lastModified }
-        : null;
-    let bytes: number;
     try {
-      bytes = await this.http.download(response, destination, {
+      await this.http.download(response, destination, {
         maxBytes: MAX_LAUNCHBOX_ARCHIVE_BYTES,
         signal,
         onProgress: (processed, total) =>
@@ -102,11 +74,29 @@ export class LaunchBoxDownloader {
       }
       throw error;
     }
-    throwIfCancelled(signal, 'LaunchBox download cancelled or timed out.');
-    if ((await stat(destination)).size !== bytes) {
-      throw new Error('Incomplete LaunchBox archive download.');
+    return { kind: 'downloaded', validator: this.responseValidator(response, url) };
+  }
+
+  private conditionalHeaders(url: URL, previous: LaunchBoxValidator | null): Headers {
+    const headers = new Headers();
+    if (previous?.url === url.href) {
+      const etag = this.validEtag(previous.etag);
+      const lastModified = this.validLastModified(previous.lastModified);
+      if (etag !== null) {
+        headers.set('If-None-Match', etag);
+      } else if (lastModified !== null) {
+        headers.set('If-Modified-Since', lastModified);
+      }
     }
-    return { kind: 'downloaded', validator };
+    return headers;
+  }
+
+  private responseValidator(response: Response, url: string): LaunchBoxValidator | null {
+    const etag = this.validEtag(response.headers.get('etag'));
+    const lastModified = this.validLastModified(response.headers.get('last-modified'));
+    return etag !== null || lastModified !== null
+      ? { url: response.url || url, etag, lastModified }
+      : null;
   }
 
   private validEtag(value: string | null): string | null {
@@ -126,7 +116,6 @@ export class LaunchBoxDownloader {
     xml: string,
     options: CatalogueOperationControl
   ): Promise<void> {
-    throwIfCancelled(options.signal, 'LaunchBox update cancelled.');
     const source = await ArchiveSource.resolve(this.archive, filename, options.signal);
     const entries = await source.list(options.signal);
     const selected = selectEntryByBasename(entries, METADATA_FILENAME);

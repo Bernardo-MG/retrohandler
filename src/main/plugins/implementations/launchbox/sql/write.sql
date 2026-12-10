@@ -3,9 +3,9 @@ BEGIN IMMEDIATE;
 
 -- name: insertGame
 INSERT OR REPLACE INTO games (
-  id, title, platform, released, description, developer, publisher, genre, normalized_title, normalized_platform
+  id, title, platform, released, description, developer, publisher, genre
 )
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+VALUES (?, ?, ?, ?, ?, ?, ?, ?);
 
 -- name: countGames
 SELECT COUNT(*) AS n FROM games;

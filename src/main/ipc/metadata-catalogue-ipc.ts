@@ -37,7 +37,7 @@ export function registerMetadataCatalogueIpc(
         active.add(id);
         try {
           throwIfCancelled(signal);
-          return await provider.refresh({
+          return await provider.refreshCatalogue({
             signal,
             reportProgress: (progress) =>
               sendProgress(sender, channels.onMetadataCatalogueProgress, { jobId, progress })
@@ -51,7 +51,7 @@ export function registerMetadataCatalogueIpc(
 
   ipcMain.handle(channels.getMetadataCatalogueStatus, (_event: IpcMainInvokeEvent, rawId: unknown) => {
     const id = parseRegistryId(rawId);
-    return providers.require(id, `Unknown metadata catalogue provider: ${id}.`).status();
+    return providers.require(id, `Unknown metadata catalogue provider: ${id}.`).getCatalogueStatus();
   });
   ipcMain.handle(channels.listMetadataCatalogueProviders, (): RegistryIdentity[] => providers.identities());
   ipcMain.handle(channels.cancelMetadataCatalogueUpdate, (event, jobId: unknown) =>

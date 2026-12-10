@@ -125,7 +125,7 @@ export function registerMetadataIpc(
       const target = parseTarget(input);
       const id = parseCandidateId(rawId);
       const provider = metadataProviders.require(providerId, `Unknown metadata provider: ${providerId}.`);
-      const candidate = await provider.getCandidate(id);
+      const candidate = await provider.getMetadata(id);
       if (!candidate) {
         throw new Error('Metadata candidate was not found.');
       }

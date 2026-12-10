@@ -6,7 +6,6 @@ import {
   mkdirSync,
   openSync,
   readdirSync,
-  readSync,
   renameSync,
   rmSync,
   type Stats
@@ -19,6 +18,7 @@ import { RegularFileIdentity } from '../../../components/filesystem/regular-file
 import {
   DatabaseConnection,
   SqlQueryRegistry,
+  UnsupportedJournalModeError,
   type DatabaseFactory,
   type QueryExecutor
 } from '../../../components/sqlite';
@@ -48,70 +48,64 @@ const TEMPORARY_SUFFIX = new RegExp(
 /** Owns the published catalogue and builds replacements using independent connections. */
 export class LaunchBoxDatabase {
   private writing = false;
-  private readRegistry?: SqlQueryRegistry;
-  private writeRegistry?: SqlQueryRegistry;
+  private readonly readRegistry: SqlQueryRegistry;
+  private readonly writeRegistry: SqlQueryRegistry;
 
+  /** Construct while the application exclusively owns the catalogue directory. */
   constructor(
     private readonly filePath: string,
     private readonly createDatabase?: DatabaseFactory,
     private readonly catalogue: () => SystemCatalogue = createDefaultSystemCatalogue,
-    private readonly mappings?: MappingSource
-  ) {}
+    private readonly mappings: MappingSource = () => launchBoxConfiguration.defaults
+  ) {
+    this.readRegistry = this.createReadRegistry();
+    this.writeRegistry = this.createWriteRegistry();
+    try {
+      this.cleanupAbandonedFiles();
+    } catch (error) {
+      console.warn('LaunchBox abandoned catalogue cleanup failed.', error);
+    }
+  }
 
   public search(term: string, platform: string): LaunchBoxMatch[] {
-    const search = LaunchBoxDatabase.searchCriteria(term, platform, this.catalogue(), this.mappings?.());
-    const normalized = search.normalizedTitle;
-    if (!normalized || normalized.length > 160) {
+    const criteria = this.searchCriteria(term, platform);
+    if (!criteria.title || criteria.title.length > 160) {
       throw new Error('Invalid LaunchBox search.');
     }
-    const escaped = normalized.replace(/[!%_]/g, (c) => `!${c}`);
+    const escaped = criteria.title.replace(/[!%_]/g, (c) => `!${c}`);
     return this.read((executor) =>
       executor.findAll<LaunchBoxMatch>(
         'launchbox.search',
         `${escaped}%`,
-        normalized,
-        JSON.stringify(search.normalizedPlatforms)
+        criteria.title,
+        JSON.stringify(criteria.platforms)
       )
     );
   }
 
-  public static searchCriteria(
-    title: string,
-    platform: string,
-    catalogue: SystemCatalogue = createDefaultSystemCatalogue(),
-    mappings: Readonly<Partial<Record<string, readonly string[]>>> = launchBoxConfiguration.defaults
-  ): { normalizedTitle: string; normalizedPlatforms: readonly string[] } {
-    const id = catalogue.lookup(platform)?.id;
+  private searchCriteria(title: string, platform: string): { title: string; platforms: readonly string[] } {
+    const id = this.catalogue().lookup(platform)?.id;
+    const mappings = this.mappings();
     const configured = id && Object.hasOwn(mappings, id) ? (mappings[id] ?? []) : [];
     return {
-      normalizedTitle: LaunchBoxDatabase.normalizeTitle(title),
-      normalizedPlatforms: Array.from(
-        new Set([platform, ...configured].map(LaunchBoxDatabase.normalizePlatform).filter(Boolean))
-      )
+      title: title.trim(),
+      platforms: Array.from(new Set([platform, ...configured].map((name) => name.trim()).filter(Boolean)))
     };
-  }
-
-  private static normalizeTitle(title: string): string {
-    return title.trim().toLowerCase().replace(/\s+/g, ' ');
-  }
-
-  private static normalizePlatform(platform: string): string {
-    return platform.toLowerCase().replace(/[^a-z0-9]/g, '');
   }
 
   public getGame(id: number): LaunchBoxGame | null {
     return this.read((executor) => executor.findOne<LaunchBoxGame>('launchbox.getGame', id));
   }
 
-  public status(): MetadataCatalogueStatus {
+  public getCatalogueStatus(): MetadataCatalogueStatus {
     try {
       const access = this.open();
       if (access.status === 'available') {
         access.connection.close();
       }
       return access.status;
-    } catch {
-      return 'invalid';
+    } catch (error) {
+      return error instanceof UnsupportedJournalModeError ? 'incompatible' : 'invalid';
     }
   }
 
@@ -148,19 +142,9 @@ export class LaunchBoxDatabase {
     if (!this.checkCatalogueFile(this.filePath)) {
       return { status: 'missing', message: 'LaunchBox catalogue is missing. Refresh the catalogue.' };
     }
-    const format = this.readCatalogueFormat(this.filePath);
-    if (format === 'wal') {
-      return {
-        status: 'incompatible',
-        message: 'Unsupported LaunchBox catalogue format. Refresh the catalogue.'
-      };
-    }
-    if (format !== 'standalone') {
-      throw new Error('Unsupported LaunchBox catalogue format. Refresh the catalogue.');
-    }
     const connection = DatabaseConnection.open(
       this.filePath,
-      (this.readRegistry ??= this.createReadRegistry()),
+      this.readRegistry,
       this.createDatabase,
       'readonly'
     );
@@ -175,24 +159,6 @@ export class LaunchBoxDatabase {
           status: 'incompatible',
           message: 'Unsupported LaunchBox catalogue schema. Refresh the catalogue.'
         };
-      }
-      const objects = executor.findAll<{ name: string; type: string; tbl_name: string }>(
-        'launchbox.inspectObjects'
-      );
-      if (
-        objects.length !== 3 ||
-        !objects.some(
-          ({ name, type, tbl_name }) =>
-            name === 'refresh_info' && type === 'table' && tbl_name === 'refresh_info'
-        ) ||
-        !objects.some(
-          ({ name, type, tbl_name }) => name === 'games' && type === 'table' && tbl_name === 'games'
-        ) ||
-        !objects.some(
-          ({ name, type, tbl_name }) => name === 'games_lookup' && type === 'index' && tbl_name === 'games'
-        )
-      ) {
-        throw new Error('Invalid LaunchBox catalogue schema. Refresh the catalogue.');
       }
       executor.findAll('launchbox.validateColumns');
       executor.findRequired('launchbox.refreshInfo');
@@ -211,11 +177,7 @@ export class LaunchBoxDatabase {
     return registry;
   }
 
-  /** Call only at startup while the application exclusively owns this storage directory. */
-  public recoverAbandonedFiles(): void {
-    if (this.writing) {
-      throw new Error('Cannot recover LaunchBox files during an active import.');
-    }
+  private cleanupAbandonedFiles(): void {
     const directory = resolveSafeDirectorySync(path.dirname(this.filePath));
     if (!lstatSync(directory, { throwIfNoEntry: false })) {
       return;
@@ -271,7 +233,6 @@ export class LaunchBoxDatabase {
         if (!this.checkCatalogueFile(file)) {
           throw new Error('Temporary LaunchBox catalogue is missing.');
         }
-        this.assertStandaloneCatalogue(file);
         this.checkCatalogueFile(destination);
         directory.assertUnchanged();
         RegularFileIdentity.assertOwnedSync(file, identity);
@@ -305,8 +266,7 @@ export class LaunchBoxDatabase {
     control: CatalogueOperationControl,
     validator: LaunchBoxValidator | null
   ): Promise<number> {
-    const registry = (this.writeRegistry ??= this.createWriteRegistry());
-    const connection = DatabaseConnection.open(file, registry, this.createDatabase, 'delete');
+    const connection = DatabaseConnection.open(file, this.writeRegistry, this.createDatabase, 'delete');
     try {
       const executor = connection.executor;
       executor.transaction(() => {
@@ -328,9 +288,7 @@ export class LaunchBoxDatabase {
           game.description,
           game.developer,
           game.publisher,
-          game.genre,
-          LaunchBoxDatabase.normalizeTitle(game.title),
-          LaunchBoxDatabase.normalizePlatform(game.platform)
+          game.genre
         );
         processed++;
         if (processed % 500 === 0) {
@@ -356,8 +314,6 @@ export class LaunchBoxDatabase {
         validator?.lastModified ?? null
       );
       executor.executeBatch('launchbox.commitImport');
-      await setImmediate();
-      throwIfCancelled(control.signal, 'LaunchBox import cancelled.');
       const integrity = executor.findAll<{ quick_check: string }>('launchbox.checkIntegrity');
       if (integrity.length !== 1 || integrity[0].quick_check !== 'ok') {
         throw new Error('LaunchBox catalogue integrity check failed.');
@@ -389,32 +345,5 @@ export class LaunchBoxDatabase {
       );
     }
     return info !== undefined;
-  }
-
-  /** A read-only SQLite open of a WAL database can create sidecars, even after a clean shutdown. */
-  private assertStandaloneCatalogue(file: string): void {
-    if (this.readCatalogueFormat(file) !== 'standalone') {
-      throw new Error('Unsupported LaunchBox catalogue format. Refresh the catalogue.');
-    }
-  }
-
-  private readCatalogueFormat(file: string): 'standalone' | 'wal' | 'invalid' {
-    const handle = openSync(file, 'r');
-    try {
-      const header = Buffer.alloc(20);
-      if (
-        readSync(handle, header, 0, header.length, 0) !== header.length ||
-        header.toString('utf8', 0, 16) !== 'SQLite format 3\0'
-      ) {
-        return 'invalid';
-      }
-      // SQLite header bytes 18 and 19 identify rollback-journal format (1) or WAL (2).
-      if (header[18] === 1 && header[19] === 1) {
-        return 'standalone';
-      }
-      return header[18] === 2 && header[19] === 2 ? 'wal' : 'invalid';
-    } finally {
-      closeSync(handle);
-    }
   }
 }

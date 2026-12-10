@@ -68,7 +68,7 @@ test('LaunchBox import is searchable offline, persists and protects existing met
       artworkId: null,
       systemOverride: 'snes'
     });
-    assert.deepEqual(await launchBoxCatalogue(dir, () => xml).refresh(importControl), { count: 2 });
+    assert.deepEqual(await launchBoxCatalogue(dir, () => xml).refreshCatalogue(importControl), { count: 2 });
     assert.equal(store.launchBox.search('A & B', 'Nintendo Entertainment System')[0].id, 17);
     assert.equal(store.launchBox.getGame(17)?.description, 'Good & old');
     assert.equal(
@@ -97,18 +97,18 @@ test('malformed import never replaces an existing LaunchBox catalogue', async ()
     const store = openTestRepositories(path.join(dir, 'retrohandler.sqlite'), sqliteTestAdapter);
     let xml = sample(1, 'Existing');
     const provider = launchBoxCatalogue(dir, () => xml);
-    assert.equal(provider.status(), 'missing');
-    assert.deepEqual(await provider.refresh(importControl), { count: 1 });
-    assert.equal(provider.status(), 'available');
+    assert.equal(provider.getCatalogueStatus(), 'missing');
+    assert.deepEqual(await provider.refreshCatalogue(importControl), { count: 1 });
+    assert.equal(provider.getCatalogueStatus(), 'available');
     xml = '<!DOCTYPE foo [<!ENTITY x "bad">]>' + sample(2, 'New');
-    await assert.rejects(provider.refresh(importControl), /entities/);
-    assert.equal(provider.status(), 'available');
+    await assert.rejects(provider.refreshCatalogue(importControl), /entities/);
+    assert.equal(provider.getCatalogueStatus(), 'available');
     assert.equal(store.launchBox.getGame(1)?.title, 'Existing');
     assert.equal(store.launchBox.getGame(2), null);
     // A valid record before a malformed closing tag must not publish a partial catalogue.
     const partial = ('<LaunchBox>' + sample(2, 'New')).padEnd(64 * 1024, ' ');
     xml = partial + '</WrongRoot>';
-    await assert.rejects(provider.refresh(importControl), /Malformed/);
+    await assert.rejects(provider.refreshCatalogue(importControl), /Malformed/);
     assert.equal(store.launchBox.getGame(1)?.title, 'Existing');
     assert.equal(store.launchBox.getGame(2), null);
     store.database.close();
@@ -146,7 +146,7 @@ test('metadata IPC applies a LaunchBox candidate while retaining artwork and the
     const catalogues = registryOf<MetadataCatalogueManager>(launchBox);
     const providers = registryOf(launchBox);
     assert.deepEqual(catalogues.identities(), providers.identities());
-    await catalogues.require('launchbox').refresh({
+    await catalogues.require('launchbox').refreshCatalogue({
       signal: new AbortController().signal,
       reportProgress: () => {}
     });

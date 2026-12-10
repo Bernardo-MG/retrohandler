@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { sqliteTestAdapter } from '../helpers/sqlite-test-adapter';
 import { createDefaultSystemCatalogue, SystemCatalogue } from '../../src/main/systems';
 import { RetroPieValidator } from '../../src/main/plugins/implementations/retropie/retropie-validator';
 import retroPieMappings from '../../src/main/plugins/implementations/retropie/default-mappings.json';
@@ -59,11 +63,30 @@ test('Libretro resolves configured names without requiring integration fields on
   assert.equal(Libretro.resolvePlatform('snes', new SystemCatalogue({ systems: [] })), null);
 });
 
-test('LaunchBox search criteria use plugin mappings when the system has been renamed', () => {
-  const search = LaunchBoxDatabase.searchCriteria('Game', 'Renamed console', renamed);
-  assert.deepEqual(search.normalizedPlatforms, ['renamedconsole', 'supernintendoentertainmentsystem']);
-  const customSearch = LaunchBoxDatabase.searchCriteria('Game', 'custom', renamed, {
+test('LaunchBox searches using explicit mappings even when the system has been renamed', async (t) => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-mapped-search-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const file = path.join(root, 'catalogue.sqlite');
+  const database = new LaunchBoxDatabase(file, sqliteTestAdapter, () => renamed);
+  const game = {
+    title: 'Game',
+    released: '',
+    description: '',
+    developer: '',
+    publisher: '',
+    genre: ''
+  };
+  await database.write(
+    [
+      { ...game, id: 1, platform: 'Unmapped platform' },
+      { ...game, id: 2, platform: 'Super Nintendo Entertainment System' },
+      { ...game, id: 3, platform: 'Other platform' }
+    ],
+    { signal: new AbortController().signal, reportProgress: () => {} }
+  );
+  assert.equal(database.search('Game', 'Renamed console')[0].id, 2);
+  const custom = new LaunchBoxDatabase(file, sqliteTestAdapter, () => renamed, () => ({
     custom: ['Other platform']
-  });
-  assert.deepEqual(customSearch.normalizedPlatforms, ['custom', 'otherplatform']);
+  }));
+  assert.equal(custom.search('Game', 'custom')[0].id, 3);
 });

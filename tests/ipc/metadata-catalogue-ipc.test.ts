@@ -27,8 +27,8 @@ function provider(id: string): MetadataCatalogueManager {
   return {
     id,
     name: id,
-    status: () => (id === 'first' ? 'missing' : 'available'),
-    refresh: async () => ({ count: id === 'first' ? 1 : 2 })
+    getCatalogueStatus: () => (id === 'first' ? 'missing' : 'available'),
+    refreshCatalogue: async () => ({ count: id === 'first' ? 1 : 2 })
   };
 }
 
@@ -77,7 +77,7 @@ test('catalogue execution forwards progress and cancellation, and releases a fai
   const f = fixture(
     {
       ...provider('first'),
-      async refresh({ signal, reportProgress }) {
+      async refreshCatalogue({ signal, reportProgress }) {
         if (++runs === 1) {
           reportProgress({ phase: 'download', processed: 1024, total: 2048, unit: 'bytes' });
           await new Promise<void>((_resolve, reject) => {

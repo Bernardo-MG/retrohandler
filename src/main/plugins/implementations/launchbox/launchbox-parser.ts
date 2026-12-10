@@ -65,28 +65,26 @@ export class LaunchBoxParser {
     this.parser.on('processinginstruction', () => this.markProgress());
   }
 
-  /** Read a file using fresh parser state; concurrent imports never share a SAX parser. */
-  public static async *read(file: string, signal: AbortSignal): AsyncGenerator<LaunchBoxGame> {
+  /** Read one file using this instance; create a fresh parser for each import. */
+  public async *read(file: string, signal: AbortSignal): AsyncGenerator<LaunchBoxGame> {
     const info = await stat(file);
     if (!info.isFile() || info.size > MAX_LAUNCHBOX_XML_BYTES) {
       throw new Error('LaunchBox XML is too large or unavailable.');
     }
     throwIfCancelled(signal, 'LaunchBox import cancelled.');
-    const records = new LaunchBoxParser();
     const decoder = new TextDecoder('utf-8', { fatal: true });
     const stream = createReadStream(file, { highWaterMark: 64 * 1024, signal });
     // Also bound the raw stream in case the input file grows after stat().
     let totalBytes = 0;
     for await (const chunk of stream) {
-      throwIfCancelled(signal, 'LaunchBox import cancelled.');
       totalBytes += chunk.length;
       if (totalBytes > MAX_LAUNCHBOX_XML_BYTES) {
         throw new Error('LaunchBox XML is too large or unavailable.');
       }
-      yield* records.write(decoder.decode(chunk, { stream: true }));
+      yield* this.write(decoder.decode(chunk, { stream: true }));
     }
-    yield* records.write(decoder.decode());
-    records.finish();
+    yield* this.write(decoder.decode());
+    this.finish();
     throwIfCancelled(signal, 'LaunchBox import cancelled.');
   }
 

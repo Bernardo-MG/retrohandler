@@ -124,8 +124,13 @@ test('redirect transport follows relative locations and validates every requeste
       throw new Error('Disallowed URL');
     }
   };
-  const response = await client.getWithRedirects('https://example.com/start', { maxRedirects: 1, assertUrl });
+  const { response, url, requestHeaders } = await client.getWithRedirects('https://example.com/start', {
+    maxRedirects: 1,
+    assertUrl
+  });
   assert.equal(await response.text(), 'data');
+  assert.equal(url, 'https://example.com/archive.zip');
+  assert.equal([...requestHeaders].length, 0);
   assert.deepEqual(requests, ['https://example.com/start', 'https://example.com/archive.zip']);
   const unsafe = new HttpClient(
     async () => new Response(null, { status: 302, headers: { location: 'https://other.example/file' } })
@@ -166,12 +171,14 @@ test('redirect transport computes request headers separately for each validated 
       ? new Response(null, { status: 302, headers: { location: '/archive.zip' } })
       : new Response(null, { status: 304 });
   });
-  const response = await client.getWithRedirects('https://example.com/start', {
+  const { response, url, requestHeaders } = await client.getWithRedirects('https://example.com/start', {
     maxRedirects: 1,
     assertUrl: (url) => assert.equal(url.origin, 'https://example.com'),
     headers: (url) => new Headers(url.pathname === '/archive.zip' ? { 'If-None-Match': '"v1"' } : {})
   });
   assert.equal(response.status, 304);
+  assert.equal(url, 'https://example.com/archive.zip');
+  assert.equal(requestHeaders.get('if-none-match'), '"v1"');
   assert.deepEqual(requests, [
     ['https://example.com/start', null],
     ['https://example.com/archive.zip', '"v1"']

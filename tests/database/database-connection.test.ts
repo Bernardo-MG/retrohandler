@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import {
   DatabaseConnection,
   SqlQueryRegistry,
+  UnsupportedJournalModeError,
   type DatabaseHandle,
   type Statement
 } from '../../src/main/components/sqlite';
@@ -148,6 +149,32 @@ test('standalone databases use DELETE journaling and read-only connections do no
     const missing = path.join(root, 'missing');
     assert.throws(() =>
       DatabaseConnection.open(path.join(missing, 'catalogue.sqlite'), registry, factory, 'readonly')
+    );
+    assert.deepEqual(readdirSync(root), ['catalogue.sqlite']);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('standalone read-only connections reject WAL before opening the driver or creating sidecars', () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-sqlite-wal-'));
+  try {
+    const file = path.join(root, 'catalogue.sqlite');
+    const database = new DatabaseSync(file);
+    try {
+      database.exec('PRAGMA journal_mode = WAL; CREATE TABLE games (id INTEGER PRIMARY KEY);');
+    } finally {
+      database.close();
+    }
+    assert.throws(
+      () =>
+        DatabaseConnection.open(
+          file,
+          new SqlQueryRegistry(),
+          () => assert.fail('Unexpected driver open'),
+          'readonly'
+        ),
+      UnsupportedJournalModeError
     );
     assert.deepEqual(readdirSync(root), ['catalogue.sqlite']);
   } finally {

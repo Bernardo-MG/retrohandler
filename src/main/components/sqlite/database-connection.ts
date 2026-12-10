@@ -1,8 +1,9 @@
-import { mkdirSync } from 'node:fs';
+import { closeSync, mkdirSync, openSync, readSync } from 'node:fs';
 import path from 'node:path';
 import { QueryExecutor } from './query-executor';
 import type { SqlQueryRegistry } from './sql-query-registry';
 import type { DatabaseFactory, DatabaseHandle } from './types';
+import { UnsupportedJournalModeError } from './unsupported-journal-mode-error';
 
 type ConnectionMode = 'wal' | 'delete' | 'readonly';
 
@@ -40,7 +41,9 @@ export class DatabaseConnection {
     createDatabase?: DatabaseFactory
   ): DatabaseHandle {
     const readOnly = mode === 'readonly';
-    if (!readOnly) {
+    if (readOnly) {
+      this.assertReadOnlyJournalMode(filePath);
+    } else {
       mkdirSync(path.dirname(filePath), { recursive: true });
     }
 
@@ -57,6 +60,23 @@ export class DatabaseConnection {
     } catch (error) {
       db.close();
       throw error;
+    }
+  }
+
+  /** A read-only open can create WAL sidecars. Reject that mode before opening the driver. */
+  private static assertReadOnlyJournalMode(filePath: string): void {
+    const fd = openSync(filePath, 'r');
+    try {
+      const header = Buffer.alloc(20);
+      if (
+        readSync(fd, header, 0, header.length, 0) === header.length &&
+        header.toString('utf8', 0, 16) === 'SQLite format 3\0' &&
+        (header[18] === 2 || header[19] === 2)
+      ) {
+        throw new UnsupportedJournalModeError();
+      }
+    } finally {
+      closeSync(fd);
     }
   }
 
