@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -105,4 +106,32 @@ test('destroying a consuming pipeline cancels a composed ZIP entry', async () =>
       { name: 'AbortError' }
     );
     assert.equal(stream.destroyed, true);
+  }));
+
+test('ZIP entry errors remain observable when the consumer attaches after decompression fails', async () =>
+  fixture(async (filename) => {
+    const stream = ZipEntryStream.open(filename, { ...empty, method: 8 });
+    await new Promise<void>((resolve) => stream.once('close', resolve));
+    assert.ok(stream.errored);
+    await assert.rejects(buffer(stream));
+  }));
+
+test('destroying a ZIP entry before consumption closes the source', { timeout: 5000 }, async (t) =>
+  fixture(async (filename) => {
+    const bytes = Buffer.alloc(256 * 1024, 97);
+    await writeFile(filename, bytes);
+    const open = t.mock.method(fs, 'createReadStream');
+    const stream = ZipEntryStream.open(filename, {
+      start: 0,
+      compressed: bytes.length,
+      size: bytes.length,
+      crc: crc32(bytes),
+      method: 0
+    });
+    const source = open.mock.calls[0]?.result;
+    assert.ok(source);
+    const closed = new Promise<void>((resolve) => source.once('close', resolve));
+    stream.destroy();
+    await closed;
+    assert.equal(source.destroyed, true);
   }));
