@@ -40,5 +40,6 @@
     "src/renderer/features/**/*Controller.ts",
     "src/renderer/features/**/*-model.ts",
     "src/renderer/utils/**/*.ts"
-  ]
+  ],
+  "exclude": ["src/renderer/utils/useSystemCatalogue.ts"]
 }

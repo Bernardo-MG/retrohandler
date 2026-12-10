@@ -41,5 +41,6 @@
   "src/renderer/features/systems/SystemManagement.tsx": "Requires React rendering or browser lifecycle integration",
   "src/renderer/features/systems/useSystemManagement.ts": "Requires React rendering or browser lifecycle integration",
   "src/renderer/hooks/useControllerState.ts": "Requires React rendering or browser lifecycle integration",
-  "src/renderer/main.tsx": "Requires React rendering or browser lifecycle integration"
+  "src/renderer/main.tsx": "Requires React rendering or browser lifecycle integration",
+  "src/renderer/utils/useSystemCatalogue.ts": "Requires React rendering or browser lifecycle integration"
 }
