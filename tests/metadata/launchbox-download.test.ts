@@ -95,10 +95,7 @@ async function fixture(t: TestContext) {
     files: () => readdirSync(root)
   };
 }
-function createCatalogue(
-  db: Awaited<ReturnType<typeof fixture>>,
-  request: typeof fetch
-): LaunchBox {
+function createCatalogue(db: Awaited<ReturnType<typeof fixture>>, request: typeof fetch): LaunchBox {
   const archive = new ZipArchiveReader({
     maxArchiveBytes: MAX_LAUNCHBOX_ARCHIVE_BYTES,
     maxEntryBytes: MAX_LAUNCHBOX_XML_BYTES
