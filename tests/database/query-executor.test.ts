@@ -513,12 +513,7 @@ test('repositories resolve system IDs and rank metadata using their own current 
     const file = path.join(root, 'launchbox.sqlite');
     const adapter = (filename: string, readOnly: boolean) => adapt(new DatabaseSync(filename, { readOnly }));
     const launchBox = new LaunchBoxDatabase(file, adapter, systems, mappings);
-    const isolated = new LaunchBoxDatabase(
-      file,
-      adapter,
-      () => defaults,
-      mappings
-    );
+    const isolated = new LaunchBoxDatabase(file, adapter, () => defaults, mappings);
     const source = '/roms';
     const scan: ScanResult = {
       source,
@@ -918,10 +913,7 @@ test('LaunchBox reads and writes refuse redirected catalogue directories', async
     // Missing descendants must not be created through a redirected ancestor either.
     const nested = path.join(link, 'nested', 'launchbox.sqlite');
     assert.equal(new LaunchBoxDatabase(nested, adapter).status(), 'invalid');
-    await assert.rejects(
-      new LaunchBoxDatabase(nested, adapter).write([game], importControl),
-      /redirected/
-    );
+    await assert.rejects(new LaunchBoxDatabase(nested, adapter).write([game], importControl), /redirected/);
     assert.equal(existsSync(path.join(outside, 'nested')), false);
   } finally {
     rmSync(root, { recursive: true, force: true });

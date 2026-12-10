@@ -32,7 +32,10 @@ test('all bundled integration mappings refer to existing system IDs', () => {
 test('RetroPie layout and renderer use the same explicit mappings by stable ID', () => {
   assert.equal(RetroPieValidator.resolveSystem('snes', {}, renamed), 'snes');
   assert.equal(RetroPieValidator.resolveSystem('custom', {}, renamed), undefined);
-  assert.equal(RetroPieValidator.resolveSystem('custom', {}, renamed, { custom: 'new-folder' }), 'new-folder');
+  assert.equal(
+    RetroPieValidator.resolveSystem('custom', {}, renamed, { custom: 'new-folder' }),
+    'new-folder'
+  );
   assert.deepEqual(mappingRows(['snes', 'custom'], {}, renamed.snapshot(), retroPieMappings), [
     { systemId: 'snes', name: 'Renamed console', folder: 'snes' },
     { systemId: 'custom', name: 'Custom system', folder: '' }

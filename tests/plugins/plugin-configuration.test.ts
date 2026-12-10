@@ -162,7 +162,9 @@ test('invalid configuration files provide read-only defaults and preserve their 
 
 test('persisted mappings are used by integrations and unresolved system IDs remain inactive', async () => {
   const { Libretro } = await import('../../src/main/plugins/implementations/libretro/libretro');
-  const { LaunchBoxDatabase } = await import('../../src/main/plugins/implementations/launchbox/launchbox-database');
+  const { LaunchBoxDatabase } = await import(
+    '../../src/main/plugins/implementations/launchbox/launchbox-database'
+  );
   fixture((root) => {
     const stores = createBuiltinConfigurations(root);
     stores.retropie.save({ custom: 'custom-folder', missing: 'missing-folder' });

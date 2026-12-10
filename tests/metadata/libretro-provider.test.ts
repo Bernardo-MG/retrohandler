@@ -242,7 +242,12 @@ test('Libretro uses current platform mappings and ROM extensions without recreat
     urls.push(String(url));
     return new Response(png);
   });
-  const provider = new Libretro(artwork, http, () => systems, () => mappings);
+  const provider = new Libretro(
+    artwork,
+    http,
+    () => systems,
+    () => mappings
+  );
   const query = { system: 'Custom', names: ['Game.custom'] };
 
   await assert.rejects(provider.findCover(query), /No Libretro/);

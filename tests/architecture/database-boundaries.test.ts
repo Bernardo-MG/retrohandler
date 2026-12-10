@@ -28,8 +28,7 @@ function violations(filename: string, contents: string): string[] {
     if (inside(sqliteRoot, destination)) {
       return (
         !inside(sqliteRoot, filename) &&
-        ((!inside(databaseRoot, filename) && filename !== launchBoxDatabase) ||
-          destination !== sqliteRoot)
+        ((!inside(databaseRoot, filename) && filename !== launchBoxDatabase) || destination !== sqliteRoot)
       );
     }
     if (!inside(databaseRoot, destination)) return false;

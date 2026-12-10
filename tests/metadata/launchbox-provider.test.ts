@@ -87,7 +87,13 @@ test('LaunchBox uses current platform mappings without reconstructing the plugin
   };
   await write([game, { ...game, id: 2, platform: 'Second' }]);
   const request = { query: 'Game', system: 'NES' };
-  assert.deepEqual(provider.search(request).map(({ id }) => id), ['1', '2']);
+  assert.deepEqual(
+    provider.search(request).map(({ id }) => id),
+    ['1', '2']
+  );
   mappings = { nes: ['Second'] };
-  assert.deepEqual(provider.search(request).map(({ id }) => id), ['2', '1']);
+  assert.deepEqual(
+    provider.search(request).map(({ id }) => id),
+    ['2', '1']
+  );
 });

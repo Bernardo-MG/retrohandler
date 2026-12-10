@@ -5,7 +5,12 @@ import type { FileDestination } from '../../../components/file-operations/file-d
 import type { ImageCache } from '../../../components/images';
 import { RetroPieGameList, type RetroPieGame } from './retropie-gamelist';
 import { retroPiePaths } from './retropie-paths';
-import { SystemExportError, type Exporter, type ExportValidator, type SystemExport } from '../../capabilities';
+import {
+  SystemExportError,
+  type Exporter,
+  type ExportValidator,
+  type SystemExport
+} from '../../capabilities';
 import { retroPieConfiguration } from './retropie-configuration';
 import { RetroPieValidator } from './retropie-validator';
 import { createDefaultSystemCatalogue, type SystemCatalogue } from '../../../systems';
