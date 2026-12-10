@@ -32,7 +32,7 @@ import {
   LaunchBox,
   LaunchBoxDatabase,
   LaunchBoxDownloader,
-  LaunchBoxGameReader
+  LaunchBoxParser
 } from '../plugins/implementations/launchbox';
 import {
   LibretroCatalogue,
@@ -143,7 +143,7 @@ export function createDesktop(root: string) {
     const launchBox = new LaunchBox(
       launchBoxDatabase,
       new LaunchBoxDownloader(catalogueArchives, http),
-      new LaunchBoxGameReader()
+      LaunchBoxParser
     );
     metadataProviders.register(launchBox);
     const metadataCatalogues = new Registry<MetadataCatalogueManager>();

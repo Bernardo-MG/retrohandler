@@ -4,14 +4,13 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import type { LaunchBoxGame } from '../../src/main/plugins/implementations/launchbox/launchbox-game';
-import { LaunchBoxGameParser } from '../../src/main/plugins/implementations/launchbox/launchbox-game-parser';
-import { LaunchBoxGameReader } from '../../src/main/plugins/implementations/launchbox/launchbox-game-reader';
+import { LaunchBoxParser } from '../../src/main/plugins/implementations/launchbox/launchbox-parser';
 
 const sample = (name = 'Sonic &amp; Knuckles', overview = 'Good &amp; old') =>
   `<Game><DatabaseID>17</DatabaseID><Name>${name}</Name><Platform>NES</Platform><ReleaseDate>1992-03-01T00:00:00</ReleaseDate><Overview>${overview}</Overview><Developer>Studio</Developer></Game>`;
 
 function parse(...chunks: string[]): LaunchBoxGame[] {
-  const parser = new LaunchBoxGameParser();
+  const parser = new LaunchBoxParser();
   const games = chunks.flatMap((chunk) => parser.write(chunk));
   parser.finish();
   return games;
@@ -75,7 +74,7 @@ test('LaunchBox bounds each original UTF-8 record, including split opening tags 
   const multibyte = sample('Game', 'é'.repeat(Math.floor((limit - overhead) / 2) + 1));
   assert.ok(multibyte.length < limit);
   assert.throws(() => parse(...chunksOf(multibyte)), /Oversized/);
-  const parser = new LaunchBoxGameParser();
+  const parser = new LaunchBoxParser();
   parser.write('<LaunchBox><Game><Overview>');
   assert.throws(() => {
     for (const chunk of chunksOf('a'.repeat(limit))) {
@@ -85,7 +84,7 @@ test('LaunchBox bounds each original UTF-8 record, including split opening tags 
 });
 
 test('LaunchBox bounds unfinished parser tokens outside game records', () => {
-  const parser = new LaunchBoxGameParser();
+  const parser = new LaunchBoxParser();
   parser.write('<LaunchBox><!--');
   assert.throws(() => {
     for (const chunk of chunksOf('x'.repeat(1024 * 1024 + 1))) {
@@ -94,16 +93,15 @@ test('LaunchBox bounds unfinished parser tokens outside game records', () => {
   }, /Oversized XML token/);
 });
 
-test('LaunchBox reader independently streams UTF-8 records and rejects invalid input', async () => {
+test('LaunchBox parser streams UTF-8 records and rejects invalid input', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'rh-launchbox-reader-'));
   try {
     const file = path.join(root, 'Metadata.xml');
-    const reader = new LaunchBoxGameReader();
     const game = sample('é &amp; 😀');
     const xml = '<LaunchBox>'.padEnd(64 * 1024 - 1 - game.indexOf('é'), ' ') + game + '</LaunchBox>';
     await writeFile(file, xml);
     const records: LaunchBoxGame[] = [];
-    for await (const record of reader.read(file, new AbortController().signal)) {
+    for await (const record of LaunchBoxParser.read(file, new AbortController().signal)) {
       records.push(record);
     }
     assert.deepEqual(records, parse(xml));
@@ -111,10 +109,44 @@ test('LaunchBox reader independently streams UTF-8 records and rejects invalid i
 
     const controller = new AbortController();
     controller.abort();
-    await assert.rejects(reader.read(file, controller.signal).next(), { name: 'AbortError' });
-    await assert.rejects(reader.read(root, new AbortController().signal).next(), /too large or unavailable/);
+    await assert.rejects(LaunchBoxParser.read(file, controller.signal).next(), { name: 'AbortError' });
+    await assert.rejects(
+      LaunchBoxParser.read(root, new AbortController().signal).next(),
+      /too large or unavailable/
+    );
     await writeFile(file, Buffer.from([0xff]));
-    await assert.rejects(reader.read(file, new AbortController().signal).next(), /UTF-8/i);
+    await assert.rejects(LaunchBoxParser.read(file, new AbortController().signal).next(), /UTF-8/i);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('LaunchBox file streams have independent parser state and cancellation', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'rh-launchbox-parser-'));
+  try {
+    const first = path.join(root, 'first.xml');
+    const second = path.join(root, 'second.xml');
+    await writeFile(first, `<LaunchBox>${sample('First')}${sample('First next')}</LaunchBox>`);
+    await writeFile(second, `<LaunchBox>${sample('Second')}${sample('Second next')}</LaunchBox>`);
+    const controller = new AbortController();
+    const firstStream = LaunchBoxParser.read(first, controller.signal);
+    const secondStream = LaunchBoxParser.read(second, new AbortController().signal);
+    try {
+      const [firstGame, secondGame] = await Promise.all([firstStream.next(), secondStream.next()]);
+      assert.equal(firstGame.done, false);
+      assert.equal(secondGame.done, false);
+      assert.equal(firstGame.value.title, 'First');
+      assert.equal(secondGame.value.title, 'Second');
+      await firstStream.return(undefined);
+      controller.abort();
+      const next = await secondStream.next();
+      assert.equal(next.done, false);
+      assert.equal(next.value.title, 'Second next');
+      assert.equal((await secondStream.next()).done, true);
+      await assert.rejects(LaunchBoxParser.read(first, controller.signal).next(), { name: 'AbortError' });
+    } finally {
+      await Promise.all([firstStream.return(undefined), secondStream.return(undefined)]);
+    }
   } finally {
     await rm(root, { recursive: true, force: true });
   }

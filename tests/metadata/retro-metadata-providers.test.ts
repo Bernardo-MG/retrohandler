@@ -18,9 +18,9 @@ import {
   MAX_LAUNCHBOX_ARCHIVE_BYTES
 } from '../../src/main/plugins/implementations/launchbox/launchbox-downloader';
 import {
-  LaunchBoxGameReader,
+  LaunchBoxParser,
   MAX_LAUNCHBOX_XML_BYTES
-} from '../../src/main/plugins/implementations/launchbox/launchbox-game-reader';
+} from '../../src/main/plugins/implementations/launchbox/launchbox-parser';
 import { createArchiveFixture } from '../helpers/archive-fixtures';
 import { HttpClient } from '../../src/main/components/http/http-client';
 
@@ -34,7 +34,7 @@ function launchBoxCatalogue(store: TestRepositories, xml: () => string): LaunchB
       }),
       new HttpClient(async () => new Response(new Uint8Array(createArchiveFixture(xml(), 'Metadata.xml'))))
     ),
-    new LaunchBoxGameReader()
+    LaunchBoxParser
   );
 }
 

@@ -10,7 +10,7 @@ import {
   LaunchBox,
   LaunchBoxDatabase,
   LaunchBoxDownloader,
-  LaunchBoxGameReader
+  LaunchBoxParser
 } from '../../src/main/plugins/implementations/launchbox';
 import { Libretro } from '../../src/main/plugins/implementations/libretro';
 import { RetroPie } from '../../src/main/plugins/implementations/retropie';
@@ -59,7 +59,7 @@ test('configuration identities match the actual built-in capabilities', () => {
         new ZipArchiveReader({ maxArchiveBytes: 1024, maxEntryBytes: 1024 }),
         new HttpClient()
       ),
-      new LaunchBoxGameReader()
+      LaunchBoxParser
     );
     const libretro = new Libretro(artwork);
     const retropie = new RetroPie(artwork);

@@ -209,15 +209,16 @@ test('LaunchBox catalogue acquisition and XML reading are independent of persist
   assert.ok(
     downloader.every((reference) => !reference.startsWith('./') || reference === './launchbox-refresh-info')
   );
-  const reader = references('launchbox-game-reader');
-  assert.ok(reader.includes('./launchbox-game-parser'));
-  assert.ok(
-    reader.every((reference) => !/archives|http|sqlite|downloader|catalogue-manager/.test(reference))
-  );
+  const parser = references('launchbox-parser');
+  assert.ok(parser.includes('saxes'));
+  assert.ok(parser.includes('node:fs'));
+  assert.ok(parser.every((reference) => !/archives|http|sqlite|downloader|database/.test(reference)));
+  assert.equal(existsSync(path.join(root, 'launchbox-game-reader.ts')), false);
+  assert.equal(existsSync(path.join(root, 'launchbox-game-parser.ts')), false);
   const manager = references('launchbox');
   assert.ok(manager.includes('./launchbox-downloader'));
-  assert.ok(manager.includes('./launchbox-game-reader'));
-  assert.ok(manager.every((reference) => !/archives|http|sqlite|game-parser|^node:fs/.test(reference)));
+  assert.ok(manager.includes('./launchbox-parser'));
+  assert.ok(manager.every((reference) => !/archives|http|sqlite|^node:fs/.test(reference)));
 });
 
 test('LaunchBox database owns persistence without depending on acquisition or parsing', () => {

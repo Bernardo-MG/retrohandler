@@ -24,9 +24,9 @@ import {
   MAX_LAUNCHBOX_ARCHIVE_BYTES
 } from '../../src/main/plugins/implementations/launchbox/launchbox-downloader';
 import {
-  LaunchBoxGameReader,
+  LaunchBoxParser,
   MAX_LAUNCHBOX_XML_BYTES
-} from '../../src/main/plugins/implementations/launchbox/launchbox-game-reader';
+} from '../../src/main/plugins/implementations/launchbox/launchbox-parser';
 import type { LaunchBoxGame } from '../../src/main/plugins/implementations/launchbox/launchbox-game';
 
 const sample =
@@ -97,7 +97,7 @@ function createCatalogue(db: Awaited<ReturnType<typeof fixture>>, request: typeo
   return new LaunchBox(
     db.database,
     new LaunchBoxDownloader(archive, new HttpClient(request)),
-    new LaunchBoxGameReader()
+    LaunchBoxParser
   );
 }
 function control(): CatalogueOperationControl {

@@ -25,7 +25,7 @@ test('configuration entry points do not load provider or persistence implementat
   for (const module of [
     'launchbox/launchbox',
     'launchbox/launchbox-downloader',
-    'launchbox/launchbox-game-reader',
+    'launchbox/launchbox-parser',
     'launchbox/launchbox-database',
     'libretro/libretro',
     'retropie/retropie'

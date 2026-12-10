@@ -17,7 +17,7 @@ import type {
   MetadataProvider
 } from '../../capabilities';
 import type { LaunchBoxDownloader } from './launchbox-downloader';
-import type { LaunchBoxGameReader } from './launchbox-game-reader';
+import type { LaunchBoxParser } from './launchbox-parser';
 import { launchBoxIdentity } from './launchbox-identity';
 
 /** Retrieves metadata and refreshes the published LaunchBox catalogue. */
@@ -28,7 +28,7 @@ export class LaunchBox implements MetadataProvider, MetadataCatalogueManager {
   constructor(
     private readonly database: Pick<LaunchBoxDatabase, 'search' | 'getGame' | 'write' | 'status' | 'refreshInfo'>,
     private readonly downloader: Pick<LaunchBoxDownloader, 'download'>,
-    private readonly reader: Pick<LaunchBoxGameReader, 'read'>
+    private readonly parser: Pick<typeof LaunchBoxParser, 'read'>
   ) {}
 
   public search(request: MetadataSearch): MetadataCandidate[] {
@@ -88,7 +88,7 @@ export class LaunchBox implements MetadataProvider, MetadataCatalogueManager {
         throw new Error('Unexpected unchanged LaunchBox catalogue.');
       }
       return {
-        count: await this.database.write(this.reader.read(xml, control.signal), control, result.validator)
+        count: await this.database.write(this.parser.read(xml, control.signal), control, result.validator)
       };
     });
   }

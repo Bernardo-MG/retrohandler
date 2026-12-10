@@ -1,5 +1,10 @@
+import { createReadStream } from 'node:fs';
+import { stat } from 'node:fs/promises';
 import { SaxesParser } from 'saxes';
+import { throwIfCancelled } from '../../../utils/cancellation';
 import type { LaunchBoxGame } from './launchbox-game';
+
+export const MAX_LAUNCHBOX_XML_BYTES = 750 * 1024 * 1024;
 
 const MAX_GAME_BYTES = 256 * 1024;
 const MAX_TOKEN_LENGTH = 1024 * 1024;
@@ -27,8 +32,8 @@ type GameRecord = {
   countedUntil: number;
 };
 
-/** One incremental catalogue parser; no source XML records are buffered or reparsed. */
-export class LaunchBoxGameParser {
+/** Streams bounded catalogue XML, using an independent incremental parser for each file. */
+export class LaunchBoxParser {
   private readonly parser = new SaxesParser<{ xmlns: false }>({ xmlns: false });
   private depth = 0;
   private record: GameRecord | null = null;
@@ -58,6 +63,31 @@ export class LaunchBoxGameParser {
     this.parser.on('cdata', (value) => this.collectText(value));
     this.parser.on('comment', () => this.markProgress());
     this.parser.on('processinginstruction', () => this.markProgress());
+  }
+
+  /** Read a file using fresh parser state; concurrent imports never share a SAX parser. */
+  public static async *read(file: string, signal: AbortSignal): AsyncGenerator<LaunchBoxGame> {
+    const info = await stat(file);
+    if (!info.isFile() || info.size > MAX_LAUNCHBOX_XML_BYTES) {
+      throw new Error('LaunchBox XML is too large or unavailable.');
+    }
+    throwIfCancelled(signal, 'LaunchBox import cancelled.');
+    const records = new LaunchBoxParser();
+    const decoder = new TextDecoder('utf-8', { fatal: true });
+    const stream = createReadStream(file, { highWaterMark: 64 * 1024, signal });
+    // Also bound the raw stream in case the input file grows after stat().
+    let totalBytes = 0;
+    for await (const chunk of stream) {
+      throwIfCancelled(signal, 'LaunchBox import cancelled.');
+      totalBytes += chunk.length;
+      if (totalBytes > MAX_LAUNCHBOX_XML_BYTES) {
+        throw new Error('LaunchBox XML is too large or unavailable.');
+      }
+      yield* records.write(decoder.decode(chunk, { stream: true }));
+    }
+    yield* records.write(decoder.decode());
+    records.finish();
+    throwIfCancelled(signal, 'LaunchBox import cancelled.');
   }
 
   public write(chunk: string): LaunchBoxGame[] {
