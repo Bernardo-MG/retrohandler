@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import type { LaunchBoxGame } from '../../src/main/plugins/implementations/launchbox/launchbox-game';
+import type { LaunchBoxGame } from '../../src/main/plugins/implementations/launchbox/launchbox-types';
 import { LaunchBoxParser } from '../../src/main/plugins/implementations/launchbox/launchbox-parser';
 
 const sample = (name = 'Sonic &amp; Knuckles', overview = 'Good &amp; old') =>

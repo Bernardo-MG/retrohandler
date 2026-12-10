@@ -104,6 +104,8 @@ test('concrete plugins are isolated and reached only through public entry points
   for (const directory of packages) {
     assert.ok(existsSync(path.join(directory, 'index.ts')));
     assert.ok(existsSync(path.join(directory, `${path.basename(directory)}.ts`)));
+    const name = path.basename(directory);
+    assert.deepEqual(imports(path.join(directory, 'index.ts')), [`./${name}`]);
   }
   const violations: string[] = [];
   for (const file of sourceFiles(mainRoot)) {
@@ -211,7 +213,7 @@ test('LaunchBox catalogue acquisition and XML reading are independent of persist
   assert.ok(downloader.includes('../../../components/archives'));
   assert.ok(downloader.includes('../../../components/http/http-client'));
   assert.ok(
-    downloader.every((reference) => !reference.startsWith('./') || reference === './launchbox-refresh-info')
+    downloader.every((reference) => !reference.startsWith('./') || reference === './launchbox-types')
   );
   const parser = references('launchbox-parser');
   assert.ok(parser.includes('saxes'));
@@ -222,14 +224,15 @@ test('LaunchBox catalogue acquisition and XML reading are independent of persist
   const manager = references('launchbox');
   assert.ok(manager.includes('./launchbox-downloader'));
   assert.ok(manager.includes('./launchbox-parser'));
-  assert.ok(manager.every((reference) => !/archives|http|sqlite|^node:fs/.test(reference)));
+  assert.ok(manager.includes('../../../components/archives'));
+  assert.ok(manager.includes('../../../components/http/http-client'));
+  assert.ok(manager.every((reference) => !/sqlite|^node:fs/.test(reference)));
 });
 
 test('LaunchBox database owns persistence without depending on acquisition or parsing', () => {
   const root = path.join(pluginsRoot, 'implementations', 'launchbox');
   const database = path.join(root, 'launchbox-database.ts');
   assert.ok(imports(database).includes('../../../components/sqlite'));
-  assert.ok(imports(database).includes('./launchbox-normalization'));
   assert.ok(
     imports(database).every((reference) => !/downloader|reader|parser|catalogue-manager/.test(reference))
   );
@@ -246,6 +249,6 @@ test('LaunchBox database owns persistence without depending on acquisition or pa
       .filter(ts.isMethodDeclaration)
       .filter((method) => method.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.PublicKeyword))
       .map((method) => method.name.getText(source)),
-    ['search', 'getGame', 'status', 'refreshInfo', 'recoverAbandonedFiles', 'write']
+    ['search', 'searchCriteria', 'getGame', 'status', 'refreshInfo', 'recoverAbandonedFiles', 'write']
   );
 });

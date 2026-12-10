@@ -1,9 +1,9 @@
 import type { MappingDefinition } from '../../configuration/mapping-configuration';
 import defaults from './default-mappings.json';
-import { launchBoxIdentity } from './launchbox-identity';
 
 export const launchBoxConfiguration: MappingDefinition<'string-array'> = {
-  ...launchBoxIdentity,
+  id: 'launchbox',
+  name: 'LaunchBox',
   kind: 'string-array',
   label: 'Platform names',
   defaults,

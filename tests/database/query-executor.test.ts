@@ -1,5 +1,5 @@
 import { LaunchBoxDatabase } from '../../src/main/plugins/implementations/launchbox/launchbox-database';
-import type { LaunchBoxGame } from '../../src/main/plugins/implementations/launchbox/launchbox-game';
+import type { LaunchBoxGame } from '../../src/main/plugins/implementations/launchbox/launchbox-types';
 import assert from 'node:assert/strict';
 import fs, {
   existsSync,

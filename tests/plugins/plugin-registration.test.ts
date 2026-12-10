@@ -5,13 +5,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { Registry } from '../../src/main/components/registry';
 import { HttpClient } from '../../src/main/components/http/http-client';
-import { ZipArchiveReader } from '../../src/main/components/archives';
-import {
-  LaunchBox,
-  LaunchBoxDatabase,
-  LaunchBoxDownloader,
-  LaunchBoxParser
-} from '../../src/main/plugins/implementations/launchbox';
+import { LaunchBox } from '../../src/main/plugins/implementations/launchbox';
 import { Libretro } from '../../src/main/plugins/implementations/libretro';
 import { RetroPie } from '../../src/main/plugins/implementations/retropie';
 import { createTestImageCache } from '../helpers/image-cache';
@@ -54,12 +48,11 @@ test('configuration identities match the actual built-in capabilities', () => {
     const unused = (): never => assert.fail('Identity discovery must not access the library or catalogue');
     const artwork = createTestImageCache(path.join(root, 'artwork'));
     const launchbox = new LaunchBox(
-      new LaunchBoxDatabase(path.join(root, 'launchbox.sqlite'), unused),
-      new LaunchBoxDownloader(
-        new ZipArchiveReader({ maxArchiveBytes: 1024, maxEntryBytes: 1024 }),
-        new HttpClient()
-      ),
-      LaunchBoxParser
+      path.join(root, 'launchbox.sqlite'),
+      new HttpClient(unused),
+      undefined,
+      undefined,
+      unused
     );
     const libretro = new Libretro(artwork);
     const retropie = new RetroPie(artwork);

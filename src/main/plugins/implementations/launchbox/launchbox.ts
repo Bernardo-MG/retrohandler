@@ -10,26 +10,49 @@ import type {
   MetadataSearch,
   ProviderMetadata
 } from '../../../../contracts/plugins/metadata';
-import type { LaunchBoxDatabase } from './launchbox-database';
+import { LaunchBoxDatabase } from './launchbox-database';
+import { ZipArchiveReader } from '../../../components/archives';
+import { HttpClient } from '../../../components/http/http-client';
+import { createDefaultSystemCatalogue, type SystemCatalogue } from '../../../systems';
 import type {
   CatalogueOperationControl,
   MetadataCatalogueManager,
   MetadataProvider
 } from '../../capabilities';
-import type { LaunchBoxDownloader } from './launchbox-downloader';
-import type { LaunchBoxParser } from './launchbox-parser';
-import { launchBoxIdentity } from './launchbox-identity';
+import { LaunchBoxDownloader, MAX_LAUNCHBOX_ARCHIVE_BYTES } from './launchbox-downloader';
+import { LaunchBoxParser, MAX_LAUNCHBOX_XML_BYTES } from './launchbox-parser';
+import { launchBoxConfiguration } from './launchbox-configuration';
 
 /** Retrieves metadata and refreshes the published LaunchBox catalogue. */
 export class LaunchBox implements MetadataProvider, MetadataCatalogueManager {
-  public readonly id = launchBoxIdentity.id;
-  public readonly name = launchBoxIdentity.name;
+  public readonly id = launchBoxConfiguration.id;
+  public readonly name = launchBoxConfiguration.name;
+
+  private readonly database: LaunchBoxDatabase;
+  private readonly downloader: LaunchBoxDownloader;
 
   constructor(
-    private readonly database: Pick<LaunchBoxDatabase, 'search' | 'getGame' | 'write' | 'status' | 'refreshInfo'>,
-    private readonly downloader: Pick<LaunchBoxDownloader, 'download'>,
-    private readonly parser: Pick<typeof LaunchBoxParser, 'read'>
-  ) {}
+    filePath: string,
+    http = new HttpClient(),
+    systems: () => SystemCatalogue = createDefaultSystemCatalogue,
+    mappings: () => Readonly<Record<string, readonly string[]>> = () => launchBoxConfiguration.defaults,
+    createDatabase?: ConstructorParameters<typeof LaunchBoxDatabase>[1]
+  ) {
+    this.database = new LaunchBoxDatabase(filePath, createDatabase, systems, mappings);
+    // Downloaded metadata must use the restricted reader without external fallback.
+    this.downloader = new LaunchBoxDownloader(
+      new ZipArchiveReader({
+        maxArchiveBytes: MAX_LAUNCHBOX_ARCHIVE_BYTES,
+        maxEntryBytes: MAX_LAUNCHBOX_XML_BYTES
+      }),
+      http
+    );
+  }
+
+  /** Call only at startup while the application exclusively owns the storage directory. */
+  public recoverAbandonedFiles(): void {
+    this.database.recoverAbandonedFiles();
+  }
 
   public search(request: MetadataSearch): MetadataCandidate[] {
     return this.database.search(request.query, request.system).map((candidate) => ({
@@ -88,7 +111,7 @@ export class LaunchBox implements MetadataProvider, MetadataCatalogueManager {
         throw new Error('Unexpected unchanged LaunchBox catalogue.');
       }
       return {
-        count: await this.database.write(this.parser.read(xml, control.signal), control, result.validator)
+        count: await this.database.write(LaunchBoxParser.read(xml, control.signal), control, result.validator)
       };
     });
   }

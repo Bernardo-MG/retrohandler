@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, readdirSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import type { DatabaseHandle, Statement } from '../../src/main/components/sqlite';
+import { sqliteTestAdapter } from '../helpers/sqlite-test-adapter';
 import { createDefaultSystemCatalogue } from '../../src/main/systems';
 import { LaunchBoxDatabase } from '../../src/main/plugins/implementations/launchbox/launchbox-database';
 import type { CatalogueProgress } from '../../src/contracts/plugins/metadata-catalogue';
@@ -14,20 +14,11 @@ import type {
   MetadataCatalogueManager,
   MetadataProvider
 } from '../../src/main/plugins/capabilities';
-import { ZipArchiveReader } from '../../src/main/components/archives';
 import { createArchiveFixture } from '../helpers/archive-fixtures';
 import { HttpClient } from '../../src/main/components/http/http-client';
 import { LaunchBox } from '../../src/main/plugins/implementations/launchbox/launchbox';
-import {
-  LaunchBoxDownloader,
-  LAUNCHBOX_ARCHIVE_URL,
-  MAX_LAUNCHBOX_ARCHIVE_BYTES
-} from '../../src/main/plugins/implementations/launchbox/launchbox-downloader';
-import {
-  LaunchBoxParser,
-  MAX_LAUNCHBOX_XML_BYTES
-} from '../../src/main/plugins/implementations/launchbox/launchbox-parser';
-import type { LaunchBoxGame } from '../../src/main/plugins/implementations/launchbox/launchbox-game';
+import { LAUNCHBOX_ARCHIVE_URL } from '../../src/main/plugins/implementations/launchbox/launchbox-downloader';
+import type { LaunchBoxGame } from '../../src/main/plugins/implementations/launchbox/launchbox-types';
 
 const sample =
   '<LaunchBox><Game><DatabaseID>31</DatabaseID><Name>Retro Test</Name><Platform>Nintendo Entertainment System</Platform></Game></LaunchBox>';
@@ -35,27 +26,7 @@ async function fixture(t: TestContext) {
   const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-download-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const file = path.join(root, 'launchbox.sqlite');
-  const adapter = (filename: string, readOnly: boolean): DatabaseHandle => {
-    const db = new DatabaseSync(filename, { readOnly });
-    return {
-      pragma: (sql) => db.exec(`PRAGMA ${sql}`),
-      exec: (sql) => db.exec(sql),
-      prepare: (sql) => db.prepare(sql) as Statement,
-      transaction: (operation) => () => {
-        db.exec('BEGIN IMMEDIATE');
-        try {
-          const result = operation();
-          db.exec('COMMIT');
-          return result;
-        } catch (error) {
-          db.exec('ROLLBACK');
-          throw error;
-        }
-      },
-      close: () => db.close()
-    };
-  };
-  const database = new LaunchBoxDatabase(file, adapter, createDefaultSystemCatalogue);
+  const database = new LaunchBoxDatabase(file, sqliteTestAdapter, createDefaultSystemCatalogue);
   await database.write(
     [
       {
@@ -90,15 +61,7 @@ async function fixture(t: TestContext) {
   };
 }
 function createCatalogue(db: Awaited<ReturnType<typeof fixture>>, request: typeof fetch): LaunchBox {
-  const archive = new ZipArchiveReader({
-    maxArchiveBytes: MAX_LAUNCHBOX_ARCHIVE_BYTES,
-    maxEntryBytes: MAX_LAUNCHBOX_XML_BYTES
-  });
-  return new LaunchBox(
-    db.database,
-    new LaunchBoxDownloader(archive, new HttpClient(request)),
-    LaunchBoxParser
-  );
+  return new LaunchBox(db.file, new HttpClient(request), undefined, undefined, sqliteTestAdapter);
 }
 function control(): CatalogueOperationControl {
   return { signal: new AbortController().signal, reportProgress: () => {} };

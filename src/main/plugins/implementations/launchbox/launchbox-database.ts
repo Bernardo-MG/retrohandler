@@ -24,13 +24,11 @@ import {
 } from '../../../components/sqlite';
 import { throwIfCancelled } from '../../../utils/cancellation';
 import type { CatalogueOperationControl } from '../../capabilities';
-import type { LaunchBoxGame } from './launchbox-game';
-import type { LaunchBoxRefreshInfo, LaunchBoxValidator } from './launchbox-refresh-info';
-import { normalizeTitle, normalizePlatform } from './launchbox-normalization';
+import type { LaunchBoxGame, LaunchBoxRefreshInfo, LaunchBoxValidator } from './launchbox-types';
 import type { MetadataCatalogueStatus } from '../../../../contracts/plugins/metadata-catalogue';
 import type { MetadataCandidate } from '../../../../contracts/plugins/metadata';
 import { createDefaultSystemCatalogue, type SystemCatalogue } from '../../../systems';
-import { LaunchBoxSearch } from './launchbox-search';
+import { launchBoxConfiguration } from './launchbox-configuration';
 
 const LAUNCHBOX_SCHEMA_VERSION = 4;
 const LAUNCHBOX_SIDECAR_SUFFIXES = ['-wal', '-shm', '-journal'] as const;
@@ -61,7 +59,7 @@ export class LaunchBoxDatabase {
   ) {}
 
   public search(term: string, platform: string): LaunchBoxMatch[] {
-    const search = new LaunchBoxSearch({ title: term, platform }, this.catalogue(), this.mappings?.());
+    const search = LaunchBoxDatabase.searchCriteria(term, platform, this.catalogue(), this.mappings?.());
     const normalized = search.normalizedTitle;
     if (!normalized || normalized.length > 160) {
       throw new Error('Invalid LaunchBox search.');
@@ -75,6 +73,30 @@ export class LaunchBoxDatabase {
         JSON.stringify(search.normalizedPlatforms)
       )
     );
+  }
+
+  public static searchCriteria(
+    title: string,
+    platform: string,
+    catalogue: SystemCatalogue = createDefaultSystemCatalogue(),
+    mappings: Readonly<Partial<Record<string, readonly string[]>>> = launchBoxConfiguration.defaults
+  ): { normalizedTitle: string; normalizedPlatforms: readonly string[] } {
+    const id = catalogue.lookup(platform)?.id;
+    const configured = id && Object.hasOwn(mappings, id) ? (mappings[id] ?? []) : [];
+    return {
+      normalizedTitle: LaunchBoxDatabase.normalizeTitle(title),
+      normalizedPlatforms: Array.from(
+        new Set([platform, ...configured].map(LaunchBoxDatabase.normalizePlatform).filter(Boolean))
+      )
+    };
+  }
+
+  private static normalizeTitle(title: string): string {
+    return title.trim().toLowerCase().replace(/\s+/g, ' ');
+  }
+
+  private static normalizePlatform(platform: string): string {
+    return platform.toLowerCase().replace(/[^a-z0-9]/g, '');
   }
 
   public getGame(id: number): LaunchBoxGame | null {
@@ -307,8 +329,8 @@ export class LaunchBoxDatabase {
           game.developer,
           game.publisher,
           game.genre,
-          normalizeTitle(game.title),
-          normalizePlatform(game.platform)
+          LaunchBoxDatabase.normalizeTitle(game.title),
+          LaunchBoxDatabase.normalizePlatform(game.platform)
         );
         processed++;
         if (processed % 500 === 0) {

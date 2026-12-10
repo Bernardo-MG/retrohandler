@@ -3,63 +3,29 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { test } from 'node:test';
-import { DatabaseSync } from 'node:sqlite';
-import type { DatabaseHandle, Statement } from '../../src/main/components/sqlite';
-import { openTestRepositories, type TestRepositories } from '../helpers/database';
+import { sqliteTestAdapter } from '../helpers/sqlite-test-adapter';
+import { openTestRepositories } from '../helpers/database';
 import type { ArtworkProvider, MetadataCatalogueManager } from '../../src/main/plugins/capabilities';
 import { channels } from '../../src/ipc-channels';
 import type { GameMetadata } from '../../src/contracts/metadata';
 import { metadataIpc } from '../helpers/metadata-ipc';
 import { registryOf } from '../helpers/registry';
 import { LaunchBox } from '../../src/main/plugins/implementations/launchbox/launchbox';
-import { ZipArchiveReader } from '../../src/main/components/archives';
-import {
-  LaunchBoxDownloader,
-  MAX_LAUNCHBOX_ARCHIVE_BYTES
-} from '../../src/main/plugins/implementations/launchbox/launchbox-downloader';
-import {
-  LaunchBoxParser,
-  MAX_LAUNCHBOX_XML_BYTES
-} from '../../src/main/plugins/implementations/launchbox/launchbox-parser';
 import { createArchiveFixture } from '../helpers/archive-fixtures';
 import { HttpClient } from '../../src/main/components/http/http-client';
 
-function launchBoxCatalogue(store: TestRepositories, xml: () => string): LaunchBox {
+function launchBoxCatalogue(folder: string, xml: () => string): LaunchBox {
   return new LaunchBox(
-    store.launchBox,
-    new LaunchBoxDownloader(
-      new ZipArchiveReader({
-        maxArchiveBytes: MAX_LAUNCHBOX_ARCHIVE_BYTES,
-        maxEntryBytes: MAX_LAUNCHBOX_XML_BYTES
-      }),
-      new HttpClient(async () => new Response(new Uint8Array(createArchiveFixture(xml(), 'Metadata.xml'))))
-    ),
-    LaunchBoxParser
+    path.join(folder, 'launchbox.sqlite'),
+    new HttpClient(async () => new Response(new Uint8Array(createArchiveFixture(xml(), 'Metadata.xml')))),
+    undefined,
+    undefined,
+    sqliteTestAdapter
   );
 }
 
 const importControl = { signal: new AbortController().signal, reportProgress: () => {} };
 
-function adapter(file: string, readOnly = false): DatabaseHandle {
-  const db = new DatabaseSync(file, { readOnly });
-  return {
-    pragma: (sql) => db.exec(`PRAGMA ${sql}`),
-    exec: (sql) => db.exec(sql),
-    prepare: (sql) => db.prepare(sql) as Statement,
-    transaction: (fn) => () => {
-      db.exec('BEGIN IMMEDIATE');
-      try {
-        const result = fn();
-        db.exec('COMMIT');
-        return result;
-      } catch (e) {
-        db.exec('ROLLBACK');
-        throw e;
-      }
-    },
-    close: () => db.close()
-  };
-}
 const sample = (id: number, name: string, platform = 'Nintendo Entertainment System') =>
   `<Game><DatabaseID>${id}</DatabaseID><Name>${name}</Name><Platform>${platform}</Platform><ReleaseDate>1992-03-01T00:00:00</ReleaseDate><Overview>Good &amp; old</Overview><Developer>Studio</Developer><Publisher>Publisher</Publisher><Genre>Action</Genre></Game>`;
 
@@ -72,7 +38,7 @@ test('LaunchBox import is searchable offline, persists and protects existing met
       sample(18, 'A &amp; Better', 'Super Nintendo Entertainment System') +
       '</LaunchBox>';
     const dbfile = path.join(dir, 'retrohandler.sqlite');
-    const store = openTestRepositories(dbfile, adapter);
+    const store = openTestRepositories(dbfile, sqliteTestAdapter);
     store.romSources.saveScan({
       source: '/games',
       systemId: 'nes',
@@ -102,7 +68,7 @@ test('LaunchBox import is searchable offline, persists and protects existing met
       artworkId: null,
       systemOverride: 'snes'
     });
-    assert.deepEqual(await launchBoxCatalogue(store, () => xml).refresh(importControl), { count: 2 });
+    assert.deepEqual(await launchBoxCatalogue(dir, () => xml).refresh(importControl), { count: 2 });
     assert.equal(store.launchBox.search('A & B', 'Nintendo Entertainment System')[0].id, 17);
     assert.equal(store.launchBox.getGame(17)?.description, 'Good & old');
     assert.equal(
@@ -117,7 +83,7 @@ test('LaunchBox import is searchable offline, persists and protects existing met
       'Manual title'
     );
     store.database.close();
-    const reopened = openTestRepositories(dbfile, adapter);
+    const reopened = openTestRepositories(dbfile, sqliteTestAdapter);
     assert.equal(reopened.launchBox.search('A &', 'Super Nintendo Entertainment System').length, 2);
     reopened.database.close();
   } finally {
@@ -128,9 +94,9 @@ test('LaunchBox import is searchable offline, persists and protects existing met
 test('malformed import never replaces an existing LaunchBox catalogue', async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'rh-launchbox-'));
   try {
-    const store = openTestRepositories(path.join(dir, 'retrohandler.sqlite'), adapter);
+    const store = openTestRepositories(path.join(dir, 'retrohandler.sqlite'), sqliteTestAdapter);
     let xml = sample(1, 'Existing');
-    const provider = launchBoxCatalogue(store, () => xml);
+    const provider = launchBoxCatalogue(dir, () => xml);
     assert.equal(provider.status(), 'missing');
     assert.deepEqual(await provider.refresh(importControl), { count: 1 });
     assert.equal(provider.status(), 'available');
@@ -153,7 +119,7 @@ test('malformed import never replaces an existing LaunchBox catalogue', async ()
 
 test('metadata IPC applies a LaunchBox candidate while retaining artwork and the system override', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'rh-metadata-ipc-'));
-  const repositories = openTestRepositories(path.join(root, 'retrohandler.sqlite'), adapter);
+  const repositories = openTestRepositories(path.join(root, 'retrohandler.sqlite'), sqliteTestAdapter);
   try {
     repositories.romSources.saveScan({
       source: '/games',
@@ -176,7 +142,7 @@ test('metadata IPC applies a LaunchBox candidate while retaining artwork and the
       artworkId,
       systemOverride: 'snes'
     });
-    const launchBox = launchBoxCatalogue(repositories, () => sample(17, 'Imported title'));
+    const launchBox = launchBoxCatalogue(root, () => sample(17, 'Imported title'));
     const catalogues = registryOf<MetadataCatalogueManager>(launchBox);
     const providers = registryOf(launchBox);
     assert.deepEqual(catalogues.identities(), providers.identities());

@@ -3,8 +3,7 @@ import { test } from 'node:test';
 import { createDefaultSystemCatalogue, SystemCatalogue } from '../../src/main/systems';
 import { RetroPieValidator } from '../../src/main/plugins/implementations/retropie/retropie-validator';
 import retroPieMappings from '../../src/main/plugins/implementations/retropie/default-mappings.json';
-import { LaunchBoxSearch } from '../../src/main/plugins/implementations/launchbox/launchbox-search';
-import { normalizePlatform } from '../../src/main/plugins/implementations/launchbox/launchbox-normalization';
+import { LaunchBoxDatabase } from '../../src/main/plugins/implementations/launchbox/launchbox-database';
 import launchBoxMappings from '../../src/main/plugins/implementations/launchbox/default-mappings.json';
 import { Libretro } from '../../src/main/plugins/implementations/libretro/libretro';
 import libretroMappings from '../../src/main/plugins/implementations/libretro/default-mappings.json';
@@ -58,12 +57,9 @@ test('Libretro resolves configured names without requiring integration fields on
 });
 
 test('LaunchBox search criteria use plugin mappings when the system has been renamed', () => {
-  const search = new LaunchBoxSearch({ title: 'Game', platform: 'Renamed console' }, renamed);
-  assert.deepEqual(search.normalizedPlatforms, [
-    'renamedconsole',
-    normalizePlatform(launchBoxMappings.snes[0])
-  ]);
-  const customSearch = new LaunchBoxSearch({ title: 'Game', platform: 'custom' }, renamed, {
+  const search = LaunchBoxDatabase.searchCriteria('Game', 'Renamed console', renamed);
+  assert.deepEqual(search.normalizedPlatforms, ['renamedconsole', 'supernintendoentertainmentsystem']);
+  const customSearch = LaunchBoxDatabase.searchCriteria('Game', 'custom', renamed, {
     custom: ['Other platform']
   });
   assert.deepEqual(customSearch.normalizedPlatforms, ['custom', 'otherplatform']);

@@ -5,7 +5,6 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { createBuiltinConfigurations } from '../../src/main/desktop/builtin-configurations';
 import { RetroPieValidator } from '../../src/main/plugins/implementations/retropie/retropie-validator';
-import { LaunchBoxSearch } from '../../src/main/plugins/implementations/launchbox/launchbox-search';
 import { SystemCatalogue } from '../../src/main/systems';
 import { mappingValues } from '../../src/renderer/features/plugins/plugin-management-model';
 
@@ -163,6 +162,7 @@ test('invalid configuration files provide read-only defaults and preserve their 
 
 test('persisted mappings are used by integrations and unresolved system IDs remain inactive', async () => {
   const { Libretro } = await import('../../src/main/plugins/implementations/libretro/libretro');
+  const { LaunchBoxDatabase } = await import('../../src/main/plugins/implementations/launchbox/launchbox-database');
   fixture((root) => {
     const stores = createBuiltinConfigurations(root);
     stores.retropie.save({ custom: 'custom-folder', missing: 'missing-folder' });
@@ -176,8 +176,9 @@ test('persisted mappings are used by integrations and unresolved system IDs rema
     const mappings = loaded.libretro.snapshot().mappings;
     assert.equal(Libretro.resolvePlatform('Custom', catalogue, mappings), 'Custom Art');
     assert.equal(Libretro.resolvePlatform('Missing Art', catalogue, mappings), null);
-    const search = new LaunchBoxSearch(
-      { title: 'Game', platform: 'Custom' },
+    const search = LaunchBoxDatabase.searchCriteria(
+      'Game',
+      'Custom',
       catalogue,
       loaded.launchbox.snapshot().mappings
     );

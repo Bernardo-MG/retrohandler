@@ -26,14 +26,7 @@ import { ImageCache } from '../components/images';
 import { HttpClient } from '../components/http/http-client';
 import { Registry } from '../components/registry';
 import type { ArtworkProvider, MetadataCatalogueManager, MetadataProvider } from '../plugins/capabilities';
-import {
-  MAX_LAUNCHBOX_ARCHIVE_BYTES,
-  MAX_LAUNCHBOX_XML_BYTES,
-  LaunchBox,
-  LaunchBoxDatabase,
-  LaunchBoxDownloader,
-  LaunchBoxParser
-} from '../plugins/implementations/launchbox';
+import { LaunchBox } from '../plugins/implementations/launchbox';
 import { Libretro } from '../plugins/implementations/libretro';
 import { ExportInputPreparer, ExportService } from '../plugins/export';
 import { registerExportIpc } from '../ipc/export-ipc';
@@ -113,29 +106,18 @@ export function createDesktop(root: string) {
     const metadataProviders = new Registry<MetadataProvider>();
     const artworkProviders = new Registry<ArtworkProvider>();
     const exportServices = new Registry<ExportService>();
-    const launchBoxPath = path.join(root, 'plugins', 'launchbox', 'launchbox.sqlite');
-    const launchBoxDatabase = new LaunchBoxDatabase(
-      launchBoxPath,
-      undefined,
+    const launchBox = new LaunchBox(
+      path.join(root, 'plugins', 'launchbox', 'launchbox.sqlite'),
+      http,
       catalogue,
       () => plugins.launchbox.snapshot().mappings
     );
     // Normal startup holds the single-instance lock; package smoke uses an isolated directory.
     try {
-      launchBoxDatabase.recoverAbandonedFiles();
+      launchBox.recoverAbandonedFiles();
     } catch (error) {
       console.warn('LaunchBox abandoned catalogue cleanup failed.', error);
     }
-    // Downloaded metadata must use the restricted reader without external fallback.
-    const catalogueArchives = new ZipArchiveReader({
-      maxArchiveBytes: MAX_LAUNCHBOX_ARCHIVE_BYTES,
-      maxEntryBytes: MAX_LAUNCHBOX_XML_BYTES
-    });
-    const launchBox = new LaunchBox(
-      launchBoxDatabase,
-      new LaunchBoxDownloader(catalogueArchives, http),
-      LaunchBoxParser
-    );
     metadataProviders.register(launchBox);
     const metadataCatalogues = new Registry<MetadataCatalogueManager>();
     metadataCatalogues.register(launchBox);
