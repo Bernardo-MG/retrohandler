@@ -134,4 +134,5 @@ test('destroying a ZIP entry before consumption closes the source', { timeout: 5
     stream.destroy();
     await closed;
     assert.equal(source.destroyed, true);
-  }));
+  })
+);
