@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { addAbortSignal, PassThrough, Writable } from 'node:stream';
 import { buffer } from 'node:stream/consumers';
+import { pipeline } from 'node:stream/promises';
+import { crc32, deflateRawSync } from 'node:zlib';
 import { test } from 'node:test';
 import { ZipEntryStream } from '../../src/main/components/archives/zip/zip-entry-stream';
 
@@ -34,4 +37,72 @@ test('empty compressed data does not bypass decompression or cancellation', asyn
     await assert.rejects(buffer(ZipEntryStream.open(filename, empty, controller.signal)), {
       name: 'AbortError'
     });
+  }));
+
+test('ZIP entries can feed another pipeline without exhausting error listener capacity', async () =>
+  fixture(async (filename) => {
+    const bytes = Buffer.from('archive entry data');
+    for (const method of [0, 8]) {
+      const compressed = method === 8 ? deflateRawSync(bytes) : bytes;
+      await writeFile(filename, compressed);
+      const controller = new AbortController();
+      const entry = {
+        start: 0,
+        compressed: compressed.length,
+        size: bytes.length,
+        crc: crc32(bytes),
+        method
+      };
+      const stream = ZipEntryStream.open(filename, entry, controller.signal);
+      // ArchiveSource guards early errors and attaches its operation cancellation signal.
+      stream.on('error', () => undefined);
+      addAbortSignal(controller.signal, stream);
+      const chunks: Buffer[] = [];
+      const consumption = pipeline(
+        stream,
+        new PassThrough(),
+        new Writable({
+          write(chunk: Buffer, _encoding, callback) {
+            chunks.push(chunk);
+            callback();
+          }
+        }),
+        { signal: controller.signal }
+      );
+      const listenerCount = stream.listenerCount('error');
+      await consumption;
+      assert.ok(
+        listenerCount <= stream.getMaxListeners(),
+        `Unexpected error listener count: ${listenerCount}`
+      );
+      assert.deepEqual(Buffer.concat(chunks), bytes);
+      await assert.rejects(buffer(ZipEntryStream.open(filename, { ...entry, crc: 0 })), /integrity/);
+    }
+  }));
+
+test('destroying a consuming pipeline cancels a composed ZIP entry', async () =>
+  fixture(async (filename) => {
+    const bytes = Buffer.alloc(256 * 1024, 97);
+    const compressed = deflateRawSync(bytes);
+    await writeFile(filename, compressed);
+    const controller = new AbortController();
+    const stream = ZipEntryStream.open(
+      filename,
+      { start: 0, compressed: compressed.length, size: bytes.length, crc: crc32(bytes), method: 8 },
+      controller.signal
+    );
+    await assert.rejects(
+      pipeline(
+        stream,
+        new Writable({
+          write(_chunk, _encoding, callback) {
+            controller.abort();
+            callback();
+          }
+        }),
+        { signal: controller.signal }
+      ),
+      { name: 'AbortError' }
+    );
+    assert.equal(stream.destroyed, true);
   }));

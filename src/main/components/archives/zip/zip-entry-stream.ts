@@ -1,5 +1,5 @@
 import { createReadStream } from 'node:fs';
-import { addAbortSignal, pipeline, Readable, type Transform } from 'node:stream';
+import { addAbortSignal, compose, Readable, type Transform } from 'node:stream';
 import { crc32, createInflateRaw } from 'node:zlib';
 import { StreamSizeVerifier } from '../../streams/stream-size-verifier';
 import type { ZipEntry } from './zip-entry';
@@ -17,20 +17,13 @@ export class ZipEntryStream {
             end: entry.start + entry.compressed - 1,
             signal
           });
+    // Expose a distinct stream boundary: the verifier belongs to the decompression pipeline,
+    // while the composed stream can safely become the source of a consumer pipeline.
+    const output =
+      entry.method === 8 ? compose(source, createInflateRaw(), verifier) : compose(source, verifier);
     // Awaiting callers may attach their consumer after an early stream error.
-    verifier.on('error', () => undefined);
-    const output = signal ? addAbortSignal(signal, verifier) : verifier;
-    const finish = (error: NodeJS.ErrnoException | null): void => {
-      if (error) {
-        output.destroy(error);
-      }
-    };
-    if (entry.method === 8) {
-      pipeline(source, createInflateRaw(), output, finish);
-    } else {
-      pipeline(source, output, finish);
-    }
-    return output;
+    output.on('error', () => undefined);
+    return signal ? addAbortSignal(signal, output) : output;
   }
 
   private static createVerifier(entry: ZipEntry): Transform {
