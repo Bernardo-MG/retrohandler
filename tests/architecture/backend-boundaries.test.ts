@@ -109,6 +109,7 @@ test('IPC feature dependencies use public package entry points, not persistence 
 test('archive consumers depend only on the public archive API', () => {
   const archivesRoot = path.join(componentsRoot, 'archives');
   const composition = path.join(mainRoot, 'desktop/composition.ts');
+  const launchBox = path.join(mainRoot, 'plugins/implementations/launchbox/launchbox.ts');
   const compositionNames = new Set(['CompositeArchiveReader', 'ZipArchiveReader', 'SevenZipArchiveReader']);
   const implementationNames = new Set([
     'ArchiveFormatReader',
@@ -135,7 +136,8 @@ test('archive consumers depend only on the public archive API', () => {
       if (
         (ts.isIdentifier(node) || ts.isStringLiteralLike(node)) &&
         implementationNames.has(node.text) &&
-        !(file === composition && compositionNames.has(node.text))
+        !(file === composition && compositionNames.has(node.text)) &&
+        !(file === launchBox && node.text === 'ZipArchiveReader')
       ) {
         violations.push(referenceName(file, node.text));
       }
@@ -151,7 +153,15 @@ test('archive readers are composed directly without an archive reader factory', 
   const composition = readFileSync(path.join(mainRoot, 'desktop/composition.ts'), 'utf8');
   assert.match(composition, /new CompositeArchiveReader\(\[\s*new ZipArchiveReader\(/);
   assert.match(composition, /new SevenZipArchiveReader\(\)/);
-  assert.match(composition, /const catalogueArchives = new ZipArchiveReader\(/);
+  const launchBox = readFileSync(
+    path.join(mainRoot, 'plugins/implementations/launchbox/launchbox.ts'),
+    'utf8'
+  );
+  assert.match(launchBox, /new LaunchBoxDownloader\(\s*new ZipArchiveReader\(/);
+  assert.match(launchBox, /maxArchiveBytes: MAX_LAUNCHBOX_ARCHIVE_BYTES/);
+  assert.match(launchBox, /maxEntryBytes: MAX_LAUNCHBOX_XML_BYTES/);
+  assert.doesNotMatch(launchBox, /CompositeArchiveReader|SevenZipArchiveReader/);
+  assert.doesNotMatch(composition, /MAX_LAUNCHBOX_(?:ARCHIVE|XML)_BYTES/);
 });
 
 test('image consumers use the public image API rather than implementation modules', () => {

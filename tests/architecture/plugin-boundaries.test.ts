@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import ts from 'typescript';
@@ -7,9 +7,10 @@ import { imports, inside, sourceFiles } from '../helpers/source-inspection';
 
 const mainRoot = path.resolve(__dirname, '../../../src/main');
 const pluginsRoot = path.join(mainRoot, 'plugins');
-const packages = ['launchbox', 'libretro', 'retropie'].map((name) =>
-  path.join(pluginsRoot, 'implementations', name)
-);
+const implementationsRoot = path.join(pluginsRoot, 'implementations');
+const packages = readdirSync(implementationsRoot, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => path.join(implementationsRoot, entry.name));
 const composition = path.join(mainRoot, 'desktop', 'composition.ts');
 const configurations = path.join(mainRoot, 'desktop', 'builtin-configurations.ts');
 
@@ -100,13 +101,64 @@ test('application settings are independent of main-process implementation module
   assert.deepEqual(violations, []);
 });
 
-test('concrete plugins are isolated and reached only through public entry points', () => {
-  for (const directory of packages) {
-    assert.ok(existsSync(path.join(directory, 'index.ts')));
-    assert.ok(existsSync(path.join(directory, `${path.basename(directory)}.ts`)));
-    const name = path.basename(directory);
-    assert.deepEqual(imports(path.join(directory, 'index.ts')), [`./${name}`]);
+function mainExport(entry: string, contents: string, name: string): string | undefined {
+  const source = ts.createSourceFile(entry, contents, ts.ScriptTarget.Latest, true);
+  const [statement] = source.statements;
+  if (
+    source.statements.length !== 1 ||
+    !statement ||
+    !ts.isExportDeclaration(statement) ||
+    statement.isTypeOnly ||
+    !statement.moduleSpecifier ||
+    !ts.isStringLiteral(statement.moduleSpecifier) ||
+    statement.moduleSpecifier.text !== `./${name}` ||
+    !statement.exportClause ||
+    !ts.isNamedExports(statement.exportClause) ||
+    statement.exportClause.elements.length !== 1
+  ) {
+    return undefined;
   }
+  const [element] = statement.exportClause.elements;
+  return !element.isTypeOnly && !element.propertyName && element.name.text.toLowerCase() === name
+    ? element.name.text
+    : undefined;
+}
+
+test('every plugin exposes exactly its named main class through the public package entry point', () => {
+  assert.ok(packages.length > 0);
+  for (const directory of packages) {
+    const name = path.basename(directory);
+    const entry = path.join(directory, 'index.ts');
+    const main = path.join(directory, `${name}.ts`);
+    const exported = mainExport(entry, readFileSync(entry, 'utf8'), name);
+    assert.ok(exported, `${name}: expected one named main export`);
+    const source = ts.createSourceFile(main, readFileSync(main, 'utf8'), ts.ScriptTarget.Latest, true);
+    const declaration = source.statements.find(ts.isClassDeclaration);
+    assert.equal(declaration?.name?.text, exported);
+    assert.ok(declaration?.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword));
+    assert.ok(
+      declaration?.heritageClauses?.some((clause) => clause.token === ts.SyntaxKind.ImplementsKeyword)
+    );
+  }
+});
+
+test('plugin entry inspection rejects extra, aliased, wildcard and type-only exports', () => {
+  const entry = 'example/index.ts';
+  assert.equal(mainExport(entry, "export { Example } from './example';", 'example'), 'Example');
+  for (const source of [
+    "export { Example, Internal } from './example';",
+    "export { Internal as Example } from './example';",
+    "export * from './example';",
+    "export type { Example } from './example';",
+    "export { type Example } from './example';",
+    "export { Example } from './internal';",
+    "export { Example } from './example'; export const extra = 1;"
+  ]) {
+    assert.equal(mainExport(entry, source, 'example'), undefined, source);
+  }
+});
+
+test('concrete plugins are isolated and reached only through public entry points', () => {
   const violations: string[] = [];
   for (const file of sourceFiles(mainRoot)) {
     for (const reference of imports(file)) {
@@ -114,11 +166,11 @@ test('concrete plugins are isolated and reached only through public entry points
         const target = path.resolve(path.dirname(file), reference);
         const plugin = packages.find((directory) => inside(directory, target));
         if (plugin && !inside(plugin, file)) {
-          const allowed = file === composition || file === configurations;
+          const mainEntry = file === composition && target === plugin;
           // Configuration definitions can be loaded without initializing provider modules.
           const configurationEntry =
             file === configurations && target === path.join(plugin, `${path.basename(plugin)}-configuration`);
-          if (!allowed || (target !== plugin && !configurationEntry)) {
+          if (!mainEntry && !configurationEntry) {
             violations.push(`${path.relative(mainRoot, file)}: ${reference}`);
           }
         }
@@ -126,11 +178,6 @@ test('concrete plugins are isolated and reached only through public entry points
     }
   }
   assert.deepEqual(violations, []);
-});
-
-test('Libretro exposes only its main component through the public package entry point', () => {
-  const entry = path.join(pluginsRoot, 'implementations', 'libretro', 'index.ts');
-  assert.deepEqual(imports(entry), ['./libretro']);
 });
 
 test('plugin, component, database, ROM strategy and settings modules do not mix classes and standalone functions', () => {

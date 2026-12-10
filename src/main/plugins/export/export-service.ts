@@ -9,7 +9,7 @@ export type ExportSelection = ReturnType<ExportValidator['validate']> & {
   readonly includeArtwork: boolean;
 };
 
-export interface ExportPlan {
+interface ExportPlan {
   readonly systems: readonly SystemExport[];
   readonly warnings: readonly string[];
   readonly skippedRoms: number;
