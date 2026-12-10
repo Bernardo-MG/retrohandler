@@ -1,7 +1,19 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { LaunchBoxGame } from '../../src/main/plugins/implementations/launchbox/launchbox-game';
-import { LaunchBoxProvider } from '../../src/main/plugins/implementations/launchbox/launchbox-provider';
+import { LaunchBox } from '../../src/main/plugins/implementations/launchbox/launchbox';
+import type { LaunchBoxRepository } from '../../src/main/plugins/implementations/launchbox/launchbox-repository';
+
+function createProvider(repository: LaunchBoxRepository): LaunchBox {
+  const unused = (): never => assert.fail('Metadata retrieval must not refresh the catalogue');
+  return new LaunchBox(
+    repository,
+    { write: unused },
+    { download: unused },
+    { read: unused },
+    { status: unused, refreshInfo: unused }
+  );
+}
 
 test('LaunchBox searches the published catalogue and retrieves complete metadata', () => {
   let game: LaunchBoxGame = {
@@ -14,7 +26,7 @@ test('LaunchBox searches the published catalogue and retrieves complete metadata
     publisher: 'Publisher',
     genre: 'Action'
   };
-  const provider = new LaunchBoxProvider({
+  const provider = createProvider({
     search: (query, system) => {
       assert.equal(query, 'Game');
       assert.equal(system, 'NES');
@@ -44,7 +56,7 @@ test('LaunchBox searches the published catalogue and retrieves complete metadata
 });
 
 test('LaunchBox returns no candidates for an empty search result or unknown ID', () => {
-  const provider = new LaunchBoxProvider({
+  const provider = createProvider({
     search: () => [],
     getGame: () => null
   });

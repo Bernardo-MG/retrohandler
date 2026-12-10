@@ -5,24 +5,62 @@ import type {
   MetadataCatalogueResult,
   MetadataCatalogueStatus
 } from '../../../../contracts/plugins/metadata-catalogue';
-import type { CatalogueOperationControl, MetadataCatalogueManager } from '../../capabilities';
+import type {
+  MetadataCandidate,
+  MetadataSearch,
+  ProviderMetadata
+} from '../../../../contracts/plugins/metadata';
+import type { LaunchBoxRepository } from './launchbox-repository';
+import type {
+  CatalogueOperationControl,
+  MetadataCatalogueManager,
+  MetadataProvider
+} from '../../capabilities';
 import type { LaunchBoxCatalogueWriter } from './launchbox-catalogue-writer';
 import type { LaunchBoxDownloader } from './launchbox-downloader';
 import type { LaunchBoxGameReader } from './launchbox-game-reader';
 import type { LaunchBoxStorage } from './launchbox-storage';
 import { launchBoxIdentity } from './launchbox-identity';
 
-/** Coordinates acquisition and import of the LaunchBox catalogue. */
-export class LaunchBoxCatalogueManager implements MetadataCatalogueManager {
+/** Retrieves metadata and refreshes the published LaunchBox catalogue. */
+export class LaunchBox implements MetadataProvider, MetadataCatalogueManager {
   public readonly id = launchBoxIdentity.id;
   public readonly name = launchBoxIdentity.name;
 
   constructor(
-    private readonly writer: LaunchBoxCatalogueWriter,
-    private readonly downloader: LaunchBoxDownloader,
-    private readonly reader: LaunchBoxGameReader,
-    private readonly storage: LaunchBoxStorage
+    private readonly catalogue: LaunchBoxRepository,
+    private readonly writer: Pick<LaunchBoxCatalogueWriter, 'write'>,
+    private readonly downloader: Pick<LaunchBoxDownloader, 'download'>,
+    private readonly reader: Pick<LaunchBoxGameReader, 'read'>,
+    private readonly storage: Pick<LaunchBoxStorage, 'status' | 'refreshInfo'>
   ) {}
+
+  public search(request: MetadataSearch): MetadataCandidate[] {
+    return this.catalogue.search(request.query, request.system).map((candidate) => ({
+      ...candidate,
+      id: String(candidate.id)
+    }));
+  }
+
+  public getCandidate(id: string): ProviderMetadata | null {
+    const numericId = Number(id);
+    if (!/^[1-9][0-9]*$/.test(id) || !Number.isSafeInteger(numericId)) {
+      return null;
+    }
+    const game = this.catalogue.getGame(numericId);
+    if (!game) {
+      return null;
+    }
+    return {
+      title: game.title,
+      description: game.description,
+      released: game.released,
+      developer: game.developer,
+      publisher: game.publisher,
+      genre: game.genre,
+      providerSlug: null
+    };
+  }
 
   public status(): MetadataCatalogueStatus {
     return this.storage.status();

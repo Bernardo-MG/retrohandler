@@ -8,7 +8,7 @@ import { libretroIdentity } from './libretro-identity';
 
 const MAX_PREVIEWS = 8;
 
-export class LibretroProvider implements ArtworkProvider {
+export class Libretro implements ArtworkProvider {
   public readonly id = libretroIdentity.id;
   public readonly name = libretroIdentity.name;
 

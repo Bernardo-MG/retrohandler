@@ -7,15 +7,14 @@ import { Registry } from '../../src/main/components/registry';
 import { HttpClient } from '../../src/main/components/http/http-client';
 import { ZipArchiveReader } from '../../src/main/components/archives';
 import {
-  LaunchBoxCatalogueManager,
+  LaunchBox,
   LaunchBoxCatalogueWriter,
   LaunchBoxStorage,
   LaunchBoxDownloader,
-  LaunchBoxGameReader,
-  LaunchBoxProvider
+  LaunchBoxGameReader
 } from '../../src/main/plugins/implementations/launchbox';
-import { LibretroProvider } from '../../src/main/plugins/implementations/libretro';
-import { RetroPieExporter } from '../../src/main/plugins/implementations/retropie';
+import { Libretro } from '../../src/main/plugins/implementations/libretro';
+import { RetroPie } from '../../src/main/plugins/implementations/retropie';
 import { createTestImageCache } from '../helpers/image-cache';
 import { createBuiltinConfigurations } from '../../src/main/desktop/builtin-configurations';
 import type { PluginConfiguration } from '../../src/main/plugins/configuration/plugin-configuration';
@@ -59,8 +58,8 @@ test('configuration identities match the actual built-in capabilities', () => {
       search: unused,
       getGame: unused
     };
-    const launchbox = new LaunchBoxProvider(repository);
-    const catalogue = new LaunchBoxCatalogueManager(
+    const launchbox = new LaunchBox(
+      repository,
       new LaunchBoxCatalogueWriter(path.join(root, 'launchbox.sqlite'), unused),
       new LaunchBoxDownloader(
         new ZipArchiveReader({ maxArchiveBytes: 1024, maxEntryBytes: 1024 }),
@@ -69,11 +68,10 @@ test('configuration identities match the actual built-in capabilities', () => {
       new LaunchBoxGameReader(),
       new LaunchBoxStorage(path.join(root, 'launchbox.sqlite'), unused)
     );
-    const libretro = new LibretroProvider(artwork);
-    const retropie = new RetroPieExporter(artwork);
+    const libretro = new Libretro(artwork);
+    const retropie = new RetroPie(artwork);
     for (const [configuration, capability] of [
       [configurations.launchbox, launchbox],
-      [configurations.launchbox, catalogue],
       [configurations.libretro, libretro],
       [configurations.retropie, retropie]
     ] as const) {

@@ -104,6 +104,7 @@ test('application settings are independent of main-process implementation module
 test('concrete plugins are isolated and reached only through public entry points', () => {
   for (const directory of packages) {
     assert.ok(existsSync(path.join(directory, 'index.ts')));
+    assert.ok(existsSync(path.join(directory, `${path.basename(directory)}.ts`)));
   }
   const violations: string[] = [];
   for (const file of sourceFiles(mainRoot)) {
@@ -213,7 +214,7 @@ test('LaunchBox catalogue acquisition and XML reading are independent of persist
   assert.ok(
     reader.every((reference) => !/archives|http|sqlite|downloader|catalogue-manager/.test(reference))
   );
-  const manager = references('launchbox-catalogue-manager');
+  const manager = references('launchbox');
   assert.ok(manager.includes('./launchbox-downloader'));
   assert.ok(manager.includes('./launchbox-game-reader'));
   assert.ok(manager.every((reference) => !/archives|http|sqlite|game-parser|^node:fs/.test(reference)));
@@ -244,8 +245,8 @@ test('LaunchBox construction and repository queries are independent', () => {
     )
   );
   assert.ok(
-    imports(path.join(root, 'launchbox-provider.ts')).every(
-      (reference) => !/writer|catalogue-manager/.test(reference)
+    imports(path.join(root, 'launchbox.ts')).every(
+      (reference) => !/components\/sqlite|^node:fs/.test(reference)
     )
   );
   const source = ts.createSourceFile(

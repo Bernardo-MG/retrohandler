@@ -23,15 +23,14 @@ function fixture(run: (root: string) => void): void {
 
 test('configuration entry points do not load provider or persistence implementations', () => {
   for (const module of [
-    'launchbox/launchbox-provider',
-    'launchbox/launchbox-catalogue-manager',
+    'launchbox/launchbox',
     'launchbox/launchbox-downloader',
     'launchbox/launchbox-game-reader',
     'launchbox/sqlite-launchbox-repository',
     'launchbox/launchbox-storage',
     'launchbox/launchbox-catalogue-writer',
-    'libretro/libretro-provider',
-    'retropie/retropie-exporter'
+    'libretro/libretro',
+    'retropie/retropie'
   ]) {
     const filename = require.resolve(`../../src/main/plugins/implementations/${module}`);
     assert.equal(require.cache[filename], undefined);

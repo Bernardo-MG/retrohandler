@@ -29,24 +29,23 @@ import type { ArtworkProvider, MetadataCatalogueManager, MetadataProvider } from
 import {
   MAX_LAUNCHBOX_ARCHIVE_BYTES,
   MAX_LAUNCHBOX_XML_BYTES,
-  LaunchBoxCatalogueManager,
+  LaunchBox,
   LaunchBoxStorage,
   LaunchBoxCatalogueWriter,
   LaunchBoxDownloader,
   LaunchBoxGameReader,
-  LaunchBoxProvider,
   SqliteLaunchBoxRepository
 } from '../plugins/implementations/launchbox';
 import {
   LibretroCatalogue,
-  LibretroProvider,
+  Libretro,
   LibretroPlatformResolver,
   LibretroTitleMatcher
 } from '../plugins/implementations/libretro';
 import { ExportInputPreparer, ExportService } from '../plugins/export';
 import { registerExportIpc } from '../ipc/export-ipc';
 import {
-  RetroPieExporter,
+  RetroPie,
   RetroPieExportValidator,
   RetroPiePlatformResolver
 } from '../plugins/implementations/retropie';
@@ -144,18 +143,18 @@ export function createDesktop(root: string) {
       maxArchiveBytes: MAX_LAUNCHBOX_ARCHIVE_BYTES,
       maxEntryBytes: MAX_LAUNCHBOX_XML_BYTES
     });
-    metadataProviders.register(new LaunchBoxProvider(launchBoxRepository));
-    const metadataCatalogues = new Registry<MetadataCatalogueManager>();
-    metadataCatalogues.register(
-      new LaunchBoxCatalogueManager(
-        launchBoxWriter,
-        new LaunchBoxDownloader(catalogueArchives, http),
-        new LaunchBoxGameReader(),
-        launchBoxStorage
-      )
+    const launchBox = new LaunchBox(
+      launchBoxRepository,
+      launchBoxWriter,
+      new LaunchBoxDownloader(catalogueArchives, http),
+      new LaunchBoxGameReader(),
+      launchBoxStorage
     );
+    metadataProviders.register(launchBox);
+    const metadataCatalogues = new Registry<MetadataCatalogueManager>();
+    metadataCatalogues.register(launchBox);
     artworkProviders.register(
-      new LibretroProvider(
+      new Libretro(
         artwork,
         new LibretroCatalogue(http),
         (system) =>
@@ -166,7 +165,7 @@ export function createDesktop(root: string) {
     exportServices.register(
       new ExportService(
         new ExportInputPreparer(roms, romSources),
-        new RetroPieExporter(artwork),
+        new RetroPie(artwork),
         new RetroPieExportValidator(
           (overrides) =>
             new RetroPiePlatformResolver(overrides, catalogue(), plugins.retropie.snapshot().mappings)

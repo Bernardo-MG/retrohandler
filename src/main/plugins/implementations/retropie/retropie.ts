@@ -13,7 +13,7 @@ const MAX_SYSTEM_BYTES = 256 * 1024 * 1024;
 const UTF8_DECODER = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
 /** Export one destination system; ROMs are references only. */
-export class RetroPieExporter implements Exporter {
+export class RetroPie implements Exporter {
   public readonly id = retroPieIdentity.id;
   public readonly name = retroPieIdentity.name;
 

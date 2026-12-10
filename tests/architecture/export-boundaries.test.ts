@@ -10,7 +10,7 @@ const retropieRoot = path.join(mainRoot, 'plugins', 'implementations', 'retropie
 
 test('export infrastructure does not depend on Electron, IPC or the RetroPie strategy', () => {
   const files = [...sourceFiles(exportRoot), ...sourceFiles(retropieRoot)];
-  const exporter = path.join(retropieRoot, 'retropie-exporter.ts');
+  const exporter = path.join(retropieRoot, 'retropie.ts');
   assert.ok(files.includes(exporter));
   assert.doesNotMatch(readFileSync(exporter, 'utf8'), /ExclusiveOperation|Mutex/);
   const violations = files.flatMap((file) =>
@@ -72,7 +72,7 @@ test('reusable export components do not depend on application models or packages
 
 test('export input preparation belongs to the service, not the exporter', () => {
   const service = readFileSync(path.join(exportRoot, 'export-service.ts'), 'utf8');
-  const exporter = readFileSync(path.join(retropieRoot, 'retropie-exporter.ts'), 'utf8');
+  const exporter = readFileSync(path.join(retropieRoot, 'retropie.ts'), 'utf8');
   const composition = readFileSync(path.join(mainRoot, 'desktop', 'composition.ts'), 'utf8');
   assert.match(service, /private readonly input: ExportInputPreparer/);
   assert.doesNotMatch(
@@ -80,13 +80,13 @@ test('export input preparation belongs to the service, not the exporter', () => 
     /ExportInputPreparer|ExportLibrary|PlatformResolver|collectReferences|selectGames/
   );
   assert.match(composition, /new ExportInputPreparer\(roms, romSources\)/);
-  assert.match(composition, /new RetroPieExporter\(artwork\)/);
+  assert.match(composition, /new RetroPie\(artwork\)/);
 });
 
 test('RetroPie resolves systems in validation, not in export execution', () => {
   const resolver = readFileSync(path.join(retropieRoot, 'retropie-platform-resolver.ts'), 'utf8');
   const validator = readFileSync(path.join(retropieRoot, 'retropie-export-validator.ts'), 'utf8');
-  const exporter = readFileSync(path.join(retropieRoot, 'retropie-exporter.ts'), 'utf8');
+  const exporter = readFileSync(path.join(retropieRoot, 'retropie.ts'), 'utf8');
   assert.match(resolver, /public resolveSystem\(/);
   assert.doesNotMatch(resolver, /resolveRom|LibraryEntry|archive-formats|node:path/);
   assert.match(validator, /\.resolveSystem\(/);

@@ -2,7 +2,7 @@ import type { ExportOptions, ExportReceipt } from '../../src/contracts/plugins/e
 import type { ImageCache } from '../../src/main/components/images';
 import { ExportService, type ExportInputPreparer } from '../../src/main/plugins/export';
 import {
-  RetroPieExporter,
+  RetroPie,
   RetroPieExportValidator,
   type RetroPiePlatformResolver
 } from '../../src/main/plugins/implementations/retropie';
@@ -12,7 +12,7 @@ export function retroPieExportService(
   artwork: ImageCache,
   resolver?: (overrides: Readonly<Record<string, string>>) => RetroPiePlatformResolver
 ): ExportService {
-  return new ExportService(input, new RetroPieExporter(artwork), new RetroPieExportValidator(resolver));
+  return new ExportService(input, new RetroPie(artwork), new RetroPieExportValidator(resolver));
 }
 
 /** Execute a configuration export without destination conflicts. */

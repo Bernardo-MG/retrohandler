@@ -9,7 +9,7 @@ import { exportConfiguration, retroPieExportService } from '../helpers/export-co
 import type { LibraryEntry } from '../../src/shared';
 import type { ImageCache } from '../../src/main/components/images';
 import { FileDestination } from '../../src/main/components/file-operations/file-destination';
-import { RetroPieExporter } from '../../src/main/plugins/implementations/retropie';
+import { RetroPie } from '../../src/main/plugins/implementations/retropie';
 import { ExportInputPreparer, type ExportService } from '../../src/main/plugins/export';
 
 const firstId = `${'a'.repeat(64)}.png`;
@@ -73,7 +73,7 @@ test('RetroPie exporter accepts a single system without a library or platform re
   fixture(async (_, source, destination) => {
     const artwork = createTestImageCache(path.join(source, 'cache'), 1024);
     artwork.read = async () => assert.fail('Artwork is disabled');
-    const exporter = new RetroPieExporter(artwork);
+    const exporter = new RetroPie(artwork);
     const receipt = await exporter.export({
       destination: new FileDestination(destination),
       systemId: 'custom',
@@ -100,7 +100,7 @@ test('RetroPie stages each requested artwork once and references only available 
       }
       return { body, mime: 'image/png' };
     };
-    const exporter = new RetroPieExporter(artwork);
+    const exporter = new RetroPie(artwork);
     const entries = [
       entry(source, 'First.zip', firstId),
       entry(source, 'Second.zip', firstId),

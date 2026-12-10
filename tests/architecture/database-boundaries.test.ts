@@ -129,7 +129,7 @@ test('LaunchBox persistence only accesses public SQLite infrastructure', () => {
   );
   assert.deepEqual(
     violations(
-      path.join(path.dirname(launchBoxStorage), 'launchbox-provider.ts'),
+      path.join(path.dirname(launchBoxStorage), 'launchbox.ts'),
       "import { DatabaseConnection } from '../../../components/sqlite';"
     ),
     ['../../../components/sqlite']

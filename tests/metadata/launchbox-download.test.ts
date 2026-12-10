@@ -19,8 +19,7 @@ import type {
 import { ZipArchiveReader } from '../../src/main/components/archives';
 import { createArchiveFixture } from '../helpers/archive-fixtures';
 import { HttpClient } from '../../src/main/components/http/http-client';
-import { LaunchBoxProvider } from '../../src/main/plugins/implementations/launchbox/launchbox-provider';
-import { LaunchBoxCatalogueManager } from '../../src/main/plugins/implementations/launchbox/launchbox-catalogue-manager';
+import { LaunchBox } from '../../src/main/plugins/implementations/launchbox/launchbox';
 import {
   LaunchBoxDownloader,
   LAUNCHBOX_ARCHIVE_URL,
@@ -99,12 +98,13 @@ async function fixture(t: TestContext) {
 function createCatalogue(
   db: Awaited<ReturnType<typeof fixture>>,
   request: typeof fetch
-): LaunchBoxCatalogueManager {
+): LaunchBox {
   const archive = new ZipArchiveReader({
     maxArchiveBytes: MAX_LAUNCHBOX_ARCHIVE_BYTES,
     maxEntryBytes: MAX_LAUNCHBOX_XML_BYTES
   });
-  return new LaunchBoxCatalogueManager(
+  return new LaunchBox(
+    db.store,
     db.writer,
     new LaunchBoxDownloader(archive, new HttpClient(request)),
     new LaunchBoxGameReader(),
@@ -127,9 +127,8 @@ test('downloads fixed official URL, extracts the archive and commits the parsed 
   const registry = new Registry<MetadataCatalogueManager>();
   registry.register(launchBox);
   const metadata = new Registry<MetadataProvider>();
-  const metadataProvider = new LaunchBoxProvider(db.store);
-  metadata.register(metadataProvider);
-  assert.notEqual(metadata.require('launchbox'), registry.require('launchbox'));
+  metadata.register(launchBox);
+  assert.equal(metadata.require('launchbox'), registry.require('launchbox'));
   assert.deepEqual(metadata.identities(), registry.identities());
   assert.deepEqual(registry.identities(), [{ id: 'launchbox', name: 'LaunchBox' }]);
   const provider = registry.require('launchbox');
@@ -140,8 +139,8 @@ test('downloads fixed official URL, extracts the archive and commits the parsed 
   });
   assert.deepEqual(result, { count: 1 });
   assert.equal(db.games()[0]?.title, 'Retro Test');
-  assert.equal(metadataProvider.getCandidate('31')?.title, 'Retro Test');
-  assert.ok(Array.isArray(metadataProvider.search({ query: 'Retro Test', system: 'NES' })));
+  assert.equal(launchBox.getCandidate('31')?.title, 'Retro Test');
+  assert.ok(Array.isArray(launchBox.search({ query: 'Retro Test', system: 'NES' })));
   assert.equal((await metadata.require('launchbox').getCandidate('31'))?.title, 'Retro Test');
   assert.ok(events.some((event) => event.phase === 'download' && event.unit === 'bytes'));
   assert.ok(events.some((event) => event.phase === 'extract' && event.unit === 'bytes'));
