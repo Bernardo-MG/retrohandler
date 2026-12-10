@@ -6,9 +6,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { DatabaseHandle, Statement } from '../../src/main/components/sqlite';
 import { createDefaultSystemCatalogue } from '../../src/main/systems';
-import { LaunchBoxCatalogueWriter } from '../../src/main/plugins/implementations/launchbox/launchbox-catalogue-writer';
-import { LaunchBoxStorage } from '../../src/main/plugins/implementations/launchbox/launchbox-storage';
-import { SqliteLaunchBoxRepository } from '../../src/main/plugins/implementations/launchbox/sqlite-launchbox-repository';
+import { LaunchBoxDatabase } from '../../src/main/plugins/implementations/launchbox/launchbox-database';
 import type { CatalogueProgress } from '../../src/contracts/plugins/metadata-catalogue';
 import { Registry } from '../../src/main/components/registry';
 import type {
@@ -57,10 +55,8 @@ async function fixture(t: TestContext) {
       close: () => db.close()
     };
   };
-  const writer = new LaunchBoxCatalogueWriter(file, adapter);
-  const storage = new LaunchBoxStorage(file, adapter);
-  const store = new SqliteLaunchBoxRepository(storage, createDefaultSystemCatalogue);
-  await writer.write(
+  const database = new LaunchBoxDatabase(file, adapter, createDefaultSystemCatalogue);
+  await database.write(
     [
       {
         id: 5,
@@ -76,10 +72,8 @@ async function fixture(t: TestContext) {
     control()
   );
   return {
-    writer,
+    database,
     file,
-    storage,
-    store,
     games: (): LaunchBoxGame[] => {
       const db = new DatabaseSync(file, { readOnly: true });
       try {
@@ -101,11 +95,9 @@ function createCatalogue(db: Awaited<ReturnType<typeof fixture>>, request: typeo
     maxEntryBytes: MAX_LAUNCHBOX_XML_BYTES
   });
   return new LaunchBox(
-    db.store,
-    db.writer,
+    db.database,
     new LaunchBoxDownloader(archive, new HttpClient(request)),
-    new LaunchBoxGameReader(),
-    db.storage
+    new LaunchBoxGameReader()
   );
 }
 function control(): CatalogueOperationControl {
@@ -399,7 +391,7 @@ test('conditional refresh skips extraction and import when the published catalog
   assert.equal(requests, 2);
   assert.deepEqual(events, []);
   assert.equal(db.games()[0]?.title, 'Retro Test');
-  assert.equal(db.storage.refreshInfo()?.validator?.etag, etag);
+  assert.equal(db.database.refreshInfo()?.validator?.etag, etag);
 });
 
 test('a catalogue disappearing during a conditional request triggers an unconditional download', async (t) => {
@@ -421,7 +413,7 @@ test('a catalogue disappearing during a conditional request triggers an uncondit
   await manager.refresh(control());
   assert.deepEqual(await manager.refresh(control()), { count: 1 });
   assert.equal(requests, 3);
-  assert.equal(db.storage.status(), 'available');
+  assert.equal(db.database.status(), 'available');
 });
 
 test('Last-Modified is used when ETag is absent and unsolicited 304 is rejected', async (t) => {
@@ -447,5 +439,5 @@ test('Last-Modified is used when ETag is absent and unsolicited 304 is rejected'
     createCatalogue(db, async () => new Response(null, { status: 304 })).refresh(control()),
     /HTTP 304/
   );
-  assert.equal(db.storage.status(), 'missing');
+  assert.equal(db.database.status(), 'missing');
 });

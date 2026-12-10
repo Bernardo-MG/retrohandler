@@ -1,7 +1,5 @@
-import { LaunchBoxCatalogueWriter } from '../../src/main/plugins/implementations/launchbox/launchbox-catalogue-writer';
+import { LaunchBoxDatabase } from '../../src/main/plugins/implementations/launchbox/launchbox-database';
 import path from 'node:path';
-import { LaunchBoxStorage } from '../../src/main/plugins/implementations/launchbox/launchbox-storage';
-import { SqliteLaunchBoxRepository } from '../../src/main/plugins/implementations/launchbox/sqlite-launchbox-repository';
 import { createDefaultSystemCatalogue } from '../../src/main/systems';
 import {
   openDatabase,
@@ -18,16 +16,14 @@ export function openTestRepositories(file: string, adapter: DatabaseFactory) {
   const systems = () => defaults;
   const database = openDatabase(file, adapter);
   const launchBoxPath = path.join(path.dirname(file), 'launchbox.sqlite');
-  const launchBoxStorage = new LaunchBoxStorage(launchBoxPath, adapter);
+  const launchBox = new LaunchBoxDatabase(launchBoxPath, adapter, systems);
   return {
     database,
     romSources: new SqliteRomSourceRepository(database.executor),
     roms: new SqliteRomRepository(database.executor),
     identification: new SqliteIdentificationRepository(database.executor),
     metadata: new SqliteMetadataRepository(database.executor),
-    launchBoxWriter: new LaunchBoxCatalogueWriter(launchBoxPath, adapter),
-    launchBoxStorage,
-    launchBox: new SqliteLaunchBoxRepository(launchBoxStorage, systems)
+    launchBox
   };
 }
 

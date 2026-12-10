@@ -30,11 +30,9 @@ import {
   MAX_LAUNCHBOX_ARCHIVE_BYTES,
   MAX_LAUNCHBOX_XML_BYTES,
   LaunchBox,
-  LaunchBoxStorage,
-  LaunchBoxCatalogueWriter,
+  LaunchBoxDatabase,
   LaunchBoxDownloader,
-  LaunchBoxGameReader,
-  SqliteLaunchBoxRepository
+  LaunchBoxGameReader
 } from '../plugins/implementations/launchbox';
 import {
   LibretroCatalogue,
@@ -125,30 +123,27 @@ export function createDesktop(root: string) {
     const artworkProviders = new Registry<ArtworkProvider>();
     const exportServices = new Registry<ExportService>();
     const launchBoxPath = path.join(root, 'plugins', 'launchbox', 'launchbox.sqlite');
-    const launchBoxStorage = new LaunchBoxStorage(launchBoxPath);
-    const launchBoxWriter = new LaunchBoxCatalogueWriter(launchBoxPath);
-    // Normal startup holds the single-instance lock; package smoke uses an isolated directory.
-    try {
-      launchBoxWriter.recoverAbandonedFiles();
-    } catch (error) {
-      console.warn('LaunchBox abandoned catalogue cleanup failed.', error);
-    }
-    const launchBoxRepository = new SqliteLaunchBoxRepository(
-      launchBoxStorage,
+    const launchBoxDatabase = new LaunchBoxDatabase(
+      launchBoxPath,
+      undefined,
       catalogue,
       () => plugins.launchbox.snapshot().mappings
     );
+    // Normal startup holds the single-instance lock; package smoke uses an isolated directory.
+    try {
+      launchBoxDatabase.recoverAbandonedFiles();
+    } catch (error) {
+      console.warn('LaunchBox abandoned catalogue cleanup failed.', error);
+    }
     // Downloaded metadata must use the restricted reader without external fallback.
     const catalogueArchives = new ZipArchiveReader({
       maxArchiveBytes: MAX_LAUNCHBOX_ARCHIVE_BYTES,
       maxEntryBytes: MAX_LAUNCHBOX_XML_BYTES
     });
     const launchBox = new LaunchBox(
-      launchBoxRepository,
-      launchBoxWriter,
+      launchBoxDatabase,
       new LaunchBoxDownloader(catalogueArchives, http),
-      new LaunchBoxGameReader(),
-      launchBoxStorage
+      new LaunchBoxGameReader()
     );
     metadataProviders.register(launchBox);
     const metadataCatalogues = new Registry<MetadataCatalogueManager>();

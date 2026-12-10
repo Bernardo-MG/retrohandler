@@ -2,16 +2,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { LaunchBoxGame } from '../../src/main/plugins/implementations/launchbox/launchbox-game';
 import { LaunchBox } from '../../src/main/plugins/implementations/launchbox/launchbox';
-import type { LaunchBoxRepository } from '../../src/main/plugins/implementations/launchbox/launchbox-repository';
+import type { LaunchBoxDatabase } from '../../src/main/plugins/implementations/launchbox/launchbox-database';
 
-function createProvider(repository: LaunchBoxRepository): LaunchBox {
+function createProvider(repository: Pick<LaunchBoxDatabase, 'search' | 'getGame'>): LaunchBox {
   const unused = (): never => assert.fail('Metadata retrieval must not refresh the catalogue');
   return new LaunchBox(
-    repository,
-    { write: unused },
+    { ...repository, write: unused, status: unused, refreshInfo: unused },
     { download: unused },
-    { read: unused },
-    { status: unused, refreshInfo: unused }
+    { read: unused }
   );
 }
 

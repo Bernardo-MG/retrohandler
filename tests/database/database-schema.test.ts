@@ -158,7 +158,7 @@ async function populate(file: string): Promise<void> {
       artworkId: ARTWORK,
       systemOverride: 'snes'
     });
-    assert.equal(await store.launchBoxWriter.write([GAME], importControl), 1);
+    assert.equal(await store.launchBox.write([GAME], importControl), 1);
   });
 }
 
@@ -373,7 +373,7 @@ test('metadata edits, fingerprint cache, catalogue cancellation and cascade dele
       assert.equal(store.roms.queryLibrary(query({ systemId: 'nes' })).total, 2);
       const controller = new AbortController();
       await assert.rejects(
-        store.launchBoxWriter.write([{ ...GAME, id: 2, title: 'Cancelled' }], {
+        store.launchBox.write([{ ...GAME, id: 2, title: 'Cancelled' }], {
           signal: controller.signal,
           reportProgress: () => controller.abort()
         }),
@@ -397,7 +397,7 @@ test('LaunchBox owns an independent catalogue and the library never creates plug
       assert.throws(() => store.launchBox.search('Example', 'NES'), /catalogue is missing/);
       assert.throws(() => store.launchBox.getGame(1), /catalogue is missing/);
       assert.equal(existsSync(catalogue), false);
-      assert.equal(await store.launchBoxWriter.write([GAME], importControl), 1);
+      assert.equal(await store.launchBox.write([GAME], importControl), 1);
     });
     assertCanonical(file);
     raw(catalogue, (db) => {

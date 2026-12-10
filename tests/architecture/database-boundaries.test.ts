@@ -8,15 +8,14 @@ const root = path.resolve(__dirname, '../../../src');
 const databaseRoot = path.join(root, 'main', 'database');
 const sqliteRoot = path.join(root, 'main', 'components', 'sqlite');
 const sqliteConnection = path.join(sqliteRoot, 'database-connection.ts');
-const launchBoxStorage = path.join(
+const launchBoxDatabase = path.join(
   root,
   'main',
   'plugins',
   'implementations',
   'launchbox',
-  'launchbox-storage.ts'
+  'launchbox-database.ts'
 );
-const launchBoxWriter = path.join(path.dirname(launchBoxStorage), 'launchbox-catalogue-writer.ts');
 const compositionRoot = path.join(root, 'main', 'desktop', 'composition.ts');
 
 function violations(filename: string, contents: string): string[] {
@@ -29,7 +28,7 @@ function violations(filename: string, contents: string): string[] {
     if (inside(sqliteRoot, destination)) {
       return (
         !inside(sqliteRoot, filename) &&
-        ((!inside(databaseRoot, filename) && filename !== launchBoxStorage && filename !== launchBoxWriter) ||
+        ((!inside(databaseRoot, filename) && filename !== launchBoxDatabase) ||
           destination !== sqliteRoot)
       );
     }
@@ -102,23 +101,12 @@ test('application repositories use the public SQLite component and cannot load a
 
 test('LaunchBox persistence only accesses public SQLite infrastructure', () => {
   assert.deepEqual(
-    violations(launchBoxStorage, "import { DatabaseConnection } from '../../../components/sqlite';"),
-    []
-  );
-  assert.deepEqual(
-    violations(launchBoxWriter, "import { DatabaseConnection } from '../../../components/sqlite';"),
+    violations(launchBoxDatabase, "import { DatabaseConnection } from '../../../components/sqlite';"),
     []
   );
   assert.deepEqual(
     violations(
-      path.join(path.dirname(launchBoxStorage), 'sqlite-launchbox-repository.ts'),
-      "import { DatabaseConnection } from '../../../components/sqlite';"
-    ),
-    ['../../../components/sqlite']
-  );
-  assert.deepEqual(
-    violations(
-      launchBoxStorage,
+      launchBoxDatabase,
       `
       import { openDatabase } from '../../../database';
       import { QueryExecutor } from '../../../components/sqlite/query-executor';
@@ -129,7 +117,7 @@ test('LaunchBox persistence only accesses public SQLite infrastructure', () => {
   );
   assert.deepEqual(
     violations(
-      path.join(path.dirname(launchBoxStorage), 'launchbox.ts'),
+      path.join(path.dirname(launchBoxDatabase), 'launchbox.ts'),
       "import { DatabaseConnection } from '../../../components/sqlite';"
     ),
     ['../../../components/sqlite']

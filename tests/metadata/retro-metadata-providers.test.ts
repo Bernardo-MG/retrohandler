@@ -11,9 +11,8 @@ import { channels } from '../../src/ipc-channels';
 import type { GameMetadata } from '../../src/contracts/metadata';
 import { metadataIpc } from '../helpers/metadata-ipc';
 import { registryOf } from '../helpers/registry';
-import { LaunchBoxProvider } from '../../src/main/plugins/implementations/launchbox/launchbox-provider';
+import { LaunchBox } from '../../src/main/plugins/implementations/launchbox/launchbox';
 import { ZipArchiveReader } from '../../src/main/components/archives';
-import { LaunchBoxCatalogueManager } from '../../src/main/plugins/implementations/launchbox/launchbox-catalogue-manager';
 import {
   LaunchBoxDownloader,
   MAX_LAUNCHBOX_ARCHIVE_BYTES
@@ -25,9 +24,9 @@ import {
 import { createArchiveFixture } from '../helpers/archive-fixtures';
 import { HttpClient } from '../../src/main/components/http/http-client';
 
-function launchBoxCatalogue(store: TestRepositories, xml: () => string): LaunchBoxCatalogueManager {
-  return new LaunchBoxCatalogueManager(
-    store.launchBoxWriter,
+function launchBoxCatalogue(store: TestRepositories, xml: () => string): LaunchBox {
+  return new LaunchBox(
+    store.launchBox,
     new LaunchBoxDownloader(
       new ZipArchiveReader({
         maxArchiveBytes: MAX_LAUNCHBOX_ARCHIVE_BYTES,
@@ -35,8 +34,7 @@ function launchBoxCatalogue(store: TestRepositories, xml: () => string): LaunchB
       }),
       new HttpClient(async () => new Response(new Uint8Array(createArchiveFixture(xml(), 'Metadata.xml'))))
     ),
-    new LaunchBoxGameReader(),
-    store.launchBoxStorage
+    new LaunchBoxGameReader()
   );
 }
 
@@ -178,10 +176,9 @@ test('metadata IPC applies a LaunchBox candidate while retaining artwork and the
       artworkId,
       systemOverride: 'snes'
     });
-    const catalogues = registryOf<MetadataCatalogueManager>(
-      launchBoxCatalogue(repositories, () => sample(17, 'Imported title'))
-    );
-    const providers = registryOf(new LaunchBoxProvider(repositories.launchBox));
+    const launchBox = launchBoxCatalogue(repositories, () => sample(17, 'Imported title'));
+    const catalogues = registryOf<MetadataCatalogueManager>(launchBox);
+    const providers = registryOf(launchBox);
     assert.deepEqual(catalogues.identities(), providers.identities());
     await catalogues.require('launchbox').refresh({
       signal: new AbortController().signal,

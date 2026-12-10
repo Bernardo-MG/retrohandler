@@ -1,4 +1,4 @@
-import { LaunchBoxCatalogueWriter } from '../../src/main/plugins/implementations/launchbox/launchbox-catalogue-writer';
+import { LaunchBoxDatabase } from '../../src/main/plugins/implementations/launchbox/launchbox-database';
 import type { LaunchBoxGame } from '../../src/main/plugins/implementations/launchbox/launchbox-game';
 import assert from 'node:assert/strict';
 import fs, {
@@ -29,8 +29,6 @@ import {
   SqliteMetadataRepository,
   SqliteIdentificationRepository
 } from '../../src/main/database';
-import { LaunchBoxStorage } from '../../src/main/plugins/implementations/launchbox/launchbox-storage';
-import { SqliteLaunchBoxRepository } from '../../src/main/plugins/implementations/launchbox/sqlite-launchbox-repository';
 import type { GameMetadataInput } from '../../src/contracts/metadata';
 import type { LibraryQuery, ScanResult } from '../../src/shared';
 
@@ -260,8 +258,9 @@ test('LaunchBox ranks all prefix matches before limiting results and uses the ti
     const defaults = createDefaultSystemCatalogue();
     const adapter = (filename: string, readOnly: boolean) => adapt(new DatabaseSync(filename, { readOnly }));
     let mappings = { nes: ['Nintendo Entertainment System'] };
-    const catalogue = new SqliteLaunchBoxRepository(
-      new LaunchBoxStorage(file, adapter),
+    const catalogue = new LaunchBoxDatabase(
+      file,
+      adapter,
       () => defaults,
       () => mappings
     );
@@ -275,7 +274,7 @@ test('LaunchBox ranks all prefix matches before limiting results and uses the ti
       publisher: '',
       genre: ''
     };
-    const writer = new LaunchBoxCatalogueWriter(file, adapter);
+    const writer = new LaunchBoxDatabase(file, adapter);
     const games: LaunchBoxGame[] = [];
     // More than the old 300-row candidate limit, before any platform matches.
     for (let id = 1; id <= 310; id++) {
@@ -350,8 +349,8 @@ test('LaunchBox writer publishes only completed catalogues and readers remain in
   try {
     const file = path.join(root, 'launchbox.sqlite');
     const adapter = (filename: string, readOnly: boolean) => adapt(new DatabaseSync(filename, { readOnly }));
-    const catalogue = new SqliteLaunchBoxRepository(new LaunchBoxStorage(file, adapter), () => defaults);
-    const writer = new LaunchBoxCatalogueWriter(file, adapter);
+    const catalogue = new LaunchBoxDatabase(file, adapter, () => defaults);
+    const writer = new LaunchBoxDatabase(file, adapter);
     assert.throws(() => catalogue.search('Original', 'NES'), /catalogue is missing/);
     assert.throws(() => catalogue.getGame(1), /catalogue is missing/);
     assert.equal(existsSync(file), false);
@@ -382,7 +381,7 @@ test('LaunchBox writer publishes only completed catalogues and readers remain in
     assert.deepEqual(readdirSync(root), []);
     assert.equal(await writer.write([game], importControl), 1);
     const original = readFileSync(file);
-    const reopened = new SqliteLaunchBoxRepository(new LaunchBoxStorage(file, adapter), () => defaults);
+    const reopened = new LaunchBoxDatabase(file, adapter, () => defaults);
     assert.equal(reopened.getGame(1)?.title, 'Original');
     async function* failingRecords() {
       yield replacement;
@@ -468,13 +467,13 @@ test('obsolete WAL catalogues can be rebuilt without opening them or touching th
     const original = readFileSync(file);
     const defaults = createDefaultSystemCatalogue();
     const adapter = (filename: string, readOnly: boolean) => adapt(new DatabaseSync(filename, { readOnly }));
-    const storage = new LaunchBoxStorage(file, adapter);
-    const catalogue = new SqliteLaunchBoxRepository(storage, () => defaults);
+    const storage = new LaunchBoxDatabase(file, adapter);
+    const catalogue = new LaunchBoxDatabase(file, adapter, () => defaults);
     assert.equal(storage.status(), 'incompatible');
     assert.throws(() => catalogue.getGame(1), /Unsupported LaunchBox catalogue format/);
     assert.deepEqual(readdirSync(root), ['launchbox.sqlite']);
     assert.deepEqual(readFileSync(file), original);
-    const writer = new LaunchBoxCatalogueWriter(file, adapter);
+    const writer = new LaunchBoxDatabase(file, adapter);
     assert.equal(
       await writer.write(
         [
@@ -513,9 +512,10 @@ test('repositories resolve system IDs and rank metadata using their own current 
     const mappings = () => ({ custom: ['Mapped platform'] });
     const file = path.join(root, 'launchbox.sqlite');
     const adapter = (filename: string, readOnly: boolean) => adapt(new DatabaseSync(filename, { readOnly }));
-    const launchBox = new SqliteLaunchBoxRepository(new LaunchBoxStorage(file, adapter), systems, mappings);
-    const isolated = new SqliteLaunchBoxRepository(
-      new LaunchBoxStorage(file, adapter),
+    const launchBox = new LaunchBoxDatabase(file, adapter, systems, mappings);
+    const isolated = new LaunchBoxDatabase(
+      file,
+      adapter,
       () => defaults,
       mappings
     );
@@ -550,7 +550,7 @@ test('repositories resolve system IDs and rank metadata using their own current 
       publisher: '',
       genre: ''
     };
-    const writer = new LaunchBoxCatalogueWriter(file, adapter);
+    const writer = new LaunchBoxDatabase(file, adapter);
     assert.equal(
       await writer.write([game, { ...game, id: 2, platform: 'Mapped platform' }], importControl),
       2
@@ -592,8 +592,8 @@ test('LaunchBox reuses SQL resources but opens and validates each published cata
   };
   try {
     const file = path.join(root, 'launchbox.sqlite');
-    const repository = new SqliteLaunchBoxRepository(new LaunchBoxStorage(file, adapter), () => defaults);
-    const writer = new LaunchBoxCatalogueWriter(file, adapter);
+    const repository = new LaunchBoxDatabase(file, adapter, () => defaults);
+    const writer = new LaunchBoxDatabase(file, adapter);
     const game = {
       id: 1,
       title: 'Original',
@@ -653,9 +653,9 @@ test('LaunchBox availability distinguishes missing, incompatible, invalid and av
       }
       return handle;
     };
-    const storage = new LaunchBoxStorage(file, adapter);
-    const repository = new SqliteLaunchBoxRepository(storage, createDefaultSystemCatalogue);
-    const writer = new LaunchBoxCatalogueWriter(file, adapter);
+    const storage = new LaunchBoxDatabase(file, adapter);
+    const repository = new LaunchBoxDatabase(file, adapter, createDefaultSystemCatalogue);
+    const writer = new LaunchBoxDatabase(file, adapter);
     const game: LaunchBoxGame = {
       id: 1,
       title: 'Original',
@@ -765,8 +765,8 @@ test('LaunchBox publishes HTTP validators together with the catalogue and discar
   try {
     const file = path.join(root, 'launchbox.sqlite');
     const adapter = (filename: string, readOnly: boolean) => adapt(new DatabaseSync(filename, { readOnly }));
-    const writer = new LaunchBoxCatalogueWriter(file, adapter);
-    const storage = new LaunchBoxStorage(file, adapter);
+    const writer = new LaunchBoxDatabase(file, adapter);
+    const storage = new LaunchBoxDatabase(file, adapter);
     const game: LaunchBoxGame = {
       id: 1,
       title: 'Original',
@@ -825,7 +825,7 @@ test('LaunchBox startup recovery removes only recognized abandoned temporary fil
   try {
     const directory = path.join(root, 'plugin');
     const file = path.join(directory, 'launchbox.sqlite');
-    const writer = new LaunchBoxCatalogueWriter(file);
+    const writer = new LaunchBoxDatabase(file);
     writer.recoverAbandonedFiles();
     assert.equal(existsSync(directory), false);
     mkdirSync(directory);
@@ -875,7 +875,7 @@ test('LaunchBox recovery refuses a redirected catalogue directory', () => {
     writeFileSync(temporary, 'retain');
     const link = path.join(root, 'plugin');
     symlinkSync(outside, link, process.platform === 'win32' ? 'junction' : 'dir');
-    const writer = new LaunchBoxCatalogueWriter(path.join(link, 'launchbox.sqlite'));
+    const writer = new LaunchBoxDatabase(path.join(link, 'launchbox.sqlite'));
     assert.throws(() => writer.recoverAbandonedFiles(), /redirected/);
     assert.equal(readFileSync(temporary, 'utf8'), 'retain');
   } finally {
@@ -900,26 +900,26 @@ test('LaunchBox reads and writes refuse redirected catalogue directories', async
       publisher: '',
       genre: ''
     };
-    await new LaunchBoxCatalogueWriter(file, adapter).write([game], importControl);
+    await new LaunchBoxDatabase(file, adapter).write([game], importControl);
     const original = readFileSync(file);
     const link = path.join(root, 'plugin');
     symlinkSync(outside, link, process.platform === 'win32' ? 'junction' : 'dir');
     const redirected = path.join(link, 'launchbox.sqlite');
-    const storage = new LaunchBoxStorage(redirected, adapter);
-    const repository = new SqliteLaunchBoxRepository(storage, createDefaultSystemCatalogue);
+    const storage = new LaunchBoxDatabase(redirected, adapter);
+    const repository = new LaunchBoxDatabase(redirected, adapter, createDefaultSystemCatalogue);
     assert.equal(storage.status(), 'invalid');
     assert.equal(storage.refreshInfo(), null);
     assert.throws(() => repository.getGame(1), /redirected/);
     assert.throws(() => repository.search('Original', 'NES'), /redirected/);
-    const writer = new LaunchBoxCatalogueWriter(redirected, adapter);
+    const writer = new LaunchBoxDatabase(redirected, adapter);
     await assert.rejects(writer.write([{ ...game, title: 'Replacement' }], importControl), /redirected/);
     assert.deepEqual(readFileSync(file), original);
     assert.deepEqual(readdirSync(outside), ['launchbox.sqlite']);
     // Missing descendants must not be created through a redirected ancestor either.
     const nested = path.join(link, 'nested', 'launchbox.sqlite');
-    assert.equal(new LaunchBoxStorage(nested, adapter).status(), 'invalid');
+    assert.equal(new LaunchBoxDatabase(nested, adapter).status(), 'invalid');
     await assert.rejects(
-      new LaunchBoxCatalogueWriter(nested, adapter).write([game], importControl),
+      new LaunchBoxDatabase(nested, adapter).write([game], importControl),
       /redirected/
     );
     assert.equal(existsSync(path.join(outside, 'nested')), false);
@@ -950,10 +950,10 @@ test('LaunchBox publication and cleanup refuse a changed catalogue directory', a
       };
       const adapter = (filename: string, readOnly: boolean) =>
         adapt(new DatabaseSync(filename, { readOnly }));
-      await new LaunchBoxCatalogueWriter(file, adapter).write([game], importControl);
+      await new LaunchBoxDatabase(file, adapter).write([game], importControl);
       const original = readFileSync(file);
       let temporary = '';
-      const writer = new LaunchBoxCatalogueWriter(file, (filename, readOnly) => {
+      const writer = new LaunchBoxDatabase(file, (filename, readOnly) => {
         const handle = adapter(filename, readOnly);
         const close = handle.close;
         handle.close = () => {
@@ -1000,10 +1000,10 @@ test('LaunchBox publication and cleanup refuse a substituted temporary database'
       genre: ''
     };
     const adapter = (filename: string, readOnly: boolean) => adapt(new DatabaseSync(filename, { readOnly }));
-    await new LaunchBoxCatalogueWriter(file, adapter).write([game], importControl);
+    await new LaunchBoxDatabase(file, adapter).write([game], importControl);
     const original = readFileSync(file);
     let temporary = '';
-    const writer = new LaunchBoxCatalogueWriter(file, (filename, readOnly) => {
+    const writer = new LaunchBoxDatabase(file, (filename, readOnly) => {
       const handle = adapter(filename, readOnly);
       const close = handle.close;
       handle.close = () => {
@@ -1043,10 +1043,10 @@ test('LaunchBox leaves an unexpected temporary sidecar for exclusive startup rec
       genre: ''
     };
     const adapter = (filename: string, readOnly: boolean) => adapt(new DatabaseSync(filename, { readOnly }));
-    await new LaunchBoxCatalogueWriter(file, adapter).write([game], importControl);
+    await new LaunchBoxDatabase(file, adapter).write([game], importControl);
     const original = readFileSync(file);
     let temporary = '';
-    const writer = new LaunchBoxCatalogueWriter(file, (filename, readOnly) => {
+    const writer = new LaunchBoxDatabase(file, (filename, readOnly) => {
       const handle = adapter(filename, readOnly);
       const close = handle.close;
       handle.close = () => {
@@ -1077,7 +1077,7 @@ test('LaunchBox recovery skips linked temporary files', { skip: process.platform
     writeFileSync(outside, 'retain');
     const link = path.join(directory, 'launchbox.sqlite.00000000-0000-4000-8000-000000000001.tmp');
     symlinkSync(outside, link, 'file');
-    const writer = new LaunchBoxCatalogueWriter(path.join(directory, 'launchbox.sqlite'));
+    const writer = new LaunchBoxDatabase(path.join(directory, 'launchbox.sqlite'));
     writer.recoverAbandonedFiles();
     assert.equal(fs.lstatSync(link).isSymbolicLink(), true);
     assert.equal(readFileSync(outside, 'utf8'), 'retain');
@@ -1091,11 +1091,8 @@ test('LaunchBox writing yields to queued searches and cancellation without publi
   try {
     const file = path.join(root, 'launchbox.sqlite');
     const adapter = (filename: string, readOnly: boolean) => adapt(new DatabaseSync(filename, { readOnly }));
-    const writer = new LaunchBoxCatalogueWriter(file, adapter);
-    const repository = new SqliteLaunchBoxRepository(
-      new LaunchBoxStorage(file, adapter),
-      createDefaultSystemCatalogue
-    );
+    const writer = new LaunchBoxDatabase(file, adapter);
+    const repository = writer;
     const game: LaunchBoxGame = {
       id: 1,
       title: 'Original',
@@ -1156,7 +1153,7 @@ test('LaunchBox cancellation queued during commit or integrity checking prevents
       publisher: '',
       genre: ''
     };
-    const initial = new LaunchBoxCatalogueWriter(file, (filename, readOnly) =>
+    const initial = new LaunchBoxDatabase(file, (filename, readOnly) =>
       adapt(new DatabaseSync(filename, { readOnly }))
     );
     await initial.write([game], importControl);
@@ -1164,7 +1161,7 @@ test('LaunchBox cancellation queued during commit or integrity checking prevents
     for (const phase of ['commit', 'integrity'] as const) {
       const controller = new AbortController();
       let queued = false;
-      const writer = new LaunchBoxCatalogueWriter(file, (filename, readOnly) => {
+      const writer = new LaunchBoxDatabase(file, (filename, readOnly) => {
         const queueCancellation = () => {
           queued = true;
           setImmediate(() => controller.abort());

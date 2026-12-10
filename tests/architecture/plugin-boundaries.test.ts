@@ -220,41 +220,20 @@ test('LaunchBox catalogue acquisition and XML reading are independent of persist
   assert.ok(manager.every((reference) => !/archives|http|sqlite|game-parser|^node:fs/.test(reference)));
 });
 
-test('LaunchBox construction and repository queries are independent', () => {
+test('LaunchBox database owns persistence without depending on acquisition or parsing', () => {
   const root = path.join(pluginsRoot, 'implementations', 'launchbox');
-  const repository = path.join(root, 'sqlite-launchbox-repository.ts');
-  const writer = path.join(root, 'launchbox-catalogue-writer.ts');
-  const storage = path.join(root, 'launchbox-storage.ts');
+  const database = path.join(root, 'launchbox-database.ts');
+  assert.ok(imports(database).includes('../../../components/sqlite'));
+  assert.ok(imports(database).includes('./launchbox-normalization'));
   assert.ok(
-    imports(storage).every(
-      (reference) => !/repository|writer|downloader|reader|parser|catalogue-manager/.test(reference)
-    )
-  );
-  assert.ok(imports(storage).includes('./launchbox-catalogue-file'));
-  assert.ok(imports(writer).includes('./launchbox-catalogue-file'));
-  assert.ok(imports(writer).includes('./launchbox-normalization'));
-  assert.ok(imports(repository).includes('./launchbox-storage'));
-  assert.ok(
-    imports(repository).every(
-      (reference) => !/writer|downloader|reader|parser|catalogue-manager/.test(reference)
-    )
-  );
-  assert.ok(
-    imports(writer).every(
-      (reference) => !/repository|storage|search|downloader|reader|parser|catalogue-manager/.test(reference)
-    )
+    imports(database).every((reference) => !/downloader|reader|parser|catalogue-manager/.test(reference))
   );
   assert.ok(
     imports(path.join(root, 'launchbox.ts')).every(
       (reference) => !/components\/sqlite|^node:fs/.test(reference)
     )
   );
-  const source = ts.createSourceFile(
-    repository,
-    readFileSync(repository, 'utf8'),
-    ts.ScriptTarget.Latest,
-    true
-  );
+  const source = ts.createSourceFile(database, readFileSync(database, 'utf8'), ts.ScriptTarget.Latest, true);
   const declaration = source.statements.find(ts.isClassDeclaration);
   assert.ok(declaration);
   assert.deepEqual(
@@ -262,6 +241,6 @@ test('LaunchBox construction and repository queries are independent', () => {
       .filter(ts.isMethodDeclaration)
       .filter((method) => method.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.PublicKeyword))
       .map((method) => method.name.getText(source)),
-    ['search', 'getGame']
+    ['search', 'getGame', 'status', 'refreshInfo', 'recoverAbandonedFiles', 'write']
   );
 });
