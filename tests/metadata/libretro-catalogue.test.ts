@@ -112,8 +112,11 @@ test('Libretro exact downloads reject invalid bodies while previews skip them', 
     assert.equal(await catalogue.download(platform, filename, 4, 'preview'), null);
   }
   const unavailable = new LibretroCatalogue(new HttpClient(async () => new Response(null, { status: 503 })));
-  await assert.rejects(unavailable.download(platform, filename, 4), /artwork HTTP 503/);
-  await assert.rejects(unavailable.download(platform, filename, 4, 'preview'), /image HTTP 503/);
+  await assert.rejects(unavailable.download(platform, filename, 4), /primary:.*HTTP 503.*mirror:.*HTTP 503/);
+  await assert.rejects(
+    unavailable.download(platform, filename, 4, 'preview'),
+    /primary:.*HTTP 503.*mirror:.*HTTP 503/
+  );
 });
 
 test('Libretro reads directory listings when the index is unavailable', async () => {
@@ -193,4 +196,21 @@ test('Libretro shares pending requests, bounds concurrency and releases failed l
   fail = false;
   assert.deepEqual(await catalogue.filenames('Failed'), ['Game.png']);
   assert.deepEqual(await catalogue.filenames('Fifth'), ['Game.png']);
+});
+
+test('Libretro tries the next catalogue endpoint when the first contains no valid names', async () => {
+  const requests: string[] = [];
+  const catalogue = new LibretroCatalogue(
+    new HttpClient(async (url) => {
+      const address = String(url);
+      requests.push(address);
+      return new Response(
+        address.endsWith('/.index') ? '../invalid.png\n%ZZ.png' : '<a href="Game%20Name.png">Game</a>'
+      );
+    })
+  );
+  assert.deepEqual(await catalogue.filenames('Nintendo - Game Boy'), ['Game Name.png']);
+  assert.equal(requests.length, 2);
+  assert.ok(requests[0].endsWith('/.index'));
+  assert.ok(requests[1].endsWith('/Named_Boxarts/'));
 });

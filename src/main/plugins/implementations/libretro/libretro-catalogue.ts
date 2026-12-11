@@ -15,7 +15,6 @@ const MAX_INDEX_ITEMS = 80000;
 const MAX_CACHED_PLATFORMS = 8;
 const MAX_PENDING_INDEXES = 4;
 const INDEX_TTL_MS = 60 * 60 * 1000;
-const INDEX_PATHS = ['.index', ''] as const;
 
 type CachedIndex = { expires: number; files: readonly string[] };
 
@@ -68,7 +67,7 @@ export class LibretroCatalogue {
     }
   }
 
-  /** A missing image is not an error. Preview searches also skip invalid response bodies. */
+  /** Try the same filename on each source. Preview searches tolerate invalid response bodies. */
   public async download(
     platform: string,
     filename: string,
@@ -76,126 +75,109 @@ export class LibretroCatalogue {
     mode: 'exact' | 'preview' = 'exact',
     signal?: AbortSignal
   ): Promise<Buffer | null> {
-    const response = await this.requestBoxart(platform, filename, signal);
-    if (signal?.aborted) {
-      await response.body?.cancel().catch(() => undefined);
+    const suffix = `Named_Boxarts/${encodeURIComponent(filename)}`;
+    const sources = [
+      { name: 'primary', url: `${THUMBNAIL_HOST}/${encodeURIComponent(platform)}/${suffix}` },
+      { name: 'mirror', url: `${GITHUB_RAW}/${this.githubRepo(platform)}/master/${suffix}` }
+    ];
+    const outcomes: string[] = [];
+    let failed = false;
+    for (const { name, url } of sources) {
       throwIfCancelled(signal);
-    }
-    if (!response.ok) {
-      await response.body?.cancel().catch(() => undefined);
-      if (response.status === 404) {
-        return null;
+      try {
+        const bytes = await this.readImage(url, maxBytes, signal);
+        throwIfCancelled(signal);
+        if (bytes !== null) {
+          return bytes;
+        }
+        outcomes.push(`${name}: HTTP 404`);
+      } catch (error) {
+        throwIfCancelled(signal);
+        if (error instanceof ResponseBodyError) {
+          const reason = error.reason === 'missing' ? 'no image data' : 'exceeds size limit';
+          outcomes.push(`${name}: ${reason}`);
+          failed ||= mode === 'exact';
+        } else {
+          outcomes.push(`${name}: ${String(error)}`);
+          failed = true;
+        }
       }
-      const label = mode === 'exact' ? 'artwork' : 'image';
-      throw new Error(`Libretro ${label} HTTP ${response.status}.`);
     }
-    try {
-      const bytes = await this.http.readBytes(response, maxBytes);
-      throwIfCancelled(signal);
-      return bytes;
-    } catch (error) {
-      if (!(error instanceof ResponseBodyError)) {
-        throw error;
-      }
-      if (mode === 'preview') {
-        return null;
-      }
-      throw new Error(
-        error.reason === 'missing'
-          ? 'Libretro artwork has no image data.'
-          : 'Libretro artwork exceeds size limit.'
-      );
+    if (failed) {
+      throw new Error(`Libretro artwork sources failed (${outcomes.join('; ')}).`);
     }
+    return null;
   }
 
   private async loadBoxartNames(platform: string): Promise<string[]> {
+    const sources = [
+      { name: '.index', read: () => this.readThumbnailIndex(platform, '.index') },
+      { name: 'directory listing', read: () => this.readThumbnailIndex(platform, '') },
+      { name: 'GitHub', read: () => this.readGithubBoxartNames(platform) }
+    ];
     const errors: string[] = [];
-    for (const relative of INDEX_PATHS) {
+    for (const { name, read } of sources) {
       try {
-        const files = this.parseBoxartIndex(await this.readIndex(platform, relative));
+        const files = await read();
         if (files.length) {
           return files;
         }
-        errors.push(`${relative || 'directory listing'}: Error: empty catalogue`);
+        errors.push(`${name}: empty catalogue`);
       } catch (error) {
-        errors.push(`${relative || 'directory listing'}: ${String(error)}`);
+        errors.push(`${name}: ${String(error)}`);
       }
-    }
-    try {
-      const files = this.collectBoxartNames(await this.readGithubFiles(platform));
-      if (files.length) {
-        return files;
-      }
-      errors.push('GitHub: empty catalogue');
-    } catch (error) {
-      errors.push(`GitHub: ${String(error)}`);
     }
     throw new Error(`Libretro artwork catalogue unavailable for ${platform} (${errors.join('; ')}).`);
   }
 
-  /** Collect bounded, unique raw filenames. */
-  private collectBoxartNames(values: Iterable<string>): string[] {
-    const names = new Set<string>();
-    for (const value of values) {
-      if (value.toLowerCase().endsWith('.png') && value.length <= 220 && isSafeUrlPathSegment(value)) {
-        names.add(value);
-        if (names.size === MAX_INDEX_ITEMS) {
-          break;
-        }
-      }
-    }
-    return [...names];
+  private isBoxartName(value: string): boolean {
+    return value.toLowerCase().endsWith('.png') && value.length <= 220 && isSafeUrlPathSegment(value);
   }
 
   private parseBoxartIndex(data: string): string[] {
-    return this.collectBoxartNames(this.indexNames(data));
-  }
-
-  private *indexNames(data: string): Generator<string> {
+    const names = new Set<string>();
     const values = /<(?:html|a)\b/i.test(data)
       ? data.matchAll(/href\s*=\s*["']([^"']+\.png)["']/gi)
       : data.split(/\r?\n/);
     for (const value of values) {
       const name = typeof value === 'string' ? value.trim() : value[1].replace(/&amp;/g, '&');
       try {
-        yield decodeURIComponent(name);
+        const decoded = decodeURIComponent(name);
+        if (this.isBoxartName(decoded)) {
+          names.add(decoded);
+        }
       } catch {
         // Ignore malformed URI-encoded filenames.
       }
+      if (names.size === MAX_INDEX_ITEMS) {
+        break;
+      }
     }
+    return [...names];
   }
 
-  private async requestBoxart(platform: string, filename: string, signal?: AbortSignal): Promise<Response> {
-    throwIfCancelled(signal);
-    const suffix = `Named_Boxarts/${encodeURIComponent(filename)}`;
-    const primary = `${THUMBNAIL_HOST}/${encodeURIComponent(platform)}/${suffix}`;
-    let primaryFailure: string | undefined;
-    try {
-      const response = await this.requestImage(primary, signal);
-      if (response.ok) {
-        return response;
-      }
-      if (response.status !== 404) {
-        primaryFailure = `HTTP ${response.status}`;
-      }
-      await response.body?.cancel().catch(() => undefined);
-    } catch (error) {
-      primaryFailure = String(error);
-    }
-    throwIfCancelled(signal);
-    const mirror = `${GITHUB_RAW}/${this.githubRepo(platform)}/master/${suffix}`;
-    const response = await this.requestImage(mirror, signal);
-    if (response.status === 404 && primaryFailure !== undefined) {
+  private async readImage(url: string, maxBytes: number, signal?: AbortSignal): Promise<Buffer | null> {
+    const timeout = AbortSignal.timeout(BOXART_TIMEOUT_MS);
+    const response = await this.http.get(url, {
+      redirect: 'error',
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout
+    });
+    if (signal?.aborted || !response.ok) {
       await response.body?.cancel().catch(() => undefined);
       throwIfCancelled(signal);
-      throw new Error(
-        `Libretro primary artwork source failed (${primaryFailure}); mirror returned HTTP 404.`
-      );
+      if (response.status === 404) {
+        return null;
+      }
+      throw new Error(`HTTP ${response.status}`);
     }
-    return response;
+    const bytes = await this.http.readBytes(response, maxBytes);
+    if (bytes.length === 0) {
+      throw new ResponseBodyError('missing');
+    }
+    return bytes;
   }
 
-  private async readIndex(platform: string, relative: '.index' | ''): Promise<string> {
+  private async readThumbnailIndex(platform: string, relative: '.index' | ''): Promise<string[]> {
     const url = `${THUMBNAIL_HOST}/${encodeURIComponent(platform)}/Named_Boxarts/${relative}`;
     const response = await this.http.get(url, {
       redirect: 'error',
@@ -205,25 +187,26 @@ export class LibretroCatalogue {
       await response.body?.cancel();
       throw new Error(`HTTP ${response.status}`);
     }
-    return this.readIndexText(response, MAX_INDEX_BYTES);
+    return this.parseBoxartIndex(await this.readIndexText(response, MAX_INDEX_BYTES));
   }
 
-  private async readGithubFiles(platform: string): Promise<string[]> {
+  private async readGithubBoxartNames(platform: string): Promise<string[]> {
     const root = await this.loadGithubTree(platform, 'master');
     const boxarts = root.find((entry) => entry.path === 'Named_Boxarts' && entry.type === 'tree');
     if (!boxarts || typeof boxarts.sha !== 'string' || !/^[a-f0-9]{40}$/i.test(boxarts.sha)) {
       throw new Error('GitHub Named_Boxarts tree not found.');
     }
     const entries = await this.loadGithubTree(platform, boxarts.sha);
-    return entries.filter((entry) => entry.type === 'blob').map((entry) => entry.path);
-  }
-
-  private requestImage(url: string, signal?: AbortSignal): Promise<Response> {
-    const timeout = AbortSignal.timeout(BOXART_TIMEOUT_MS);
-    return this.http.get(url, {
-      redirect: 'error',
-      signal: signal ? AbortSignal.any([signal, timeout]) : timeout
-    });
+    const names = new Set<string>();
+    for (const entry of entries) {
+      if (entry.type === 'blob' && this.isBoxartName(entry.path)) {
+        names.add(entry.path);
+        if (names.size === MAX_INDEX_ITEMS) {
+          break;
+        }
+      }
+    }
+    return [...names];
   }
 
   private githubRepo(platform: string): string {
