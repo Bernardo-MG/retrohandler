@@ -141,12 +141,12 @@ export function registerMetadataIpc(
     }
   );
   ipcMain.handle(channels.findArtwork, (_event, providerId: unknown, system: unknown, names: unknown) =>
-    artworkProvider(providerId).findCover(parseCoverLookup(system, names))
+    artworkProvider(providerId).getCover(parseCoverLookup(system, names))
   );
   ipcMain.handle(
     channels.searchCovers,
     (_event, providerId: unknown, system: unknown, query: unknown, region: unknown) =>
-      artworkProvider(providerId).searchCovers(parseCoverSearch(system, query, region))
+      artworkProvider(providerId).search(parseCoverSearch(system, query, region))
   );
   ipcMain.handle(channels.metadataSave, (_event, input: unknown, data: unknown) => {
     const target = parseTarget(input);

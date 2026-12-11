@@ -104,7 +104,7 @@ export class LibretroCatalogue {
     const errors: string[] = [];
     for (const relative of INDEX_PATHS) {
       try {
-        const files = LibretroCatalogue.parseBoxartIndex(await this.readIndex(platform, relative));
+        const files = this.parseBoxartIndex(await this.readIndex(platform, relative));
         if (files.length) {
           return files;
         }
@@ -114,7 +114,7 @@ export class LibretroCatalogue {
       }
     }
     try {
-      const files = LibretroCatalogue.collectBoxartNames(await this.readGithubFiles(platform));
+      const files = this.collectBoxartNames(await this.readGithubFiles(platform));
       if (files.length) {
         return files;
       }
@@ -126,7 +126,7 @@ export class LibretroCatalogue {
   }
 
   /** Collect bounded, unique raw filenames. */
-  public static collectBoxartNames(values: Iterable<string>): string[] {
+  private collectBoxartNames(values: Iterable<string>): string[] {
     const names = new Set<string>();
     for (const value of values) {
       if (value.toLowerCase().endsWith('.png') && value.length <= 220 && isSafeUrlPathSegment(value)) {
@@ -139,11 +139,11 @@ export class LibretroCatalogue {
     return [...names];
   }
 
-  public static parseBoxartIndex(data: string): string[] {
-    return LibretroCatalogue.collectBoxartNames(LibretroCatalogue.indexNames(data));
+  private parseBoxartIndex(data: string): string[] {
+    return this.collectBoxartNames(this.indexNames(data));
   }
 
-  private static *indexNames(data: string): Generator<string> {
+  private *indexNames(data: string): Generator<string> {
     const values = /<(?:html|a)\b/i.test(data)
       ? data.matchAll(/href\s*=\s*["']([^"']+\.png)["']/gi)
       : data.split(/\r?\n/);

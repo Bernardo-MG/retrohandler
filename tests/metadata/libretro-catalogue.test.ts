@@ -3,31 +3,33 @@ import { test } from 'node:test';
 import { LibretroCatalogue } from '../../src/main/plugins/implementations/libretro/libretro-catalogue';
 import { HttpClient } from '../../src/main/components/http/http-client';
 
-test('Libretro decodes safe filenames from HTML catalogue listings', () => {
-  assert.deepEqual(
-    LibretroCatalogue.parseBoxartIndex(
-      '<a href="Alien%203%20%28Europe%29.png">art</a><a href="../bad.png">bad</a>'
-    ),
-    ['Alien 3 (Europe).png']
+test('Libretro decodes safe filenames from HTML catalogue listings', async () => {
+  const catalogue = new LibretroCatalogue(
+    new HttpClient(async () =>
+      new Response('<a href="Alien%203%20%28Europe%29.png">art</a><a href="../bad.png">bad</a>')
+    )
   );
+  assert.deepEqual(await catalogue.filenames('Nintendo - Game Boy'), ['Alien 3 (Europe).png']);
 });
 
-test('Libretro boxart collection deduplicates names and rejects unsafe or oversized entries', () => {
-  const raw = ['Game.png', 'Game.png', 'Game.PNG', '../bad.png', 'folder\\bad.png', 'Game%20Name.png'];
-  assert.deepEqual(LibretroCatalogue.collectBoxartNames(raw), ['Game.png', 'Game.PNG']);
-  assert.deepEqual(
-    LibretroCatalogue.parseBoxartIndex(
-      ['Game%20Name.png', 'Game Name.png', 'folder%2Fbad.png', '%ZZ.png', 'After.png'].join('\n')
-    ),
-    ['Game Name.png', 'After.png']
-  );
-  assert.deepEqual(LibretroCatalogue.collectBoxartNames(['x'.repeat(221) + '.png', 'Game.jpg']), []);
-  function* names(): Generator<string> {
-    for (let index = 0; index < 80001; index++) {
-      yield `${index}.png`;
-    }
-  }
-  const bounded = LibretroCatalogue.collectBoxartNames(names());
+test('Libretro boxart collection deduplicates names and rejects unsafe or oversized entries', async () => {
+  const lines = [
+    'Game%20Name.png',
+    'Game Name.png',
+    'folder%2Fbad.png',
+    '%ZZ.png',
+    'After.png',
+    'x'.repeat(221) + '.png',
+    'Game.jpg'
+  ];
+  const catalogue = new LibretroCatalogue(new HttpClient(async () => new Response(lines.join('\n'))));
+  assert.deepEqual(await catalogue.filenames('Nintendo - Game Boy'), ['Game Name.png', 'After.png']);
+});
+
+test('Libretro bounds the number of unique filenames in a catalogue', async () => {
+  const names = Array.from({ length: 80001 }, (_, index) => `${index}.png`);
+  const catalogue = new LibretroCatalogue(new HttpClient(async () => new Response(names.join('\n'))));
+  const bounded = await catalogue.filenames('Nintendo - Game Boy');
   assert.equal(bounded.length, 80000);
   assert.equal(bounded.at(-1), '79999.png');
 });
@@ -78,14 +80,20 @@ test('Libretro uses the official GitHub tree fallback when both index endpoints 
       if (address.endsWith(`/git/trees/${sha}`)) {
         return new Response(
           JSON.stringify({
-            tree: [{ path: 'Game.png', type: 'blob' }, { path: '../bad.png', type: 'blob' }, null]
+            tree: [
+              ...['Game.png', 'Game.png', 'Game.PNG', '../bad.png', 'folder\\bad.png', 'Game%20Name.png'].map(
+                (name) => ({ path: name, type: 'blob' })
+              ),
+              { path: 'Directory.png', type: 'tree' },
+              null
+            ]
           })
         );
       }
       return new Response(null, { status: 404 });
     })
   );
-  assert.deepEqual(await catalogue.filenames('Nintendo - Game Boy'), ['Game.png']);
+  assert.deepEqual(await catalogue.filenames('Nintendo - Game Boy'), ['Game.png', 'Game.PNG']);
   assert.equal(requests.length, 4);
   assert.ok(requests[0].endsWith('/Named_Boxarts/.index'));
   assert.ok(requests[1].endsWith('/Named_Boxarts/'));

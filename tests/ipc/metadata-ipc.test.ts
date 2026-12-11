@@ -65,11 +65,11 @@ test('artwork IPC resolves the selected provider and forwards arbitrary regions'
   const artwork: ArtworkProvider = {
     id: 'art',
     name: 'Artwork',
-    findCover: async (query) => {
+    getCover: async (query) => {
       assert.deepEqual(query, { system: 'nes', names: ['Game'] });
       return 'cover.png';
     },
-    searchCovers: async (query) => {
+    search: async (query) => {
       assert.deepEqual(query, { system: 'nes', query: 'Game', region: 'Custom Territory' });
       return [{ title: 'Game', artworkId: 'cover.png' }];
     }

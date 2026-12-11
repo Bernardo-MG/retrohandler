@@ -6,6 +6,8 @@ import { test } from 'node:test';
 import { createBuiltinConfigurations } from '../../src/main/desktop/builtin-configurations';
 import { RetroPieValidator } from '../../src/main/plugins/implementations/retropie/retropie-validator';
 import { SystemCatalogue } from '../../src/main/systems';
+import { HttpClient } from '../../src/main/components/http/http-client';
+import { createTestImageCache } from '../helpers/image-cache';
 import { mappingValues } from '../../src/renderer/features/plugins/plugin-management-model';
 import { sqliteTestAdapter } from '../helpers/sqlite-test-adapter';
 
@@ -178,8 +180,19 @@ test('persisted mappings are used by integrations and unresolved system IDs rema
   assert.equal(RetroPieValidator.resolveSystem('custom', {}, catalogue, folders), 'custom-folder');
   assert.equal(RetroPieValidator.resolveSystem('missing', {}, catalogue, folders), undefined);
   const mappings = loaded.libretro.snapshot().mappings;
-  assert.equal(Libretro.resolvePlatform('Custom', catalogue, mappings), 'Custom Art');
-  assert.equal(Libretro.resolvePlatform('Missing Art', catalogue, mappings), null);
+  const urls: string[] = [];
+  const provider = new Libretro(
+    createTestImageCache(root),
+    new HttpClient(async (url) => {
+      urls.push(String(url));
+      return new Response('Unrelated.png');
+    }),
+    () => catalogue,
+    () => mappings
+  );
+  assert.deepEqual(await provider.search({ system: 'Custom', query: 'Game' }), []);
+  await assert.rejects(provider.search({ system: 'Missing Art', query: 'Game' }), /No Libretro/);
+  assert.deepEqual(urls, ['https://thumbnails.libretro.com/Custom%20Art/Named_Boxarts/.index']);
   const database = new LaunchBoxDatabase(
     path.join(root, 'catalogue.sqlite'),
     sqliteTestAdapter,

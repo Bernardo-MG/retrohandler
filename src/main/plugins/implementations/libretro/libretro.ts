@@ -8,7 +8,7 @@ import { LibretroCatalogue } from './libretro-catalogue';
 import { LibretroTitleMatcher } from './libretro-title-matcher';
 import { libretroConfiguration, isLibretroPlatform } from './libretro-configuration';
 
-const MAX_PREVIEWS = 8;
+const MAX_SEARCH_RESULTS = 8;
 
 export class Libretro implements ArtworkProvider {
   public readonly id = libretroConfiguration.id;
@@ -28,8 +28,8 @@ export class Libretro implements ArtworkProvider {
     this.matcher = new LibretroTitleMatcher(new RomFormats(systems));
   }
 
-  public async findCover(query: CoverLookup): Promise<string | null> {
-    const platform = this.requirePlatform(query.system);
+  public async getCover(query: CoverLookup): Promise<string | null> {
+    const platform = this.resolvePlatform(query.system);
     for (const title of this.matcher.candidates(query.names)) {
       const bytes = await this.catalogue.download(platform, `${title}.png`, this.artwork.maxImageBytes);
       if (bytes !== null) {
@@ -39,8 +39,8 @@ export class Libretro implements ArtworkProvider {
     return null;
   }
 
-  public async searchCovers(query: CoverSearch): Promise<CoverChoice[]> {
-    const platform = this.requirePlatform(query.system);
+  public async search(query: CoverSearch): Promise<CoverChoice[]> {
+    const platform = this.resolvePlatform(query.system);
     if (!query.query.trim() || query.query.length > 120) {
       throw new Error('Enter a game title to search for box art.');
     }
@@ -48,33 +48,36 @@ export class Libretro implements ArtworkProvider {
     const matches = this.matcher.match(files, query.query, query.region);
     const results: CoverChoice[] = [];
     for (const filename of matches) {
-      const choice = await this.previewCover(platform, filename);
+      const choice = await this.loadCoverChoice(platform, filename);
       if (choice) {
         results.push(choice);
       }
-      if (results.length >= MAX_PREVIEWS) {
+      if (results.length >= MAX_SEARCH_RESULTS) {
         break;
       }
     }
     return results;
   }
 
-  public static resolvePlatform(
-    system: string,
-    catalogue: SystemCatalogue = createDefaultSystemCatalogue(),
-    mappings: Readonly<Partial<Record<string, string>>> = libretroConfiguration.defaults
-  ): string | null {
+  private resolvePlatform(system: string): string {
+    const catalogue = this.systems();
+    const mappings = this.mappings();
     const resolved = catalogue.lookup(system);
+    let platform: string | undefined;
     if (resolved) {
-      const platform = Object.hasOwn(mappings, resolved.id) ? mappings[resolved.id] : undefined;
-      return isLibretroPlatform(platform) ? platform : null;
+      platform = Object.hasOwn(mappings, resolved.id) ? mappings[resolved.id] : undefined;
+    } else {
+      platform = this.findByPlatformName(system, catalogue, mappings);
     }
-
-    const platform = Libretro.findByPlatformName(system, catalogue, mappings);
-    return isLibretroPlatform(platform) ? platform : null;
+    if (!isLibretroPlatform(platform)) {
+      throw new Error(
+        `No Libretro artwork catalogue for system: ${system || '(unassigned)'}. Assign a supported system to the ROM first.`
+      );
+    }
+    return platform;
   }
 
-  private static findByPlatformName(
+  private findByPlatformName(
     system: string,
     catalogue: SystemCatalogue,
     mappings: Readonly<Partial<Record<string, string>>>
@@ -93,17 +96,7 @@ export class Libretro implements ArtworkProvider {
     return match;
   }
 
-  private requirePlatform(system: string): string {
-    const platform = Libretro.resolvePlatform(system, this.systems(), this.mappings());
-    if (!platform) {
-      throw new Error(
-        `No Libretro artwork catalogue for system: ${system || '(unassigned)'}. Assign a supported system to the ROM first.`
-      );
-    }
-    return platform;
-  }
-
-  private async previewCover(platform: string, filename: string): Promise<CoverChoice | null> {
+  private async loadCoverChoice(platform: string, filename: string): Promise<CoverChoice | null> {
     const bytes = await this.catalogue.download(platform, filename, this.artwork.maxImageBytes, 'preview');
     if (bytes === null) {
       return null;

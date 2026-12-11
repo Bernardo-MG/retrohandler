@@ -39,8 +39,8 @@ function artworkProvider(id: string): ArtworkProvider {
   return {
     id,
     name: id,
-    findCover: async () => (id === 'art-only' ? artworkId : null),
-    searchCovers: async () => [{ title: id, artworkId }]
+    getCover: async () => (id === 'art-only' ? artworkId : null),
+    search: async () => [{ title: id, artworkId }]
   };
 }
 

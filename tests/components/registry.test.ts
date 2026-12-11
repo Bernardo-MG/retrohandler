@@ -64,8 +64,7 @@ test('one instance can register independently in multiple capability registries'
     name: 'Combined',
     search: async () => [],
     getMetadata: async () => null,
-    findCover: async () => null,
-    searchCovers: async () => [],
+    getCover: async () => null,
     export: async () => {
       throw new Error('Not called');
     }

@@ -10,6 +10,8 @@ import retroPieMappings from '../../src/main/plugins/implementations/retropie/de
 import { LaunchBoxDatabase } from '../../src/main/plugins/implementations/launchbox/launchbox-database';
 import launchBoxMappings from '../../src/main/plugins/implementations/launchbox/default-mappings.json';
 import { Libretro } from '../../src/main/plugins/implementations/libretro/libretro';
+import { HttpClient } from '../../src/main/components/http/http-client';
+import { createTestImageCache } from '../helpers/image-cache';
 import libretroMappings from '../../src/main/plugins/implementations/libretro/default-mappings.json';
 import { mappingRows } from '../../src/renderer/features/export/export-model';
 
@@ -49,18 +51,37 @@ test('RetroPie layout and renderer use the same explicit mappings by stable ID',
   ]);
 });
 
-test('Libretro resolves configured names without requiring integration fields on systems', () => {
+test('Libretro resolves configured names without requiring integration fields on systems', async () => {
   const platform = libretroMappings.snes;
-  assert.equal(Libretro.resolvePlatform('Renamed console', renamed), platform);
-  assert.equal(Libretro.resolvePlatform(platform, renamed), platform);
-  assert.equal(Libretro.resolvePlatform('snes', renamed), platform);
-  assert.equal(Libretro.resolvePlatform('Custom system', renamed), null);
-  assert.equal(
-    Libretro.resolvePlatform('custom', renamed, { custom: 'Custom - Platform' }),
-    'Custom - Platform'
+  const urls: string[] = [];
+  const http = new HttpClient(async (url) => {
+    urls.push(String(url));
+    return new Response('Unrelated.png');
+  });
+  let systems = renamed;
+  let mappings: Readonly<Partial<Record<string, string>>> = libretroMappings;
+  const provider = new Libretro(
+    createTestImageCache(os.tmpdir()),
+    http,
+    () => systems,
+    () => mappings
   );
-  assert.equal(Libretro.resolvePlatform('custom', renamed, { custom: '../unsafe' }), null);
-  assert.equal(Libretro.resolvePlatform('snes', new SystemCatalogue({ systems: [] })), null);
+  for (const system of ['Renamed console', platform, 'snes']) {
+    assert.deepEqual(await provider.search({ system, query: 'Game' }), []);
+  }
+  assert.deepEqual(urls, [
+    `https://thumbnails.libretro.com/${encodeURIComponent(platform)}/Named_Boxarts/.index`
+  ]);
+  await assert.rejects(provider.search({ system: 'Custom system', query: 'Game' }), /No Libretro/);
+  mappings = { custom: 'Custom - Platform' };
+  assert.deepEqual(await provider.search({ system: 'custom', query: 'Game' }), []);
+  assert.equal(urls.at(-1), 'https://thumbnails.libretro.com/Custom%20-%20Platform/Named_Boxarts/.index');
+  mappings = { custom: '../unsafe' };
+  await assert.rejects(provider.search({ system: 'custom', query: 'Game' }), /No Libretro/);
+  systems = new SystemCatalogue({ systems: [] });
+  mappings = libretroMappings;
+  await assert.rejects(provider.search({ system: 'snes', query: 'Game' }), /No Libretro/);
+  assert.equal(urls.length, 2);
 });
 
 test('LaunchBox searches using explicit mappings even when the system has been renamed', async (t) => {
