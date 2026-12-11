@@ -7,7 +7,9 @@ export interface CoverChoice {
 
 export type CoverLookup = {
   system: string;
-  names: readonly string[];
+  title: string;
+  region?: string;
+  revision?: string;
 };
 
 export type CoverSearch = {

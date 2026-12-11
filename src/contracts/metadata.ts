@@ -1,3 +1,6 @@
+/** Local placeholder source; no provider metadata has been retrieved yet. */
+export const PROVISIONAL_METADATA_SOURCE = 'provisional';
+
 /** Descriptive fields shared by local metadata and provider results. */
 export interface MetadataFields {
   title: string;

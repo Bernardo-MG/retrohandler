@@ -12,7 +12,7 @@ import { CompositeArchiveReader, SevenZipArchiveReader, ZipArchiveReader } from 
 import { MAX_ROM_BYTES } from '../identification/rom/archive-rom-selection';
 import { FingerprintReader } from '../components/hashing/fingerprint-reader';
 import type { IdentificationRepository } from '../contracts/persistence';
-import { FileSystemLibraryService, LibraryOperations } from '../services/library';
+import { CollectionEnrichment, FileSystemLibraryService, LibraryOperations } from '../services/library';
 import { registerImageProtocol, type ImageProtocolOptions } from './protocols/image-protocol';
 import {
   openDatabase,
@@ -21,6 +21,7 @@ import {
   SqliteIdentificationRepository,
   SqliteMetadataRepository
 } from '../database';
+import { registerEnrichmentIpc } from '../ipc/enrichment-ipc';
 import { registerMetadataIpc } from '../ipc/metadata-ipc';
 import { ImageCache } from '../components/images';
 import { HttpClient } from '../components/http/http-client';
@@ -135,6 +136,15 @@ export function createDesktop(root: string) {
       },
       ipc,
       operations
+    );
+    registerEnrichmentIpc(
+      new CollectionEnrichment(roms, metadata),
+      metadataProviders,
+      artworkProviders,
+      metadataCatalogues,
+      ipc,
+      operations,
+      ipc.signal
     );
     registerExportIpc(exportServices, ipc, dialog, operations);
     registerPluginConfigurationsIpc(configurations, ipc);

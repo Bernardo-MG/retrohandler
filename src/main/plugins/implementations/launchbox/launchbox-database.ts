@@ -67,10 +67,19 @@ export class LaunchBoxDatabase {
     }
   }
 
-  public search(term: string, platform: string): LaunchBoxMatch[] {
+  public search(term: string, platform: string, exact = false): LaunchBoxMatch[] {
     const criteria = this.searchCriteria(term, platform);
     if (!criteria.title || criteria.title.length > 160) {
       throw new Error('Invalid LaunchBox search.');
+    }
+    if (exact) {
+      return this.read((executor) =>
+        executor.findAll<LaunchBoxMatch>(
+          'launchbox.searchExact',
+          criteria.title,
+          JSON.stringify(criteria.platforms)
+        )
+      );
     }
     const escaped = criteria.title.replace(/[!%_]/g, (c) => `!${c}`);
     return this.read((executor) =>

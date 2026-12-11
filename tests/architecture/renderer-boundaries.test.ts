@@ -14,6 +14,7 @@ const sharedModules = new Set([
   path.resolve(root, '../contracts/registry-identity'),
   path.resolve(root, '../contracts/system-id'),
   path.resolve(root, '../contracts/metadata'),
+  path.resolve(root, '../contracts/enrichment'),
   path.resolve(root, '../contracts/library'),
   path.resolve(root, '../contracts/settings'),
   path.resolve(root, '../contracts/plugins/export'),

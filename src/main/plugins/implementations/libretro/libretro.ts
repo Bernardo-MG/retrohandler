@@ -28,15 +28,20 @@ export class Libretro implements ArtworkProvider {
     this.matcher = new LibretroTitleMatcher(new RomFormats(systems));
   }
 
-  public async getCover(query: CoverLookup): Promise<string | null> {
+  public async getCover(query: CoverLookup, signal?: AbortSignal): Promise<string | null> {
     const platform = this.resolvePlatform(query.system);
-    for (const title of this.matcher.candidates(query.names)) {
-      const bytes = await this.catalogue.download(platform, `${title}.png`, this.artwork.maxImageBytes);
-      if (bytes !== null) {
-        return this.artwork.store(bytes);
-      }
+    const filename = this.matcher.filename(query);
+    if (!filename) {
+      return null;
     }
-    return null;
+    const bytes = await this.catalogue.download(
+      platform,
+      filename,
+      this.artwork.maxImageBytes,
+      'exact',
+      signal
+    );
+    return bytes === null ? null : this.artwork.store(bytes);
   }
 
   public async search(query: CoverSearch): Promise<CoverChoice[]> {

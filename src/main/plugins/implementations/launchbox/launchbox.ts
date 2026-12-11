@@ -50,7 +50,7 @@ export class LaunchBox implements MetadataProvider, MetadataCatalogueManager {
   }
 
   public search(request: MetadataSearch): MetadataCandidate[] {
-    return this.database.search(request.query, request.system).map((candidate) => ({
+    return this.database.search(request.query, request.system, request.exact).map((candidate) => ({
       ...candidate,
       id: String(candidate.id)
     }));

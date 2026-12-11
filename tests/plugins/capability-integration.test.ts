@@ -109,11 +109,11 @@ test('metadata and artwork capabilities are discovered and executed independentl
       [{ title: id, artworkId }]
     );
   }
-  assert.equal(await invoke(channels.findArtwork, 'combined', 'nes', ['Game']), null);
-  assert.equal(await invoke(channels.findArtwork, 'art-only', 'nes', ['Game']), artworkId);
+  assert.equal(await invoke(channels.findArtwork, 'combined', { system: 'nes', title: 'Game' }), null);
+  assert.equal(await invoke(channels.findArtwork, 'art-only', { system: 'nes', title: 'Game' }), artworkId);
   await assert.rejects(
     invoke(channels.searchMetadata, 'art-only', 'Game', 'nes'),
     /Unknown metadata provider/
   );
-  await assert.rejects(invoke(channels.findArtwork, 'missing', 'nes', ['Game']), /Unknown artwork provider/);
+  await assert.rejects(invoke(channels.findArtwork, 'missing', { system: 'nes', title: 'Game' }), /Unknown artwork provider/);
 });

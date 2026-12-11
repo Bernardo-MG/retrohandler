@@ -4,7 +4,6 @@ import path from 'node:path';
 import os from 'node:os';
 import { test } from 'node:test';
 import { Libretro } from '../../src/main/plugins/implementations/libretro/libretro';
-import { LibretroTitleMatcher } from '../../src/main/plugins/implementations/libretro/libretro-title-matcher';
 import { HttpClient } from '../../src/main/components/http/http-client';
 import { SystemCatalogue } from '../../src/main/systems';
 import { createTestImageCache } from '../helpers/image-cache';
@@ -28,7 +27,7 @@ test('Libretro cover is platform-restricted, cached, and returns null on 404', a
     };
     const id = await createProvider(dir, mocked).getCover({
       system: 'Nintendo Entertainment System',
-      names: ['A & B (USA).zip']
+      title: 'A & B', region: 'USA'
     });
     assert.match(id ?? '', /^[a-f0-9]{64}\.png$/);
     assert.ok(
@@ -39,18 +38,18 @@ test('Libretro cover is platform-restricted, cached, and returns null on 404', a
     assert.ok(urls[0].includes('A%20_%20B'));
     assert.equal((await createTestImageCache(dir).read(id!)).mime, 'image/png');
     await assert.rejects(
-      createProvider(dir, mocked).getCover({ system: 'Unmapped System', names: ['Game'] }),
+      createProvider(dir, mocked).getCover({ system: 'Unmapped System', title: 'Game' }),
       /No Libretro/
     );
     const missing = await createProvider(dir, async () => new Response(null, { status: 404 })).getCover({
       system: 'Super Nintendo',
-      names: ['Missing']
+      title: 'Missing'
     });
     assert.equal(missing, null);
     await assert.rejects(
       createProvider(dir, async () => new Response('not an image')).getCover({
         system: 'Super Nintendo',
-        names: ['Bad']
+        title: 'Bad'
       }),
       /supported image/
     );
@@ -60,11 +59,6 @@ test('Libretro cover is platform-restricted, cached, and returns null on 404', a
 });
 
 test('Libretro accepts catalogue IDs, names and platform mappings and preserves exact regional game matches', async () => {
-  const candidates = new LibretroTitleMatcher().candidates(['Alien 3 (Europe).zip', 'Alien 3']);
-  assert.equal(candidates[0], 'Alien 3 (Europe)');
-  assert.ok(candidates.includes('Alien 3 (USA, Europe)'));
-  assert.ok(candidates.includes('Alien 3 (USA)'));
-  assert.ok(candidates.length <= 24);
   const root = await mkdtemp(path.join(os.tmpdir(), 'rh-libretro-alias-'));
   try {
     const requested: string[] = [];
@@ -80,7 +74,7 @@ test('Libretro accepts catalogue IDs, names and platform mappings and preserves 
       ['Mega Drive / Genesis', 'Sega - Mega Drive - Genesis']
     ];
     for (const [system, platform] of cases) {
-      const cover = await provider.getCover({ system, names: ['Alien 3 (Europe).zip'] });
+      const cover = await provider.getCover({ system, title: 'Alien 3', region: 'Europe' });
       assert.ok(cover);
       assert.equal(
         requested.at(-1),
@@ -88,7 +82,7 @@ test('Libretro accepts catalogue IDs, names and platform mappings and preserves 
       );
     }
     await assert.rejects(
-      provider.getCover({ system: 'Needs identification', names: ['Game'] }),
+      provider.getCover({ system: 'Needs identification', title: 'Game' }),
       /No Libretro/
     );
     assert.equal(requested.length, cases.length);
@@ -97,7 +91,7 @@ test('Libretro accepts catalogue IDs, names and platform mappings and preserves 
   }
 });
 
-test('Libretro finds region-qualified filename variants when the exact title is unavailable', async () => {
+test('Libretro tries the same precise filename on both sources without guessing other regions', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'rh-libretro-regions-'));
   try {
     const urls: string[] = [];
@@ -110,12 +104,11 @@ test('Libretro finds region-qualified filename variants when the exact title is 
     };
     const found = await createProvider(root, request).getCover({
       system: 'Game Boy',
-      names: ['Alien 3 (Europe).zip']
+      title: 'Alien 3', region: 'Europe'
     });
-    assert.ok(found);
-    assert.ok(urls[0].includes('Alien%203%20(Europe).png'));
-    assert.ok(urls.some((url) => url.includes('Alien%203%20(USA%2C%20Europe).png')));
-    assert.ok(urls.length <= 24);
+    assert.equal(found, null);
+    assert.equal(urls.length, 2);
+    assert.ok(urls.every((url) => url.includes('Alien%203%20(Europe).png')));
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -203,9 +196,9 @@ test('PS2 aliases resolve to PlayStation 2 and inherited object keys are not pla
     })
   );
   for (const system of ['ps2', 'PlayStation 2']) {
-    assert.equal(await provider.getCover({ system, names: ['Game'] }), 'cover.png');
+    assert.equal(await provider.getCover({ system, title: 'Game' }), 'cover.png');
   }
-  await assert.rejects(provider.getCover({ system: 'constructor', names: ['Game'] }), /No Libretro/);
+  await assert.rejects(provider.getCover({ system: 'constructor', title: 'Game' }), /No Libretro/);
   const expected = 'https://thumbnails.libretro.com/Sony%20-%20PlayStation%202/Named_Boxarts/Game.png';
   assert.deepEqual(urls, [expected, expected]);
 });
@@ -222,8 +215,8 @@ test('Libretro rejects ambiguous mapped platform names but prefers known system 
     undefined,
     () => mappings
   );
-  await assert.rejects(provider.getCover({ system: 'Shared Platform', names: ['Game'] }), /No Libretro/);
-  assert.equal(await provider.getCover({ system: 'nes', names: ['Game'] }), 'cover.png');
+  await assert.rejects(provider.getCover({ system: 'Shared Platform', title: 'Game' }), /No Libretro/);
+  assert.equal(await provider.getCover({ system: 'nes', title: 'Game' }), 'cover.png');
   assert.deepEqual(urls, ['https://thumbnails.libretro.com/Shared%20Platform/Named_Boxarts/Game.png']);
 });
 
@@ -255,7 +248,7 @@ test('Libretro search returns at most eight ranked cover previews', async () => 
   assert.deepEqual(await provider.search({ system: 'NES', query: 'Unrelated' }), []);
 });
 
-test('Libretro uses current platform mappings and ROM extensions without recreating the provider', async () => {
+test('Libretro uses current platform mappings without recreating the provider', async () => {
   const system = { id: 'custom', name: 'Custom', manufacturer: null, extensions: ['.custom'] };
   let systems = new SystemCatalogue({ systems: [] });
   let mappings: Readonly<Record<string, string>> = { custom: 'First Platform' };
@@ -273,7 +266,7 @@ test('Libretro uses current platform mappings and ROM extensions without recreat
     () => systems,
     () => mappings
   );
-  const query = { system: 'Custom', names: ['Game.custom'] };
+  const query = { system: 'Custom', title: 'Game' };
 
   await assert.rejects(provider.getCover(query), /No Libretro/);
   assert.deepEqual(urls, []);

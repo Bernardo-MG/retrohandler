@@ -1,3 +1,4 @@
+import type { EnrichmentApi } from './contracts/enrichment';
 import type {
   AppSettings,
   BulkSystemSelection,
@@ -20,7 +21,7 @@ import type {
 import type { GameMetadata, GameMetadataInput } from './contracts/metadata';
 import type { RomTarget } from './contracts/library';
 import type { MetadataCandidate, MetadataProviderApi } from './contracts/plugins/metadata';
-import type { CoverChoice, ArtworkProviderApi } from './contracts/plugins/artwork';
+import type { CoverChoice, CoverLookup, ArtworkProviderApi } from './contracts/plugins/artwork';
 import type { PluginConfigurationApi } from './contracts/plugins/configuration';
 import type { ExporterApi } from './contracts/plugins/export';
 import type { MetadataCatalogueApi } from './contracts/plugins/metadata-catalogue';
@@ -64,14 +65,15 @@ export interface ScannerApi {
 export interface MetadataApi extends MetadataProviderApi, ArtworkProviderApi, MetadataCatalogueApi {
   searchMetadata(providerId: string, query: string, system: string): Promise<MetadataCandidate[]>;
   applyMetadataCandidate(providerId: string, target: RomTarget, id: string): Promise<GameMetadata>;
-  findArtwork(providerId: string, system: string, names: string[]): Promise<string | null>;
+  findArtwork(providerId: string, query: CoverLookup): Promise<string | null>;
   searchCovers(providerId: string, system: string, query: string, region?: string): Promise<CoverChoice[]>;
   metadataSave(target: RomTarget, data: GameMetadataInput): Promise<GameMetadata>;
 }
 
 /** Compose the desktop bridge from application and plugin capabilities. */
 export interface DesktopApi
-  extends SystemsApi,
+  extends EnrichmentApi,
+    SystemsApi,
     SettingsApi,
     LibraryApi,
     IdentificationApi,

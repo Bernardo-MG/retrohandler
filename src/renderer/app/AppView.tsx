@@ -22,6 +22,7 @@ export function AppView({ model }: { model: AppViewModel }) {
     library,
     scanner,
     identification,
+    enrichment,
     preferences,
     workspaceBlocked,
     error,
@@ -41,6 +42,23 @@ export function AppView({ model }: { model: AppViewModel }) {
         {identification.identifying && (
           <IdentificationStatus progress={identification.progress} cancel={identification.cancel} />
         )}
+        {enrichment.busy && (
+          <section className="scan-status" role="status">
+            <div>
+              <strong>Enriching collection…</strong>
+              <p>
+                {enrichment.progress
+                  ? `${enrichment.progress.processed}/${enrichment.progress.total} checked · ${enrichment.progress.metadataAdded} metadata · ${enrichment.progress.coversAdded} covers`
+                  : 'Starting…'}
+              </p>
+              <small>{enrichment.progress?.title}</small>
+            </div>
+            <button className="secondary" onClick={enrichment.cancel}>
+              Cancel enrichment
+            </button>
+          </section>
+        )}
+        {enrichment.message && <p role="status">{enrichment.message}</p>}
         {identification.importing && <p role="status">Importing DAT catalogue…</p>}
         {library.mutating && <p role="status">Updating ROM source…</p>}
         {identification.message && (
@@ -135,7 +153,7 @@ function Sidebar({ model }: { model: AppViewModel }) {
 }
 
 function WorkspaceHeader({ model }: { model: AppViewModel }) {
-  const { library, scanner, identification, workspaceBlocked, openExport } = model;
+  const { library, scanner, identification, enrichment, workspaceBlocked, openExport } = model;
   return (
     <header>
       <div>
@@ -150,6 +168,14 @@ function WorkspaceHeader({ model }: { model: AppViewModel }) {
           onClick={openExport}
         >
           Export configuration
+        </button>
+        <button
+          className="secondary"
+          disabled={workspaceBlocked || !library.statistics.selectedCount}
+          onClick={enrichment.run}
+          title="Fill missing metadata and artwork without replacing existing data"
+        >
+          {library.preferences.systemId === null ? 'Enrich all systems' : 'Enrich selected system'}
         </button>
         <button className="secondary" disabled={workspaceBlocked} onClick={identification.importDat}>
           Import DAT XML

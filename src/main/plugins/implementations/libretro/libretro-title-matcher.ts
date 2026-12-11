@@ -1,13 +1,10 @@
 import path from 'node:path';
+import type { CoverLookup } from '../../../../contracts/plugins/artwork';
 import { detectRomRegion } from '../../../../rom/rom-region';
 import { RomFormats } from '../../../rom/rom-formats';
 import { createDefaultSystemCatalogue } from '../../../systems';
 
 const TRAILING_TAGS = /(?:\s*[([][^)\]]+[)\]])+$/g;
-const REGION_TAGS =
-  /(?:\s*[([](?:USA|Europe|Japan|World|Rev[^)\]]*|En[^)\]]*|Proto|Beta|USA, Europe|Europe, USA)[)\]])+$/gi;
-const REGION_VARIANTS = ['USA', 'Europe', 'Japan', 'USA, Europe', 'World'];
-const MAX_CANDIDATES = 24;
 const MAX_MATCHES = 32;
 
 type TitleMatch = { filename: string; score: number };
@@ -16,33 +13,18 @@ type TitleMatch = { filename: string; score: number };
 export class LibretroTitleMatcher {
   constructor(private readonly formats = new RomFormats(createDefaultSystemCatalogue)) {}
 
-  public candidates(names: readonly string[]): string[] {
-    const candidates = new Set<string>();
-    const baseNames = new Set<string>();
-    for (const input of names) {
-      const name = this.romTitle(input);
-      this.addCandidate(candidates, name);
-      if (candidates.size === MAX_CANDIDATES) {
-        return [...candidates];
-      }
-      this.addBaseName(baseNames, name);
+  public filename(query: CoverLookup): string | null {
+    const title = query.title.trim();
+    if (!title) {
+      return null;
     }
-    // Exact names always precede the common regional variants and bare title.
-    for (const base of baseNames) {
-      for (const region of REGION_VARIANTS) {
-        this.addCandidate(candidates, `${base} (${region})`);
-        if (candidates.size === MAX_CANDIDATES) {
-          return [...candidates];
-        }
-      }
-    }
-    for (const base of baseNames) {
-      this.addCandidate(candidates, base);
-      if (candidates.size === MAX_CANDIDATES) {
-        break;
-      }
-    }
-    return [...candidates];
+    const tags = [query.region, query.revision]
+      .map((tag) => tag?.trim())
+      .filter(Boolean)
+      .map((tag) => ` (${tag})`)
+      .join('');
+    const filename = `${title}${tags}`.replace(/[&*/<>:|?"\\%]/g, '_').replace(/\s+/g, ' ').trim();
+    return filename.length <= 216 && !/[\x00-\x1f]/.test(filename) ? `${filename}.png` : null;
   }
 
   public match(files: readonly string[], title: string, region?: string): string[] {
@@ -68,23 +50,6 @@ export class LibretroTitleMatcher {
     const filename = path.win32.basename(input);
     const extension = path.extname(filename);
     return (this.formats.isScannableRom(extension) ? filename.slice(0, -extension.length) : filename).trim();
-  }
-
-  private addCandidate(candidates: Set<string>, title: string): void {
-    const safe = title
-      .replace(/[&*/<>:|?"\\]/g, '_')
-      .replace(/\s+/g, ' ')
-      .trim();
-    if (safe && safe.length <= 160) {
-      candidates.add(safe);
-    }
-  }
-
-  private addBaseName(baseNames: Set<string>, name: string): void {
-    const clean = name.replace(REGION_TAGS, '').trim();
-    if (clean !== name || !/[([](?:USA|Europe|Japan|World)[)\]]/i.test(name)) {
-      this.addCandidate(baseNames, clean);
-    }
   }
 
   private normalizedTitle(title: string): string {

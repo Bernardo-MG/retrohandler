@@ -1,3 +1,4 @@
+import { throwIfCancelled } from '../../../utils/cancellation';
 import { HttpClient } from '../../../components/http/http-client';
 import { ResponseBodyError } from '../../../components/http/response-body-error';
 import { parseGithubTree, type GithubEntry } from '../../../components/http/github-tree';
@@ -72,9 +73,14 @@ export class LibretroCatalogue {
     platform: string,
     filename: string,
     maxBytes: number,
-    mode: 'exact' | 'preview' = 'exact'
+    mode: 'exact' | 'preview' = 'exact',
+    signal?: AbortSignal
   ): Promise<Buffer | null> {
-    const response = await this.requestBoxart(platform, filename);
+    const response = await this.requestBoxart(platform, filename, signal);
+    if (signal?.aborted) {
+      await response.body?.cancel().catch(() => undefined);
+      throwIfCancelled(signal);
+    }
     if (!response.ok) {
       await response.body?.cancel().catch(() => undefined);
       if (response.status === 404) {
@@ -84,7 +90,9 @@ export class LibretroCatalogue {
       throw new Error(`Libretro ${label} HTTP ${response.status}.`);
     }
     try {
-      return await this.http.readBytes(response, maxBytes);
+      const bytes = await this.http.readBytes(response, maxBytes);
+      throwIfCancelled(signal);
+      return bytes;
     } catch (error) {
       if (!(error instanceof ResponseBodyError)) {
         throw error;
@@ -157,20 +165,34 @@ export class LibretroCatalogue {
     }
   }
 
-  private async requestBoxart(platform: string, filename: string): Promise<Response> {
+  private async requestBoxart(platform: string, filename: string, signal?: AbortSignal): Promise<Response> {
+    throwIfCancelled(signal);
     const suffix = `Named_Boxarts/${encodeURIComponent(filename)}`;
     const primary = `${THUMBNAIL_HOST}/${encodeURIComponent(platform)}/${suffix}`;
+    let primaryFailure: string | undefined;
     try {
-      const response = await this.requestImage(primary);
+      const response = await this.requestImage(primary, signal);
       if (response.ok) {
         return response;
       }
-      await response.body?.cancel();
-    } catch {
-      /* Try the official GitHub mirror. */
+      if (response.status !== 404) {
+        primaryFailure = `HTTP ${response.status}`;
+      }
+      await response.body?.cancel().catch(() => undefined);
+    } catch (error) {
+      primaryFailure = String(error);
     }
+    throwIfCancelled(signal);
     const mirror = `${GITHUB_RAW}/${this.githubRepo(platform)}/master/${suffix}`;
-    return this.requestImage(mirror);
+    const response = await this.requestImage(mirror, signal);
+    if (response.status === 404 && primaryFailure !== undefined) {
+      await response.body?.cancel().catch(() => undefined);
+      throwIfCancelled(signal);
+      throw new Error(
+        `Libretro primary artwork source failed (${primaryFailure}); mirror returned HTTP 404.`
+      );
+    }
+    return response;
   }
 
   private async readIndex(platform: string, relative: '.index' | ''): Promise<string> {
@@ -196,8 +218,12 @@ export class LibretroCatalogue {
     return entries.filter((entry) => entry.type === 'blob').map((entry) => entry.path);
   }
 
-  private requestImage(url: string): Promise<Response> {
-    return this.http.get(url, { redirect: 'error', signal: AbortSignal.timeout(BOXART_TIMEOUT_MS) });
+  private requestImage(url: string, signal?: AbortSignal): Promise<Response> {
+    const timeout = AbortSignal.timeout(BOXART_TIMEOUT_MS);
+    return this.http.get(url, {
+      redirect: 'error',
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout
+    });
   }
 
   private githubRepo(platform: string): string {

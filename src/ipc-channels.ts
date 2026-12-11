@@ -43,6 +43,10 @@ export const channels = {
   searchCovers: 'artwork:search-covers',
   metadataSave: 'metadata:save',
 
+  enrichCollection: 'library:enrich',
+  cancelEnrichment: 'library:enrich-cancel',
+  onEnrichmentProgress: 'library:enrich-progress',
+
   importDat: 'dat:import',
   identifySystem: 'identity:run',
   cancelIdentification: 'identity:cancel',
@@ -54,5 +58,9 @@ export const channels = {
   discardExport: 'export:discard'
 } as const satisfies Record<keyof DesktopApi, string>;
 
-export type ProgressMethod = 'onMetadataCatalogueProgress' | 'onIdentificationProgress' | 'onScanProgress';
+export type ProgressMethod =
+  | 'onEnrichmentProgress'
+  | 'onMetadataCatalogueProgress'
+  | 'onIdentificationProgress'
+  | 'onScanProgress';
 export type RequestMethod = Exclude<keyof DesktopApi, ProgressMethod>;

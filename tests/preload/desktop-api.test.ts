@@ -42,9 +42,11 @@ const requests: [keyof DesktopApi, string, unknown[]][] = [
   ['cancelMetadataCatalogueUpdate', 'metadata:catalogue-cancel', ['job']],
   ['searchMetadata', 'metadata:search', ['launchbox', 'query', 'system']],
   ['applyMetadataCandidate', 'metadata:apply', ['launchbox', 'target', 'id']],
-  ['findArtwork', 'artwork:find', ['libretro', 'system', 'names']],
+  ['findArtwork', 'artwork:find', ['libretro', { system: 'nes', title: 'Game' }]],
   ['searchCovers', 'artwork:search-covers', ['libretro', 'system', 'query', 'Custom Territory']],
   ['metadataSave', 'metadata:save', ['target', 'data']],
+  ['enrichCollection', 'library:enrich', [{ systemId: null, metadataProviderId: 'launchbox', artworkProviderId: 'libretro' }, 'job']],
+  ['cancelEnrichment', 'library:enrich-cancel', ['job']],
   ['importDat', 'dat:import', []],
   ['identifySystem', 'identity:run', ['systemId', 'jobId']],
   ['cancelIdentification', 'identity:cancel', ['jobId']],
@@ -58,6 +60,7 @@ const requests: [keyof DesktopApi, string, unknown[]][] = [
 ];
 
 const progress: [keyof DesktopApi, string][] = [
+  ['onEnrichmentProgress', 'library:enrich-progress'],
   ['onMetadataCatalogueProgress', 'metadata:catalogue-progress'],
   ['onIdentificationProgress', 'identity:progress'],
   ['onScanProgress', 'roms:progress']

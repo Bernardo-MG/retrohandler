@@ -83,15 +83,18 @@ function parseCandidateId(id: unknown): string {
   return id;
 }
 
-function isCoverName(value: unknown): value is string {
-  return isText(value, 200);
-}
-
-function parseCoverLookup(system: unknown, names: unknown): CoverLookup {
-  if (!isSystemId(system) || !Array.isArray(names) || names.length > 3 || !names.every(isCoverName)) {
+function parseCoverLookup(value: unknown): CoverLookup {
+  if (
+    !isRecord(value) ||
+    !isSystemId(value.system) ||
+    !isText(value.title, 200) ||
+    !value.title.trim() ||
+    (value.region !== undefined && !isText(value.region, 80)) ||
+    (value.revision !== undefined && !isText(value.revision, 80))
+  ) {
     throw new Error('Invalid artwork search.');
   }
-  return { system, names };
+  return { system: value.system, title: value.title, region: value.region, revision: value.revision };
 }
 
 function parseCoverSearch(system: unknown, query: unknown, region: unknown): CoverSearch {
@@ -140,8 +143,8 @@ export function registerMetadataIpc(
       });
     }
   );
-  ipcMain.handle(channels.findArtwork, (_event, providerId: unknown, system: unknown, names: unknown) =>
-    artworkProvider(providerId).getCover(parseCoverLookup(system, names))
+  ipcMain.handle(channels.findArtwork, (_event, providerId: unknown, query: unknown) =>
+    artworkProvider(providerId).getCover(parseCoverLookup(query))
   );
   ipcMain.handle(
     channels.searchCovers,

@@ -8,7 +8,7 @@ INSERT INTO rom_metadata (
   rom_id, title, description, released, developer,
   publisher, genre, provider, provider_id, provider_slug, artwork_id, system_override_id
 )
-VALUES (?, ?, '', '', '', '', '', 'manual', NULL, NULL, NULL, ?)
+VALUES (?, ?, '', '', '', '', '', ?, NULL, NULL, NULL, ?)
 ON CONFLICT (rom_id) DO UPDATE SET
   system_override_id = excluded.system_override_id;
 

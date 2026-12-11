@@ -1,5 +1,9 @@
 import type { BulkSystemSelection } from '../../../shared';
-import type { GameMetadata, GameMetadataInput } from '../../../contracts/metadata';
+import {
+  PROVISIONAL_METADATA_SOURCE,
+  type GameMetadata,
+  type GameMetadataInput
+} from '../../../contracts/metadata';
 import type {
   ArtworkReferences,
   MetadataRepository,
@@ -88,6 +92,7 @@ export class SqliteMetadataRepository
             'metadata.insertSystemOverride',
             target.romId,
             target.name || 'Untitled',
+            PROVISIONAL_METADATA_SOURCE,
             systemOverride
           );
         }

@@ -1,5 +1,8 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { AppSettings, ScanReceipt, SettingsSnapshot } from '../../shared';
+import { desktopApi } from '../api/desktop-api';
+import { useControllerState } from '../hooks/useControllerState';
+import { EnrichmentController } from '../features/metadata/EnrichmentController';
 import { useIdentification } from '../features/identification/useIdentification';
 import { useLibrary } from '../features/library/useLibrary';
 import { useScan } from '../features/scanner/useScan';
@@ -14,11 +17,14 @@ export function useApp(initial: SettingsSnapshot) {
   const preferences = usePreferences(initial.settings, library.preferences, library.ready, setError);
   const scanner = useScan(library.preferences.systemId, scanCompleted, setError, showSettings);
   const identification = useIdentification(library.preferences.systemId, library.refresh, setError);
+  const [enrichmentController, enrichment] = useControllerState(() => new EnrichmentController(desktopApi()));
+  useEffect(() => enrichmentController.connect(), [enrichmentController]);
   const workspaceBlocked =
     !library.ready ||
     scanner.busy ||
     identification.identifying ||
     identification.importing ||
+    enrichment.busy ||
     library.mutating ||
     showSettings ||
     showExport ||
@@ -59,6 +65,17 @@ export function useApp(initial: SettingsSnapshot) {
     preferences,
     scanner,
     identification,
+    enrichment: {
+      ...enrichment,
+      run: () =>
+        enrichmentController.run(
+          library.preferences.systemId,
+          preferences.settings.metadata,
+          library.refresh,
+          setError
+        ),
+      cancel: () => enrichmentController.cancel(setError)
+    },
     workspaceBlocked,
     error,
     dismissError,

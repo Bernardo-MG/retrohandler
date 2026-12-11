@@ -7,6 +7,14 @@ ORDER BY (title COLLATE NOCASE = ?) DESC,
   title COLLATE NOCASE, title COLLATE BINARY, id
 LIMIT 20;
 
+-- name: searchExact
+SELECT id, title, platform, released, NULL AS slug
+FROM games
+WHERE title COLLATE NOCASE = ?
+  AND platform COLLATE NOCASE IN (SELECT value FROM json_each(?))
+ORDER BY id
+LIMIT 2;
+
 -- name: getGame
 SELECT id, title, platform, released, description, developer, publisher, genre
 FROM games
