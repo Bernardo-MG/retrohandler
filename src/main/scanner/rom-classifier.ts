@@ -1,46 +1,35 @@
 import { lstat } from 'node:fs/promises';
 import path from 'node:path';
-import type { Rom } from '../../shared';
-import { sha256 } from '../utils/hashing';
-import { inferPlatform } from './platforms';
-import { RomFormats } from '../rom/rom-formats';
-import { createDefaultSystemCatalogue, SystemResolver, type SystemCatalogue } from '../systems';
+import type { Rom, SystemDefinition } from '../../shared';
+import { romId } from '../rom/rom-identity';
+import { isArchiveExtension } from '../components/archives';
 import { assertUnredirectedPath } from '../components/filesystem/paths';
 import { titleFromName } from './naming';
 
 export class RomClassifier {
-  private readonly formats: RomFormats;
-  private readonly resolver: SystemResolver;
-
-  constructor(catalogue: SystemCatalogue = createDefaultSystemCatalogue()) {
-    this.formats = new RomFormats(catalogue);
-    this.resolver = new SystemResolver(catalogue);
+  public accepts(filename: string, tracks: ReadonlySet<string>, system: SystemDefinition): boolean {
+    const extension = path.extname(filename).toLowerCase();
+    if (extension === '.bin' && tracks.has(path.basename(filename).toLowerCase())) {
+      return false;
+    }
+    return isArchiveExtension(extension) || system.extensions.includes(extension);
   }
 
-  public accepts(filename: string, tracks: ReadonlySet<string>): boolean {
-    return this.formats.isScannableRom(path.extname(filename)) && !this.isReferencedTrack(filename, tracks);
-  }
-
-  public async classify(root: string, filename: string): Promise<Rom> {
+  public async classify(root: string, filename: string, system: SystemDefinition): Promise<Rom> {
     await assertUnredirectedPath(root, filename);
     const info = await lstat(filename);
     if (!info.isFile()) {
       throw new Error('Not a regular ROM file.');
     }
-    const relativePath = path.relative(root, filename);
+    const folder = path.dirname(filename);
+    const basename = path.basename(filename);
     return {
-      id: sha256(Buffer.from(relativePath)).slice(0, 16),
-      name: titleFromName(path.basename(filename)),
-      system: inferPlatform(relativePath, this.resolver),
-      relativePath,
-      extension: path.extname(filename).toLowerCase(),
+      id: romId(root, folder, basename),
+      name: titleFromName(basename),
+      systemId: system.id,
+      folder,
+      filename: basename,
       bytes: info.size
     };
-  }
-
-  private isReferencedTrack(filename: string, tracks: ReadonlySet<string>): boolean {
-    return (
-      path.extname(filename).toLowerCase() === '.bin' && tracks.has(path.basename(filename).toLowerCase())
-    );
   }
 }

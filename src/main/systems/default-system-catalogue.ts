@@ -5,15 +5,3 @@ import { SystemCatalogue } from './system-catalogue';
 export function createDefaultSystemCatalogue(): SystemCatalogue {
   return new SystemCatalogue(defaults);
 }
-
-/** Runtime consumers read the current immutable configuration at operation boundaries. */
-const bundledCatalogue = createDefaultSystemCatalogue();
-let runtimeCatalogue: (() => SystemCatalogue) | undefined;
-
-export function setRuntimeSystemCatalogue(source: () => SystemCatalogue): void {
-  runtimeCatalogue = source;
-}
-
-export function currentSystemCatalogue(): SystemCatalogue {
-  return runtimeCatalogue?.() ?? bundledCatalogue;
-}

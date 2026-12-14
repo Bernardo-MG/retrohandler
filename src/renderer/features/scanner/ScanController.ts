@@ -1,18 +1,17 @@
-import type { DesktopApi, ScanProgress, ScanReceipt } from '../../../shared';
+import type { ScanProgress, ScanReceipt } from '../../../shared';
+import type { ScannerApi } from '../../../desktop-api';
 import { ControllerState } from '../../controllers/controller-state';
 
-type ScanApi = Pick<DesktopApi, 'chooseRomFolder' | 'scanIndexedFolder' | 'cancelScan' | 'onScanProgress'>;
 interface ScanState {
   busy: boolean;
   progress: ScanProgress | null;
 }
 
 export class ScanController extends ControllerState<ScanState> {
-  private choosing = false;
   private activeJob: string | null = null;
 
   constructor(
-    private readonly api: ScanApi,
+    private readonly api: ScannerApi,
     private readonly createJobId = () => `scan_${Date.now()}_${Math.random().toString(36).slice(2)}`
   ) {
     super({ busy: false, progress: null });
@@ -27,13 +26,14 @@ export class ScanController extends ControllerState<ScanState> {
   }
 
   public async scan(
+    systemId: string,
     onCompleted: (receipt: ScanReceipt) => Promise<void>,
     reportError: (message: string) => void
   ): Promise<void> {
-    if (this.choosing || this.activeJob) {
+    if (this.getSnapshot().busy) {
       return;
     }
-    this.choosing = true;
+    this.update({ busy: true, progress: null });
     reportError('');
     try {
       const folder = await this.api.chooseRomFolder();
@@ -42,8 +42,7 @@ export class ScanController extends ControllerState<ScanState> {
       }
       const jobId = this.createJobId();
       this.activeJob = jobId;
-      this.update({ busy: true, progress: null });
-      const receipt = await this.api.scanIndexedFolder(folder, jobId);
+      const receipt = await this.api.scanIndexedFolder(folder, systemId, jobId);
       await onCompleted(receipt);
       if (receipt.warningCount) {
         reportError(`Scan completed with ${receipt.warningCount} warnings. Some files could not be read.`);
@@ -53,7 +52,6 @@ export class ScanController extends ControllerState<ScanState> {
         reportError(String(reason));
       }
     } finally {
-      this.choosing = false;
       this.activeJob = null;
       this.update({ busy: false, progress: null });
     }

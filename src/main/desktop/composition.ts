@@ -1,48 +1,49 @@
 import path from 'node:path';
+import { dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
+import { IpcLifecycle } from '../ipc/ipc-lifecycle';
 import { registerLibraryIpc } from '../ipc/library-ipc';
 import { registerIdentificationIpc } from '../ipc/identification-ipc';
 import { IdentificationService } from '../identification';
 import { DatReader } from '../identification/dat/dat-reader';
-import {
-  ArchivedRomFingerprint,
-  DirectRomFingerprint,
-  RomFingerprintReader
-} from '../identification/rom/rom-fingerprint-reader';
-import { createArchiveReader, createRestrictedArchiveReader } from '../components/archives';
+import { ArchivedRomFingerprint } from '../identification/rom/archived-rom-fingerprint';
+import { DirectRomFingerprint } from '../identification/rom/direct-rom-fingerprint';
+import { RomFingerprintReader } from '../identification/rom/rom-fingerprint-reader';
+import { CompositeArchiveReader, SevenZipArchiveReader, ZipArchiveReader } from '../components/archives';
 import { MAX_ROM_BYTES } from '../identification/rom/archive-rom-selection';
 import { FingerprintReader } from '../components/hashing/fingerprint-reader';
 import type { IdentificationRepository } from '../contracts/persistence';
-import { FileSystemLibraryService } from '../services/library';
+import { CollectionEnrichment, FileSystemLibraryService, LibraryOperations } from '../services/library';
 import { registerImageProtocol, type ImageProtocolOptions } from './protocols/image-protocol';
 import {
   openDatabase,
-  createCollectionRepository,
-  createRomRepository,
-  createIdentificationRepository,
-  createMetadataRepository,
-  createLaunchBoxRepository
+  SqliteRomSourceRepository,
+  SqliteRomRepository,
+  SqliteIdentificationRepository,
+  SqliteMetadataRepository
 } from '../database';
+import { registerEnrichmentIpc } from '../ipc/enrichment-ipc';
 import { registerMetadataIpc } from '../ipc/metadata-ipc';
 import { ImageCache } from '../components/images';
 import { HttpClient } from '../components/http/http-client';
-import { MetadataService } from '../metadata';
-import { LaunchBoxCatalogueImporter } from '../metadata/launchbox/launchbox-catalogue-importer';
-import {
-  LaunchBoxCatalogueUpdater,
-  MAX_LAUNCHBOX_ARCHIVE_BYTES
-} from '../metadata/launchbox/launchbox-catalogue-updater';
-import { MAX_LAUNCHBOX_XML_BYTES } from '../metadata/launchbox/launchbox-xml-reader';
-import { LaunchBoxProvider } from '../metadata/launchbox/launchbox-provider';
-import { LibretroClient } from '../metadata/libretro/libretro-client';
-import { LibretroProvider } from '../metadata/libretro/libretro-provider';
+import { Registry } from '../components/registry';
+import type { ArtworkProvider, MetadataCatalogueManager, MetadataProvider } from '../plugins/capabilities';
+import { LaunchBox } from '../plugins/implementations/launchbox';
+import { Libretro } from '../plugins/implementations/libretro';
+import { ExportInputPreparer, ExportService } from '../plugins/export';
 import { registerExportIpc } from '../ipc/export-ipc';
-import { ExportService } from '../export';
-import { RetroPieExporter } from '../export/retropie/retropie-exporter';
+import { RetroPie } from '../plugins/implementations/retropie';
+import { createBuiltinConfigurations } from './builtin-configurations';
+import { resolveLibraryDatabasePath } from './library-database-path';
+import type { PluginConfiguration } from '../plugins/configuration/plugin-configuration';
+import type { MappingConfigurationSnapshot } from '../../contracts/plugins/configuration';
+import { registerPluginConfigurationsIpc } from '../ipc/plugins-ipc';
+import { registerMetadataCatalogueIpc } from '../ipc/metadata-catalogue-ipc';
+import { JsonConfigurationFile } from '../components/filesystem/json-configuration-file';
 import { SettingsStore } from '../settings/settings-store';
 import { registerSettingsIpc } from '../settings/settings-ipc';
 import { SystemConfigurationStore } from '../systems/system-configuration-store';
 import { registerSystemsIpc } from '../ipc/systems-ipc';
-import { setRuntimeSystemCatalogue } from '../systems';
+import { RomFormats } from '../rom/rom-formats';
 import { RomScanner } from '../scanner';
 
 export const ARTWORK_PROTOCOL_OPTIONS: Readonly<ImageProtocolOptions> = {
@@ -51,68 +52,108 @@ export const ARTWORK_PROTOCOL_OPTIONS: Readonly<ImageProtocolOptions> = {
   maxAgeSeconds: 86400
 };
 
-function createIdentificationService(repository: IdentificationRepository): IdentificationService {
+function createIdentificationService(
+  repository: IdentificationRepository,
+  formats: RomFormats
+): IdentificationService {
   const reader = new FingerprintReader();
-  const archives = createArchiveReader({
-    maxArchiveBytes: Number.MAX_SAFE_INTEGER,
-    maxEntryBytes: MAX_ROM_BYTES
-  });
+  const archives = new CompositeArchiveReader([
+    new ZipArchiveReader({
+      maxArchiveBytes: Number.MAX_SAFE_INTEGER,
+      maxEntryBytes: MAX_ROM_BYTES
+    }),
+    new SevenZipArchiveReader()
+  ]);
   const fingerprints = new RomFingerprintReader([
-    new DirectRomFingerprint(repository, reader),
-    new ArchivedRomFingerprint(archives, reader)
+    new DirectRomFingerprint(repository, reader, formats),
+    new ArchivedRomFingerprint(archives, reader, formats)
   ]);
   return new IdentificationService(repository, fingerprints, new DatReader());
 }
 
-/** One construction path for both the packaged smoke check and normal startup. */
-export function createCore(root: string) {
-  const databasePath = path.join(root, 'library.sqlite');
+/** Compose and register the same desktop capabilities for normal startup and package verification. */
+export function createDesktop(root: string) {
+  const databasePath = resolveLibraryDatabasePath(root);
+  const systems = new SystemConfigurationStore(new JsonConfigurationFile(path.join(root, 'systems.json')));
+  const catalogue = () => systems.catalogue();
+  const formats = new RomFormats(catalogue);
   const database = openDatabase(databasePath);
   try {
-    const systems = new SystemConfigurationStore(path.join(root, 'systems.json'));
-    setRuntimeSystemCatalogue(() => systems.catalogue());
-    const collections = createCollectionRepository(database);
-    const metadata = createMetadataRepository(database);
-    const library = new FileSystemLibraryService(
-      { collections, roms: createRomRepository(database), systemOverrides: metadata },
-      {
-        scan: (folder, options) => RomScanner.forCatalogue(systems.catalogue()).scan(folder, options)
+    const pluginConfigurations = createBuiltinConfigurations(root);
+    const configurations = new Registry<PluginConfiguration<MappingConfigurationSnapshot>>();
+    for (const configuration of Object.values(pluginConfigurations)) {
+      configurations.register(configuration);
+      const { warning } = configuration.snapshot();
+      if (warning) {
+        console.warn(warning);
       }
-    );
-    const settings = new SettingsStore(path.join(root, 'settings.json'));
-    registerSystemsIpc(systems);
+    }
+    const romSources = new SqliteRomSourceRepository(database.executor);
+    const metadata = new SqliteMetadataRepository(database.executor);
+    const roms = new SqliteRomRepository(database.executor);
+    const scanner = new FileSystemLibraryService(romSources, new RomScanner(catalogue));
+    const settings = new SettingsStore(new JsonConfigurationFile(path.join(root, 'settings.json')));
     const artwork = new ImageCache(path.join(root, 'artwork'), {
       maxImageBytes: 5 * 1024 * 1024,
       retentionMs: 7 * 24 * 60 * 60 * 1000,
       temporaryRetentionMs: 24 * 60 * 60 * 1000
     });
-    registerLibraryIpc(library);
-    registerIdentificationIpc(createIdentificationService(createIdentificationRepository(database)), library);
-    registerSettingsIpc(settings, databasePath, artwork, metadata);
-    return { database, library, metadata, settings, artwork, systems };
+    const identification = createIdentificationService(
+      new SqliteIdentificationRepository(database.executor),
+      formats
+    );
+
+    const http = new HttpClient();
+    const metadataProviders = new Registry<MetadataProvider>();
+    const artworkProviders = new Registry<ArtworkProvider>();
+    const exportServices = new Registry<ExportService>();
+    const launchBox = new LaunchBox(
+      path.join(root, 'plugins', 'launchbox', 'launchbox.sqlite'),
+      http,
+      catalogue,
+      () => pluginConfigurations.launchbox.mappings
+    );
+    metadataProviders.register(launchBox);
+    const metadataCatalogues = new Registry<MetadataCatalogueManager>();
+    metadataCatalogues.register(launchBox);
+    artworkProviders.register(
+      new Libretro(artwork, http, catalogue, () => pluginConfigurations.libretro.mappings)
+    );
+    const retroPie = new RetroPie(artwork, catalogue, () => pluginConfigurations.retropie.mappings);
+    exportServices.register(new ExportService(new ExportInputPreparer(roms, romSources), retroPie, retroPie));
+
+    const operations = new LibraryOperations();
+    const ipc = new IpcLifecycle<IpcMainInvokeEvent>(ipcMain);
+    registerSystemsIpc(systems, ipc);
+    registerLibraryIpc({ scanner, romSources, roms, systemOverrides: metadata, operations }, ipc, ipc.signal);
+    registerIdentificationIpc(identification, roms, ipc, dialog, operations, ipc.signal);
+    registerSettingsIpc(settings, databasePath, artwork, metadata, ipc);
+    registerMetadataIpc(
+      {
+        metadataProviders,
+        repository: metadata,
+        artwork: artworkProviders
+      },
+      ipc,
+      operations
+    );
+    registerEnrichmentIpc(
+      new CollectionEnrichment(roms, metadata),
+      metadataProviders,
+      artworkProviders,
+      metadataCatalogues,
+      ipc,
+      operations,
+      ipc.signal
+    );
+    registerExportIpc(exportServices, ipc, dialog, operations);
+    registerPluginConfigurationsIpc(configurations, ipc);
+    registerMetadataCatalogueIpc(metadataCatalogues, ipc, ipc.signal);
+    registerImageProtocol(artwork, ARTWORK_PROTOCOL_OPTIONS);
+
+    return { database, settings, ipc };
   } catch (error) {
     database.close();
     throw error;
   }
-}
-
-export function registerDesktopFeatures(core: ReturnType<typeof createCore>): void {
-  const { database, library, metadata, artwork } = core;
-  const http = new HttpClient();
-  const catalogue = createLaunchBoxRepository(database);
-  const metadataService = new MetadataService(metadata, new LaunchBoxProvider(catalogue));
-  // Downloaded metadata must use the restricted reader without external fallback.
-  const catalogueArchives = createRestrictedArchiveReader({
-    maxArchiveBytes: MAX_LAUNCHBOX_ARCHIVE_BYTES,
-    maxEntryBytes: MAX_LAUNCHBOX_XML_BYTES
-  });
-  const launchBox = new LaunchBoxCatalogueUpdater(
-    new LaunchBoxCatalogueImporter(catalogue),
-    catalogueArchives,
-    http
-  );
-  const libretro = new LibretroProvider(artwork, new LibretroClient(http));
-  registerMetadataIpc({ metadata: metadataService, artwork: libretro, launchBox });
-  registerExportIpc(new ExportService(library, new RetroPieExporter(artwork)));
-  registerImageProtocol(artwork, ARTWORK_PROTOCOL_OPTIONS);
 }

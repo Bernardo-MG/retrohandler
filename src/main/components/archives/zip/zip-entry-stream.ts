@@ -1,65 +1,59 @@
 import { createReadStream } from 'node:fs';
-import { addAbortSignal, pipeline, Transform, type Readable, type TransformCallback } from 'node:stream';
-import { createInflateRaw } from 'node:zlib';
-import { Crc32 } from '../../hashing/crc32';
+import { addAbortSignal, pipeline, Readable, type Transform } from 'node:stream';
+import { crc32, createInflateRaw } from 'node:zlib';
 import { StreamSizeVerifier } from '../../streams/stream-size-verifier';
 import type { ZipEntry } from './zip-entry';
 
-export function openEntry(filename: string, entry: ZipEntry, signal?: AbortSignal): Readable {
-  const verifier = new EntryVerifier(entry);
-  const source = createReadStream(filename, {
-    start: entry.start,
-    end: entry.start + entry.compressed - 1,
-    signal
-  });
-  // Awaiting callers may attach their consumer after an early stream error.
-  verifier.on('error', () => undefined);
-  const output = signal ? addAbortSignal(signal, verifier) : verifier;
-  const finish = (error: NodeJS.ErrnoException | null): void => {
-    if (error) {
-      output.destroy(error);
+/** Open, decompress and verify one ZIP entry. */
+export class ZipEntryStream {
+  public static open(filename: string, entry: ZipEntry, signal?: AbortSignal): Readable {
+    const verifier = this.createVerifier(entry);
+    // Empty entries have no inclusive byte range but still need integrity checks.
+    const source =
+      entry.compressed === 0
+        ? Readable.from([])
+        : createReadStream(filename, {
+            start: entry.start,
+            end: entry.start + entry.compressed - 1,
+            signal
+          });
+    // Expose a distinct stream boundary: the verifier belongs to the decompression pipeline,
+    // while the readable wrapper can safely become the source of a consumer pipeline.
+    const output = Readable.from(verifier, { objectMode: false });
+    // Closing before iteration starts must also tear down the upstream pipeline.
+    output.once('close', () => verifier.destroy());
+    const onComplete = (error: NodeJS.ErrnoException | null) => {
+      if (error) {
+        output.destroy(error);
+      }
+    };
+    // Awaiting callers may attach their consumer after an early stream error.
+    output.on('error', () => undefined);
+    if (entry.method === 8) {
+      pipeline(source, createInflateRaw(), verifier, onComplete);
+    } else {
+      pipeline(source, verifier, onComplete);
     }
-  };
-  if (entry.method === 8) {
-    pipeline(source, createInflateRaw(), output, finish);
-  } else {
-    pipeline(source, output, finish);
+    return signal ? addAbortSignal(signal, output) : output;
   }
-  return output;
-}
 
-class EntryVerifier extends Transform {
-  private readonly size: StreamSizeVerifier;
-  private readonly checksum = new Crc32();
-
-  constructor(private readonly entry: ZipEntry) {
-    super();
-    this.size = new StreamSizeVerifier(entry.size, {
+  private static createVerifier(entry: ZipEntry): Transform {
+    const size = new StreamSizeVerifier(entry.size, {
       invalidSize: 'ZIP integrity check failed.',
       invalidChunk: 'ZIP integrity check failed.',
       oversized: 'ZIP entry exceeds declared size.',
       truncated: 'ZIP integrity check failed.'
     });
-  }
-
-  public override _transform(chunk: Buffer, _encoding: BufferEncoding, callback: TransformCallback): void {
-    try {
-      this.checksum.update(this.size.accept(chunk));
-      callback(null, chunk);
-    } catch (error) {
-      callback(error instanceof Error ? error : new Error(String(error)));
-    }
-  }
-
-  public override _flush(callback: TransformCallback): void {
-    try {
-      this.size.assertComplete();
-      if (this.checksum.digest() !== this.entry.crc) {
-        throw new Error('ZIP integrity check failed.');
+    let checksum = 0;
+    return size.createStream(
+      (chunk) => {
+        checksum = crc32(chunk, checksum);
+      },
+      () => {
+        if (checksum !== entry.crc) {
+          throw new Error('ZIP integrity check failed.');
+        }
       }
-      callback();
-    } catch (error) {
-      callback(error instanceof Error ? error : new Error(String(error)));
-    }
+    );
   }
 }

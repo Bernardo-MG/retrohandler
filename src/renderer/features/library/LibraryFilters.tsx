@@ -1,28 +1,14 @@
-import React from 'react';
 import { Search } from 'lucide-react';
-import type { LibrarySort, SystemCount } from '../../../shared';
+import type { LibrarySort } from '../../../contracts/library';
 interface Props {
   search: string;
   setSearch: (v: string) => void;
-  system: string | null;
-  setSystem: (v: string | null) => void;
-  systems: SystemCount[];
   sort: LibrarySort;
   setSort: (v: LibrarySort) => void;
   descending: boolean;
   setDescending: (v: boolean) => void;
 }
-export function LibraryFilters({
-  search,
-  setSearch,
-  system,
-  setSystem,
-  systems,
-  sort,
-  setSort,
-  descending,
-  setDescending
-}: Props) {
+export function LibraryFilters({ search, setSearch, sort, setSort, descending, setDescending }: Props) {
   return (
     <div className="filters">
       <label className="search">
@@ -35,14 +21,6 @@ export function LibraryFilters({
           onChange={(e) => setSearch(e.target.value)}
         />
       </label>
-      <select aria-label="System" value={system ?? ''} onChange={(e) => setSystem(e.target.value || null)}>
-        <option value="">All systems</option>
-        {systems.map((s) => (
-          <option key={s.system} value={s.system}>
-            {s.system} ({s.count})
-          </option>
-        ))}
-      </select>
       <select aria-label="Sort games" value={sort} onChange={(e) => setSort(e.target.value as LibrarySort)}>
         <option value="name">Name</option>
         <option value="system">System</option>

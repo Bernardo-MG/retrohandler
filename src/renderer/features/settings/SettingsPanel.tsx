@@ -1,7 +1,8 @@
-import React from 'react';
 import type { AppSettings, LibraryPreferences } from '../../../shared';
+import { systemName } from '../../utils/system-name';
 import { formatSize } from '../../utils/format-size';
 import { SystemManagement } from '../systems/SystemManagement';
+import { PluginManagement } from '../plugins/PluginManagement';
 import { useSettings, type SettingsViewModel, type SettingsPanelProps } from './useSettings';
 
 export function SettingsPanel(props: SettingsPanelProps) {
@@ -9,10 +10,11 @@ export function SettingsPanel(props: SettingsPanelProps) {
   return <SettingsPanelView model={model} />;
 }
 
-export function SettingsPanelView({ model }: { model: SettingsViewModel }) {
+function SettingsPanelView({ model }: { model: SettingsViewModel }) {
   const {
     draft,
-    collections,
+    metadataProviders,
+    artworkProviders,
     onClose,
     storage,
     storageLoading,
@@ -20,11 +22,12 @@ export function SettingsPanelView({ model }: { model: SettingsViewModel }) {
     notice,
     error,
     busy,
+    systems,
+    plugins,
     confirmReset,
     panel,
     mappings,
     updateLibrary,
-    changeCollection,
     clearFilters,
     keyDown,
     chooseDestination,
@@ -63,7 +66,8 @@ export function SettingsPanelView({ model }: { model: SettingsViewModel }) {
           </button>
         </div>
         <fieldset disabled={busy} className="settings-fields">
-          <SystemManagement />
+          <SystemManagement model={systems} />
+          <PluginManagement model={plugins} />
           <section className="settings-section">
             <h3>Appearance</h3>
             <label>
@@ -84,22 +88,8 @@ export function SettingsPanelView({ model }: { model: SettingsViewModel }) {
           </section>
           <section className="settings-section">
             <h3>Library</h3>
-            <p>RetroHandler remembers the last collection, view, sort order and filters automatically.</p>
+            <p>RetroHandler remembers the selected system, view, sort order and filters automatically.</p>
             <div className="settings-grid">
-              <label>
-                Collection{' '}
-                <select
-                  value={draft.library.selected ?? ''}
-                  onChange={(event) => changeCollection(event.target.value || null)}
-                >
-                  <option value="">All collections</option>
-                  {collections.map((collection) => (
-                    <option key={collection.rootPath} value={collection.rootPath}>
-                      {collection.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
               <label>
                 Library view{' '}
                 <select
@@ -136,8 +126,8 @@ export function SettingsPanelView({ model }: { model: SettingsViewModel }) {
             </div>
             <div className="settings-line">
               <p>
-                Saved filters: {draft.library.search || 'No search'} · {draft.library.system ?? 'All systems'}{' '}
-                · {draft.library.identification ?? 'All identification statuses'}
+                Saved filters: {draft.library.search || 'No search'} ·{' '}
+                {draft.library.identification ?? 'All identification statuses'}
               </p>
               <button className="secondary" onClick={clearFilters}>
                 Clear filters
@@ -145,7 +135,7 @@ export function SettingsPanelView({ model }: { model: SettingsViewModel }) {
             </div>
           </section>
           <section className="settings-section">
-            <h3>RetroPie export</h3>
+            <h3>Export preferences</h3>
             <p>These defaults are also updated when you change a valid option in the export dialog.</p>
             <label>
               Last destination
@@ -169,8 +159,8 @@ export function SettingsPanelView({ model }: { model: SettingsViewModel }) {
             </label>
             <h4>System mapping overrides</h4>
             <p>
-              Add or edit mappings in the RetroPie export dialog. Removing an override restores the default
-              mapping for that system.
+              Add or edit mappings in the export dialog. Removing an override restores the default mapping for
+              that system.
             </p>
             {mappings.length ? (
               <>
@@ -178,7 +168,7 @@ export function SettingsPanelView({ model }: { model: SettingsViewModel }) {
                   {mappings.map(([system, folder]) => (
                     <div className="settings-line" key={system}>
                       <span>
-                        {system}: <code>{folder}</code>
+                        {systemName(systems.saved?.systems ?? [], system)}: <code>{folder}</code>
                       </span>
                       <button
                         className="secondary"
@@ -210,7 +200,17 @@ export function SettingsPanelView({ model }: { model: SettingsViewModel }) {
                   }
                 >
                   <option value="manual">Manual metadata fields</option>
-                  <option value="launchbox">LaunchBox search</option>
+                  {draft.metadata.startWith !== 'manual' &&
+                    !metadataProviders.some((plugin) => plugin.id === draft.metadata.startWith) && (
+                      <option value={draft.metadata.startWith}>
+                        {draft.metadata.startWith} (unavailable)
+                      </option>
+                    )}
+                  {metadataProviders.map((plugin) => (
+                    <option key={plugin.id} value={plugin.id}>
+                      {plugin.name} search
+                    </option>
+                  ))}
                 </select>
               </label>
               <label>
@@ -221,15 +221,20 @@ export function SettingsPanelView({ model }: { model: SettingsViewModel }) {
                     changeMetadataArtwork(event.target.value as AppSettings['metadata']['artwork'])
                   }
                 >
-                  <option value="libretro">Show Libretro search</option>
                   <option value="saved-only">Show saved artwork; hide search</option>
+                  {draft.metadata.artwork !== 'saved-only' &&
+                    !artworkProviders.some((plugin) => plugin.id === draft.metadata.artwork) && (
+                      <option value={draft.metadata.artwork}>{draft.metadata.artwork} (unavailable)</option>
+                    )}
+                  {artworkProviders.map((plugin) => (
+                    <option key={plugin.id} value={plugin.id}>
+                      Show {plugin.name} search
+                    </option>
+                  ))}
                 </select>
               </label>
             </div>
-            <p>
-              Both providers remain available. Settings never automatically download or apply metadata or
-              artwork.
-            </p>
+            <p>Settings never automatically download or apply metadata or artwork.</p>
           </section>
           <section className="settings-section">
             <h3>Storage and cache</h3>

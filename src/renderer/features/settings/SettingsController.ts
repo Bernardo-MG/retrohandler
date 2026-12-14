@@ -1,17 +1,9 @@
-import type {
-  AppSettings,
-  DesktopApi,
-  LibraryPreferences,
-  SettingsPatch,
-  StorageInfo
-} from '../../../shared';
+import type { AppSettings, LibraryPreferences, SettingsPatch, StorageInfo } from '../../../shared';
+import type { SettingsApi } from '../../../desktop-api';
+import type { ExporterApi } from '../../../contracts/plugins/export';
 import { ControllerState } from '../../controllers/controller-state';
 import { formatSize } from '../../utils/format-size';
 
-type SettingsApi = Pick<
-  DesktopApi,
-  'getStorageInfo' | 'chooseExportFolder' | 'cleanupArtworkCache' | 'saveSettings' | 'resetSettings'
->;
 interface SettingsState {
   draft: AppSettings;
   storage: StorageInfo | null;
@@ -27,7 +19,7 @@ export class SettingsController extends ControllerState<SettingsState> {
   private storageRequest = 0;
 
   constructor(
-    private readonly api: SettingsApi,
+    private readonly api: SettingsApi & Pick<ExporterApi, 'chooseExportFolder'>,
     settings: AppSettings
   ) {
     super({
@@ -48,10 +40,7 @@ export class SettingsController extends ControllerState<SettingsState> {
   public readonly updateLibrary = (patch: Partial<LibraryPreferences>): void => {
     this.changeDraft({ library: { ...this.getSnapshot().draft.library, ...patch } });
   };
-  public readonly changeCollection = (selected: string | null): void =>
-    this.updateLibrary({ selected, system: null, search: '', identification: null });
-  public readonly clearFilters = (): void =>
-    this.updateLibrary({ system: null, search: '', identification: null });
+  public readonly clearFilters = (): void => this.updateLibrary({ search: '', identification: null });
 
   public readonly changeTheme = (theme: AppSettings['appearance']['theme']): void =>
     this.changeDraft({ appearance: { theme } });
@@ -61,9 +50,9 @@ export class SettingsController extends ControllerState<SettingsState> {
   public readonly clearDestination = (): void => this.updateExport({ destination: '' });
   public readonly changeArtwork = (includeArtwork: boolean): void => this.updateExport({ includeArtwork });
   public readonly clearMappings = (): void => this.updateExport({ overrides: {} });
-  public readonly removeMapping = (system: string): void => {
+  public readonly removeMapping = (systemId: string): void => {
     const overrides = { ...this.getSnapshot().draft.export.overrides };
-    delete overrides[system];
+    delete overrides[systemId];
     this.updateExport({ overrides });
   };
   public readonly changeMetadataStart = (startWith: AppSettings['metadata']['startWith']): void => {

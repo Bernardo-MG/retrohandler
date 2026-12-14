@@ -1,11 +1,21 @@
-import type { GameMetadataInput, LaunchBoxDownloadProgress, LibraryEntry } from '../../../shared';
+import type { LibraryEntry } from '../../../shared';
+import type { GameMetadata, GameMetadataInput } from '../../../contracts/metadata';
+import type { RegistryIdentity } from '../../../contracts/registry-identity';
 
 export type MetadataField = keyof Pick<
   GameMetadataInput,
   'title' | 'description' | 'released' | 'developer' | 'publisher' | 'genre'
 >;
 
-export function initialMetadata(entry: LibraryEntry): GameMetadataInput {
+/** Match catalogue maintenance to the selected metadata provider in the editor only. */
+export function findCatalogueProvider(
+  catalogues: readonly RegistryIdentity[],
+  providerId: string
+): RegistryIdentity | undefined {
+  return catalogues.find((entry) => entry.id === providerId);
+}
+
+export function initialMetadata(entry: LibraryEntry): Omit<GameMetadata, 'romId'> {
   return (
     entry.metadata ?? {
       title: entry.identifiedTitle || entry.name,
@@ -30,22 +40,9 @@ export function cleanTitle(entry: LibraryEntry): string {
 export function manualMetadata(form: GameMetadataInput, systemOverride: string): GameMetadataInput {
   return {
     ...form,
-    systemOverride: systemOverride.trim() || null,
+    systemOverride: systemOverride || null,
     provider: 'manual',
     providerId: null,
     providerSlug: null
   };
-}
-
-export function launchBoxProgress(progress: LaunchBoxDownloadProgress | null): string {
-  if (!progress) {
-    return '';
-  }
-  if (progress.phase === 'import') {
-    return `Importing ${progress.processed.toLocaleString()} games…`;
-  }
-  const phase = progress.phase === 'download' ? 'Downloading' : 'Extracting';
-  const size = (progress.processed / 1048576).toFixed(1);
-  const total = progress.total ? ` / ${(progress.total / 1048576).toFixed(1)} MiB` : '';
-  return `${phase} ${size} MiB${total}`;
 }

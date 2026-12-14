@@ -1,0 +1,60 @@
+import type { IpcMain, IpcMainInvokeEvent } from 'electron';
+import { channels } from '../../ipc-channels';
+import type { RegistryIdentity } from '../../contracts/registry-identity';
+import type { RegistryView } from '../components/registry';
+import type { MetadataCatalogueManager } from '../plugins/capabilities';
+import { throwIfCancelled } from '../utils/cancellation';
+import { RendererJobs, sendProgress } from './renderer-jobs';
+import { isJobId, parseRegistryId } from './validation';
+
+export function registerMetadataCatalogueIpc(
+  providers: RegistryView<MetadataCatalogueManager>,
+  ipcMain: Pick<IpcMain, 'handle'>,
+  shutdown: AbortSignal
+): void {
+  const jobs = new RendererJobs(
+    {
+      busy: 'A metadata catalogue update is already running.',
+      destroyed: 'Metadata catalogue sender is no longer available.'
+    },
+    shutdown
+  );
+  const active = new Set<string>();
+
+  ipcMain.handle(
+    channels.refreshMetadataCatalogue,
+    (event: IpcMainInvokeEvent, rawId: unknown, jobId: unknown) => {
+      const id = parseRegistryId(rawId);
+      if (!isJobId(jobId)) {
+        throw new Error('Invalid metadata catalogue job ID.');
+      }
+      const sender = event.sender;
+      return jobs.run(sender, jobId, async (signal) => {
+        if (active.has(id)) {
+          throw new Error('A metadata catalogue update is already running.');
+        }
+        const provider = providers.require(id, `Unknown metadata catalogue provider: ${id}.`);
+        active.add(id);
+        try {
+          throwIfCancelled(signal);
+          return await provider.refreshCatalogue({
+            signal,
+            reportProgress: (progress) =>
+              sendProgress(sender, channels.onMetadataCatalogueProgress, { jobId, progress })
+          });
+        } finally {
+          active.delete(id);
+        }
+      });
+    }
+  );
+
+  ipcMain.handle(channels.getMetadataCatalogueStatus, (_event: IpcMainInvokeEvent, rawId: unknown) => {
+    const id = parseRegistryId(rawId);
+    return providers.require(id, `Unknown metadata catalogue provider: ${id}.`).getCatalogueStatus();
+  });
+  ipcMain.handle(channels.listMetadataCatalogueProviders, (): RegistryIdentity[] => providers.identities());
+  ipcMain.handle(channels.cancelMetadataCatalogueUpdate, (event, jobId: unknown) =>
+    jobs.cancel(event.sender.id, jobId)
+  );
+}

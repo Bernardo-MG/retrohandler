@@ -1,4 +1,3 @@
-import React from 'react';
 import {
   FolderOpen,
   Gamepad2,
@@ -10,11 +9,11 @@ import {
   AlertCircle,
   CheckCircle2
 } from 'lucide-react';
-import { CollectionPanel } from '../features/collections/CollectionPanel';
+import { SystemLibraryPanel } from '../features/library/SystemLibraryPanel';
 import { LibraryWorkspace } from '../features/library/LibraryWorkspace';
 import { ScanStatus } from '../features/scanner/ScanStatus';
 import { IdentificationStatus } from '../features/identification/IdentificationStatus';
-import { RetroPieExport } from '../features/export/RetroPieExport';
+import { ExportPanel } from '../features/export/ExportPanel';
 import { SettingsPanel } from '../features/settings/SettingsPanel';
 import type { AppViewModel } from './useApp';
 
@@ -23,7 +22,9 @@ export function AppView({ model }: { model: AppViewModel }) {
     library,
     scanner,
     identification,
+    enrichment,
     preferences,
+    workspaceBlocked,
     error,
     dismissError,
     showExport,
@@ -41,6 +42,25 @@ export function AppView({ model }: { model: AppViewModel }) {
         {identification.identifying && (
           <IdentificationStatus progress={identification.progress} cancel={identification.cancel} />
         )}
+        {enrichment.busy && (
+          <section className="scan-status" role="status">
+            <div>
+              <strong>Enriching collection…</strong>
+              <p>
+                {enrichment.progress
+                  ? `${enrichment.progress.processed}/${enrichment.progress.total} checked · ${enrichment.progress.metadataAdded} metadata · ${enrichment.progress.coversAdded} covers`
+                  : 'Starting…'}
+              </p>
+              <small>{enrichment.progress?.title}</small>
+            </div>
+            <button className="secondary" onClick={enrichment.cancel}>
+              Cancel enrichment
+            </button>
+          </section>
+        )}
+        {enrichment.message && <p role="status">{enrichment.message}</p>}
+        {identification.importing && <p role="status">Importing DAT catalogue…</p>}
+        {library.mutating && <p role="status">Updating ROM source…</p>}
         {identification.message && (
           <div className="identity-message" role="status">
             {identification.message}
@@ -56,29 +76,29 @@ export function AppView({ model }: { model: AppViewModel }) {
           </div>
         )}
         <LibrarySummary library={library} />
-        {library.collections.length ? (
-          <LibraryWorkspace library={library} metadataPreferences={preferences.settings.metadata} />
+        {library.romSources.length ? (
+          <LibraryWorkspace
+            library={library}
+            systemDefinitions={scanner.systems}
+            metadataPreferences={preferences.settings.metadata}
+            blocked={workspaceBlocked}
+          />
         ) : (
-          <EmptyLibrary scan={scanner.scan} disabled={!library.ready || scanner.busy || showSettings} />
+          <EmptyLibrary scan={scanner.scan} disabled={workspaceBlocked || !scanner.canScan} />
         )}
         {showExport && (
-          <RetroPieExport
-            source={library.preferences.selected}
+          <ExportPanel
+            systemId={library.preferences.systemId}
             preferences={preferences.settings.export}
             onPreferencesChange={preferences.rememberExport}
             onClose={closeExport}
           />
         )}
         {showSettings && (
-          <SettingsPanel
-            settings={preferences.settings}
-            collections={library.collections}
-            onClose={closeSettings}
-            onSaved={saveSettings}
-          />
+          <SettingsPanel settings={preferences.settings} onClose={closeSettings} onSaved={saveSettings} />
         )}
         <p className="footnote">
-          Removing a collection only forgets its database entries; your original ROM files are never deleted.
+          Removing a ROM source only forgets its database entries; your original ROM files are never deleted.
         </p>
       </main>
     </div>
@@ -86,9 +106,9 @@ export function AppView({ model }: { model: AppViewModel }) {
 }
 
 function Sidebar({ model }: { model: AppViewModel }) {
-  const { library, scanner, identification, settingsButton, showSettings, showExport, openSettings } = model;
+  const { library, scanner, workspaceBlocked, settingsButton, openSettings } = model;
   return (
-    <aside className="sidebar">
+    <aside className="sidebar" inert={workspaceBlocked}>
       <div className="brand">
         <div className="brand-icon">
           <Gamepad2 size={22} />
@@ -108,14 +128,7 @@ function Sidebar({ model }: { model: AppViewModel }) {
       <button
         ref={settingsButton}
         className="nav-item settings-nav"
-        disabled={
-          !library.ready ||
-          scanner.busy ||
-          identification.identifying ||
-          showExport ||
-          !!library.details ||
-          showSettings
-        }
+        disabled={workspaceBlocked}
         onClick={openSettings}
       >
         <Settings2 size={18} /> Application settings
@@ -123,14 +136,14 @@ function Sidebar({ model }: { model: AppViewModel }) {
       <div className="nav-item muted">
         <Server size={18} /> Deployment <span className="soon">Soon</span>
       </div>
-      <CollectionPanel
-        collections={library.collections}
-        selected={library.preferences.selected}
-        busy={scanner.busy}
-        select={library.selectCollection}
-        rename={library.rename}
+      <SystemLibraryPanel
+        romSources={library.romSources}
+        systems={scanner.systems}
+        counts={library.systems}
+        selected={library.preferences.systemId}
+        busy={workspaceBlocked}
+        select={library.selectSystem}
         remove={library.remove}
-        assignSystem={library.assignCollectionSystem}
       />
       <div className="sidebar-bottom">
         <span className="status-dot" /> Local mode · v0.4
@@ -140,58 +153,51 @@ function Sidebar({ model }: { model: AppViewModel }) {
 }
 
 function WorkspaceHeader({ model }: { model: AppViewModel }) {
-  const { library, scanner, identification, showSettings, openExport } = model;
+  const { library, scanner, identification, enrichment, workspaceBlocked, openExport } = model;
   return (
     <header>
       <div>
-        <p className="eyebrow">COLLECTION OVERVIEW</p>
+        <p className="eyebrow">SYSTEM LIBRARY</p>
         <h1>Game Library</h1>
-        <p className="subtitle">Discover and organize the games in your ROM collection.</p>
+        <p className="subtitle">Organize ROM directories by system.</p>
       </div>
       <div className="identity-actions">
         <button
           className="secondary"
-          disabled={
-            !library.ready ||
-            scanner.busy ||
-            identification.identifying ||
-            !library.collections.length ||
-            showSettings ||
-            !!library.details
-          }
+          disabled={workspaceBlocked || !library.romSources.length}
           onClick={openExport}
         >
-          RetroPie export
+          Export configuration
         </button>
         <button
           className="secondary"
-          disabled={scanner.busy || identification.identifying}
-          onClick={identification.importDat}
+          disabled={workspaceBlocked || !library.statistics.selectedCount}
+          onClick={enrichment.run}
+          title="Fill missing metadata and artwork without replacing existing data"
         >
+          {library.preferences.systemId === null ? 'Enrich all systems' : 'Enrich selected system'}
+        </button>
+        <button className="secondary" disabled={workspaceBlocked} onClick={identification.importDat}>
           Import DAT XML
         </button>
         <button
           className="secondary"
-          disabled={scanner.busy || identification.identifying || !library.preferences.selected}
+          disabled={workspaceBlocked || !library.preferences.systemId || !library.statistics.selectedCount}
           onClick={identification.identify}
         >
-          Identify collection
+          Identify system ROMs
         </button>
       </div>
-      <button
-        className="primary"
-        onClick={scanner.scan}
-        disabled={!library.ready || scanner.busy || identification.identifying || showSettings}
-      >
+      <button className="primary" onClick={scanner.scan} disabled={workspaceBlocked || !scanner.canScan}>
         {scanner.busy ? <RefreshCw className="spin" size={17} /> : <FolderOpen size={17} />}{' '}
-        {scanner.busy ? 'Scanning…' : 'Scan ROM folder'}
+        {scanner.busy ? 'Scanning…' : 'Scan ROM directory'}
       </button>
     </header>
   );
 }
 
 function LibrarySummary({ library }: { library: AppViewModel['library'] }) {
-  const { statistics, selectedInfo } = library;
+  const { statistics } = library;
   return (
     <>
       <section className="stats">
@@ -209,27 +215,20 @@ function LibrarySummary({ library }: { library: AppViewModel['library'] }) {
             <HardDrive />
           </div>
           <div>
-            <span>Systems detected</span>
-            <strong>{statistics.platformTotal}</strong>
+            <span>Systems in library</span>
+            <strong>{statistics.systemCount}</strong>
           </div>
         </div>
         <div className="stat">
           <div className="stat-icon">
-            <CheckCircle2 />
+            <FolderOpen />
           </div>
           <div>
-            <span>Identified by folder / format</span>
-            <strong>{statistics.identifiedPercent}</strong>
+            <span>Registered directories</span>
+            <strong>{statistics.directoryCount}</strong>
           </div>
         </div>
       </section>
-      {selectedInfo && (
-        <div className="source">
-          <FolderOpen size={16} />
-          <span title={selectedInfo.rootPath}>{selectedInfo.rootPath}</span>
-          <em>Scanned {new Date(selectedInfo.scannedAt).toLocaleString()}</em>
-        </div>
-      )}
     </>
   );
 }
@@ -241,13 +240,13 @@ function EmptyLibrary({ scan, disabled }: { scan(): Promise<void>; disabled: boo
         <Gamepad2 size={56} />
       </div>
       <div className="ready">READY TO START</div>
-      <h2>Your retro collection, organized.</h2>
+      <h2>Your ROM library, organized by system.</h2>
       <p>
-        Select a local or network-mounted ROM folder. RetroHandler will index your collection and remember it
-        between launches.
+        Choose a system in the sidebar, then select a local or network-mounted ROM directory. RetroHandler
+        will index that system’s ROMs and remember the directory between launches.
       </p>
       <button onClick={scan} disabled={disabled} className="secondary">
-        <FolderOpen size={18} /> Choose collection folder
+        <FolderOpen size={18} /> Choose ROM directory
       </button>
       <div className="safe">
         <CheckCircle2 size={15} /> Read-only scan. Your original files stay untouched.

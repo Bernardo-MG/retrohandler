@@ -1,16 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createDefaultSystemCatalogue } from '../../src/main/systems';
+import retroPieMappings from '../../src/main/plugins/implementations/retropie/default-mappings.json';
+import type { RomSourceInfo, LibraryEntry, LibraryPreferences } from '../../src/shared';
+import { defaultSettings } from '../../src/settings/default-settings';
 import {
-  defaultSettings,
-  type CollectionInfo,
-  type ExportPlan,
-  type LibraryEntry,
-  type LibraryPreferences
-} from '../../src/shared';
-import {
-  collectionPreferences,
-  collectionSystemSelection,
+  systemPreferences,
   latestDetails,
   libraryQuery,
   libraryStatistics,
@@ -20,48 +15,45 @@ import {
 import {
   initialMetadata,
   cleanTitle,
-  launchBoxProgress,
   manualMetadata
 } from '../../src/renderer/features/metadata/metadata-model';
 import {
   mappingRows,
   normalizedOverrides,
-  summarizePlan,
   validPreferences
 } from '../../src/renderer/features/export/export-model';
 import { formatBytes, formatSize } from '../../src/renderer/utils/format-size';
 
 const preferences: LibraryPreferences = {
-  selected: 'C:/roms',
   search: 'mario',
-  system: 'NES',
+  systemId: 'nes',
   sort: 'bytes',
   descending: true,
   identification: 'verified',
   view: 'grid'
 };
 
-function collection(rootPath: string, gameCount: number): CollectionInfo {
-  return { rootPath, label: rootPath, gameCount, scannedAt: '2026-01-01', ignored: 0, warningCount: 0 };
+function romSource(rootPath: string, gameCount: number): RomSourceInfo {
+  return { rootPath, systemId: 'nes', gameCount, scannedAt: '2026-01-01', ignored: 0, warningCount: 0 };
 }
-function game(source = 'C:/roms', relativePath = 'game.nes'): LibraryEntry {
+function game(source = 'C:/roms', filename = 'game.nes'): LibraryEntry {
   return {
-    id: 'game',
+    id: `${source}/${filename}`,
     source,
-    relativePath,
+    folder: source,
+    filename,
     name: 'Example (USA) [!]',
-    system: 'NES',
-    extension: '.nes',
+    systemId: 'nes',
+    sourceSystemId: 'nes',
     bytes: 42
   };
 }
 
-test('changing collections clears collection-specific filters but retains sort and view', () => {
-  const changed = collectionPreferences(preferences, 'D:/games');
+test('changing systems clears system-specific filters but retains sort and view', () => {
+  const changed = systemPreferences(preferences, 'snes');
   assert.deepEqual(changed, {
-    selected: 'D:/games',
     search: '',
-    system: null,
+    systemId: 'snes',
     sort: 'bytes',
     descending: true,
     identification: null,
@@ -75,9 +67,8 @@ test('changing collections clears collection-specific filters but retains sort a
 
 test('library query uses the debounced search and does not send view preferences', () => {
   assert.deepEqual(libraryQuery(preferences, 'mar', 100), {
-    source: 'C:/roms',
     search: 'mar',
-    system: 'NES',
+    systemId: 'nes',
     sort: 'bytes',
     descending: true,
     identification: 'verified',
@@ -86,37 +77,28 @@ test('library query uses the debounced search and does not send view preferences
   });
 });
 
-test('bulk collection assignment is not affected by current filters or pagination', () => {
-  assert.deepEqual(collectionSystemSelection('C:/roms'), {
-    scope: 'filtered',
-    filter: { source: 'C:/roms', search: '', system: null, identification: null }
-  });
-});
-
-test('library statistics retain selection totals and inferred-platform percentage', () => {
-  const collections = [collection('C:/roms', 4), collection('D:/games', 10)];
+test('library statistics report ROM counts and directory counts per system', () => {
+  const romSources = [romSource('C:/roms', 4), romSource('D:/games', 10)];
   const systems = [
-    { system: 'NES', count: 3 },
-    { system: 'Needs identification', count: 1 }
+    { systemId: 'nes', count: 3 },
+    { systemId: 'snes', count: 1 }
   ];
-  assert.deepEqual(libraryStatistics(collections, systems, 'C:/roms'), {
-    totalGames: 14,
-    selectedCount: 4,
-    platformTotal: 2,
-    identifiedPercent: '75%'
+  assert.deepEqual(libraryStatistics(romSources, systems, 'nes'), {
+    selectedCount: 3,
+    systemCount: 2,
+    directoryCount: 2
   });
   assert.deepEqual(libraryStatistics([], [], null), {
-    totalGames: 0,
     selectedCount: 0,
-    platformTotal: 0,
-    identifiedPercent: '—'
+    systemCount: 0,
+    directoryCount: 0
   });
 });
 
-test('metadata details refresh by full collection and relative-path identity', () => {
+test('metadata details refresh by ROM ID', () => {
   const selected = game();
   const updated = { ...selected, name: 'Updated' };
-  const other = { ...game('D:/games'), name: 'Other collection' };
+  const other = { ...game('D:/games'), name: 'Other source' };
   assert.equal(latestDetails({ items: [other, updated], total: 2 }, selected), updated);
   assert.equal(latestDetails({ items: [other], total: 1 }, selected), selected);
   assert.equal(latestDetails({ items: [], total: 0 }, null), null);
@@ -148,8 +130,7 @@ test('metadata starts from existing data or identified title and cleans search t
   assert.equal(cleanTitle(entry), 'Matched');
   const metadata = {
     ...initialMetadata(entry),
-    source: entry.source,
-    relativePath: entry.relativePath,
+    romId: entry.id,
     title: 'Saved'
   };
   assert.equal(initialMetadata({ ...entry, metadata }), metadata);
@@ -163,101 +144,47 @@ test('manual metadata preserves artwork and clears provider match details', () =
     providerSlug: 'example',
     artworkId: 'cover.png'
   };
-  const result = manualMetadata(existing, '  NES  ');
+  const result = manualMetadata(existing, 'nes');
   assert.equal(result.artworkId, 'cover.png');
   assert.equal(result.provider, 'manual');
   assert.equal(result.providerId, null);
   assert.equal(result.providerSlug, null);
-  assert.equal(result.systemOverride, 'NES');
-  assert.equal(manualMetadata(existing, ' ').systemOverride, null);
+  assert.equal(result.systemOverride, 'nes');
+  assert.equal(manualMetadata(existing, '').systemOverride, null);
   assert.equal(existing.provider, 'launchbox');
 });
 
-test('LaunchBox progress text distinguishes downloading, extraction and importing', () => {
-  assert.equal(launchBoxProgress(null), '');
-  assert.equal(
-    launchBoxProgress({ phase: 'download', processed: 1048576, total: 2097152 }),
-    'Downloading 1.0 MiB / 2.0 MiB'
-  );
-  assert.equal(launchBoxProgress({ phase: 'extract', processed: 524288, total: null }), 'Extracting 0.5 MiB');
-  assert.equal(launchBoxProgress({ phase: 'import', processed: 42, total: null }), 'Importing 42 games…');
-});
-
-test('export preferences drop empty overrides and reject unsafe or incomplete edits', () => {
+test('export preferences drop empty overrides and reject invalid transport values', () => {
   const initial = defaultSettings().export;
-  const value = { ...initial, overrides: { NES: 'nes', SNES: '' } };
-  assert.deepEqual(normalizedOverrides(value.overrides), { NES: 'nes' });
-  assert.deepEqual(validPreferences(value), { ...initial, overrides: { NES: 'nes' } });
-  for (const invalid of ['../nes', 'NES', 'con', 'a b']) {
-    assert.equal(validPreferences({ ...initial, overrides: { NES: invalid } }), null);
+  const value = { ...initial, overrides: { nes: 'nes', snes: '' } };
+  assert.deepEqual(normalizedOverrides(value.overrides), { nes: 'nes' });
+  assert.deepEqual(validPreferences(value), { ...initial, overrides: { nes: 'nes' } });
+  for (const invalid of ['bad\0value', 'bad\nvalue', 'a'.repeat(257)]) {
+    assert.equal(validPreferences({ ...initial, overrides: { nes: invalid } }), null);
   }
   assert.equal(validPreferences({ ...initial, overrides: { ['__proto__']: 'nes' } }), null);
+  const opaque = { ...initial, overrides: { nes: 'NES / Arcade', snes: 'con' } };
+  assert.deepEqual(validPreferences(opaque), opaque);
 });
 
 test('system mapping respects empty draft edits, overrides and default mappings', () => {
   assert.deepEqual(
     mappingRows(
-      ['Nintendo Entertainment System', 'Super Nintendo', 'constructor', 'Unknown'],
+      ['nes', 'snes', 'constructor', 'unknown'],
       {
-        'Super Nintendo': 'custom',
-        Unknown: ''
+        snes: 'custom',
+        unknown: ''
       },
-      createDefaultSystemCatalogue().snapshot()
+      createDefaultSystemCatalogue().snapshot(),
+      retroPieMappings
     ),
     [
-      { system: 'Nintendo Entertainment System', folder: 'nes' },
-      { system: 'Super Nintendo', folder: 'custom' },
-      { system: 'constructor', folder: '' },
-      { system: 'Unknown', folder: '' }
+      { systemId: 'nes', name: 'Nintendo Entertainment System', folder: 'nes' },
+      { systemId: 'snes', name: 'Super Nintendo', folder: 'custom' },
+      { systemId: 'constructor', name: 'constructor', folder: '' },
+      { systemId: 'unknown', name: 'unknown', folder: '' }
     ]
   );
-});
-
-test('export preview counts only files being written and blocks conflicts or empty ROM selections', () => {
-  const plan: ExportPlan = {
-    destination: 'D:/retropie',
-    systems: ['nes'],
-    skippedRoms: 1,
-    bytes: 0,
-    fingerprint: 'fingerprint',
-    warnings: [],
-    conflicts: [],
-    files: [
-      { source: 'rom', relativeDestination: 'roms/nes/game.nes', size: 9000000, kind: 'rom' },
-      {
-        source: 'xml',
-        relativeDestination: 'roms/nes/gamelist.xml',
-        size: 524288,
-        kind: 'gamelist',
-        action: 'update'
-      },
-      {
-        source: 'art',
-        relativeDestination: 'roms/nes/images/new.png',
-        size: 524288,
-        kind: 'artwork',
-        action: 'create'
-      },
-      {
-        source: 'art',
-        relativeDestination: 'roms/nes/images/old.png',
-        size: 999,
-        kind: 'artwork',
-        action: 'reuse'
-      }
-    ]
-  };
-  assert.deepEqual(summarizePlan(plan), {
-    references: 1,
-    created: 1,
-    updated: 1,
-    reused: 1,
-    writtenFiles: plan.files.slice(1, 3),
-    mibToWrite: '1.00',
-    canGenerate: true
-  });
-  assert.equal(summarizePlan({ ...plan, conflicts: ['conflict'] }).canGenerate, false);
-  assert.equal(summarizePlan({ ...plan, files: plan.files.slice(1) }).canGenerate, false);
 });
 
 test('display formatting preserves existing library and settings units', () => {
@@ -265,4 +192,11 @@ test('display formatting preserves existing library and settings units', () => {
   assert.equal(formatBytes(1073741824), '1.00 GB');
   assert.equal(formatSize(1024), '1.0 KiB');
   assert.equal(formatSize(1048576), '1.00 MiB');
+});
+
+test('system mapping displays exporter configuration without RetroPie-specific restrictions', () => {
+  const mapping = 'Nintendo / NES';
+  assert.deepEqual(mappingRows(['nes'], {}, createDefaultSystemCatalogue().snapshot(), { nes: mapping }), [
+    { systemId: 'nes', name: 'Nintendo Entertainment System', folder: mapping }
+  ]);
 });

@@ -1,0 +1,10 @@
+{
+  "nes": ["Nintendo Entertainment System"],
+  "snes": ["Super Nintendo Entertainment System"],
+  "gb": ["Nintendo Game Boy"],
+  "gbc": ["Nintendo Game Boy Color"],
+  "gba": ["Nintendo Game Boy Advance"],
+  "n64": ["Nintendo 64"],
+  "megadrive": ["Sega Genesis"],
+  "psx": ["Sony PlayStation"]
+}

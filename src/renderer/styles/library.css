@@ -232,32 +232,6 @@ button:disabled {
   letter-spacing: -0.8px;
 }
 
-.source {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  color: #a6b3ca;
-  background: #171e2d;
-  border: 1px solid #2b3448;
-  border-radius: 10px;
-  padding: 13px 16px;
-  font-size: 12px;
-  margin: 20px 0 24px;
-}
-
-.source span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.source em {
-  color: #71809d;
-  margin-left: auto;
-  white-space: nowrap;
-  font-style: normal;
-}
-
 .library {
   background: #151c2b;
   border: 1px solid #2b3448;
@@ -554,45 +528,19 @@ td:first-child {
   white-space: nowrap;
 }
 
-.scan-warnings {
-  background: #332c20;
-  border: 1px solid #6b5635;
-  color: #eadbbd;
-  padding: 14px;
-  border-radius: 9px;
-  margin-bottom: 20px;
-  font-size: 12px;
-}
-
-.scan-warnings details {
-  margin-top: 8px;
-}
-
-.scan-warnings li {
-  margin: 6px 0;
-  overflow-wrap: anywhere;
-}
-
-/* Patch 004: collection browser and paginated controls. */
-
-.collections-panel {
+.systems-panel {
   margin-top: 26px;
   min-height: 100px;
   overflow-y: auto;
+  max-height: 65vh;
   flex: 1;
 }
 
-.collections-panel .nav-title {
+.systems-panel .nav-title {
   padding-bottom: 10px;
 }
 
-.collection-entry {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-
-.collection-item {
+.system-item {
   width: 100%;
   background: transparent;
   color: #aebbd3;
@@ -607,62 +555,42 @@ td:first-child {
   min-width: 0;
 }
 
-.collection-item.selected {
+.system-item.selected {
   background: #302e54;
   color: #e3deff;
 }
 
-.collection-item > span:last-child {
+.system-item > span:last-child {
   margin-left: auto;
   color: #7d8ba4;
   font-size: 10px;
 }
 
-.collection-label {
+.system-label,
+.system-directory span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   flex: 1;
+  min-width: 0;
 }
 
-.collection-actions {
-  display: none;
-  position: absolute;
-  right: 6px;
-  background: #111725;
-  gap: 2px;
-}
-
-.collection-entry:hover .collection-actions,
-.collection-entry:focus-within .collection-actions {
+.system-directory {
   display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 4px 3px 16px;
+  color: #8995ad;
+  font-size: 11px;
 }
 
-.collection-actions button,
-.rename-form button {
+.system-directory button {
   border: 0;
   border-radius: 5px;
   background: #293348;
   color: #aab9d4;
   padding: 5px;
-}
-
-.rename-form {
   display: flex;
-  gap: 4px;
-  width: 100%;
-  padding: 5px 0;
-}
-
-.rename-form input {
-  min-width: 0;
-  flex: 1;
-  border: 1px solid #52587a;
-  border-radius: 5px;
-  background: #101726;
-  color: white;
-  padding: 6px;
-  font-size: 12px;
 }
 
 .pagination {
@@ -777,8 +705,7 @@ td:first-child {
 
 .view-switch button,
 .metadata-edit,
-.metadata-result button,
-.metadata-attribution button {
+.metadata-result button {
   border: 1px solid #39485e;
   background: #202a40;
   color: #d8e4f4;
@@ -933,8 +860,7 @@ td:first-child {
   margin: 0;
 }
 
-.metadata-search p,
-.metadata-attribution {
+.metadata-search p {
   font-size: 12px;
   color: #9aa8c0;
   margin: 0;
@@ -985,9 +911,9 @@ td:first-child {
   }
 }
 
-/* RetroPie export preview modal. */
+/* Configuration export preview modal. */
 
-.retropie-overlay {
+.export-overlay {
   position: fixed;
   inset: 0;
   z-index: 1100;
@@ -998,7 +924,7 @@ td:first-child {
   padding: 18px;
 }
 
-.retropie-panel {
+.export-panel {
   width: min(850px, 100%);
   max-height: calc(100vh - 36px);
   overflow-y: auto;
@@ -1009,29 +935,29 @@ td:first-child {
   box-shadow: 0 25px 80px #000a;
 }
 
-.retropie-panel p,
-.retropie-panel h3 {
+.export-panel p,
+.export-panel h3 {
   color: #c0cce0;
   font-size: 13px;
 }
 
-.retropie-panel h3 {
+.export-panel h3 {
   font-size: 16px;
 }
 
-.retropie-destination {
+.export-destination {
   display: flex;
   gap: 10px;
   align-items: end;
 }
 
-.retropie-destination label {
+.export-destination label {
   flex: 1;
   min-width: 0;
   font-size: 12px;
 }
 
-.retropie-destination input {
+.export-destination input {
   display: block;
   width: 100%;
   padding: 10px;
@@ -1042,7 +968,7 @@ td:first-child {
   color: #e8ecf6;
 }
 
-.retropie-checkbox {
+.export-checkbox {
   display: flex;
   gap: 8px;
   align-items: center;
@@ -1050,7 +976,7 @@ td:first-child {
   font-size: 13px;
 }
 
-.retropie-mappings {
+.export-mappings {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
@@ -1059,21 +985,21 @@ td:first-child {
   overflow: auto;
 }
 
-.retropie-mappings label {
+.export-mappings label {
   display: flex;
   gap: 10px;
   align-items: center;
   font-size: 12px;
 }
 
-.retropie-mappings span {
+.export-mappings span {
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.retropie-mappings input {
+.export-mappings input {
   width: 125px;
   min-width: 0;
   padding: 8px;
@@ -1083,29 +1009,41 @@ td:first-child {
   color: #e8ecf6;
 }
 
-.retropie-preview {
+.export-preview {
   border: 1px solid #35435f;
   border-radius: 9px;
   padding: 14px;
   margin-top: 16px;
 }
 
-.retropie-preview ul {
+.export-preview ul {
   max-height: 170px;
   overflow: auto;
   font-size: 12px;
   overflow-wrap: anywhere;
 }
 
-.retropie-preview code {
+.export-preview code {
   overflow-wrap: anywhere;
 }
 
+.export-preview label {
+  display: grid;
+  gap: 5px;
+  margin-top: 12px;
+  min-width: 0;
+}
+
+.export-preview select {
+  width: 100%;
+  min-width: 0;
+}
+
 @media (max-width: 650px) {
-  .retropie-mappings {
+  .export-mappings {
     grid-template-columns: 1fr;
   }
-  .retropie-panel {
+  .export-panel {
     padding: 14px;
   }
 }
@@ -1130,100 +1068,23 @@ td:first-child {
   width: 100%;
 }
 
-.game-select-check {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 11px;
-  color: #cbd5e1;
-  padding: 4px 8px;
-}
+/* Locally cached, platform-specific artwork previews. */
 
-/* Collection-wide system assignment (Patch 007.5). */
-
-.collection-system-editor {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 4px 2px 12px;
-  padding: 12px 8px;
-  background: #1a2335;
-  border: 1px solid #414b64;
-  border-radius: 8px;
-  font-size: 12px;
-}
-
-.collection-system-editor strong {
-  overflow-wrap: anywhere;
-}
-
-.collection-system-editor small {
-  color: #b6c3d8;
-  line-height: 1.4;
-}
-
-.collection-system-editor input {
-  width: 100%;
-  min-width: 0;
-  border: 1px solid #515d79;
-  border-radius: 6px;
-  background: #101726;
-  color: #eef1f8;
-  padding: 8px;
-}
-
-.collection-system-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.collection-system-actions button {
-  background: #2a344e;
-  color: #e8edfb;
-  border: 1px solid #48516b;
-  border-radius: 6px;
-  padding: 7px;
-  cursor: pointer;
-  font-size: 11px;
-}
-
-.collection-system-actions button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-/* Local LaunchBox metadata lookup. */
-
-.metadata-provider-switch {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.metadata-provider-switch button[aria-pressed='true'] {
-  border-color: #9283fb;
-  background: #393365;
-  color: white;
-}
-
-/* Patch 008.5: locally cached, platform-specific Libretro artwork previews. */
-
-.libretro-cover-grid {
+.artwork-cover-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(125px, 1fr));
   gap: 12px;
   margin: 12px 0;
 }
 
-.libretro-cover-choice {
+.artwork-cover-choice {
   display: flex;
   flex-direction: column;
   gap: 7px;
   min-width: 0;
 }
 
-.libretro-cover-choice img {
+.artwork-cover-choice img {
   width: 100%;
   height: 155px;
   object-fit: contain;
@@ -1231,11 +1092,11 @@ td:first-child {
   border-radius: 5px;
 }
 
-.libretro-cover-choice small {
+.artwork-cover-choice small {
   overflow-wrap: anywhere;
   line-height: 1.3;
 }
 
-.libretro-cover-choice button {
+.artwork-cover-choice button {
   margin-top: auto;
 }

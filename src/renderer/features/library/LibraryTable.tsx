@@ -1,4 +1,3 @@
-import React from 'react';
 import { Gamepad2 } from 'lucide-react';
 import type { LibraryEntry, LibraryPage } from '../../../shared';
 
@@ -6,6 +5,7 @@ import { formatBytes } from '../../utils/format-size';
 import { Pagination } from './Pagination';
 
 interface Props {
+  systemName: (id: string) => string;
   page: LibraryPage;
   offset: number;
   limit: number;
@@ -13,7 +13,7 @@ interface Props {
   changeOffset: (offset: number) => void;
   onSelect: (entry: LibraryEntry) => void;
 }
-export function LibraryTable({ page, offset, limit, loading, changeOffset, onSelect }: Props) {
+export function LibraryTable({ page, offset, limit, loading, changeOffset, onSelect, systemName }: Props) {
   return (
     <>
       <div className="table-wrap">
@@ -30,7 +30,7 @@ export function LibraryTable({ page, offset, limit, loading, changeOffset, onSel
           </thead>
           <tbody>
             {page.items.map((game) => (
-              <tr key={`${game.source}\0${game.relativePath}`}>
+              <tr key={game.id}>
                 <td>
                   <div className="game-name">
                     <span className="game-icon">
@@ -38,13 +38,13 @@ export function LibraryTable({ page, offset, limit, loading, changeOffset, onSel
                     </span>
                     <div>
                       <strong>{game.name || 'Untitled'}</strong>
-                      <small title={`${game.source}/${game.relativePath}`}>{game.relativePath}</small>
+                      <small title={game.folder}>{game.filename}</small>
                     </div>
                   </div>
                 </td>
-                <td>{game.system}</td>
+                <td>{systemName(game.systemId)}</td>
                 <td>
-                  <span className="pill">{game.extension}</span>
+                  <span className="pill">{/.+(\.[^.]+)$/.exec(game.filename)?.[1]?.toLowerCase() ?? ''}</span>
                 </td>
                 <td>{formatBytes(game.bytes)}</td>
                 <td>

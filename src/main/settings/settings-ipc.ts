@@ -1,4 +1,4 @@
-import { BrowserWindow, dialog, ipcMain, nativeTheme, screen } from 'electron';
+import { BrowserWindow, dialog, nativeTheme, screen, type IpcMain } from 'electron';
 import { channels } from '../../ipc-channels';
 import type { CacheCleanupReceipt, StorageInfo } from '../../shared';
 import type { ArtworkReferences } from '../contracts/persistence';
@@ -9,8 +9,9 @@ import { restoreWindowBounds } from './window-bounds';
 export function registerSettingsIpc(
   store: SettingsStore,
   databasePath: string,
-  artwork: Pick<ImageCache, 'root' | 'inspect' | 'cleanup'>,
-  artworkReferences: ArtworkReferences
+  artwork: ImageCache,
+  artworkReferences: ArtworkReferences,
+  ipcMain: Pick<IpcMain, 'handle'>
 ): void {
   const storageInfo = (): StorageInfo => {
     const { cacheFiles, cacheBytes, ...reclaimable } = artwork.inspect(

@@ -1,4 +1,3 @@
-import React from 'react';
 import type { ScanProgress } from '../../../shared';
 interface Props {
   progress: ScanProgress | null;
@@ -8,7 +7,7 @@ export function ScanStatus({ progress, cancel }: Props) {
   return (
     <section className="scan-status" role="status">
       <div>
-        <strong>Scanning collection…</strong>
+        <strong>Scanning ROM source…</strong>
         <p>
           {progress
             ? `${progress.filesVisited.toLocaleString()} files checked · ${progress.gamesFound.toLocaleString()} entries · ${progress.warnings} warnings`

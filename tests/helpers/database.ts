@@ -1,23 +1,29 @@
-import { DatabaseConnection } from '../../src/main/database/database-connection';
+import { LaunchBoxDatabase } from '../../src/main/plugins/implementations/launchbox/launchbox-database';
+import path from 'node:path';
+import { createDefaultSystemCatalogue } from '../../src/main/systems';
 import {
-  createCollectionRepository,
-  createRomRepository,
-  createIdentificationRepository,
-  createMetadataRepository,
-  createLaunchBoxRepository
+  openDatabase,
+  SqliteRomSourceRepository,
+  SqliteRomRepository,
+  SqliteIdentificationRepository,
+  SqliteMetadataRepository
 } from '../../src/main/database';
-import type { DatabaseFactory } from '../../src/main/database/sql/types';
+import type { DatabaseFactory } from '../../src/main/components/sqlite';
 
 /** Integration-test fixture. Production code constructs only the repositories it needs. */
 export function openTestRepositories(file: string, adapter: DatabaseFactory) {
-  const database = DatabaseConnection.open(file, adapter);
+  const defaults = createDefaultSystemCatalogue();
+  const systems = () => defaults;
+  const database = openDatabase(file, adapter);
+  const launchBoxPath = path.join(path.dirname(file), 'launchbox.sqlite');
+  const launchBox = new LaunchBoxDatabase(launchBoxPath, adapter, systems);
   return {
     database,
-    collections: createCollectionRepository(database),
-    roms: createRomRepository(database),
-    identification: createIdentificationRepository(database),
-    metadata: createMetadataRepository(database),
-    launchBox: createLaunchBoxRepository(database)
+    romSources: new SqliteRomSourceRepository(database.executor),
+    roms: new SqliteRomRepository(database.executor),
+    identification: new SqliteIdentificationRepository(database.executor),
+    metadata: new SqliteMetadataRepository(database.executor),
+    launchBox
   };
 }
 

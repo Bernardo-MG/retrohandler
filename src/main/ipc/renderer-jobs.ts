@@ -17,9 +17,13 @@ interface ActiveJob {
 export class RendererJobs {
   private readonly active = new Map<number, ActiveJob>();
 
-  constructor(private readonly messages: { busy: string; destroyed: string }) {}
+  constructor(
+    private readonly messages: { busy: string; destroyed: string },
+    private readonly shutdown: AbortSignal
+  ) {}
 
   public async run<T>(sender: JobSender, id: string, work: (signal: AbortSignal) => Promise<T>): Promise<T> {
+    throwIfCancelled(this.shutdown);
     if (sender.isDestroyed()) {
       throw new Error(this.messages.destroyed);
     }
@@ -36,7 +40,7 @@ export class RendererJobs {
         controller.abort();
       }
       throwIfCancelled(controller.signal);
-      return await work(controller.signal);
+      return await work(AbortSignal.any([controller.signal, this.shutdown]));
     } finally {
       this.active.delete(senderId);
       sender.removeListener('destroyed', onDestroyed);

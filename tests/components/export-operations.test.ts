@@ -1,234 +1,164 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, readFile, readdir, realpath, rm, symlink, writeFile } from 'node:fs/promises';
-import os from 'node:os';
+import { existsSync } from 'node:fs';
+import { mkdir, readdir, symlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { test } from 'node:test';
+import { withTestDirectory } from '../helpers/test-directory';
 import { FileDestination } from '../../src/main/components/file-operations/file-destination';
-import { FileOperationExecutor } from '../../src/main/components/file-operations/file-operation-executor';
-import { FileOperationPlanner } from '../../src/main/components/file-operations/file-operation-planner';
-import { FileWriter } from '../../src/main/components/filesystem/file-writer';
+import { FileBatch } from '../../src/main/components/file-operations/file-batch';
 
-async function fixture(
-  run: (
-    root: string,
-    destination: string,
-    planner: FileOperationPlanner,
-    executor: FileOperationExecutor
-  ) => Promise<void>
-): Promise<void> {
-  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'rh-export-operations-')));
-  const destination = path.join(root, 'destination');
-  try {
-    const scope = new FileDestination(destination);
-    await run(
-      root,
-      destination,
-      new FileOperationPlanner(scope),
-      new FileOperationExecutor(scope, new FileWriter('retrohandler'))
-    );
-  } finally {
-    await rm(root, { recursive: true, force: true });
-  }
+async function fixture(run: (root: string, destination: string) => Promise<void>): Promise<void> {
+  await withTestDirectory('rh-export-destination-', async (root) => {
+    await run(root, path.join(root, 'destination'));
+  });
 }
-
-test('generic copy and generated operations create and reuse files without format-specific kinds', async () =>
-  fixture(async (root, destination, planner, executor) => {
-    const source = path.join(root, 'source.bin');
-    await writeFile(source, 'data');
-    const copy = await planner.planFileCopy({
-      relativeDestination: 'assets/a.bin',
-      sourcePath: source,
-      expectedSize: 4,
-      maxBytes: 100,
-      fileLabel: 'asset'
-    });
-    const generated = await planner.planGeneratedFile({
-      relativeDestination: 'index.json',
-      maxBytes: 100,
-      generate: (previous) => {
-        assert.equal(previous, null);
-        return Buffer.from('{}');
-      }
-    });
-    assert.deepEqual(copy.content, { sourcePath: source });
-    assert.equal(copy.action, 'create');
-    assert.equal(generated.action, 'create');
-    await assert.rejects(readdir(destination));
-    assert.deepEqual(await executor.execute([copy, generated]), { copied: 2 });
-    assert.equal(await readFile(path.join(destination, 'assets/a.bin'), 'utf8'), 'data');
-    const again = await planner.planFileCopy({
-      relativeDestination: 'assets/a.bin',
-      sourcePath: source,
-      expectedSize: 4,
-      maxBytes: 100,
-      fileLabel: 'asset'
-    });
-    const same = await planner.planGeneratedFile({
-      relativeDestination: 'index.json',
-      maxBytes: 100,
-      generate: (previous) => previous!
-    });
-    assert.equal(again.action, 'reuse');
-    assert.equal(same.action, 'reuse');
-    assert.deepEqual(await executor.execute([again, same]), { copied: 0 });
-  }));
-
-test('generated updates preserve exact previous bytes in a backup', async () =>
-  fixture(async (_, destination, planner, executor) => {
-    await mkdir(destination);
-    const target = path.join(destination, 'settings.txt');
-    await writeFile(target, 'old\r\n');
-    const operation = await planner.planGeneratedFile({
-      relativeDestination: 'settings.txt',
-      maxBytes: 100,
-      generate: (previous) => {
-        assert.deepEqual(previous, Buffer.from('old\r\n'));
-        return Buffer.from('new\n');
-      }
-    });
-    assert.equal(operation.action, 'update');
-    const receipt = await executor.execute([operation]);
-    assert.equal(receipt.copied, 1);
-    assert.equal(receipt.backups?.length, 1);
-    assert.equal(await readFile(path.join(destination, receipt.backups![0]), 'utf8'), 'old\r\n');
-    assert.equal(await readFile(target, 'utf8'), 'new\n');
-  }));
-
-test('copy planning rejects different destination contents and execution rejects changed source bytes', async () =>
-  fixture(async (root, destination, planner, executor) => {
-    const source = path.join(root, 'source.bin');
-    await writeFile(source, 'data');
-    const operation = await planner.planFileCopy({
-      relativeDestination: 'output.bin',
-      sourcePath: source,
-      expectedSize: 4,
-      maxBytes: 100,
-      fileLabel: 'asset'
-    });
-    await writeFile(source, 'edit');
-    await assert.rejects(executor.execute([operation]), /Source changed/);
-    await assert.rejects(readFile(path.join(destination, 'output.bin')));
-    await writeFile(path.join(destination, 'output.bin'), 'keep');
-    await assert.rejects(
-      planner.planFileCopy({
-        relativeDestination: 'output.bin',
-        sourcePath: source,
-        expectedSize: 4,
-        maxBytes: 100,
-        fileLabel: 'asset'
-      }),
-      /Existing asset differs/
-    );
-    assert.equal(await readFile(path.join(destination, 'output.bin'), 'utf8'), 'keep');
-  }));
-
-test('execution rejects changed destination and out-of-root targets', async () =>
-  fixture(async (root, destination, planner, executor) => {
-    const operation = await planner.planGeneratedFile({
-      relativeDestination: 'file.txt',
-      maxBytes: 100,
-      generate: () => Buffer.from('new')
-    });
-    await mkdir(destination);
-    await writeFile(path.join(destination, 'file.txt'), 'old');
-    await assert.rejects(executor.execute([operation]), /Destination changed/);
-    await assert.rejects(
-      planner.planGeneratedFile({
-        relativeDestination: '../outside.txt',
-        maxBytes: 100,
-        generate: () => Buffer.from('bad')
-      }),
-      /Invalid export destination path/
-    );
-    await assert.rejects(
-      executor.execute([{ ...operation, relativeDestination: '../outside.txt' }]),
-      /Invalid export destination path/
-    );
-    await assert.rejects(readFile(path.join(root, 'outside.txt')));
-    assert.equal(await readFile(path.join(destination, 'file.txt'), 'utf8'), 'old');
-  }));
-
-test('generated output is bounded and partial execution reports completed writes', async () =>
-  fixture(async (_, destination, planner, executor) => {
-    await assert.rejects(
-      planner.planGeneratedFile({
-        relativeDestination: 'oversize',
-        maxBytes: 2,
-        generate: () => Buffer.from('big')
-      }),
-      /size limit/
-    );
-    const first = await planner.planGeneratedFile({
-      relativeDestination: 'first',
-      maxBytes: 100,
-      generate: () => Buffer.from('one')
-    });
-    const second = await planner.planGeneratedFile({
-      relativeDestination: 'second',
-      maxBytes: 100,
-      generate: () => Buffer.from('two')
-    });
-    await mkdir(destination);
-    await writeFile(path.join(destination, 'second'), 'old');
-    await assert.rejects(executor.execute([first, second]), /Export stopped after 1 file\(s\) written/);
-    assert.equal(await readFile(path.join(destination, 'first'), 'utf8'), 'one');
-    assert.equal(await readFile(path.join(destination, 'second'), 'utf8'), 'old');
-  }));
 
 test('destination validation rejects protected roots and resolves paths without creating directories', async () =>
   fixture(async (root, destination) => {
     const scope = new FileDestination(path.join(destination, '.'));
     assert.equal(scope.root, destination);
-    assert.equal(scope.resolvePath('assets/a.bin'), path.join(destination, 'assets', 'a.bin'));
+    assert.equal(await scope.readFile('assets/a.bin', 100), null);
     assert.equal(scope.relativePathOf(path.join(destination, 'assets', 'a.bin')), 'assets/a.bin');
-    assert.throws(() => scope.resolvePath('../escape.bin'), /Invalid export destination path/);
+    await assert.rejects(scope.readFile('../escape.bin', 100), /Invalid export destination path/);
     assert.throws(
       () => scope.relativePathOf(path.join(root, 'outside.bin')),
       /Invalid export destination path/
     );
     assert.throws(() => new FileDestination('relative'), /absolute destination/);
     await scope.validateAgainst([path.join(root, 'source')]);
+    await scope.validateWritable('assets/a.bin');
     await assert.rejects(scope.validateAgainst([root]), /overlaps/);
-    await assert.rejects(scope.validateAgainst([path.join(destination, 'collection')]), /overlaps/);
+    await assert.rejects(scope.validateAgainst([path.join(destination, 'source')]), /overlaps/);
     await assert.rejects(readdir(destination));
   }));
 
 test(
-  'a reused destination rechecks parent directories after planning',
+  'destination writes reject redirected parent directories',
   { skip: process.platform === 'win32' },
   async () =>
-    fixture(async (root, destination, planner, executor) => {
-      const operation = await planner.planGeneratedFile({
-        relativeDestination: 'assets/data.json',
-        maxBytes: 100,
-        generate: () => Buffer.from('{}')
-      });
+    fixture(async (root, destination) => {
+      const scope = new FileDestination(destination);
       const outside = path.join(root, 'outside');
       await mkdir(outside);
       await mkdir(destination);
       await symlink(outside, path.join(destination, 'assets'), 'dir');
-      await assert.rejects(executor.execute([operation]), /redirected/);
+      await assert.rejects(scope.readFile('assets/data.json', 100), /redirected/);
+      await assert.rejects(scope.ensureParentDirectory('assets/data.json'), /redirected/);
+      await assert.rejects(scope.validateWritable('assets/data.json'), /redirected/);
       assert.deepEqual(await readdir(outside), []);
     })
 );
 
-test('execution rejects operations whose action contradicts the approved file state', async () =>
-  fixture(async (_, destination, planner, executor) => {
-    const relativeDestination = 'config.txt';
-    const generate = () => Buffer.from('new');
-    const create = await planner.planGeneratedFile({ relativeDestination, maxBytes: 100, generate });
-    await assert.rejects(executor.execute([{ ...create, action: 'reuse' }]), /Invalid export job/);
-    await assert.rejects(executor.execute([{ ...create, action: 'update' }]), /Invalid export job/);
-    await assert.rejects(readFile(path.join(destination, relativeDestination)));
-    await executor.execute([create]);
-    const reuse = await planner.planGeneratedFile({ relativeDestination, maxBytes: 100, generate });
-    await assert.rejects(executor.execute([{ ...reuse, action: 'create' }]), /Invalid export job/);
-    const update = await planner.planGeneratedFile({
-      relativeDestination,
-      maxBytes: 100,
-      generate: () => Buffer.from('different')
+test('portable destination policy rejects invalid segments during reads and writes', async () =>
+  fixture(async (_, destination) => {
+    const scope = new FileDestination(destination);
+    for (const invalid of [
+      'con/a.bin',
+      'assets/PRN.txt',
+      'aux',
+      'NUL',
+      'com1.bin',
+      'LPT9',
+      'a./b',
+      'a?/b',
+      'a//b',
+      './a',
+      'a/../b',
+      '/a',
+      'a\\b',
+      'CON .txt',
+      'COM¹.txt',
+      'CONIN$'
+    ]) {
+      await assert.rejects(scope.readFile(invalid, 100), /Invalid export destination path/);
+      await assert.rejects(scope.ensureParentDirectory(invalid), /Invalid export destination path/);
+      await assert.rejects(scope.validateWritable(invalid), /Invalid export destination path/);
+    }
+    await assert.rejects(scope.ensureParentDirectory('NUL.txt'), /Invalid export destination path/);
+    await assert.rejects(readdir(destination));
+  }));
+
+test('write preparation rejects a file occupying a required directory', async () =>
+  fixture(async (_, destination) => {
+    const scope = new FileDestination(destination);
+    await mkdir(destination);
+    await writeFile(path.join(destination, 'assets'), 'not a directory');
+    await assert.rejects(scope.validateWritable('assets/data.json'), /not a directory/);
+    assert.deepEqual(await readdir(destination), ['assets']);
+  }));
+
+test('file batches count retained snapshots, reuse unchanged files and back up changed files', async () =>
+  fixture(async (_, destination) => {
+    await mkdir(destination);
+    const original = Buffer.from('old');
+    const updated = Buffer.from('new');
+    await writeFile(path.join(destination, 'unchanged'), original);
+    await writeFile(path.join(destination, 'changed'), original);
+    const scope = new FileDestination(destination);
+    const batch = new FileBatch(scope, 9);
+    await batch.add({ path: 'unchanged', content: Buffer.from('old'), previous: original, maxBytes: 10 });
+    await batch.add({ path: 'changed', content: updated, previous: original, maxBytes: 10 });
+    await assert.rejects(
+      batch.add({ path: 'extra', content: updated, previous: null, maxBytes: 10 }),
+      /memory limit/
+    );
+    await assert.rejects(
+      batch.add({ path: 'oversized', content: updated, previous: null, maxBytes: 2 }),
+      /Generated file exceeds size limit/
+    );
+    assert.equal(batch.copied, 0);
+    assert.equal(await scope.readFile('changed', 10).then((value) => value?.toString()), 'old');
+    await batch.write();
+    assert.equal(batch.copied, 1);
+    assert.equal(batch.backups.length, 1);
+    assert.deepEqual(await scope.readFile(batch.backups[0], 10), original);
+    assert.deepEqual(await scope.readFile('changed', 10), updated);
+    assert.deepEqual(await scope.readFile('unchanged', 10), original);
+    assert.equal(await scope.readFile('extra', 10), null);
+  }));
+
+test('a changed snapshot prevents every write in a file batch', async () =>
+  fixture(async (_, destination) => {
+    await mkdir(destination);
+    const scope = new FileDestination(destination);
+    const batch = new FileBatch(scope, 100);
+    for (const name of ['first', 'second']) {
+      await batch.add({ path: name, content: Buffer.from(name), previous: null, maxBytes: 10 });
+    }
+    await writeFile(path.join(destination, 'second'), 'external');
+    await assert.rejects(batch.write(), /File changed before export: second/);
+    assert.equal(batch.copied, 0);
+    assert.equal(await scope.readFile('first', 10), null);
+    assert.deepEqual(await scope.readFile('second', 10), Buffer.from('external'));
+  }));
+
+test('file batches recheck protected roots after staging and before the first write', async () =>
+  fixture(async (root, destination) => {
+    let roots = [path.join(root, 'source')];
+    const scope = new FileDestination(destination, {
+      roots: () => roots,
+      message: 'Protected source overlap'
     });
-    await assert.rejects(executor.execute([{ ...update, action: 'reuse' }]), /Invalid export job/);
-    assert.equal(await readFile(path.join(destination, relativeDestination), 'utf8'), 'new');
-    assert.deepEqual(await readdir(destination), [relativeDestination]);
+    await scope.validateProtection();
+    const batch = new FileBatch(scope, 100);
+    await batch.add({ path: 'gamelist.xml', content: Buffer.from('xml'), previous: null, maxBytes: 10 });
+    roots = [destination];
+    await assert.rejects(batch.write(), /Protected source overlap/);
+    assert.equal(batch.copied, 0);
+    await assert.rejects(readdir(destination), { code: 'ENOENT' });
+  }));
+
+test('file batches recheck protected roots between individual writes', async () =>
+  fixture(async (root, destination) => {
+    const scope = new FileDestination(destination, {
+      roots: () => [existsSync(path.join(destination, 'first')) ? destination : path.join(root, 'source')],
+      message: 'Protected source overlap'
+    });
+    const batch = new FileBatch(scope, 100);
+    for (const name of ['first', 'second']) {
+      await batch.add({ path: name, content: Buffer.from(name), previous: null, maxBytes: 10 });
+    }
+    await assert.rejects(batch.write(), /Protected source overlap/);
+    assert.equal(batch.copied, 1);
+    assert.deepEqual(await readdir(destination), ['first']);
   }));

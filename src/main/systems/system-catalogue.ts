@@ -1,28 +1,42 @@
-import type { SystemCatalogueDefinition, SystemDefinition } from './system-definition';
+import type { SystemCatalogueDefinition, SystemDefinition } from '../../shared';
 import { validateSystemCatalogue } from './system-validator';
 
-/** A validated catalogue snapshot indexed by stable system ID. */
+/** A validated catalogue snapshot indexed by stable system ID and ROM extension. */
 export class SystemCatalogue {
   private readonly definition: SystemCatalogueDefinition;
   private readonly byId: ReadonlyMap<string, SystemDefinition>;
 
+  private readonly extensions = new Set<string>();
+
   constructor(definition: unknown) {
     this.definition = validateSystemCatalogue(definition);
     this.byId = new Map(this.definition.systems.map((system) => [system.id, system]));
+    for (const system of this.definition.systems) {
+      for (const extension of system.extensions) {
+        this.extensions.add(extension);
+      }
+    }
   }
 
   public get(id: string): SystemDefinition | undefined {
     return this.byId.get(id);
   }
 
+  public supportsExtension(extension: string): boolean {
+    return this.extensions.has(extension.toLowerCase());
+  }
+
   /** Resolve stable IDs first, then unique catalogue names. */
-  public lookup(value: string): SystemDefinition | undefined {
+  public lookup(value: string | null): SystemDefinition | undefined {
+    if (value === null) {
+      return undefined;
+    }
     const exact = this.get(value.trim().toLowerCase());
     if (exact) {
       return exact;
     }
-    const normalized = this.normalizeName(value);
-    const matches = this.list().filter((system) => this.normalizeName(system.name) === normalized);
+    const normalized = SystemCatalogue.normalizeName(value);
+    const matches = this.list().filter((system) => SystemCatalogue.normalizeName(system.name) === normalized);
     return matches.length === 1 ? matches[0] : undefined;
   }
 
@@ -34,7 +48,7 @@ export class SystemCatalogue {
     return this.definition;
   }
 
-  private normalizeName(value: string): string {
+  public static normalizeName(value: string): string {
     return value
       .trim()
       .toLowerCase()

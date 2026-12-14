@@ -1,30 +1,27 @@
-import type { DesktopApi } from '../../shared';
+import type { DesktopApi, MetadataApi } from '../../desktop-api';
 import type { IpcClient } from '../ipc/ipc-client';
 
-type MetadataApi = Pick<
-  DesktopApi,
-  | 'importLaunchBox'
-  | 'downloadLaunchBox'
-  | 'cancelLaunchBoxDownload'
-  | 'onLaunchBoxProgress'
-  | 'launchBoxSearch'
-  | 'launchBoxApply'
-  | 'findLibretroArtwork'
-  | 'searchLibretroCovers'
-  | 'metadataSave'
->;
-
-export function createMetadataApi(client: IpcClient): MetadataApi {
+export function createMetadataApi(
+  client: IpcClient
+): MetadataApi & Pick<DesktopApi, 'enrichCollection' | 'cancelEnrichment' | 'onEnrichmentProgress'> {
   return {
-    importLaunchBox: () => client.invoke('importLaunchBox'),
-    downloadLaunchBox: () => client.invoke('downloadLaunchBox'),
-    cancelLaunchBoxDownload: () => client.invoke('cancelLaunchBoxDownload'),
-    onLaunchBoxProgress: (listener) => client.subscribe('onLaunchBoxProgress', listener),
-    launchBoxSearch: (query, system) => client.invoke('launchBoxSearch', query, system),
-    launchBoxApply: (target, id) => client.invoke('launchBoxApply', target, id),
-    findLibretroArtwork: (system, names) => client.invoke('findLibretroArtwork', system, names),
-    searchLibretroCovers: (system, query, regionHint, refresh) =>
-      client.invoke('searchLibretroCovers', system, query, regionHint, refresh),
-    metadataSave: (target, data) => client.invoke('metadataSave', target, data)
+    enrichCollection: (request, jobId) => client.invoke('enrichCollection', request, jobId),
+    cancelEnrichment: (jobId) => client.invoke('cancelEnrichment', jobId),
+    onEnrichmentProgress: (listener) => client.subscribe('onEnrichmentProgress', listener),
+    listMetadataProviders: () => client.invoke('listMetadataProviders'),
+    listArtworkProviders: () => client.invoke('listArtworkProviders'),
+    searchMetadata: (providerId, query, system) => client.invoke('searchMetadata', providerId, query, system),
+    applyMetadataCandidate: (providerId, target, id) =>
+      client.invoke('applyMetadataCandidate', providerId, target, id),
+    findArtwork: (providerId, query) => client.invoke('findArtwork', providerId, query),
+    searchCovers: (providerId, system, query, region) =>
+      client.invoke('searchCovers', providerId, system, query, region),
+    metadataSave: (target, data) => client.invoke('metadataSave', target, data),
+    listMetadataCatalogueProviders: () => client.invoke('listMetadataCatalogueProviders'),
+    getMetadataCatalogueStatus: (providerId) => client.invoke('getMetadataCatalogueStatus', providerId),
+    refreshMetadataCatalogue: (providerId, jobId) =>
+      client.invoke('refreshMetadataCatalogue', providerId, jobId),
+    cancelMetadataCatalogueUpdate: (jobId) => client.invoke('cancelMetadataCatalogueUpdate', jobId),
+    onMetadataCatalogueProgress: (listener) => client.subscribe('onMetadataCatalogueProgress', listener)
   };
 }

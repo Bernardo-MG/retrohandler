@@ -28,23 +28,11 @@ export function useSystemManagement() {
 }
 
 export function useSystemFields(system: SystemDefinition, update: (value: SystemDefinition) => void) {
-  function mapping(plugin: string, key: string, value: string | readonly string[]) {
-    const settings = { ...system.plugins[plugin] };
-    if (value.length) {
-      settings[key] = value;
-    } else {
-      delete settings[key];
-    }
-    update({ ...system, plugins: { ...system.plugins, [plugin]: settings } });
-  }
   return {
     name: (event: ChangeEvent<HTMLInputElement>) => update({ ...system, name: event.target.value }),
     manufacturer: (event: ChangeEvent<HTMLInputElement>) =>
       update({ ...system, manufacturer: event.target.value || null }),
-    extensions: (extensions: string[]) => update({ ...system, extensions }),
-    retropie: (event: ChangeEvent<HTMLInputElement>) => mapping('retropie', 'folder', event.target.value),
-    libretro: (event: ChangeEvent<HTMLInputElement>) => mapping('libretro', 'platform', event.target.value),
-    launchbox: (values: string[]) => mapping('launchbox', 'platforms', values)
+    extensions: (extensions: string[]) => update({ ...system, extensions })
   };
 }
 

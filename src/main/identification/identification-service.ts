@@ -5,56 +5,51 @@ import type { IdentificationRepository } from '../contracts/persistence';
 import { DatReader } from './dat/dat-reader';
 import { IdentificationJob, type IdentificationOptions } from './identification-job';
 import type { RomFingerprintReader } from './rom/rom-fingerprint-reader';
-import type { RomTarget } from './rom/rom-source';
+import type { RomSourceTarget } from './rom/rom-source';
 
 /** Coordinates DAT importing and fingerprint matching independently of Electron. */
 export class IdentificationService {
-  private readonly activeSources = new Set<string>();
-
   constructor(
-    private readonly repository: IdentificationRepository,
+    private readonly repository: Pick<
+      IdentificationRepository,
+      'importDat' | 'entriesForIdentification' | 'matchFingerprint' | 'saveIdentification'
+    >,
     private readonly fingerprints: RomFingerprintReader,
     private readonly datReader: DatReader
   ) {}
 
-  public async importDat(filename: string): Promise<DatImportReceipt> {
+  public async importDat(
+    filename: string,
+    confirmReplacement: (name: string) => Promise<boolean>
+  ): Promise<DatImportReceipt | null> {
     const catalogue = await this.datReader.read(filename);
-    return this.repository.importDat(catalogue);
+    const imported = this.repository.importDat(catalogue, false);
+    if (imported || !(await confirmReplacement(catalogue.name))) {
+      return imported;
+    }
+    return this.repository.importDat(catalogue, true);
   }
 
-  public async identifyCollection(
-    source: string,
+  public async identifySystem(
+    systemId: string,
     options: IdentificationOptions = {}
   ): Promise<IdentificationReceipt> {
     throwIfCancelled(options.signal, 'Identification cancelled.');
-    if (this.activeSources.has(source)) {
-      throw new Error('Identification is already running for this collection.');
-    }
-    this.activeSources.add(source);
-    try {
-      return await this.runJob(source, options);
-    } finally {
-      this.activeSources.delete(source);
-    }
-  }
-
-  private async runJob(source: string, options: IdentificationOptions): Promise<IdentificationReceipt> {
-    const entries = this.repository.entriesForIdentification(source);
-    const job = new IdentificationJob(entries.length, options);
+    const entries = this.repository.entriesForIdentification(systemId);
+    const job = new IdentificationJob(entries.length, options.onProgress);
     for (const entry of entries) {
-      job.checkCancellation();
-      const target = { source, relativePath: entry.relativePath, extension: entry.extension };
-      const result = await this.identifyEntry(target, job.signal);
-      job.recordResult(result);
+      throwIfCancelled(options.signal, 'Identification cancelled.');
+      const result = await this.identifyEntry(entry, options.signal);
+      job.recordResult(result, entry.filename);
     }
     // Atomic commit only after a completed, uncancelled job.
-    job.checkCancellation();
-    this.repository.saveIdentification(source, job.results);
+    throwIfCancelled(options.signal, 'Identification cancelled.');
+    this.repository.saveIdentification(job.results);
     return job.receipt;
   }
 
-  private async identifyEntry(target: RomTarget, signal?: AbortSignal): Promise<IdentificationResult> {
-    const identity = { source: target.source, relativePath: target.relativePath };
+  private async identifyEntry(target: RomSourceTarget, signal?: AbortSignal): Promise<IdentificationResult> {
+    const identity = { romId: target.id };
     let fingerprint: FileFingerprint | null = null;
     try {
       fingerprint = await this.fingerprints.read(target, signal);

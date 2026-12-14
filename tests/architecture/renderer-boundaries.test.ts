@@ -1,33 +1,32 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import ts from 'typescript';
+import { imports, inside, sourceFiles } from '../helpers/source-inspection';
 
 const root = path.resolve(__dirname, '../../../src/renderer');
 const api = path.join(root, 'api', 'desktop-api.ts');
-
-function sourceFiles(directory: string): string[] {
-  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    const file = path.join(directory, entry.name);
-    return entry.isDirectory() ? sourceFiles(file) : /\.tsx?$/.test(file) ? [file] : [];
-  });
-}
+const sharedModules = new Set([
+  path.resolve(root, '../shared'),
+  path.resolve(root, '../rom/rom-region'),
+  path.resolve(root, '../desktop-api'),
+  path.resolve(root, '../contracts/registry-identity'),
+  path.resolve(root, '../contracts/system-id'),
+  path.resolve(root, '../contracts/metadata'),
+  path.resolve(root, '../contracts/enrichment'),
+  path.resolve(root, '../contracts/library'),
+  path.resolve(root, '../contracts/settings'),
+  path.resolve(root, '../contracts/plugins/export'),
+  path.resolve(root, '../contracts/plugins/metadata'),
+  path.resolve(root, '../contracts/plugins/artwork'),
+  path.resolve(root, '../contracts/plugins/configuration'),
+  path.resolve(root, '../contracts/plugins/metadata-catalogue'),
+  path.resolve(root, '../settings/default-settings')
+]);
 
 function source(file: string): ts.SourceFile {
   return ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
-}
-
-function imports(file: string): string[] {
-  return ts.preProcessFile(readFileSync(file, 'utf8'), true, true).importedFiles.map((item) => item.fileName);
-}
-
-function inside(directory: string, target: string): boolean {
-  const relative = path.relative(directory, target);
-  return (
-    relative === '' ||
-    (!path.isAbsolute(relative) && relative !== '..' && !relative.startsWith(`..${path.sep}`))
-  );
 }
 
 function visit(node: ts.Node, inspect: (node: ts.Node) => void): void {
@@ -55,7 +54,7 @@ test('renderer code reaches the preload bridge only through the dedicated API mo
       }
       if (reference.startsWith('.')) {
         const target = path.resolve(path.dirname(file), reference);
-        if (!inside(root, target) && target !== path.resolve(root, '../shared')) {
+        if (!inside(root, target) && !sharedModules.has(target)) {
           violations.push(referenceName(file, reference));
         }
       }
@@ -131,44 +130,6 @@ test('controllers and models do not import view components or CSS', () => {
   assert.deepEqual(violations, []);
 });
 
-test('all renderer modules parse and their relative imports resolve after moving features', () => {
-  const violations: string[] = [];
-  for (const file of sourceFiles(root)) {
-    for (const reference of imports(file)) {
-      if (!reference.startsWith('.')) continue;
-      const target = path.resolve(path.dirname(file), reference);
-      if (
-        ![
-          target,
-          `${target}.ts`,
-          `${target}.tsx`,
-          path.join(target, 'index.ts'),
-          path.join(target, 'index.tsx')
-        ].some((candidate) => existsSync(candidate))
-      ) {
-        violations.push(referenceName(file, `missing ${reference}`));
-      }
-    }
-    if (file.endsWith('.d.ts')) continue;
-    const { diagnostics } = ts.transpileModule(readFileSync(file, 'utf8'), {
-      fileName: file,
-      compilerOptions: {
-        target: ts.ScriptTarget.ES2022,
-        module: ts.ModuleKind.ESNext,
-        jsx: ts.JsxEmit.ReactJSX,
-        isolatedModules: true
-      },
-      reportDiagnostics: true
-    });
-    for (const diagnostic of diagnostics ?? []) {
-      if (diagnostic.category === ts.DiagnosticCategory.Error) {
-        violations.push(referenceName(file, ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n')));
-      }
-    }
-  }
-  assert.deepEqual(violations, []);
-});
-
 test('framework-independent controllers cannot reach React, Electron, DOM globals or the preload adapter', () => {
   const files = sourceFiles(root);
   const controllers = files.filter((file) => /(?:[A-Z][A-Za-z]*Controller|controller-state)\.ts$/.test(file));
@@ -183,19 +144,20 @@ test('framework-independent controllers cannot reach React, Electron, DOM global
     for (const reference of imports(file)) {
       if (!reference.startsWith('.')) {
         violations.push(referenceName(file, `external dependency ${reference}`));
-        continue;
-      }
-      const target = path.resolve(path.dirname(file), reference);
-      if (target === path.resolve(root, '../shared')) continue;
-      if (
-        !inside(root, target) ||
-        target === api.slice(0, -3) ||
-        /(?:^|[/\\])use[A-Z]/.test(target) ||
-        !existsSync(`${target}.ts`)
-      ) {
-        violations.push(referenceName(file, `integration dependency ${reference}`));
       } else {
-        inspect(`${target}.ts`);
+        const target = path.resolve(path.dirname(file), reference);
+        if (!sharedModules.has(target)) {
+          if (
+            !inside(root, target) ||
+            target === api.slice(0, -3) ||
+            /(?:^|[/\\])use[A-Z]/.test(target) ||
+            !existsSync(`${target}.ts`)
+          ) {
+            violations.push(referenceName(file, `integration dependency ${reference}`));
+          } else {
+            inspect(`${target}.ts`);
+          }
+        }
       }
     }
   }

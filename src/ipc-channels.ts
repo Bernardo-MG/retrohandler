@@ -1,4 +1,4 @@
-import type { DesktopApi } from './shared';
+import type { DesktopApi } from './desktop-api';
 
 /** IPC names are a shared transport contract; the renderer never receives this object. */
 export const channels = {
@@ -12,11 +12,19 @@ export const channels = {
   saveSystemConfiguration: 'systems:save',
   resetSystemConfiguration: 'systems:reset',
 
-  listCollections: 'library:collections',
+  listPluginConfigurations: 'plugins:list-configurations',
+  listExporters: 'plugins:list-exporters',
+  listMetadataProviders: 'plugins:list-metadata-providers',
+  listArtworkProviders: 'plugins:list-artwork-providers',
+  getPluginConfiguration: 'plugins:get-configuration',
+  savePluginConfiguration: 'plugins:save-configuration',
+  resetPluginConfiguration: 'plugins:reset-configuration',
+
+  listRomSources: 'library:rom-sources',
   queryLibrary: 'library:query',
   listSystems: 'library:systems',
-  renameCollection: 'library:rename',
-  removeCollection: 'library:remove',
+
+  removeRomSource: 'library:remove',
   bulkAssignSystem: 'library:bulk-system',
 
   chooseRomFolder: 'roms:choose-folder',
@@ -24,25 +32,35 @@ export const channels = {
   cancelScan: 'roms:cancel',
   onScanProgress: 'roms:progress',
 
-  importLaunchBox: 'launchbox:import',
-  downloadLaunchBox: 'launchbox:download',
-  cancelLaunchBoxDownload: 'launchbox:cancel',
-  onLaunchBoxProgress: 'launchbox:progress',
-  launchBoxSearch: 'launchbox:search',
-  launchBoxApply: 'launchbox:apply',
-  findLibretroArtwork: 'libretro:artwork',
-  searchLibretroCovers: 'libretro:search-covers',
+  searchMetadata: 'metadata:search',
+  applyMetadataCandidate: 'metadata:apply',
+  listMetadataCatalogueProviders: 'metadata:catalogue-providers',
+  getMetadataCatalogueStatus: 'metadata:catalogue-status',
+  refreshMetadataCatalogue: 'metadata:catalogue-refresh',
+  cancelMetadataCatalogueUpdate: 'metadata:catalogue-cancel',
+  onMetadataCatalogueProgress: 'metadata:catalogue-progress',
+  findArtwork: 'artwork:find',
+  searchCovers: 'artwork:search-covers',
   metadataSave: 'metadata:save',
 
+  enrichCollection: 'library:enrich',
+  cancelEnrichment: 'library:enrich-cancel',
+  onEnrichmentProgress: 'library:enrich-progress',
+
   importDat: 'dat:import',
-  identifyCollection: 'identity:run',
+  identifySystem: 'identity:run',
   cancelIdentification: 'identity:cancel',
   onIdentificationProgress: 'identity:progress',
 
   chooseExportFolder: 'export:choose',
-  previewRetroPieExport: 'export:preview',
-  runRetroPieExport: 'export:run'
+  prepareExport: 'export:prepare',
+  runExport: 'export:run',
+  discardExport: 'export:discard'
 } as const satisfies Record<keyof DesktopApi, string>;
 
-export type ProgressMethod = 'onLaunchBoxProgress' | 'onIdentificationProgress' | 'onScanProgress';
+export type ProgressMethod =
+  | 'onEnrichmentProgress'
+  | 'onMetadataCatalogueProgress'
+  | 'onIdentificationProgress'
+  | 'onScanProgress';
 export type RequestMethod = Exclude<keyof DesktopApi, ProgressMethod>;

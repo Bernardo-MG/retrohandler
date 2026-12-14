@@ -1,25 +1,17 @@
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
-import { mkdtemp, open, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
-import os from 'node:os';
+import { open, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { test } from 'node:test';
+import { withTestDirectory } from '../helpers/test-directory';
 import { ImageCache, ImageValidationError } from '../../src/main/components/images';
 import { createTestImageCache } from '../helpers/image-cache';
+import { FileWriter } from '../../src/main/components/filesystem/file-writer';
 
 const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0x01]);
 const DAY = 86400000;
 const NOW = Date.now();
 const asset = (letter: string) => `${letter.repeat(64)}.png`;
-
-async function fixture(run: (root: string) => void | Promise<void>): Promise<void> {
-  const root = await mkdtemp(path.join(os.tmpdir(), 'rh-image-cache-'));
-  try {
-    await run(await realpath(root));
-  } finally {
-    await rm(root, { recursive: true, force: true });
-  }
-}
 
 function agedFile(root: string, name: string, ageDays: number, contents: string): string {
   const file = path.join(root, name);
@@ -30,47 +22,42 @@ function agedFile(root: string, name: string, ageDays: number, contents: string)
 }
 
 test('image cache accepts supported signatures and preserves content for reuse', async () =>
-  fixture(async (root) => {
+  withTestDirectory('rh-image-cache-', async (root) => {
     const cache = createTestImageCache(root);
     const id = await cache.store(jpeg);
     assert.match(id, /^[a-f0-9]{64}\.jpg$/);
-    assert.equal(cache.pathFor(id), path.join(root, id));
-    assert.throws(() => cache.pathFor('../../evil.jpg'), /Invalid image ID/);
+    await assert.rejects(cache.read('../../evil.jpg'), /Invalid image ID/);
     assert.deepEqual(await createTestImageCache(root).read(id), { body: jpeg, mime: 'image/jpeg' });
-    assert.deepEqual(await cache.locate(id), { path: path.join(root, id), size: jpeg.length });
     await assert.rejects(cache.store(Buffer.from('bad')), /supported image/);
     await assert.rejects(cache.read(asset('a')), /Invalid cached image/);
   }));
 
 test('image cache verifies content addresses and repairs a replaced image when stored again', async () =>
-  fixture(async (root) => {
+  withTestDirectory('rh-image-cache-', async (root) => {
     const cache = createTestImageCache(root);
     const id = await cache.store(jpeg);
-    await writeFile(cache.pathFor(id), Buffer.from([0xff, 0xd8, 0xff, 0x02]));
-    // Location metadata alone is not a content validation result.
-    assert.equal((await cache.locate(id))?.size, jpeg.length);
+    await writeFile(path.join(root, id), Buffer.from([0xff, 0xd8, 0xff, 0x02]));
     await assert.rejects(cache.read(id), /Invalid cached image/);
     assert.equal(await cache.store(jpeg), id);
     assert.deepEqual((await cache.read(id)).body, jpeg);
-    const handle = await open(cache.pathFor(id), 'r+');
+    const handle = await open(path.join(root, id), 'r+');
     try {
       await handle.truncate(cache.maxImageBytes + 1);
     } finally {
       await handle.close();
     }
-    assert.equal(await cache.locate(id), null);
     await assert.rejects(cache.read(id), /Invalid cached image/);
   }));
 
 test('image cache rejects linked files without changing their targets', async (t) =>
-  fixture(async (root) => {
+  withTestDirectory('rh-image-cache-', async (root) => {
     const cache = createTestImageCache(path.join(root, 'cache'));
     const id = await cache.store(jpeg);
-    await rm(cache.pathFor(id));
+    await rm(path.join(cache.root, id));
     const external = path.join(root, 'external.jpg');
     await writeFile(external, jpeg);
     try {
-      await symlink(external, cache.pathFor(id), 'file');
+      await symlink(external, path.join(cache.root, id), 'file');
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'EPERM') {
         t.skip('Symbolic links are unavailable on this system.');
@@ -78,13 +65,34 @@ test('image cache rejects linked files without changing their targets', async (t
       }
       throw error;
     }
-    assert.equal(await cache.locate(id), null);
     await assert.rejects(cache.read(id), /Invalid cached image/);
     assert.deepEqual(await readFile(external), jpeg);
   }));
 
+test('image cache refuses substituted temporary files and preserves the published image', async (t) =>
+  withTestDirectory('rh-image-cache-', async (root) => {
+    const cache = createTestImageCache(root);
+    const id = await cache.store(jpeg);
+    const create = FileWriter.createExclusive.bind(FileWriter);
+    let temporary = '';
+    const mock = t.mock.method(FileWriter, 'createExclusive', async (filename: string, content: Buffer) => {
+      const identity = await create(filename, content);
+      temporary = filename;
+      await rename(filename, path.join(root, 'original-temp'));
+      await writeFile(filename, 'unrelated');
+      return identity;
+    });
+    try {
+      await assert.rejects(cache.store(jpeg), /identity/);
+      assert.deepEqual((await cache.read(id)).body, jpeg);
+      assert.equal(await readFile(temporary, 'utf8'), 'unrelated');
+    } finally {
+      mock.mock.restore();
+    }
+  }));
+
 test('image cache applies its configured byte limit before creating files', async () =>
-  fixture(async (root) => {
+  withTestDirectory('rh-image-cache-', async (root) => {
     const options = { maxImageBytes: jpeg.length - 1, retentionMs: DAY, temporaryRetentionMs: DAY };
     const cache = new ImageCache(path.join(root, 'missing'), options);
     await assert.rejects(
@@ -95,8 +103,24 @@ test('image cache applies its configured byte limit before creating files', asyn
     assert.throws(() => new ImageCache(root, { ...options, retentionMs: -1 }), /Invalid image cache options/);
   }));
 
+test('cache configuration rejects invalid limits and accepts zero without creating directories', async () =>
+  withTestDirectory('rh-image-cache-', (root) => {
+    const folder = path.join(root, 'missing');
+    const options = { maxImageBytes: 0, retentionMs: 0, temporaryRetentionMs: 0 };
+    for (const field of Object.keys(options)) {
+      for (const value of [-1, 0.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1]) {
+        assert.throws(
+          () => new ImageCache(folder, { ...options, [field]: value }),
+          /Invalid image cache options/
+        );
+      }
+    }
+    assert.equal(new ImageCache(folder, options).maxImageBytes, 0);
+    assert.equal(existsSync(folder), false);
+  }));
+
 test('cache accounting and cleanup retain referenced images, new images and unrelated files', async () =>
-  fixture((root) => {
+  withTestDirectory('rh-image-cache-', (root) => {
     const cache = createTestImageCache(root);
     const referenced = agedFile(root, asset('a'), 10, 'keep');
     const unused = agedFile(root, asset('b'), 8, 'delete');
@@ -122,7 +146,7 @@ test('cache accounting and cleanup retain referenced images, new images and unre
   }));
 
 test('cache cleanup re-evaluates references and uses configured retention periods', async () =>
-  fixture((root) => {
+  withTestDirectory('rh-image-cache-', (root) => {
     const cache = new ImageCache(root, {
       maxImageBytes: 100,
       retentionMs: DAY,
@@ -138,7 +162,7 @@ test('cache cleanup re-evaluates references and uses configured retention period
   }));
 
 test('cache cleanup does not create missing directories or recurse into entries', async () =>
-  fixture((root) => {
+  withTestDirectory('rh-image-cache-', (root) => {
     const cache = createTestImageCache(path.join(root, 'missing'));
     assert.deepEqual(cache.inspect(new Set(), NOW), {
       cacheFiles: 0,
@@ -156,7 +180,7 @@ test('cache cleanup does not create missing directories or recurse into entries'
   }));
 
 test('cache maintenance refuses redirected ancestors and skips linked files', async () =>
-  fixture((root) => {
+  withTestDirectory('rh-image-cache-', (root) => {
     const outside = path.join(root, 'outside');
     mkdirSync(outside);
     const file = agedFile(outside, asset('e'), 100, 'retain');
@@ -174,13 +198,13 @@ test('cache maintenance refuses redirected ancestors and skips linked files', as
   }));
 
 test('cache cleanup skips linked image files', { skip: process.platform === 'win32' }, async () =>
-  fixture((root) => {
+  withTestDirectory('rh-image-cache-', (root) => {
     const outside = path.join(root, 'outside');
     mkdirSync(outside);
     const file = agedFile(outside, asset('e'), 100, 'retain');
     const cache = createTestImageCache(path.join(root, 'cache'));
     mkdirSync(cache.root);
-    symlinkSync(file, cache.pathFor(asset('e')));
+    symlinkSync(file, path.join(cache.root, asset('e')));
     assert.equal(cache.cleanup(new Set(), NOW).removedFiles, 0);
     assert.equal(readFileSync(file, 'utf8'), 'retain');
   })

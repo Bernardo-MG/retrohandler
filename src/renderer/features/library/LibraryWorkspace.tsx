@@ -1,37 +1,34 @@
-import React from 'react';
-import type { IdentificationStatus, MetadataPreferences } from '../../../shared';
+import type { SystemDefinition } from '../../../shared';
+import type { MetadataPreferences } from '../../../contracts/settings';
+import { IDENTIFICATION_STATUSES, type IdentificationStatus } from '../../../contracts/library';
 import { MetadataPanel } from '../metadata/MetadataPanel';
 import { LibraryFilters } from './LibraryFilters';
 import { LibraryTable } from './LibraryTable';
 import { LibraryGallery } from './LibraryGallery';
+import { systemName } from '../../utils/system-name';
 import { PAGE_SIZE } from './library-model';
 import type { LibraryViewModel } from './useLibrary';
 
-const IDENTIFICATION_STATUSES: readonly IdentificationStatus[] = [
-  'pending',
-  'verified',
-  'probable',
-  'ambiguous',
-  'unknown',
-  'unsupported',
-  'error'
-];
-
 export function LibraryWorkspace({
   library,
-  metadataPreferences
+  systemDefinitions,
+  metadataPreferences,
+  blocked
 }: {
   library: LibraryViewModel;
+  systemDefinitions: readonly SystemDefinition[];
   metadataPreferences: MetadataPreferences;
+  blocked: boolean;
 }) {
-  const { preferences, selectedInfo, page, systems, offset, loading, details } = library;
-  const { search, system, sort, descending, identification, view } = preferences;
+  const { preferences, page, offset, loading, details } = library;
+  const { search, systemId, sort, descending, identification, view } = preferences;
   const Games = view === 'list' ? LibraryTable : LibraryGallery;
+  const nameOf = (id: string) => systemName(systemDefinitions, id);
   return (
-    <section className="library">
+    <section className="library" inert={blocked}>
       <div className="library-header">
         <h2>
-          {selectedInfo?.label ?? 'All collections'} <span>{page.total.toLocaleString()}</span>
+          {systemId === null ? 'All systems' : nameOf(systemId)} <span>{page.total.toLocaleString()}</span>
         </h2>
         <label className="identity-filter">
           Identification{' '}
@@ -53,9 +50,6 @@ export function LibraryWorkspace({
         <LibraryFilters
           search={search}
           setSearch={library.filterSearch}
-          system={system}
-          setSystem={library.filterSystem}
-          systems={systems}
           sort={sort}
           setSort={library.filterSort}
           descending={descending}
@@ -72,6 +66,7 @@ export function LibraryWorkspace({
       </div>
       <Games
         page={page}
+        systemName={nameOf}
         offset={offset}
         limit={PAGE_SIZE}
         loading={loading}
@@ -81,8 +76,9 @@ export function LibraryWorkspace({
       {details && (
         <MetadataPanel
           preferences={metadataPreferences}
-          key={`${details.source}\0${details.relativePath}`}
+          key={details.id}
           entry={details}
+          systems={systemDefinitions}
           onClose={library.closeDetails}
           onSaved={library.refresh}
         />

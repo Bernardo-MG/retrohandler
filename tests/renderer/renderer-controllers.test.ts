@@ -1,25 +1,23 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import {
-  defaultSettings,
-  type CollectionInfo,
-  type DesktopApi,
-  type ExportOptions,
-  type ExportPlan,
-  type GameMetadataInput,
-  type IdentificationReceipt,
-  type IdentificationUpdate,
-  type LibraryEntry,
-  type LibraryPage,
-  type ScanReceipt,
-  type ScanUpdate,
-  type SettingsPatch,
-  type StorageInfo
+import type {
+  RomSourceInfo,
+  IdentificationReceipt,
+  IdentificationUpdate,
+  LibraryEntry,
+  LibraryPage,
+  ScanReceipt,
+  ScanUpdate,
+  SettingsPatch,
+  StorageInfo
 } from '../../src/shared';
+import type { ExportOptions } from '../../src/contracts/plugins/export';
+import type { GameMetadataInput } from '../../src/contracts/metadata';
+import type { LibraryApi } from '../../src/desktop-api';
+import { defaultSettings } from '../../src/settings/default-settings';
 import { ScanController } from '../../src/renderer/features/scanner/ScanController';
 import { IdentificationController } from '../../src/renderer/features/identification/IdentificationController';
 import { LibraryController } from '../../src/renderer/features/library/LibraryController';
-import { CollectionController } from '../../src/renderer/features/collections/CollectionController';
 import { ExportController } from '../../src/renderer/features/export/ExportController';
 import { MetadataController } from '../../src/renderer/features/metadata/MetadataController';
 import { SettingsController } from '../../src/renderer/features/settings/SettingsController';
@@ -34,17 +32,18 @@ function deferred<T>() {
   });
   return { promise, resolve, reject };
 }
-function collection(rootPath = '/roms'): CollectionInfo {
-  return { rootPath, label: 'Games', scannedAt: '', gameCount: 3, ignored: 0, warningCount: 0 };
+function romSource(rootPath = '/roms'): RomSourceInfo {
+  return { rootPath, systemId: 'nes', scannedAt: '', gameCount: 3, ignored: 0, warningCount: 0 };
 }
 function game(source = '/roms'): LibraryEntry {
   return {
     id: 'rom',
     source,
-    relativePath: 'game.nes',
+    folder: source,
+    filename: 'game.nes',
     name: 'Game (USA)',
-    system: 'NES',
-    extension: '.nes',
+    systemId: 'nes',
+    sourceSystemId: 'nes',
     bytes: 42
   };
 }
@@ -63,7 +62,12 @@ test('scan owns its job, filters progress, prevents overlap, and releases subscr
         choices++;
         return '/roms';
       },
-      scanIndexedFolder: async () => pending.promise,
+      scanIndexedFolder: async (folder, systemId, jobId) => {
+        assert.equal(folder, '/roms');
+        assert.equal(systemId, 'nes');
+        assert.equal(jobId, 'scan_test');
+        return pending.promise;
+      },
       cancelScan: async (id) => {
         cancelled.push(id);
         return true;
@@ -83,12 +87,14 @@ test('scan owns its job, filters progress, prevents overlap, and releases subscr
   const initial = controller.getSnapshot();
   assert.equal(controller.getSnapshot(), initial);
   const run = controller.scan(
+    'nes',
     async (receipt) => {
       completed.push(receipt);
     },
     (error) => errors.push(error)
   );
   await controller.scan(
+    'nes',
     async () => {},
     () => {}
   );
@@ -108,7 +114,7 @@ test('scan owns its job, filters progress, prevents overlap, and releases subscr
   assert.equal(controller.getSnapshot().progress, progress);
   await controller.cancel((error) => errors.push(error));
   assert.deepEqual(cancelled, ['scan_test']);
-  const receipt = { source: '/roms', gameCount: 2, warningCount: 1 };
+  const receipt = { source: '/roms', systemId: 'nes', gameCount: 2, warningCount: 1 };
   pending.resolve(receipt);
   await run;
   assert.deepEqual(completed, [receipt]);
@@ -122,6 +128,35 @@ test('scan owns its job, filters progress, prevents overlap, and releases subscr
   assert.equal(listener, undefined);
   await controller.cancel(() => {});
   assert.equal(notifications, before);
+});
+
+test('scan exposes its busy state before the native folder chooser resolves', async () => {
+  const choice = deferred<string | null>();
+  let choices = 0;
+  const controller = new ScanController({
+    chooseRomFolder: () => {
+      choices++;
+      return choice.promise;
+    },
+    scanIndexedFolder: async () => assert.fail('Unexpected scan'),
+    cancelScan: async () => true,
+    onScanProgress: () => () => {}
+  });
+  const run = controller.scan(
+    'nes',
+    async () => {},
+    (message) => assert.equal(message, '')
+  );
+  assert.equal(controller.getSnapshot().busy, true);
+  await controller.scan(
+    'nes',
+    async () => {},
+    (message) => assert.equal(message, '')
+  );
+  assert.equal(choices, 1);
+  choice.resolve(null);
+  await run;
+  assert.equal(controller.getSnapshot().busy, false);
 });
 
 test('cancelled folder choice or failed scan does not call completion and releases busy state', async () => {
@@ -138,12 +173,14 @@ test('cancelled folder choice or failed scan does not call completion and releas
     onScanProgress: () => () => {}
   });
   await controller.scan(
+    'nes',
     async () => assert.fail('completion'),
     (error) => errors.push(error)
   );
   assert.equal(calls, 0);
   folder = '/roms';
   await controller.scan(
+    'nes',
     async () => assert.fail('completion'),
     (error) => errors.push(error)
   );
@@ -162,7 +199,7 @@ test('identification excludes concurrent imports, routes progress and refreshes 
   const controller = new IdentificationController(
     {
       importDat: () => catalogue.promise,
-      identifyCollection: async () => {
+      identifySystem: async () => {
         calls++;
         return pending.promise;
       },
@@ -181,17 +218,19 @@ test('identification excludes concurrent imports, routes progress and refreshes 
   );
   const stop = controller.connect();
   const importing = controller.importDat(() => {});
+  assert.equal(controller.getSnapshot().importing, true);
   await controller.identify(
-    '/roms',
+    'nes',
     () => {},
     () => {}
   );
   assert.equal(calls, 0);
   catalogue.resolve({ name: 'DAT', count: 4 });
   await importing;
+  assert.equal(controller.getSnapshot().importing, false);
   assert.match(controller.getSnapshot().message, /Imported 4 DAT entries/);
   const running = controller.identify(
-    '/roms',
+    'nes',
     () => refreshes++,
     () => {}
   );
@@ -219,47 +258,33 @@ test('identification excludes concurrent imports, routes progress and refreshes 
   stop();
 });
 
-function libraryApi(
-  overrides: Partial<
-    Pick<
-      DesktopApi,
-      | 'listCollections'
-      | 'listSystems'
-      | 'queryLibrary'
-      | 'bulkAssignSystem'
-      | 'renameCollection'
-      | 'removeCollection'
-    >
-  > = {}
-) {
+function libraryApi(overrides: Partial<LibraryApi> = {}) {
   return {
-    listCollections: async () => [collection()],
-    listSystems: async () => [{ system: 'NES', count: 3 }],
+    bulkAssignSystem: async () => assert.fail('Unexpected system assignment'),
+    listRomSources: async () => [romSource()],
+    listSystems: async () => [{ systemId: 'nes', count: 3 }],
     queryLibrary: async () => ({ items: [game()], total: 1 }),
-    bulkAssignSystem: async () => 3,
-    renameCollection: async () => {},
-    removeCollection: async () => {},
+    removeRomSource: async () => {},
     ...overrides
   };
 }
 
-test('library hydration resets a missing collection and preserves presentation preferences', async () => {
+test('library hydration retains the selected system and presentation preferences', async () => {
   const controller = new LibraryController(
     libraryApi(),
     {
       ...defaultSettings().library,
-      selected: '/missing',
       search: 'mario',
-      system: 'SNES',
+      systemId: 'snes',
       identification: 'verified',
       view: 'grid'
     },
     (message) => assert.fail(message)
   );
-  await controller.loadInitialCollections(signal());
+  await controller.loadInitialSources(signal());
   assert.equal(controller.getSnapshot().ready, true);
-  assert.equal(controller.getSnapshot().preferences.selected, null);
-  assert.equal(controller.getSnapshot().debouncedSearch, '');
+  assert.equal(controller.getSnapshot().preferences.systemId, 'snes');
+  assert.equal(controller.getSnapshot().debouncedSearch, 'mario');
   assert.equal(controller.getSnapshot().preferences.view, 'grid');
 });
 
@@ -273,7 +298,7 @@ test('library ignores stale page responses even before React has cleaned up the 
     (message) => assert.fail(message)
   );
   const old = controller.loadPage(signal());
-  controller.selectCollection('/new');
+  controller.selectSystem('snes');
   first.resolve({ items: [game('/old')], total: 1 });
   await old;
   assert.equal(controller.getSnapshot().page.total, 0);
@@ -301,19 +326,9 @@ test('library aborted requests never publish results or errors', async () => {
   assert.equal(controller.getSnapshot().page.total, 0);
 });
 
-test('library filters, selection and bulk assignment operate on current snapshots', async () => {
-  const selections: Parameters<DesktopApi['bulkAssignSystem']>[0][] = [];
-  const controller = new LibraryController(
-    libraryApi({
-      bulkAssignSystem: async (selection) => {
-        selections.push(selection);
-        return 3;
-      }
-    }),
-    defaultSettings().library,
-    (message) => assert.fail(message)
-  );
-  controller.selectCollection('/roms');
+test('library filters and selection operate on current snapshots', async () => {
+  const controller = new LibraryController(libraryApi(), defaultSettings().library, assert.fail);
+  controller.selectSystem('nes');
   controller.setOffset(100);
   controller.setDetails(game());
   controller.filterSearch('x'.repeat(300));
@@ -324,106 +339,80 @@ test('library filters, selection and bulk assignment operate on current snapshot
   assert.equal(controller.getSnapshot().debouncedSearch, '');
   controller.setDebouncedSearch('x'.repeat(256));
   assert.equal(controller.getSnapshot().debouncedSearch.length, 256);
-  await controller.assignCollectionSystem('/roms', 'NES');
-  assert.deepEqual(selections, [
-    { scope: 'filtered', filter: { source: '/roms', search: '', system: null, identification: null } }
-  ]);
   await controller.remove('/roms');
-  assert.equal(controller.getSnapshot().preferences.selected, null);
+  assert.equal(controller.getSnapshot().preferences.systemId, 'nes');
 });
 
-test('collection actions require confirmation and use independent editable snapshots', async () => {
-  let approved = false;
-  const controller = new CollectionController(() => approved);
-  const selected = collection();
-  controller.beginAssignment(selected);
-  controller.setSystem(' NES ');
-  let value: string | null = null;
-  const assign = async (_source: string, override: string | null) => {
-    value = override;
-    return 3;
-  };
-  await controller.applySelectedSystem(selected, false, assign);
-  assert.equal(value, null);
-  approved = true;
-  await controller.applySelectedSystem(selected, false, assign);
-  assert.equal(value, 'NES');
-  assert.equal(controller.getSnapshot().assigning, null);
-  controller.beginRename(selected);
-  controller.setLabel('New label');
-  await controller.saveName(selected, false, async () => {
-    throw new Error('rename failed');
-  });
-  assert.equal(controller.getSnapshot().editing, selected.rootPath);
-  assert.match(controller.getSnapshot().error, /rename failed/);
-  assert.equal(controller.getSnapshot().saving, false);
+test('directory removal exposes a busy state until the refreshed library is available', async () => {
+  const removed = deferred<void>();
+  const refreshed = deferred<RomSourceInfo[]>();
+  let removals = 0;
+  const controller = new LibraryController(
+    libraryApi({
+      removeRomSource: () => {
+        removals++;
+        return removed.promise;
+      },
+      listRomSources: () => refreshed.promise
+    }),
+    defaultSettings().library,
+    (message) => assert.match(message, /already running/)
+  );
+  const removal = controller.remove('/roms');
+  assert.equal(controller.getSnapshot().mutating, true);
+  // Source controls are disabled during an ongoing mutation.
+  await controller.remove('/other');
+  assert.equal(removals, 1);
+  removed.resolve();
+  await Promise.resolve();
+  assert.equal(controller.getSnapshot().mutating, true);
+  refreshed.resolve([]);
+  await removal;
+  assert.equal(controller.getSnapshot().mutating, false);
 });
 
-function plan(): ExportPlan {
-  return {
-    destination: '/export',
-    systems: ['nes'],
-    skippedRoms: 0,
-    bytes: 0,
-    fingerprint: 'approved',
-    warnings: [],
-    conflicts: [],
-    files: [{ source: '/roms/game.nes', relativeDestination: 'roms/nes/game.nes', size: 42, kind: 'rom' }]
-  };
-}
+test('a delayed search update does not close an open metadata editor', () => {
+  const controller = new LibraryController(libraryApi(), defaultSettings().library, assert.fail);
+  controller.filterSearch('Game');
+  const entry = game();
+  controller.setDetails(entry);
+  controller.setDebouncedSearch('Game');
+  assert.equal(controller.getSnapshot().debouncedSearch, 'Game');
+  assert.equal(controller.getSnapshot().details, entry);
+});
 
-test('export requires a current valid preview and uses the approved fingerprint', async () => {
-  const generated: { options: ExportOptions; fingerprint: string }[] = [];
+test('export prepares current options automatically and reports completion', async () => {
+  const generated: ExportOptions[] = [];
   const controller = new ExportController(
     {
-      listSystems: async () => [{ system: 'NES', count: 1 }],
+      listSystems: async () => [{ systemId: 'nes', count: 1 }],
+      listExporters: async () => assert.fail('Unexpected exporter listing'),
       chooseExportFolder: async () => '/export',
-      previewRetroPieExport: async () => plan(),
-      runRetroPieExport: async (options, fingerprint) => {
-        generated.push({ options, fingerprint });
-        return { copied: 1, backups: ['backup'] };
-      }
+      prepareExport: async (exporterId, options) => {
+        assert.equal(exporterId, 'retropie');
+        generated.push(options);
+        return { preparationId: 'prepared', exportableRoms: 1, skippedRoms: 1, warnings: [], collisions: [] };
+      },
+      runExport: async (id, selections) => {
+        assert.equal(id, 'prepared');
+        assert.deepEqual(selections, {});
+        return { copied: 1, backups: ['backup'], warnings: ['Skipped game'], skippedRoms: 1 };
+      },
+      discardExport: async () => {}
     },
-    '/roms',
+    'nes',
     defaultSettings().export
   );
   await controller.choose();
-  await controller.run('/roms');
+  controller.changeMapping('nes', 'NES / Arcade');
+  await controller.run('snes');
+  await controller.run('nes', 'other-exporter');
   assert.equal(generated.length, 0);
-  controller.changeMapping('NES', 'NES');
-  await controller.requestPreview('/roms');
-  await controller.run('/other');
-  assert.equal(generated.length, 0);
-  await controller.run('/roms');
-  assert.equal(generated[0].fingerprint, 'approved');
-  assert.deepEqual(generated[0].options.overrides, { NES: 'nes' });
+  await controller.run('nes');
+  assert.deepEqual(generated[0].overrides, { nes: 'NES / Arcade' });
   assert.deepEqual(controller.getSnapshot().completed?.backups, ['backup']);
-  assert.equal(controller.getSnapshot().plan, null);
-});
-
-test('export invalidates a preview when collection or mapping changes and rejects stale completion', async () => {
-  const pending = deferred<ExportPlan>();
-  let calls = 0;
-  const controller = new ExportController(
-    {
-      listSystems: async () => [],
-      chooseExportFolder: async () => null,
-      previewRetroPieExport: () => (++calls === 1 ? pending.promise : Promise.resolve(plan())),
-      runRetroPieExport: async () => assert.fail('stale preview executed')
-    },
-    '/roms',
-    defaultSettings().export
-  );
-  const first = controller.requestPreview('/roms');
-  await controller.loadSystems('/other', signal());
-  pending.resolve(plan());
-  await first;
-  assert.equal(controller.getSnapshot().plan, null);
-  await controller.requestPreview('/other');
-  assert.ok(controller.getSnapshot().plan);
-  controller.changeArtwork(false);
-  assert.equal(controller.getSnapshot().plan, null);
-  await controller.run('/other');
+  assert.deepEqual(controller.getSnapshot().completed?.warnings, ['Skipped game']);
+  assert.match(controller.getSnapshot().done, /1 ROMs skipped/);
 });
 
 test('metadata workflows preserve chosen artwork, clear provider identity on manual save, and report errors', async () => {
@@ -432,14 +421,19 @@ test('metadata workflows preserve chosen artwork, clear provider identity on man
   let refreshes = 0;
   const controller = new MetadataController(
     {
-      launchBoxSearch: async (query, system) => {
+      listMetadataProviders: async () => assert.fail('Unexpected provider listing'),
+      listArtworkProviders: async () => assert.fail('Unexpected artwork provider listing'),
+      listMetadataCatalogueProviders: async () => assert.fail('Unexpected catalogue listing'),
+      getMetadataCatalogueStatus: async () => 'available',
+      findArtwork: async () => assert.fail('Unexpected artwork lookup'),
+      searchMetadata: async (providerId, query, system) => {
+        assert.equal(providerId, 'launchbox');
         assert.equal(query, 'Game');
-        assert.equal(system, 'NES');
-        return [{ id: 1, title: 'Match', released: '', slug: 'match' }];
+        assert.equal(system, 'nes');
+        return [{ id: '1', title: 'Match', released: '', slug: 'match' }];
       },
-      launchBoxApply: async () => ({
-        source: entry.source,
-        relativePath: entry.relativePath,
+      applyMetadataCandidate: async () => ({
+        romId: entry.id,
         title: 'Match',
         description: '',
         released: '',
@@ -451,36 +445,40 @@ test('metadata workflows preserve chosen artwork, clear provider identity on man
         providerSlug: 'match',
         artworkId: null
       }),
-      downloadLaunchBox: async () => {
+      refreshMetadataCatalogue: async () => {
         throw new Error('offline');
       },
-      cancelLaunchBoxDownload: async () => true,
-      importLaunchBox: async () => ({ count: 2 }),
-      searchLibretroCovers: async () => [{ title: 'Cover', artworkId: 'cover' }],
+      cancelMetadataCatalogueUpdate: async () => true,
+      searchCovers: async () => [{ title: 'Cover', artworkId: 'cover' }],
       metadataSave: async (target, form) => {
         saves.push(form);
-        return { ...target, ...form };
+        return { ...target, ...form, artworkId: form.artworkId ?? null };
       },
-      onLaunchBoxProgress: () => () => {}
+      onMetadataCatalogueProgress: () => () => {}
     },
     entry,
     defaultSettings().metadata
   );
+  controller.selectMetadataProvider('launchbox');
   await controller.search(entry);
   assert.equal(controller.getSnapshot().results.length, 1);
-  await controller.apply(entry, 1, () => refreshes++);
+  controller.selectMetadataProvider('another-provider');
+  assert.deepEqual(controller.getSnapshot().results, []);
+  controller.selectMetadataProvider('launchbox');
+  await controller.search(entry);
+  await controller.apply(entry, '1', () => refreshes++);
   await controller.artwork(entry);
   controller.selectCover('cover');
-  controller.setSystemOverride('  NES  ');
+  controller.setSystemOverride('nes');
   await controller.save(entry, () => refreshes++);
   assert.equal(saves[0].provider, 'manual');
   assert.equal(saves[0].providerId, null);
   assert.equal(saves[0].artworkId, 'cover');
-  assert.equal(saves[0].systemOverride, 'NES');
+  assert.equal(saves[0].systemOverride, 'nes');
   assert.equal(refreshes, 2);
-  await controller.updateLaunchBox();
+  await controller.refreshCatalogue();
   assert.equal(controller.getSnapshot().busy, false);
-  assert.equal(controller.getSnapshot().updating, false);
+  assert.equal(controller.getSnapshot().catalogueUpdating, false);
   assert.match(controller.getSnapshot().error, /offline/);
 });
 
@@ -499,6 +497,7 @@ test('settings edits are independent of saved settings; persistence sends only e
   const patches: SettingsPatch[] = [];
   const controller = new SettingsController(
     {
+      getSettings: async () => assert.fail('Unexpected settings read'),
       getStorageInfo: async () => storage,
       chooseExportFolder: async () => '/export',
       cleanupArtworkCache: async () => ({ removedFiles: 1, removedBytes: 10, failedFiles: 0 }),
@@ -511,7 +510,7 @@ test('settings edits are independent of saved settings; persistence sends only e
     initial
   );
   controller.changeTheme('light');
-  controller.changeCollection('/roms');
+  controller.updateLibrary({ systemId: 'nes' });
   await controller.chooseDestination();
   await controller.cleanup();
   assert.match(controller.getSnapshot().notice, /1 files removed/);
@@ -528,6 +527,7 @@ test('settings failure releases busy and stale storage responses are ignored', a
   let requests = 0;
   const controller = new SettingsController(
     {
+      getSettings: async () => assert.fail('Unexpected settings read'),
       getStorageInfo: () => (++requests === 1 ? pending.promise : Promise.resolve(storage)),
       chooseExportFolder: async () => null,
       cleanupArtworkCache: async () => ({ removedFiles: 0, removedBytes: 0, failedFiles: 0 }),
@@ -552,6 +552,10 @@ test('preferences keep library state separate and surface persistence failures',
   const errors: string[] = [];
   const controller = new PreferencesController(
     {
+      getSettings: async () => assert.fail('Unexpected settings read'),
+      resetSettings: async () => assert.fail('Unexpected settings reset'),
+      getStorageInfo: async () => assert.fail('Unexpected storage read'),
+      cleanupArtworkCache: async () => assert.fail('Unexpected artwork cleanup'),
       saveSettings: async () => {
         throw new Error('disk error');
       }

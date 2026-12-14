@@ -1,9 +1,11 @@
 import { useEffect } from 'react';
-import type { LibraryEntry, MetadataPreferences } from '../../../shared';
+import type { LibraryEntry } from '../../../shared';
+import type { MetadataPreferences } from '../../../contracts/settings';
 import { desktopApi } from '../../api/desktop-api';
 import { useControllerState } from '../../hooks/useControllerState';
+import { useCapabilityPlugins } from '../plugins/useCapabilityPlugins';
 import { MetadataController } from './MetadataController';
-import { launchBoxProgress } from './metadata-model';
+import { findCatalogueProvider } from './metadata-model';
 
 export interface MetadataPanelProps {
   entry: LibraryEntry;
@@ -17,6 +19,30 @@ export function useMetadata({ entry, onClose, onSaved, preferences }: MetadataPa
     () => new MetadataController(desktopApi(), entry, preferences)
   );
 
+  const metadataDiscovery = useCapabilityPlugins(desktopApi().listMetadataProviders);
+  const artworkDiscovery = useCapabilityPlugins(desktopApi().listArtworkProviders);
+  const catalogueDiscovery = useCapabilityPlugins(desktopApi().listMetadataCatalogueProviders);
+  const metadataProviders = metadataDiscovery.plugins;
+  const artworkProviders = artworkDiscovery.plugins;
+  const discovery = {
+    loading: metadataDiscovery.loading || artworkDiscovery.loading || catalogueDiscovery.loading,
+    error: [metadataDiscovery.error, artworkDiscovery.error, catalogueDiscovery.error]
+      .filter(Boolean)
+      .join('; ')
+  };
+  const metadataProviderId =
+    metadataProviders.find((plugin) => plugin.id === state.metadataProviderId)?.id ??
+    metadataProviders[0]?.id ??
+    '';
+  const catalogue = findCatalogueProvider(catalogueDiscovery.plugins, metadataProviderId);
+  const catalogueId = catalogue?.id;
+  const catalogueAvailability =
+    state.catalogueAvailability?.providerId === catalogueId ? state.catalogueAvailability : null;
+  const artworkProviderId =
+    artworkProviders.find((plugin) => plugin.id === state.artworkProviderId)?.id ??
+    artworkProviders[0]?.id ??
+    '';
+
   // The controller preserves draft edits when the same game's library row refreshes.
   useEffect(
     function resetForNewGame() {
@@ -25,36 +51,56 @@ export function useMetadata({ entry, onClose, onSaved, preferences }: MetadataPa
     [controller, entry]
   );
   useEffect(() => controller.connect(), [controller]);
+  useEffect(() => {
+    const abort = new AbortController();
+    if (catalogueId) {
+      void controller.loadCatalogueStatus(catalogueId, abort.signal);
+    }
+    return () => abort.abort();
+  }, [controller, catalogueId]);
   useEffect(
     function handleEscape() {
       function onKeyDown(event: KeyboardEvent) {
-        if (event.key === 'Escape') {
+        if (event.key === 'Escape' && !controller.getSnapshot().busy) {
           onClose();
         }
       }
       document.addEventListener('keydown', onKeyDown);
       return () => document.removeEventListener('keydown', onKeyDown);
     },
-    [onClose]
+    [controller, onClose]
   );
 
   return {
     ...state,
     entry,
-    onClose,
+    onClose: () => {
+      if (!controller.getSnapshot().busy) {
+        onClose();
+      }
+    },
     preferences,
-    progressText: launchBoxProgress(state.updateProgress),
+    metadataProviders,
+    artworkProviders,
+    metadataProviderId,
+    artworkProviderId,
+    discovery,
+    selectMetadataProvider: controller.selectMetadataProvider,
+    selectArtworkProvider: controller.selectArtworkProvider,
+    catalogue,
+    catalogueAvailability,
+    checkCatalogueStatus: () =>
+      catalogue ? controller.loadCatalogueStatus(catalogue.id) : Promise.resolve(),
     toggleArtworkSearch: controller.toggleArtworkSearch,
     set: controller.set,
     setSystemOverride: controller.setSystemOverride,
     setQuery: controller.setQuery,
     setCoverQuery: controller.setCoverQuery,
-    search: () => controller.search(entry),
-    apply: (id: number) => controller.apply(entry, id, onSaved),
-    updateLaunchBox: controller.updateLaunchBox,
-    cancelLaunchBox: controller.cancelLaunchBox,
-    importLaunchBox: controller.importLaunchBox,
-    artwork: (refresh = false) => controller.artwork(entry, refresh),
+    search: () => controller.search(entry, metadataProviderId),
+    apply: (id: string) => controller.apply(entry, id, onSaved, metadataProviderId),
+    refreshCatalogue: () => (catalogue ? controller.refreshCatalogue(catalogue.id) : Promise.resolve()),
+    cancelCatalogueUpdate: controller.cancelCatalogueUpdate,
+    artwork: () => controller.artwork(entry, artworkProviderId),
     selectCover: controller.selectCover,
     save: () => controller.save(entry, onSaved)
   };

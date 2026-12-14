@@ -1,24 +1,41 @@
 import path from 'node:path';
+import { readRegular } from '../filesystem/file-reader';
+import { FileWriter } from '../filesystem/file-writer';
+import { assertSafeDirectory, ensureSafeDirectory } from '../filesystem/paths';
+import { temporaryImageName } from './image-cache-files';
+import { createImageId, isImageId } from './image-identifier';
+import { validateImage } from './image-validation';
 import {
   ImageCacheMaintenance,
   type ImageCacheCleanup,
   type ImageCacheStatistics
 } from './image-cache-maintenance';
-import { validateImageCacheOptions, type ImageCacheOptions } from './image-cache-options';
-import { ImageStore, type CachedImage, type ImageFile } from './image-store';
 
-/** Public facade for storage and cache maintenance under a configured policy. */
+interface CachedImage {
+  body: Buffer;
+  mime: string;
+}
+
+interface ImageCacheOptions {
+  maxImageBytes: number;
+  retentionMs: number;
+  temporaryRetentionMs: number;
+}
+
+/** Content-addressed image cache with a configured retention policy. */
 export class ImageCache {
   public readonly root: string;
   public readonly maxImageBytes: number;
-  private readonly images: ImageStore;
   private readonly maintenance: ImageCacheMaintenance;
 
   constructor(root: string, options: ImageCacheOptions) {
-    validateImageCacheOptions(options);
+    for (const limit of [options.maxImageBytes, options.retentionMs, options.temporaryRetentionMs]) {
+      if (!Number.isSafeInteger(limit) || limit < 0) {
+        throw new Error('Invalid image cache options.');
+      }
+    }
     this.root = path.resolve(root);
     this.maxImageBytes = options.maxImageBytes;
-    this.images = new ImageStore(this.root, this.maxImageBytes);
     this.maintenance = new ImageCacheMaintenance(
       this.root,
       options.retentionMs,
@@ -26,20 +43,37 @@ export class ImageCache {
     );
   }
 
-  public pathFor(id: string): string {
-    return this.images.pathFor(id);
+  private pathFor(id: string): string {
+    if (!isImageId(id)) {
+      throw new Error('Invalid image ID.');
+    }
+    return path.join(this.root, id);
   }
 
-  public store(bytes: Buffer): Promise<string> {
-    return this.images.store(bytes);
+  public async store(bytes: Buffer): Promise<string> {
+    validateImage(bytes, this.maxImageBytes);
+    const id = createImageId(bytes);
+    await ensureSafeDirectory(this.root);
+    await FileWriter.writeAtomic(this.pathFor(id), bytes, temporaryImageName());
+    return id;
   }
 
-  public read(id: string): Promise<CachedImage> {
-    return this.images.read(id);
-  }
-
-  public locate(id: string): Promise<ImageFile | null> {
-    return this.images.locate(id);
+  public async read(id: string): Promise<CachedImage> {
+    const file = this.pathFor(id);
+    await assertSafeDirectory(this.root);
+    try {
+      const body = await readRegular(file, this.maxImageBytes);
+      if (body === null) {
+        throw new Error('Image is absent.');
+      }
+      const { mime } = validateImage(body, this.maxImageBytes);
+      if (createImageId(body) !== id) {
+        throw new Error('Image identity changed.');
+      }
+      return { body, mime };
+    } catch {
+      throw new Error('Invalid cached image.');
+    }
   }
 
   public inspect(referenced: ReadonlySet<string>, now = Date.now()): ImageCacheStatistics {

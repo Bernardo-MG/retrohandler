@@ -43,14 +43,14 @@ test('clean removes build outputs but preserves data and sources', () =>
     for (const name of ['dist', 'dist-electron', 'dist-tests', 'release', 'src', 'artwork']) {
       put(path.join(dir, name, 'file'), 'data');
     }
-    for (const name of ['settings.json', 'library.sqlite']) {
+    for (const name of ['settings.json', 'retrohandler.sqlite']) {
       put(path.join(dir, name), 'data');
     }
     cleanRelease(dir);
     for (const name of ['dist', 'dist-electron', 'dist-tests', 'release']) {
       assert.equal(fs.existsSync(path.join(dir, name)), false);
     }
-    for (const name of ['src', 'artwork', 'settings.json', 'library.sqlite']) {
+    for (const name of ['src', 'artwork', 'settings.json', 'retrohandler.sqlite']) {
       assert.equal(fs.existsSync(path.join(dir, name)), true);
     }
   }));

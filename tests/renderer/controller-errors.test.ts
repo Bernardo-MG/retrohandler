@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { defaultSettings, type CollectionInfo, type DesktopApi, type LibraryEntry } from '../../src/shared';
-import { CollectionController } from '../../src/renderer/features/collections/CollectionController';
+import type { RomSourceInfo, LibraryEntry } from '../../src/shared';
+import type { LibraryApi } from '../../src/desktop-api';
+import { defaultSettings } from '../../src/settings/default-settings';
 import { LibraryController } from '../../src/renderer/features/library/LibraryController';
 import { MetadataController } from '../../src/renderer/features/metadata/MetadataController';
 import { SettingsController } from '../../src/renderer/features/settings/SettingsController';
 
-const collection: CollectionInfo = {
+const romSource: RomSourceInfo = {
   rootPath: '/roms',
-  label: 'Games',
+  systemId: 'nes',
   scannedAt: '',
   gameCount: 1,
   ignored: 0,
@@ -16,11 +17,12 @@ const collection: CollectionInfo = {
 };
 const entry: LibraryEntry = {
   id: 'rom',
-  source: collection.rootPath,
-  relativePath: 'game.nes',
+  source: romSource.rootPath,
+  folder: romSource.rootPath,
+  filename: 'game.nes',
   name: 'Game',
-  system: 'NES',
-  extension: '.nes',
+  systemId: 'nes',
+  sourceSystemId: 'nes',
   bytes: 42
 };
 
@@ -29,21 +31,12 @@ const reject = async (): Promise<never> => {
 };
 
 describe('LibraryController', () => {
-  const api: Pick<
-    DesktopApi,
-    | 'listCollections'
-    | 'listSystems'
-    | 'queryLibrary'
-    | 'bulkAssignSystem'
-    | 'renameCollection'
-    | 'removeCollection'
-  > = {
-    listCollections: reject,
+  const api: LibraryApi = {
+    bulkAssignSystem: reject,
+    listRomSources: reject,
     listSystems: reject,
     queryLibrary: reject,
-    bulkAssignSystem: reject,
-    renameCollection: reject,
-    removeCollection: reject
+    removeRomSource: reject
   };
 
   it('finishes hydration and page loading even when the API fails', async () => {
@@ -53,95 +46,76 @@ describe('LibraryController', () => {
     );
     const signal = new AbortController().signal;
 
-    await controller.loadInitialCollections(signal);
+    await controller.loadInitialSources(signal);
     await controller.loadPage(signal);
-    await controller.loadSystems(null, 0, signal);
+    await controller.loadSystems(0, signal);
 
     assert.equal(controller.getSnapshot().ready, true);
     assert.equal(controller.getSnapshot().loading, false);
     assert.equal(controller.getSnapshot().page.total, 0);
     assert.equal(errors.length, 3);
-    assert.match(errors[0], /Could not load collections/);
+    assert.match(errors[0], /Could not load ROM sources/);
     assert.ok(errors.every((error) => error.includes('Unavailable')));
   });
 
-  it('preserves the selected collection and revision when renaming or removal fails', async () => {
+  it('preserves the selected system and revision when directory removal fails', async () => {
     const errors: string[] = [];
     const controller = new LibraryController(api, defaultSettings().library, (message) =>
       errors.push(message)
     );
-    controller.selectCollection(collection.rootPath);
+    controller.selectSystem('nes');
 
-    await controller.rename(collection.rootPath, 'New label');
-    await controller.remove(collection.rootPath);
+    await controller.remove(romSource.rootPath);
 
-    assert.equal(controller.getSnapshot().preferences.selected, collection.rootPath);
+    assert.equal(controller.getSnapshot().preferences.systemId, 'nes');
     assert.equal(controller.getSnapshot().revision, 0);
-    assert.equal(errors.length, 2);
+    assert.equal(errors.length, 1);
   });
 
-  it('clears a system filter when that system is no longer available', async () => {
-    const initial = { ...defaultSettings().library, selected: collection.rootPath, system: 'NES' };
+  it('retains a selected system without ROMs and the metadata editor', async () => {
+    const initial = { ...defaultSettings().library, systemId: 'nes' };
     const controller = new LibraryController(
-      { ...api, listSystems: async () => [{ system: 'SNES', count: 1 }] },
+      { ...api, listSystems: async () => [{ systemId: 'snes', count: 1 }] },
       initial,
       assert.fail
     );
     controller.setOffset(100);
     controller.setDetails(entry);
 
-    await controller.loadSystems(collection.rootPath, 0, new AbortController().signal);
+    await controller.loadSystems(0, new AbortController().signal);
 
-    assert.equal(controller.getSnapshot().preferences.system, null);
-    assert.equal(controller.getSnapshot().offset, 0);
-    assert.equal(controller.getSnapshot().details, null);
-  });
-});
-
-describe('CollectionController', () => {
-  it('does not remove a collection when confirmation is declined', async () => {
-    const controller = new CollectionController(() => false);
-    await controller.forget(collection, async () => assert.fail('Unexpected removal'));
-    assert.equal(controller.getSnapshot().error, '');
-  });
-
-  it('reports assignment failure without discarding the editor, and permits retry', async () => {
-    const controller = new CollectionController(() => true);
-    controller.beginAssignment(collection);
-    await controller.clearSystem(collection, false, reject);
-    assert.match(controller.getSnapshot().error, /Unavailable/);
-    assert.equal(controller.getSnapshot().assigning, collection.rootPath);
-    assert.equal(controller.getSnapshot().saving, false);
-
-    await controller.clearSystem(collection, false, async (source, override) => {
-      assert.equal(source, collection.rootPath);
-      assert.equal(override, null);
-      return 1;
-    });
-    assert.equal(controller.getSnapshot().assigning, null);
-    assert.equal(controller.getSnapshot().error, '');
+    assert.equal(controller.getSnapshot().preferences.systemId, 'nes');
+    assert.equal(controller.getSnapshot().offset, 100);
+    assert.equal(controller.getSnapshot().details, entry);
   });
 });
 
 describe('MetadataController', () => {
-  it('reports failed searches and cancellation, and allows a later successful search', async () => {
+  it('reports failed searches and plugin actions, and allows a later successful search', async () => {
     let failing = true;
     const controller = new MetadataController(
       {
-        launchBoxSearch: async () =>
-          failing ? reject() : [{ id: 1, title: 'Game', released: '', slug: null }],
-        launchBoxApply: reject,
-        downloadLaunchBox: reject,
-        cancelLaunchBoxDownload: reject,
-        importLaunchBox: async () => null,
-        searchLibretroCovers: async () => [],
+        listMetadataProviders: async () => assert.fail('Unexpected provider listing'),
+        listArtworkProviders: async () => assert.fail('Unexpected artwork provider listing'),
+        listMetadataCatalogueProviders: async () => assert.fail('Unexpected catalogue listing'),
+        getMetadataCatalogueStatus: async () => 'available',
+        findArtwork: async () => assert.fail('Unexpected artwork lookup'),
+        searchMetadata: async () =>
+          failing ? reject() : [{ id: '1', title: 'Game', released: '', slug: null }],
+        applyMetadataCandidate: reject,
+        refreshMetadataCatalogue: reject,
+        cancelMetadataCatalogueUpdate: reject,
+        searchCovers: async () => [],
         metadataSave: reject,
-        onLaunchBoxProgress: () => () => {}
+        onMetadataCatalogueProgress: () => () => {}
       },
       entry,
       defaultSettings().metadata
     );
 
+    await controller.search(entry);
+    assert.match(controller.getSnapshot().error, /Choose a metadata provider/);
+    controller.selectMetadataProvider('launchbox');
     await controller.search(entry);
     assert.equal(controller.getSnapshot().busy, false);
     assert.match(controller.getSnapshot().error, /Unavailable/);
@@ -151,8 +125,9 @@ describe('MetadataController', () => {
     assert.equal(controller.getSnapshot().error, '');
     await controller.artwork(entry);
     assert.match(controller.getSnapshot().notice, /No downloadable box art/);
-    await controller.cancelLaunchBox();
+    await controller.refreshCatalogue();
     assert.match(controller.getSnapshot().error, /Unavailable/);
+    await controller.cancelCatalogueUpdate();
   });
 });
 
@@ -160,6 +135,7 @@ describe('SettingsController', () => {
   it('surfaces storage and reset failures without leaving the dialog busy', async () => {
     const controller = new SettingsController(
       {
+        getSettings: async () => assert.fail('Unexpected settings read'),
         getStorageInfo: reject,
         chooseExportFolder: reject,
         cleanupArtworkCache: reject,

@@ -1,21 +1,35 @@
 import { app, BrowserWindow, nativeTheme } from 'electron';
-import { ARTWORK_PROTOCOL_OPTIONS, createCore, registerDesktopFeatures } from './composition';
-import { createWindow } from './window/window-manager';
+import { ARTWORK_PROTOCOL_OPTIONS, createDesktop } from './composition';
+import { WindowManager } from './window/window-manager';
 import { preparePackageSmoke } from './verification/package-smoke';
 import { registerImageScheme } from './protocols/image-protocol';
 
 function startDesktop(): void {
-  const core = createCore(app.getPath('userData'));
+  const core = createDesktop(app.getPath('userData'));
   try {
     nativeTheme.themeSource = core.settings.snapshot().settings.appearance.theme;
-    registerDesktopFeatures(core);
-    createWindow(core.settings);
-    app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0) {
-        createWindow(core.settings);
+    const windows = new WindowManager(core.settings);
+    windows.open();
+    app.on('activate', () => windows.openIfAbsent());
+    let stopping = false;
+    let stopped = false;
+    app.on('before-quit', (event) => {
+      if (stopped) {
+        return;
+      }
+      event.preventDefault();
+      if (!stopping) {
+        stopping = true;
+        void core.ipc
+          .stop()
+          .then(() => {
+            core.database.close();
+            stopped = true;
+            app.quit();
+          })
+          .catch(failStartup);
       }
     });
-    app.once('before-quit', () => core.database.close());
   } catch (error) {
     core.database.close();
     throw error;
@@ -51,7 +65,7 @@ export function startApplication(): void {
   }
   registerImageScheme(ARTWORK_PROTOCOL_OPTIONS.scheme);
 
-  // A single instance owns settings and artwork cleanup.
+  // A single instance owns settings, artwork cleanup and catalogue recovery.
   if (app.isPackaged && process.argv.includes('--retrohandler-package-smoke')) {
     preparePackageSmoke(failStartup);
   } else if (!app.requestSingleInstanceLock()) {

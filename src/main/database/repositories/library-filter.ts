@@ -1,11 +1,9 @@
-import type { LibraryQuery } from '../../../shared';
-import type { QueryExecutor } from '../sql/query-executor';
-
-export type LibraryFilter = Pick<LibraryQuery, 'source' | 'system' | 'search' | 'identification'>;
+import type { LibraryFilter } from '../../../contracts/library';
+import type { SqlQueryRegistry } from '../../components/sqlite';
 
 /** All data values are bound parameters. SQL fragments come from the catalog only. */
 export function buildFilter(
-  executor: QueryExecutor,
+  queries: Pick<SqlQueryRegistry, 'sql'>,
   filter: LibraryFilter
 ): {
   where: string;
@@ -14,31 +12,20 @@ export function buildFilter(
   const clauses: string[] = [];
   const params: unknown[] = [];
 
-  if (filter.source !== null) {
-    clauses.push(executor.sql('library.filterSource'));
-    params.push(filter.source);
-  }
-  if (filter.system !== null) {
-    clauses.push(executor.sql('library.filterSystem'));
-    params.push(filter.system);
+  if (filter.systemId !== null) {
+    clauses.push(queries.sql('library.filterSystem'));
+    params.push(filter.systemId);
   }
   if (filter.search.trim()) {
-    clauses.push(executor.sql('library.filterSearch'));
+    clauses.push(queries.sql('library.filterSearch'));
     const pattern = `%${filter.search.trim().replace(/[!%_]/g, (char) => `!${char}`)}%`;
-    params.push(pattern, pattern);
+    params.push(pattern, pattern, pattern);
   }
   if (filter.identification) {
-    if (
-      !['pending', 'verified', 'probable', 'ambiguous', 'unknown', 'unsupported', 'error'].includes(
-        filter.identification
-      )
-    ) {
-      throw new Error('Invalid identification filter.');
-    }
     if (filter.identification === 'pending') {
-      clauses.push(executor.sql('library.filterPending'));
+      clauses.push(queries.sql('library.filterPending'));
     } else {
-      clauses.push(executor.sql('library.filterStatus'));
+      clauses.push(queries.sql('library.filterStatus'));
       params.push(filter.identification);
     }
   }

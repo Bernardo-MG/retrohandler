@@ -1,9 +1,8 @@
-import React from 'react';
 import type { SystemDefinition } from '../../../shared';
-import { useSystemManagement, useSystemFields, useSystemListField } from './useSystemManagement';
+import { type useSystemManagement, useSystemFields, useSystemListField } from './useSystemManagement';
 
 /** Catalogue changes are saved separately from application preferences. */
-export function SystemManagement() {
+export function SystemManagement({ model }: { model: ReturnType<typeof useSystemManagement> }) {
   const {
     draft,
     selected,
@@ -22,14 +21,11 @@ export function SystemManagement() {
     cancelReset,
     save,
     reset
-  } = useSystemManagement();
+  } = model;
   return (
     <section className="settings-section">
       <h3>Systems</h3>
-      <p>
-        Manage system recognition and integration mappings. Save these changes separately from application
-        settings.
-      </p>
+      <p>Manage system recognition. Save these changes separately from application settings.</p>
       {!draft && !error && <p role="status">Loading systems…</p>}
       {warning && (
         <p className="error" role="alert">
@@ -76,8 +72,8 @@ export function SystemManagement() {
           {confirmReset && (
             <div className="settings-line">
               <p>
-                Replace all custom system definitions and mappings with bundled defaults? ROM files and
-                library records are not deleted.
+                Replace all custom system definitions with bundled defaults? ROM files and library records are
+                not deleted.
               </p>
               <button className="secondary" onClick={cancelReset}>
                 Cancel
@@ -116,19 +112,6 @@ function SystemFields({
         <input value={system.manufacturer ?? ''} onChange={actions.manufacturer} />
       </label>
       <ListField label="ROM extensions" values={system.extensions} change={actions.extensions} />
-      <label>
-        RetroPie folder
-        <input value={String(system.plugins.retropie?.folder ?? '')} onChange={actions.retropie} />
-      </label>
-      <label>
-        Libretro platform
-        <input value={String(system.plugins.libretro?.platform ?? '')} onChange={actions.libretro} />
-      </label>
-      <ListField
-        label="LaunchBox platforms"
-        values={Array.isArray(system.plugins.launchbox?.platforms) ? system.plugins.launchbox.platforms : []}
-        change={actions.launchbox}
-      />
     </div>
   );
 }

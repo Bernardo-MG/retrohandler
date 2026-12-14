@@ -6,12 +6,6 @@ export interface ZipEntry {
   method: number;
 }
 
-export type CentralDirectory = {
-  offset: number;
-  size: number;
-  entries: number;
-};
-
 export type DirectoryEntry = {
   name: string;
   flags: number;
@@ -20,5 +14,5 @@ export type DirectoryEntry = {
   compressed: number;
   size: number;
   offset: number;
-  end: number;
+  zip64: boolean;
 };

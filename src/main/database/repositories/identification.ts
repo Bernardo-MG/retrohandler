@@ -1,4 +1,4 @@
-import type { IdentificationResult, LibraryEntry } from '../../../shared';
+import type { DatImportReceipt, IdentificationResult, LibraryEntry } from '../../../shared';
 import type { IdentificationRepository } from '../../contracts/persistence';
 import type { ParsedDat, FingerprintMatch } from '../../contracts/identification';
 import type { FileFingerprint } from '../../components/hashing/content-fingerprint';
@@ -6,8 +6,7 @@ import {
   matchFingerprintCandidates,
   type FingerprintMatchCandidate
 } from '../../identification/fingerprint-matcher';
-import { DatabaseConnection } from '../database-connection';
-import { QueryExecutor } from '../sql/query-executor';
+import type { QueryExecutor } from '../../components/sqlite';
 
 type FingerprintRow = Omit<FileFingerprint, 'size'> & {
   bytes: number;
@@ -16,15 +15,20 @@ type FingerprintRow = Omit<FileFingerprint, 'size'> & {
 export class SqliteIdentificationRepository implements IdentificationRepository {
   constructor(private readonly executor: QueryExecutor) {}
 
-  public importDat(dat: ParsedDat): {
-    name: string;
-    count: number;
-  } {
-    this.executor.transaction(() => {
-      // Reimport of a DAT with the same header replaces its entries atomically.
-      this.executor.execute('identification.insertDatSet', dat.name);
-      const id = this.executor.findRequired<{ id: number }>('identification.findDatSet', dat.name).id;
-      this.executor.execute('identification.deleteDatEntries', id);
+  public importDat(dat: ParsedDat, replaceExisting: boolean): DatImportReceipt | null {
+    return this.executor.transaction(() => {
+      const existing = this.executor.findOne<{ id: number }>('identification.findDatSet', dat.name);
+      if (existing && !replaceExisting) {
+        return null;
+      }
+      let id: number;
+      if (existing) {
+        id = existing.id;
+        this.executor.execute('identification.deleteDatEntries', id);
+      } else {
+        this.executor.execute('identification.insertDatSet', dat.name);
+        id = this.executor.findRequired<{ id: number }>('identification.findDatSet', dat.name).id;
+      }
       for (const row of dat.entries) {
         this.executor.execute(
           'identification.insertDatEntry',
@@ -37,24 +41,18 @@ export class SqliteIdentificationRepository implements IdentificationRepository 
           row.sha1
         );
       }
+      return { name: dat.name, count: dat.entries.length };
     });
-    return { name: dat.name, count: dat.entries.length };
   }
 
-  public entriesForIdentification(source: string): LibraryEntry[] {
-    return this.executor.findAll<LibraryEntry>('identification.entriesForIdentification', source);
+  public entriesForIdentification(systemId: string): LibraryEntry[] {
+    return this.executor.findAll<LibraryEntry>('identification.entriesForIdentification', systemId);
   }
 
-  public cachedFingerprint(
-    source: string,
-    relativePath: string,
-    size: number,
-    modifiedMs: number
-  ): FileFingerprint | null {
+  public cachedFingerprint(romId: string, size: number, modifiedMs: number): FileFingerprint | null {
     const row = this.executor.findOne<FingerprintRow>(
       'identification.cachedFingerprint',
-      source,
-      relativePath,
+      romId,
       size,
       modifiedMs
     );
@@ -82,14 +80,13 @@ export class SqliteIdentificationRepository implements IdentificationRepository 
     return matchFingerprintCandidates(candidates);
   }
 
-  public saveIdentification(source: string, results: readonly IdentificationResult[]): void {
+  public saveIdentification(results: readonly IdentificationResult[]): void {
     this.executor.transaction(() => {
       for (const row of results) {
         const f = row.fingerprint;
         this.executor.execute(
           'identification.saveIdentification',
-          source,
-          row.relativePath,
+          row.romId,
           row.status,
           row.title,
           row.datName,
@@ -102,8 +99,4 @@ export class SqliteIdentificationRepository implements IdentificationRepository 
       }
     });
   }
-}
-
-export function createIdentificationRepository(database: DatabaseConnection): IdentificationRepository {
-  return new SqliteIdentificationRepository(DatabaseConnection.executorFor(database));
 }

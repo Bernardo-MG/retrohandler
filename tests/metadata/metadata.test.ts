@@ -4,12 +4,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
-import type { DatabaseHandle, Statement } from '../../src/main/database/sql/types';
+import type { DatabaseHandle, Statement } from '../../src/main/components/sqlite';
 import { openTestRepositories } from '../helpers/database';
-import type { GameMetadataInput, LibraryQuery } from '../../src/shared';
+import type { LibraryQuery } from '../../src/shared';
+import type { GameMetadataInput } from '../../src/contracts/metadata';
 
-function adapter(file: string): DatabaseHandle {
-  const db = new DatabaseSync(file);
+function adapter(file: string, readOnly = false): DatabaseHandle {
+  const db = new DatabaseSync(file, { readOnly });
   return {
     pragma: (sql) => db.exec(`PRAGMA ${sql}`),
     exec: (sql) => db.exec(sql),
@@ -44,22 +45,22 @@ const source = '/games';
 function scan(names: string[]) {
   return {
     source,
+    systemId: 'nes',
     scannedAt: '2026-11-24T00:00:00Z',
     ignored: 0,
     games: names.map((name) => ({
       id: name,
       name,
-      system: 'NES',
-      relativePath: name + '.nes',
-      extension: '.nes',
+      systemId: 'nes',
+      folder: source,
+      filename: name + '.nes',
       bytes: 100
     }))
   };
 }
 const query: LibraryQuery = {
-  source,
   search: '',
-  system: null,
+  systemId: null,
   sort: 'name',
   descending: false,
   limit: 10,
@@ -68,17 +69,17 @@ const query: LibraryQuery = {
 
 test('metadata survives reopen/rescan, and removal cascades', async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'retrohandler-metadata-'));
-  const file = path.join(dir, 'library.sqlite');
+  const file = path.join(dir, 'retrohandler.sqlite');
   try {
     const store = openTestRepositories(file, adapter);
-    store.collections.saveScan(scan(['one', 'two']));
-    const saved = store.metadata.saveMetadata(source, 'one.nes', input);
+    store.romSources.saveScan(scan(['one', 'two']));
+    const saved = store.metadata.saveMetadata('one', input);
     assert.equal(saved.title, input.title);
     assert.equal(
       store.roms.queryLibrary(query).items.find((x) => x.name === 'one')?.metadata?.title,
       'Example Game'
     );
-    store.collections.saveScan(scan(['one', 'two']));
+    store.romSources.saveScan(scan(['one', 'two']));
     assert.equal(
       store.roms.queryLibrary(query).items.find((x) => x.name === 'one')?.metadata?.description,
       input.description
@@ -89,13 +90,59 @@ test('metadata survives reopen/rescan, and removal cascades', async () => {
       reopened.roms.queryLibrary(query).items.find((x) => x.name === 'one')?.metadata?.title,
       'Example Game'
     );
-    assert.throws(() => reopened.metadata.saveMetadata(source, 'not-present.nes', input), /not found/);
-    reopened.collections.saveScan(scan(['two']));
+    assert.throws(() => reopened.metadata.saveMetadata('not-present', input), /not found/);
+    reopened.romSources.saveScan(scan(['two']));
     assert.equal(reopened.roms.queryLibrary(query).items[0].metadata, null);
-    reopened.collections.removeCollection(source);
+    reopened.romSources.removeRomSource(source);
     assert.equal(reopened.roms.queryLibrary(query).total, 0);
     reopened.database.close();
   } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('metadata writes preserve omitted artwork, replace explicit artwork and clear it with null', async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'retrohandler-metadata-'));
+  const store = openTestRepositories(path.join(dir, 'db.sqlite'), adapter);
+  try {
+    store.romSources.saveScan(scan(['one']));
+    const { artworkId: _artworkId, ...withoutArtwork } = input;
+    const first = store.metadata.saveMetadata('one', withoutArtwork);
+    assert.equal(first.artworkId, null);
+    assert.equal(first.systemOverride, null);
+
+    const original = `${'a'.repeat(64)}.png`;
+    const replacement = `${'b'.repeat(64)}.png`;
+    store.metadata.saveMetadata('one', {
+      ...input,
+      artworkId: original,
+      systemOverride: 'snes'
+    });
+    const preserved = store.metadata.saveMetadata('one', {
+      ...withoutArtwork,
+      title: 'Updated title'
+    });
+    assert.equal(preserved.artworkId, original);
+    assert.equal(preserved.systemOverride, 'snes');
+    assert.equal(store.roms.queryLibrary(query).items[0].metadata?.artworkId, original);
+
+    const replaced = store.metadata.saveMetadata('one', {
+      ...withoutArtwork,
+      artworkId: replacement
+    });
+    assert.equal(replaced.artworkId, replacement);
+    assert.equal(replaced.systemOverride, 'snes');
+
+    const cleared = store.metadata.saveMetadata('one', {
+      ...withoutArtwork,
+      artworkId: null
+    });
+    assert.equal(cleared.artworkId, null);
+    assert.equal(cleared.systemOverride, 'snes');
+    assert.equal(store.roms.queryLibrary(query).items[0].metadata?.artworkId, null);
+    assert.equal(store.metadata.getReferencedArtworkIds().size, 0);
+  } finally {
+    store.database.close();
     await rm(dir, { recursive: true, force: true });
   }
 });
@@ -104,20 +151,28 @@ test('manual metadata validates bad input and artwork names', async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'retrohandler-metadata-'));
   try {
     const store = openTestRepositories(path.join(dir, 'db.sqlite'), adapter);
-    store.collections.saveScan(scan(['one']));
-    assert.throws(() => store.metadata.saveMetadata(source, 'one.nes', { ...input, title: '' }), /Invalid/);
+    store.romSources.saveScan(scan(['one']));
+    assert.throws(() => store.metadata.saveMetadata('one', { ...input, title: '' }), /Invalid/);
     assert.throws(
       () =>
-        store.metadata.saveMetadata(source, 'one.nes', {
+        store.metadata.saveMetadata('one', {
           ...input,
-          provider: 'retired-provider' as 'manual'
+          provider: '../invalid'
         }),
       /Invalid/
     );
     assert.throws(
-      () => store.metadata.saveMetadata(source, 'one.nes', { ...input, artworkId: '../../evil.png' }),
+      () => store.metadata.saveMetadata('one', { ...input, artworkId: '../../evil.png' }),
       /Invalid/
     );
+    const metadata = store.metadata.saveMetadata('one', {
+      ...input,
+      provider: 'new-provider',
+      providerId: 'game:abc-123'
+    });
+    assert.equal(metadata.provider, 'new-provider');
+    assert.equal(store.roms.queryLibrary(query).items[0].metadata?.providerId, 'game:abc-123');
+    assert.equal(store.roms.queryLibrary(query).items[0].metadata?.provider, 'new-provider');
     store.database.close();
   } finally {
     await rm(dir, { recursive: true, force: true });
@@ -126,47 +181,38 @@ test('manual metadata validates bad input and artwork names', async () => {
 
 test('metadata and manual system survive rescans and reopen', async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'retrohandler-system-'));
-  const file = path.join(dir, 'library.sqlite');
+  const file = path.join(dir, 'retrohandler.sqlite');
   try {
     const initial = openTestRepositories(file, adapter);
-    initial.collections.saveScan(scan(['one', 'two']));
-    initial.metadata.saveMetadata(source, 'one.nes', input);
+    initial.romSources.saveScan(scan(['one', 'two']));
+    initial.metadata.saveMetadata('one', input);
     initial.database.close();
     const store = openTestRepositories(file, adapter);
     assert.equal(store.roms.queryLibrary(query).items[0].metadata?.description, input.description);
-    store.metadata.saveMetadata(source, 'one.nes', { ...input, systemOverride: 'Super Nintendo' });
-    assert.equal(
-      store.roms.queryLibrary(query).items.find((x) => x.name === 'one')?.system,
-      'Super Nintendo'
-    );
-    assert.equal(store.roms.queryLibrary({ ...query, system: 'Super Nintendo' }).total, 1);
-    assert.equal(store.roms.listSystems(source).find((x) => x.system === 'Super Nintendo')?.count, 1);
-    store.collections.saveScan(scan(['one', 'two']));
-    assert.equal(
-      store.roms.queryLibrary(query).items.find((x) => x.name === 'one')?.system,
-      'Super Nintendo'
-    );
+    store.metadata.saveMetadata('one', { ...input, systemOverride: 'snes' });
+    assert.equal(store.roms.queryLibrary(query).items.find((x) => x.name === 'one')?.systemId, 'snes');
+    assert.equal(store.roms.queryLibrary({ ...query, systemId: 'snes' }).total, 1);
+    assert.equal(store.roms.listSystems().find((x) => x.systemId === 'snes')?.count, 1);
+    store.romSources.saveScan(scan(['one', 'two']));
+    assert.equal(store.roms.queryLibrary(query).items.find((x) => x.name === 'one')?.systemId, 'snes');
     // Online metadata imports that omit systemOverride must not erase the manual assignment.
-    store.metadata.saveMetadata(source, 'one.nes', {
+    store.metadata.saveMetadata('one', {
       ...input,
       title: 'Online updated',
       provider: 'launchbox'
     });
-    assert.equal(
-      store.roms.queryLibrary(query).items.find((x) => x.name === 'one')?.system,
-      'Super Nintendo'
-    );
+    assert.equal(store.roms.queryLibrary(query).items.find((x) => x.name === 'one')?.systemId, 'snes');
     store.database.close();
     const reopened = openTestRepositories(file, adapter);
     assert.equal(
       reopened.roms.queryLibrary(query).items.find((x) => x.name === 'one')?.metadata?.systemOverride,
-      'Super Nintendo'
+      'snes'
     );
-    reopened.metadata.saveMetadata(source, 'one.nes', { ...input, systemOverride: null });
-    assert.equal(reopened.roms.queryLibrary(query).items.find((x) => x.name === 'one')?.system, 'NES');
-    assert.equal(reopened.roms.queryLibrary({ ...query, system: 'Super Nintendo' }).total, 0);
+    reopened.metadata.saveMetadata('one', { ...input, systemOverride: null });
+    assert.equal(reopened.roms.queryLibrary(query).items.find((x) => x.name === 'one')?.systemId, 'nes');
+    assert.equal(reopened.roms.queryLibrary({ ...query, systemId: 'snes' }).total, 0);
     assert.throws(
-      () => reopened.metadata.saveMetadata(source, 'one.nes', { ...input, systemOverride: '    ' }),
+      () => reopened.metadata.saveMetadata('one', { ...input, systemOverride: '    ' }),
       /Invalid/
     );
     reopened.database.close();
@@ -178,9 +224,9 @@ test('metadata and manual system survive rescans and reopen', async () => {
 test('bulk system edits affect selected ROMs only and preserve saved metadata', async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'retrohandler-bulk-'));
   try {
-    const store = openTestRepositories(path.join(dir, 'library.sqlite'), adapter);
-    store.collections.saveScan(scan(['one', 'two', 'three']));
-    store.metadata.saveMetadata(source, 'one.nes', {
+    const store = openTestRepositories(path.join(dir, 'retrohandler.sqlite'), adapter);
+    store.romSources.saveScan(scan(['one', 'two', 'three']));
+    store.metadata.saveMetadata('one', {
       ...input,
       title: 'Hand curated',
       artworkId: `${'a'.repeat(64)}.png`
@@ -189,55 +235,44 @@ test('bulk system edits affect selected ROMs only and preserve saved metadata', 
       store.metadata.bulkAssignSystem(
         {
           scope: 'selected',
-          targets: [
-            { source, relativePath: 'one.nes' },
-            { source, relativePath: 'two.nes' },
-            { source, relativePath: 'one.nes' }
-          ]
+          targets: [{ romId: 'one' }, { romId: 'two' }, { romId: 'one' }]
         },
-        'Super Nintendo'
+        'snes'
       ),
       2
     );
     const rows = store.roms.queryLibrary(query).items;
-    assert.equal(rows.find((r) => r.name === 'one')?.system, 'Super Nintendo');
-    assert.equal(rows.find((r) => r.name === 'two')?.system, 'Super Nintendo');
-    assert.equal(rows.find((r) => r.name === 'three')?.system, 'NES');
+    assert.equal(rows.find((r) => r.name === 'one')?.systemId, 'snes');
+    assert.equal(rows.find((r) => r.name === 'two')?.systemId, 'snes');
+    assert.equal(rows.find((r) => r.name === 'three')?.systemId, 'nes');
     assert.equal(rows.find((r) => r.name === 'one')?.metadata?.title, 'Hand curated');
     assert.equal(rows.find((r) => r.name === 'one')?.metadata?.artworkId, `${'a'.repeat(64)}.png`);
     assert.throws(
       () =>
         store.metadata.bulkAssignSystem(
-          { scope: 'selected', targets: [{ source, relativePath: 'missing.nes' }] },
-          'NES'
+          { scope: 'selected', targets: [{ romId: 'three' }, { romId: 'missing' }] },
+          'snes'
         ),
       /no longer exists/
     );
-    store.collections.saveScan(scan(['one', 'two', 'three']));
-    assert.equal(
-      store.roms.queryLibrary(query).items.find((r) => r.name === 'two')?.system,
-      'Super Nintendo'
-    );
+    assert.equal(store.roms.queryLibrary({ ...query, systemId: 'snes' }).total, 2);
+    assert.equal(store.roms.queryLibrary({ ...query, systemId: 'nes' }).items[0].metadata, null);
+    store.romSources.saveScan(scan(['one', 'two', 'three']));
+    assert.equal(store.roms.queryLibrary(query).items.find((r) => r.name === 'two')?.systemId, 'snes');
     store.database.close();
-    const reopened = openTestRepositories(path.join(dir, 'library.sqlite'), adapter);
-    assert.equal(
-      reopened.roms.queryLibrary(query).items.find((r) => r.name === 'two')?.system,
-      'Super Nintendo'
-    );
+    const reopened = openTestRepositories(path.join(dir, 'retrohandler.sqlite'), adapter);
+    assert.equal(reopened.roms.queryLibrary(query).items.find((r) => r.name === 'two')?.systemId, 'snes');
     assert.equal(
       reopened.metadata.bulkAssignSystem(
         {
           scope: 'selected',
-          targets: [
-            { source, relativePath: 'one.nes' },
-            { source, relativePath: 'two.nes' }
-          ]
+          targets: [{ romId: 'one' }, { romId: 'two' }]
         },
         null
       ),
       2
     );
-    assert.equal(reopened.roms.queryLibrary({ ...query, system: 'Super Nintendo' }).total, 0);
+    assert.equal(reopened.roms.queryLibrary({ ...query, systemId: 'snes' }).total, 0);
     assert.equal(
       reopened.roms.queryLibrary(query).items.find((r) => r.name === 'one')?.metadata?.title,
       'Hand curated'
@@ -251,53 +286,53 @@ test('bulk system edits affect selected ROMs only and preserve saved metadata', 
 test('bulk select-all matches filtered result across pages and respects identification and system filters', async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'retrohandler-bulk-all-'));
   try {
-    const store = openTestRepositories(path.join(dir, 'library.sqlite'), adapter);
-    store.collections.saveScan(
+    const store = openTestRepositories(path.join(dir, 'retrohandler.sqlite'), adapter);
+    store.romSources.saveScan(
       scan(Array.from({ length: 235 }, (_, i) => `Game-${String(i).padStart(3, '0')}`))
     );
     const selected = store.metadata.bulkAssignSystem(
-      { scope: 'filtered', filter: { source, search: 'Game-', system: 'NES', identification: 'pending' } },
-      'Game Boy'
+      { scope: 'filtered', filter: { search: 'Game-', systemId: 'nes', identification: 'pending' } },
+      'gb'
     );
     assert.equal(selected, 235);
-    assert.equal(store.roms.queryLibrary({ ...query, system: 'Game Boy', limit: 10 }).total, 235);
+    assert.equal(store.roms.queryLibrary({ ...query, systemId: 'gb', limit: 10 }).total, 235);
     assert.equal(
       store.metadata.bulkAssignSystem(
         {
           scope: 'filtered',
-          filter: { source, search: 'Game-00', system: 'Game Boy', identification: 'pending' }
+          filter: { search: 'Game-00', systemId: 'gb', identification: 'pending' }
         },
-        'Super Nintendo'
+        'snes'
       ),
       10
     );
-    assert.equal(store.roms.queryLibrary({ ...query, system: 'Super Nintendo' }).total, 10);
-    assert.equal(store.roms.queryLibrary({ ...query, system: 'Game Boy' }).total, 225);
+    assert.equal(store.roms.queryLibrary({ ...query, systemId: 'snes' }).total, 10);
+    assert.equal(store.roms.queryLibrary({ ...query, systemId: 'gb' }).total, 225);
     assert.equal(
       store.metadata.bulkAssignSystem(
         {
           scope: 'filtered',
-          filter: { source, search: 'Game-00', system: 'Super Nintendo', identification: 'pending' }
+          filter: { search: 'Game-00', systemId: 'snes', identification: 'pending' }
         },
         null
       ),
       10
     );
-    assert.equal(store.roms.queryLibrary({ ...query, system: 'NES' }).total, 10);
+    assert.equal(store.roms.queryLibrary({ ...query, systemId: 'nes' }).total, 10);
     assert.equal(
       store.metadata.bulkAssignSystem(
         {
           scope: 'filtered',
-          filter: { source, search: 'definitely-not-present', system: null, identification: null }
+          filter: { search: 'definitely-not-present', systemId: null, identification: null }
         },
-        'NES'
+        'nes'
       ),
       0
     );
     assert.throws(
       () =>
         store.metadata.bulkAssignSystem(
-          { scope: 'filtered', filter: { source, search: '', system: null, identification: null } },
+          { scope: 'filtered', filter: { search: '', systemId: null, identification: null } },
           '\nInvalid'
         ),
       /Invalid/
@@ -308,34 +343,46 @@ test('bulk select-all matches filtered result across pages and respects identifi
   }
 });
 
-// A collection-wide assignment must ignore the currently visible page and filters.
-test('collection assignment affects only that collection, across pages, and can be cleared', async () => {
-  const dir = await mkdtemp(path.join(os.tmpdir(), 'retrohandler-collection-system-'));
+test('system assignment affects all its directories across pages and can be cleared', async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'retrohandler-source-system-'));
   try {
-    const store = openTestRepositories(path.join(dir, 'library.sqlite'), adapter);
-    store.collections.saveScan(
-      scan(Array.from({ length: 215 }, (_, i) => `C-${String(i).padStart(3, '0')}`))
-    );
+    const store = openTestRepositories(path.join(dir, 'retrohandler.sqlite'), adapter);
+    store.romSources.saveScan(scan(Array.from({ length: 214 }, (_, i) => `C-${String(i).padStart(3, '0')}`)));
     const otherSource = source + '-another';
-    store.collections.saveScan({ ...scan(['Other']), source: otherSource });
-    store.metadata.saveMetadata(source, 'C-000.nes', { ...input, title: 'Keep this title' });
+    const other = scan(['Other']);
+    store.romSources.saveScan({
+      ...other,
+      source: otherSource,
+      games: other.games.map((game) => ({ ...game, folder: otherSource }))
+    });
+    const unrelated = scan(['Unrelated']);
+    store.romSources.saveScan({
+      ...unrelated,
+      source: source + '-gb',
+      systemId: 'gb',
+      games: unrelated.games.map((game) => ({ ...game, systemId: 'gb', folder: source + '-gb' }))
+    });
+    store.metadata.saveMetadata('C-000', { ...input, title: 'Keep this title' });
     const selection = {
       scope: 'filtered' as const,
-      filter: { source, search: '', system: null, identification: null }
+      filter: { search: '', systemId: 'nes', identification: null }
     };
-    assert.equal(store.metadata.bulkAssignSystem(selection, 'Super Nintendo'), 215);
+    assert.equal(store.metadata.bulkAssignSystem(selection, 'snes'), 215);
+    assert.equal(store.roms.queryLibrary({ ...query, systemId: 'snes', limit: 10 }).total, 215);
+    assert.equal(store.roms.queryLibrary({ ...query, systemId: 'gb' }).items[0].systemId, 'gb');
     assert.equal(
-      store.roms.queryLibrary({ ...query, source, system: 'Super Nintendo', limit: 10 }).total,
-      215
-    );
-    assert.equal(store.roms.queryLibrary({ ...query, source: otherSource }).items[0].system, 'NES');
-    assert.equal(
-      store.roms.queryLibrary({ ...query, source }).items.find((row) => row.name === 'C-000')?.metadata
-        ?.title,
+      store.roms.queryLibrary({ ...query, systemId: 'snes' }).items.find((row) => row.name === 'C-000')
+        ?.metadata?.title,
       'Keep this title'
     );
-    assert.equal(store.metadata.bulkAssignSystem(selection, null), 215);
-    assert.equal(store.roms.queryLibrary({ ...query, source, system: 'NES', limit: 10 }).total, 215);
+    assert.equal(
+      store.metadata.bulkAssignSystem(
+        { ...selection, filter: { ...selection.filter, systemId: 'snes' } },
+        null
+      ),
+      215
+    );
+    assert.equal(store.roms.queryLibrary({ ...query, systemId: 'nes', limit: 10 }).total, 215);
     store.database.close();
   } finally {
     await rm(dir, { recursive: true, force: true });

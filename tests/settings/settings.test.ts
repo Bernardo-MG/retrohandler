@@ -12,12 +12,10 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { defaultSettings } from '../../src/shared';
-import {
-  SettingsStore,
-  validateSettings,
-  validateSettingsPatch
-} from '../../src/main/settings/settings-store';
+import { JsonConfigurationFile } from '../../src/main/components/filesystem/json-configuration-file';
+import { defaultSettings } from '../../src/settings/default-settings';
+import { SettingsStore } from '../../src/main/settings/settings-store';
+import { validateSettings, validateSettingsPatch } from '../../src/main/settings/settings-validation';
 import { restoreWindowBounds } from '../../src/main/settings/window-bounds';
 
 function fixture(run: (root: string, file: string) => void) {
@@ -29,12 +27,19 @@ function fixture(run: (root: string, file: string) => void) {
   }
 }
 
+test('application defaults select the existing built-in plugin IDs', () => {
+  const settings = defaultSettings();
+  assert.equal(settings.export.exporterId, 'retropie');
+  assert.equal(settings.metadata.artwork, 'libretro');
+  assert.equal(settings.metadata.startWith, 'manual');
+});
+
 test('a missing settings file starts with independent defaults', () =>
   fixture((_root, file) => {
-    const store = new SettingsStore(file);
+    const store = new SettingsStore(new JsonConfigurationFile(file));
     assert.deepEqual(store.snapshot(), { settings: defaultSettings(), warning: null });
     const copy = store.snapshot().settings;
-    copy.export.overrides.NES = 'wrong';
+    copy.export.overrides.nes = 'wrong';
     copy.appearance.theme = 'light';
     assert.deepEqual(store.snapshot().settings, defaultSettings());
     assert.equal(existsSync(file), false);
@@ -42,12 +47,11 @@ test('a missing settings file starts with independent defaults', () =>
 
 test('library, export, metadata, appearance and window preferences survive a new store', () =>
   fixture((root, file) => {
-    const store = new SettingsStore(file);
+    const store = new SettingsStore(new JsonConfigurationFile(file));
     const library = {
       ...defaultSettings().library,
-      selected: path.join(root, 'roms'),
       search: 'Mario',
-      system: 'NES',
+      systemId: 'nes',
       sort: 'bytes' as const,
       descending: true,
       identification: 'verified' as const,
@@ -56,7 +60,7 @@ test('library, export, metadata, appearance and window preferences survive a new
     const exportOptions = {
       destination: path.join(root, 'retropie'),
       includeArtwork: false,
-      overrides: { NES: 'nes', SNES: 'snes' }
+      overrides: { nes: 'nes', snes: 'snes' }
     };
     store.update({
       library,
@@ -74,7 +78,7 @@ test('library, export, metadata, appearance and window preferences survive a new
       maximized: true
     };
     store.saveWindow(window);
-    const restored = new SettingsStore(file).snapshot().settings;
+    const restored = new SettingsStore(new JsonConfigurationFile(file)).snapshot().settings;
     assert.deepEqual(restored, {
       version: 1,
       library,
@@ -89,7 +93,7 @@ test('library, export, metadata, appearance and window preferences survive a new
 
 test('section updates preserve all unrelated preferences', () =>
   fixture((root, file) => {
-    const store = new SettingsStore(file);
+    const store = new SettingsStore(new JsonConfigurationFile(file));
     store.update({ library: { ...defaultSettings().library, view: 'grid' } });
     store.update({ export: { ...defaultSettings().export, destination: path.join(root, 'export') } });
     store.saveWindow({
@@ -102,7 +106,7 @@ test('section updates preserve all unrelated preferences', () =>
       maximized: true
     });
     store.update({ appearance: { theme: 'light' } });
-    const saved = new SettingsStore(file).snapshot().settings;
+    const saved = new SettingsStore(new JsonConfigurationFile(file)).snapshot().settings;
     assert.equal(saved.library.view, 'grid');
     assert.equal(saved.export.destination, path.join(root, 'export'));
     assert.equal(saved.window.maximized, true);
@@ -111,7 +115,7 @@ test('section updates preserve all unrelated preferences', () =>
 
 test('invalid settings patches are rejected before touching the current file', () =>
   fixture((_root, file) => {
-    const store = new SettingsStore(file);
+    const store = new SettingsStore(new JsonConfigurationFile(file));
     store.update({ appearance: { theme: 'light' } });
     const previous = readFileSync(file);
     const invalid: unknown[] = [
@@ -124,13 +128,15 @@ test('invalid settings patches are rejected before touching the current file', (
       { appearance: { theme: 'dark', unexpected: true } },
       { library: { ...defaultSettings().library, sort: 'wrong' } },
       { library: { ...defaultSettings().library, search: 'a'.repeat(257) } },
-      { library: { ...defaultSettings().library, selected: '../roms' } },
+      { library: { ...defaultSettings().library, systemId: '../roms' } },
       { library: { ...defaultSettings().library, identification: 'made-up' } },
       { export: { ...defaultSettings().export, destination: '../outside' } },
-      { export: { ...defaultSettings().export, overrides: { NES: '../outside' } } },
-      { export: { ...defaultSettings().export, overrides: { NES: 'nul' } } },
+      { export: { ...defaultSettings().export, overrides: { nes: 'bad\0value' } } },
       { export: { ...defaultSettings().export, overrides: JSON.parse('{"__proto__":"nes"}') } },
-      { metadata: { startWith: 'unknown-provider', artwork: 'libretro' } }
+      { metadata: { startWith: '../invalid', artwork: 'libretro' } },
+      { metadata: { startWith: 'manual', artwork: '' } },
+      { export: { ...defaultSettings().export, exporterId: '../invalid' } },
+      { export: { ...defaultSettings().export, exporterId: undefined } }
     ];
     for (const candidate of invalid) {
       assert.throws(() => store.update(candidate), /Invalid application settings/);
@@ -157,30 +163,61 @@ test('full settings validation rejects unsupported schemas and unknown fields', 
   assert.throws(() => validateSettings({ ...defaultSettings(), version: 0 }), /Unsupported/);
   assert.throws(() => validateSettings({ ...defaultSettings(), unexpected: true }), /Invalid/);
   assert.deepEqual(
-    validateSettingsPatch({ export: { ...defaultSettings().export, overrides: { NES: 'nes' } } }),
-    { export: { ...defaultSettings().export, overrides: { NES: 'nes' } } }
+    validateSettingsPatch({ export: { ...defaultSettings().export, overrides: { nes: 'nes' } } }),
+    { export: { ...defaultSettings().export, overrides: { nes: 'nes' } } }
   );
 });
+
+test('arbitrary valid capability IDs survive settings persistence', () =>
+  fixture((_root, file) => {
+    const store = new SettingsStore(new JsonConfigurationFile(file));
+    const metadata = { startWith: 'metadata-provider', artwork: 'artwork-provider' };
+    const exportOptions = { ...defaultSettings().export, exporterId: 'another-exporter' };
+    store.update({ metadata, export: exportOptions });
+    const restored = new SettingsStore(new JsonConfigurationFile(file)).snapshot();
+    assert.equal(restored.warning, null);
+    assert.deepEqual(restored.settings.metadata, metadata);
+    assert.deepEqual(restored.settings.export, exportOptions);
+  }));
 
 test('a corrupt settings file is backed up byte for byte before recovery', () =>
   fixture((root, file) => {
     const bad = '{invalid json';
     writeFileSync(file, bad);
-    const store = new SettingsStore(file);
+    const store = new SettingsStore(new JsonConfigurationFile(file));
     assert.deepEqual(store.snapshot().settings, defaultSettings());
     assert.match(store.snapshot().warning ?? '', /backed up/);
     const backup = readdirSync(root).find((name) => name.startsWith('settings.json.corrupt-'));
     assert.ok(backup);
     assert.equal(readFileSync(path.join(root, backup), 'utf8'), bad);
     store.update({ appearance: { theme: 'light' } });
-    assert.equal(new SettingsStore(file).snapshot().settings.appearance.theme, 'light');
+    assert.equal(
+      new SettingsStore(new JsonConfigurationFile(file)).snapshot().settings.appearance.theme,
+      'light'
+    );
     assert.equal(readFileSync(path.join(root, backup), 'utf8'), bad);
+  }));
+
+test('oversized settings are backed up without parsing and the configured limit remains enforced', () =>
+  fixture((root, file) => {
+    const data = Buffer.alloc(4097, 0x20);
+    writeFileSync(file, data);
+    const store = new SettingsStore(new JsonConfigurationFile(file, 4096));
+    assert.match(store.snapshot().warning ?? '', /backed up/);
+    const backup = readdirSync(root).find((name) => name.startsWith('settings.json.corrupt-'));
+    assert.ok(backup);
+    assert.deepEqual(readFileSync(path.join(root, backup)), data);
+    store.reset();
+    assert.deepEqual(
+      new SettingsStore(new JsonConfigurationFile(file, 4096)).snapshot().settings,
+      defaultSettings()
+    );
   }));
 
 test('a syntactically valid file with invalid values also recovers safely', () =>
   fixture((root, file) => {
     writeFileSync(file, JSON.stringify({ ...defaultSettings(), appearance: { theme: 'invalid' } }));
-    const store = new SettingsStore(file);
+    const store = new SettingsStore(new JsonConfigurationFile(file));
     assert.equal(store.snapshot().settings.appearance.theme, 'dark');
     assert.ok(readdirSync(root).some((name) => name.startsWith('settings.json.corrupt-')));
   }));
@@ -189,7 +226,7 @@ test('a newer settings schema is not renamed, reset or overwritten', () =>
   fixture((root, file) => {
     const future = JSON.stringify({ version: 2, futurePreference: 'retain' });
     writeFileSync(file, future);
-    const store = new SettingsStore(file);
+    const store = new SettingsStore(new JsonConfigurationFile(file));
     assert.match(store.snapshot().warning ?? '', /newer RetroHandler/);
     assert.throws(() => store.reset(), /newer RetroHandler/);
     assert.throws(() => store.update({ appearance: { theme: 'light' } }), /newer RetroHandler/);
@@ -199,7 +236,7 @@ test('a newer settings schema is not renamed, reset or overwritten', () =>
 
 test('failed writes do not change the in-memory settings or leave temporary files', () =>
   fixture((root, file) => {
-    const store = new SettingsStore(file);
+    const store = new SettingsStore(new JsonConfigurationFile(file));
     store.update({ appearance: { theme: 'light' } });
     rmSync(file);
     mkdirSync(file); // A replacement directory must not be overwritten or removed.
@@ -210,14 +247,14 @@ test('failed writes do not change the in-memory settings or leave temporary file
 
 test('settings reset does not delete the database, ROMs or artwork', () =>
   fixture((root, file) => {
-    const database = path.join(root, 'library.sqlite');
+    const database = path.join(root, 'retrohandler.sqlite');
     const artwork = path.join(root, 'artwork');
     const rom = path.join(root, 'game.zip');
     mkdirSync(artwork);
     writeFileSync(database, 'library');
     writeFileSync(rom, 'rom');
     writeFileSync(path.join(artwork, 'cover.png'), 'cover');
-    const store = new SettingsStore(file);
+    const store = new SettingsStore(new JsonConfigurationFile(file));
     store.update({
       appearance: { theme: 'system' },
       export: { ...defaultSettings().export, destination: root }
@@ -232,7 +269,10 @@ test('settings reset does not delete the database, ROMs or artwork', () =>
       maximized: true
     });
     assert.deepEqual(store.reset(), defaultSettings());
-    assert.deepEqual(new SettingsStore(file).snapshot().settings, defaultSettings());
+    assert.deepEqual(
+      new SettingsStore(new JsonConfigurationFile(file)).snapshot().settings,
+      defaultSettings()
+    );
     assert.equal(readFileSync(database, 'utf8'), 'library');
     assert.equal(readFileSync(rom, 'utf8'), 'rom');
     assert.equal(readFileSync(path.join(artwork, 'cover.png'), 'utf8'), 'cover');
@@ -243,7 +283,7 @@ test('symlinked settings files are never read or overwritten', { skip: process.p
     const external = path.join(root, 'external.json');
     writeFileSync(external, JSON.stringify(defaultSettings()));
     symlinkSync(external, file);
-    const store = new SettingsStore(file);
+    const store = new SettingsStore(new JsonConfigurationFile(file));
     assert.match(store.snapshot().warning ?? '', /not a regular file/);
     assert.throws(() => store.reset(), /disabled/);
     assert.deepEqual(JSON.parse(readFileSync(external, 'utf8')), defaultSettings());
@@ -319,3 +359,17 @@ test('window restoration clamps an off-screen or oversized window to an availabl
     height: 820
   });
 });
+
+test('export mappings preserve exporter-specific values', () =>
+  fixture((_root, file) => {
+    const store = new SettingsStore(new JsonConfigurationFile(file));
+    const preferences = {
+      ...defaultSettings().export,
+      overrides: { nes: 'NES / Arcade', snes: '../relative', custom: 'nul' }
+    };
+    store.update({ export: preferences });
+    assert.deepEqual(
+      new SettingsStore(new JsonConfigurationFile(file)).snapshot().settings.export,
+      preferences
+    );
+  }));

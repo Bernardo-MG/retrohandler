@@ -10,10 +10,10 @@
     "build:web": "npm run build:electron && vite build",
     "start": "npm run build:web && electron .",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.test.json",
-    "build:electron": "tsc -p tsconfig.node.json && node scripts/build/bundle-preload.cjs && node scripts/build/copy-database-sql.cjs electron",
+    "build:electron": "tsc -p tsconfig.node.json && node scripts/build/bundle-preload.cjs && node scripts/build/copy-sql.cjs electron",
     "test": "npm run build:tests && node scripts/testing/run-tests.cjs",
     "test:coverage": "npm run build:tests && node scripts/testing/run-tests.cjs --coverage",
-    "build:tests": "node scripts/testing/run-tests.cjs --clean && tsc -p tsconfig.test.json && node scripts/build/copy-database-sql.cjs tests",
+    "build:tests": "node scripts/testing/run-tests.cjs --clean && tsc -p tsconfig.test.json && node scripts/build/copy-sql.cjs tests",
     "format": "npm exec --yes --package=prettier@3.6.2 -- prettier --write \"src/**/*.{ts,tsx,css,json}\" \"tests/**/*.{ts,cjs}\" \"scripts/**/*.cjs\" vite.config.ts \"*.json\" index.html eslint.config.cjs",
     "format:check": "npm exec --yes --package=prettier@3.6.2 -- prettier --check \"src/**/*.{ts,tsx,css,json}\" \"tests/**/*.{ts,cjs}\" \"scripts/**/*.cjs\" vite.config.ts \"*.json\" index.html eslint.config.cjs",
     "validate": "npm run format:check && npm run lint && npm run typecheck && npm run test:coverage && npm run build:web",
@@ -25,15 +25,19 @@
     "lint": "npm exec --yes --package=eslint@9.39.1 --package=@eslint/js@9.39.1 --package=@typescript-eslint/parser@8.48.0 --package=@typescript-eslint/eslint-plugin@8.48.0 --package=eslint-plugin-react-hooks@5.2.0 -- eslint src tests vite.config.ts"
   },
   "dependencies": {
+    "@xmldom/xmldom": "0.9.12",
     "lucide-react": "^0.468.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "better-sqlite3": "^13.2.0"
+    "better-sqlite3": "^13.2.0",
+    "saxes": "6.0.0",
+    "yauzl": "3.4.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "@types/yauzl": "3.4.0",
     "@vitejs/plugin-react": "^4.3.4",
     "concurrently": "^9.1.2",
     "cross-env": "^7.0.3",

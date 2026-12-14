@@ -1,33 +1,17 @@
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import ts from 'typescript';
+import { imports, inside, sourceFiles } from '../helpers/source-inspection';
 
 const mainRoot = path.resolve(__dirname, '../../../src/main');
 const contractsRoot = path.join(mainRoot, 'contracts');
 const componentsRoot = path.join(mainRoot, 'components');
+const sqliteConnection = path.join(componentsRoot, 'sqlite', 'database-connection.ts');
 const ipcRoot = path.join(mainRoot, 'ipc');
 const shared = path.resolve(mainRoot, '../shared');
-
-function inside(directory: string, file: string): boolean {
-  const relative = path.relative(directory, file);
-  return (
-    relative === '' ||
-    (!path.isAbsolute(relative) && relative !== '..' && !relative.startsWith(`..${path.sep}`))
-  );
-}
-
-function sourceFiles(directory: string): string[] {
-  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    const file = path.join(directory, entry.name);
-    return entry.isDirectory() ? sourceFiles(file) : /\.tsx?$/.test(entry.name) ? [file] : [];
-  });
-}
-
-function imports(file: string): string[] {
-  return ts.preProcessFile(readFileSync(file, 'utf8'), true, true).importedFiles.map((item) => item.fileName);
-}
+const sharedContracts = path.resolve(mainRoot, '../contracts');
 
 function referenceName(file: string, reference: string): string {
   return `${path.relative(mainRoot, file)}: ${reference}`;
@@ -51,7 +35,10 @@ test('persistence and identification contracts have no feature or runtime depend
       const target = path.resolve(path.dirname(file), reference);
       if (
         !reference.startsWith('.') ||
-        (!inside(contractsRoot, target) && !inside(componentsRoot, target) && target !== shared)
+        (!inside(contractsRoot, target) &&
+          !inside(componentsRoot, target) &&
+          !inside(sharedContracts, target) &&
+          target !== shared)
       ) {
         violations.push(referenceName(file, reference));
       }
@@ -73,9 +60,8 @@ test('backend features and reusable components do not depend on desktop transpor
   const packages = [
     'components',
     'contracts',
-    'export',
     'identification',
-    'metadata',
+    'plugins',
     'rom',
     'scanner',
     'services',
@@ -89,7 +75,7 @@ test('backend features and reusable components do not depend on desktop transpor
     imports(file)
       .filter(
         (reference) =>
-          forbiddenExternal(reference) ||
+          (forbiddenExternal(reference) && !(file === sqliteConnection && reference === 'better-sqlite3')) ||
           forbidden.some((directory) => resolvesTo(file, reference, directory))
       )
       .map((reference) => referenceName(file, reference))
@@ -98,8 +84,8 @@ test('backend features and reusable components do not depend on desktop transpor
 });
 
 test('IPC feature dependencies use public package entry points, not persistence or concrete implementations', () => {
-  const publicPackages = ['export', 'identification', 'metadata', 'services/library'].map((name) =>
-    path.join(mainRoot, name)
+  const publicPackages = ['plugins/export', 'identification', 'plugins/capabilities', 'services/library'].map(
+    (name) => path.join(mainRoot, name)
   );
   const database = path.join(mainRoot, 'database');
   const violations = sourceFiles(ipcRoot).flatMap((file) =>
@@ -122,12 +108,17 @@ test('IPC feature dependencies use public package entry points, not persistence 
 
 test('archive consumers depend only on the public archive API', () => {
   const archivesRoot = path.join(componentsRoot, 'archives');
+  const composition = path.join(mainRoot, 'desktop/composition.ts');
+  const launchBox = path.join(mainRoot, 'plugins/implementations/launchbox/launchbox.ts');
+  const compositionNames = new Set(['CompositeArchiveReader', 'ZipArchiveReader', 'SevenZipArchiveReader']);
   const implementationNames = new Set([
     'ArchiveFormatReader',
     'CompositeArchiveReader',
     'ZipArchiveReader',
     'SevenZipArchiveReader',
-    'SevenZipProcess',
+    'SevenZipExtractor',
+    'ZipCentralDirectory',
+    'ZipEntryStream',
     'resolveSevenZipExecutable',
     'RETROHANDLER_7ZIP'
   ]);
@@ -142,7 +133,12 @@ test('archive consumers depend only on the public archive API', () => {
     }
     const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
     function visit(node: ts.Node): void {
-      if ((ts.isIdentifier(node) || ts.isStringLiteralLike(node)) && implementationNames.has(node.text)) {
+      if (
+        (ts.isIdentifier(node) || ts.isStringLiteralLike(node)) &&
+        implementationNames.has(node.text) &&
+        !(file === composition && compositionNames.has(node.text)) &&
+        !(file === launchBox && node.text === 'ZipArchiveReader')
+      ) {
         violations.push(referenceName(file, node.text));
       }
       ts.forEachChild(node, visit);
@@ -150,6 +146,22 @@ test('archive consumers depend only on the public archive API', () => {
     visit(source);
   }
   assert.deepEqual(violations, []);
+});
+
+test('archive readers are composed directly without an archive reader factory', () => {
+  assert.equal(existsSync(path.join(componentsRoot, 'archives/archive-reader-factory.ts')), false);
+  const composition = readFileSync(path.join(mainRoot, 'desktop/composition.ts'), 'utf8');
+  assert.match(composition, /new CompositeArchiveReader\(\[\s*new ZipArchiveReader\(/);
+  assert.match(composition, /new SevenZipArchiveReader\(\)/);
+  const launchBox = readFileSync(
+    path.join(mainRoot, 'plugins/implementations/launchbox/launchbox.ts'),
+    'utf8'
+  );
+  assert.match(launchBox, /new LaunchBoxDownloader\(\s*new ZipArchiveReader\(/);
+  assert.match(launchBox, /maxArchiveBytes: MAX_LAUNCHBOX_ARCHIVE_BYTES/);
+  assert.match(launchBox, /maxEntryBytes: MAX_LAUNCHBOX_XML_BYTES/);
+  assert.doesNotMatch(launchBox, /CompositeArchiveReader|SevenZipArchiveReader/);
+  assert.doesNotMatch(composition, /MAX_LAUNCHBOX_(?:ARCHIVE|XML)_BYTES/);
 });
 
 test('image consumers use the public image API rather than implementation modules', () => {
@@ -194,4 +206,26 @@ test('scanner consumers use the public scanner API rather than implementation mo
         .map((reference) => referenceName(file, reference))
     );
   assert.deepEqual(violations, []);
+});
+
+test('desktop window preferences belong to the composed window manager', () => {
+  const desktop = path.join(mainRoot, 'desktop');
+  assert.equal(existsSync(path.join(desktop, 'window/window-preferences.ts')), false);
+  const application = readFileSync(path.join(desktop, 'application.ts'), 'utf8');
+  assert.match(application, /new WindowManager\(core\.settings\)/);
+  const manager = readFileSync(path.join(desktop, 'window/window-manager.ts'), 'utf8');
+  assert.match(manager, /export class WindowManager/);
+  assert.match(manager, /this\.settings\.snapshot\(\)/);
+  assert.match(manager, /this\.settings\.saveWindow\(/);
+});
+
+test('normal startup and package verification use the same desktop composition', () => {
+  const desktop = path.join(mainRoot, 'desktop');
+  const application = readFileSync(path.join(desktop, 'application.ts'), 'utf8');
+  const smoke = readFileSync(path.join(desktop, 'verification/package-smoke.ts'), 'utf8');
+  for (const source of [application, smoke]) {
+    assert.match(source, /\bcreateDesktop\(/);
+    assert.doesNotMatch(source, /\bregister\w+Ipc\(/);
+  }
+  assert.doesNotMatch(smoke, /\.romSources\b/);
 });

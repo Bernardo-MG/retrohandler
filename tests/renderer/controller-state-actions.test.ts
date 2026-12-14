@@ -1,18 +1,21 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { defaultSettings, type LibraryEntry, type GameMetadataInput } from '../../src/shared';
+import type { LibraryEntry } from '../../src/shared';
+import type { GameMetadataInput } from '../../src/contracts/metadata';
+import { defaultSettings } from '../../src/settings/default-settings';
 import { MetadataController } from '../../src/renderer/features/metadata/MetadataController';
 import { SettingsController } from '../../src/renderer/features/settings/SettingsController';
-import { suggestedSystems } from '../../src/renderer/utils/suggested-systems';
+import { systemName } from '../../src/renderer/utils/system-name';
 import { createDefaultSystemCatalogue } from '../../src/main/systems';
 
 const entry: LibraryEntry = {
   id: 'rom',
   source: '/roms',
-  relativePath: 'game.nes',
+  folder: '/roms',
+  filename: 'game.nes',
   name: 'Game',
-  system: 'NES',
-  extension: '.nes',
+  systemId: 'nes',
+  sourceSystemId: 'nes',
   bytes: 42
 };
 const unexpected = async (): Promise<never> => assert.fail('Unexpected API call');
@@ -20,14 +23,18 @@ const unexpected = async (): Promise<never> => assert.fail('Unexpected API call'
 function metadataController() {
   return new MetadataController(
     {
-      launchBoxSearch: unexpected,
-      launchBoxApply: unexpected,
-      downloadLaunchBox: unexpected,
-      cancelLaunchBoxDownload: unexpected,
-      importLaunchBox: unexpected,
-      searchLibretroCovers: unexpected,
+      listMetadataProviders: async () => assert.fail('Unexpected provider listing'),
+      listArtworkProviders: async () => assert.fail('Unexpected artwork provider listing'),
+      listMetadataCatalogueProviders: async () => assert.fail('Unexpected catalogue listing'),
+      getMetadataCatalogueStatus: async () => 'available',
+      findArtwork: async () => assert.fail('Unexpected artwork lookup'),
+      searchMetadata: unexpected,
+      applyMetadataCandidate: unexpected,
+      refreshMetadataCatalogue: unexpected,
+      cancelMetadataCatalogueUpdate: unexpected,
+      searchCovers: unexpected,
       metadataSave: unexpected,
-      onLaunchBoxProgress: () => () => {}
+      onMetadataCatalogueProgress: () => () => {}
     },
     entry,
     defaultSettings().metadata
@@ -40,12 +47,12 @@ describe('Metadata editor state', () => {
     controller.set('title', 'Unsaved title');
     controller.setQuery('Search');
     controller.setCoverQuery('Cover search');
-    controller.setSystemOverride('SNES');
+    controller.setSystemOverride('snes');
     controller.selectCover('cover');
     const draft = controller.getSnapshot();
     controller.resetForNewGame({ ...entry, name: 'Refreshed row' });
     assert.equal(controller.getSnapshot(), draft);
-    controller.resetForNewGame({ ...entry, relativePath: 'other.nes', name: 'Other game' });
+    controller.resetForNewGame({ ...entry, id: 'other', filename: 'other.nes', name: 'Other game' });
     const state = controller.getSnapshot();
     assert.equal(state.form.title, 'Other game');
     assert.equal(state.form.artworkId, null);
@@ -59,31 +66,35 @@ describe('Metadata editor state', () => {
     let completed = 0;
     const controller = new MetadataController(
       {
-        launchBoxSearch: unexpected,
-        launchBoxApply: unexpected,
-        downloadLaunchBox: unexpected,
-        cancelLaunchBoxDownload: unexpected,
-        importLaunchBox: unexpected,
-        searchLibretroCovers: unexpected,
+        listMetadataProviders: async () => assert.fail('Unexpected provider listing'),
+        listArtworkProviders: async () => assert.fail('Unexpected artwork provider listing'),
+        listMetadataCatalogueProviders: async () => assert.fail('Unexpected catalogue listing'),
+        getMetadataCatalogueStatus: async () => 'available',
+        findArtwork: async () => assert.fail('Unexpected artwork lookup'),
+        searchMetadata: unexpected,
+        applyMetadataCandidate: unexpected,
+        refreshMetadataCatalogue: unexpected,
+        cancelMetadataCatalogueUpdate: unexpected,
+        searchCovers: unexpected,
         metadataSave: async (target, input) => {
-          assert.deepEqual(target, { source: entry.source, relativePath: entry.relativePath });
+          assert.deepEqual(target, { romId: entry.id });
           saved = input;
-          return { ...input, ...target };
+          return { ...input, ...target, artworkId: input.artworkId ?? null };
         },
-        onLaunchBoxProgress: () => () => {}
+        onMetadataCatalogueProgress: () => () => {}
       },
       entry,
       defaultSettings().metadata
     );
     controller.set('title', 'Edited');
-    controller.setSystemOverride(' SNES ');
+    controller.setSystemOverride('snes');
     controller.selectCover('cover');
     await controller.save(entry, () => {
       completed++;
     });
     assert.equal(saved?.title, 'Edited');
     assert.equal(saved?.provider, 'manual');
-    assert.equal(saved?.systemOverride, 'SNES');
+    assert.equal(saved?.systemOverride, 'snes');
     assert.equal(saved?.artworkId, 'cover');
     assert.equal(completed, 1);
     assert.equal(controller.getSnapshot().busy, false);
@@ -96,6 +107,7 @@ describe('Settings draft', () => {
     const initial = defaultSettings();
     const controller = new SettingsController(
       {
+        getSettings: async () => assert.fail('Unexpected settings read'),
         getStorageInfo: unexpected,
         chooseExportFolder: unexpected,
         cleanupArtworkCache: unexpected,
@@ -104,8 +116,8 @@ describe('Settings draft', () => {
       },
       initial
     );
-    controller.updateLibrary({ search: 'Mario', system: 'NES' });
-    controller.changeCollection('/roms');
+    controller.updateLibrary({ search: 'Mario', systemId: 'nes' });
+    controller.clearFilters();
     controller.changeTheme('light');
     controller.changeArtwork(false);
     controller.clearDestination();
@@ -117,9 +129,8 @@ describe('Settings draft', () => {
     controller.cancelReset();
     const { draft, confirmReset } = controller.getSnapshot();
     assert.equal(confirmReset, false);
-    assert.equal(draft.library.selected, '/roms');
+    assert.equal(draft.library.systemId, 'nes');
     assert.equal(draft.library.search, '');
-    assert.equal(draft.library.system, null);
     assert.equal(draft.appearance.theme, 'light');
     assert.equal(draft.export.includeArtwork, false);
     assert.equal(draft.export.destination, '');
@@ -130,26 +141,16 @@ describe('Settings draft', () => {
   });
 });
 
-it('offers unique, nonempty system suggestions including common supported platforms', () => {
-  const suggestions = suggestedSystems(createDefaultSystemCatalogue().snapshot());
-  assert.equal(new Set(suggestions).size, suggestions.length);
-  assert.ok(suggestions.every((system) => system.trim().length > 0));
-  assert.ok(suggestions.includes('Nintendo Entertainment System'));
-  assert.ok(suggestions.includes('PlayStation'));
-});
-
-it('derives suggestions from the supplied catalogue and removes duplicate names', () => {
-  const first = {
-    id: 'custom',
-    name: 'Custom system',
-    manufacturer: null,
-    extensions: [],
-    plugins: {}
-  };
-  const catalogue = {
-    systems: [first, { ...first, id: 'other' }, { ...first, id: 'third', name: 'Another system' }]
-  };
-  assert.deepEqual(suggestedSystems(catalogue), ['Custom system', 'Another system']);
-  assert.deepEqual(suggestedSystems({ systems: [] }), []);
-  assert.deepEqual(suggestedSystems(null), []);
+it('resolves system display names by ID, including duplicate names and catalogue renames', () => {
+  const catalogue = createDefaultSystemCatalogue().snapshot();
+  const nes = catalogue.systems.find((system) => system.id === 'nes')!;
+  assert.equal(systemName(catalogue.systems, 'nes'), nes.name);
+  assert.equal(systemName([{ ...nes, name: 'Renamed NES' }], 'nes'), 'Renamed NES');
+  const systems = [
+    { ...nes, id: 'other' },
+    { ...nes, name: 'Renamed NES' }
+  ];
+  assert.equal(systemName(systems, 'other'), nes.name);
+  assert.equal(systemName(systems, 'nes'), 'Renamed NES');
+  assert.equal(systemName([], 'missing'), 'missing');
 });

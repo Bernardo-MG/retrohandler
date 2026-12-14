@@ -1,1 +1,3 @@
-export { FileSystemLibraryService, type LibraryService } from './library-service';
+export { FileSystemLibraryService } from './library-service';
+export { LibraryOperations } from './library-operations';
+export { CollectionEnrichment } from './collection-enrichment';

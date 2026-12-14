@@ -1,4 +1,4 @@
-import type { IdentificationStatus } from '../../shared';
+import type { IdentificationStatus } from '../../contracts/library';
 
 export interface DatEntry {
   game: string;

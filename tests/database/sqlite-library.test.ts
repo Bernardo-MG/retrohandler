@@ -3,14 +3,17 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import type { DatabaseHandle, Statement } from '../../src/main/database/sql/types';
+import type { DatabaseHandle, Statement } from '../../src/main/components/sqlite';
 import { openTestRepositories } from '../helpers/database';
 import type { LibraryQuery, ScanResult } from '../../src/shared';
 
 // Node 22+ includes a SQLite implementation that can exercise the real SQL,
 // without requiring the Electron-specific better-sqlite3 native binary.
 let DatabaseSync:
-  | (new (file: string) => {
+  | (new (
+      file: string,
+      options?: { readOnly: boolean }
+    ) => {
       exec(query: string): void;
       prepare(query: string): unknown;
       close(): void;
@@ -22,9 +25,9 @@ try {
   /* Older Node: skip SQLite integration tests. */
 }
 
-function testDatabase(file: string): DatabaseHandle {
+function testDatabase(file: string, readOnly = false): DatabaseHandle {
   if (!DatabaseSync) throw new Error('node:sqlite is unavailable');
-  const db = new DatabaseSync(file);
+  const db = new DatabaseSync(file, { readOnly });
   return {
     pragma: (sql) => db.exec(`PRAGMA ${sql}`),
     exec: (sql) => db.exec(sql),
@@ -47,23 +50,23 @@ function testDatabase(file: string): DatabaseHandle {
 function result(source: string, names: string[], warnings: ScanResult['warnings'] = []): ScanResult {
   return {
     source,
+    systemId: 'nes',
     scannedAt: new Date().toISOString(),
     ignored: 0,
     warnings,
     games: names.map((name) => ({
       id: name,
       name,
-      system: 'Nintendo Entertainment System',
-      relativePath: `${name}.nes`,
-      extension: '.nes',
+      systemId: 'nes',
+      folder: source,
+      filename: `${name}.nes`,
       bytes: 123
     }))
   };
 }
 
-const query = (source: string): LibraryQuery => ({
-  source,
-  system: null,
+const query = (): LibraryQuery => ({
+  systemId: 'nes',
   search: '',
   sort: 'name',
   descending: false,
@@ -71,26 +74,30 @@ const query = (source: string): LibraryQuery => ({
   limit: 20
 });
 
-test('SQLite saves and restores a collection across DB reopen', { skip: !DatabaseSync }, async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), 'retrohandler-db-'));
-  const file = path.join(root, 'app', 'library.sqlite');
-  try {
-    const first = openTestRepositories(file, testDatabase);
-    first.collections.saveScan(result('C:\\roms', ['Game A', 'Game B']));
-    first.database.close();
-    const second = openTestRepositories(file, testDatabase);
-    const restored = second.roms.queryLibrary(query('C:\\roms'));
-    assert.deepEqual(
-      restored.items.map((game) => game.name),
-      ['Game A', 'Game B']
-    );
-    assert.equal(restored.total, 2);
-    assert.equal(second.collections.listCollections()[0].rootPath, 'C:\\roms');
-    second.database.close();
-  } finally {
-    await rm(root, { recursive: true, force: true });
+test(
+  'SQLite saves and restores ROMs and their source across database reopen',
+  { skip: !DatabaseSync },
+  async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'retrohandler-db-'));
+    const file = path.join(root, 'app', 'retrohandler.sqlite');
+    try {
+      const first = openTestRepositories(file, testDatabase);
+      first.romSources.saveScan(result('C:\\roms', ['Game A', 'Game B']));
+      first.database.close();
+      const second = openTestRepositories(file, testDatabase);
+      const restored = second.roms.queryLibrary(query());
+      assert.deepEqual(
+        restored.items.map((game) => game.name),
+        ['Game A', 'Game B']
+      );
+      assert.equal(restored.total, 2);
+      assert.equal(second.romSources.listRomSources()[0].rootPath, 'C:\\roms');
+      second.database.close();
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
   }
-});
+);
 
 test(
   'SQLite rescan updates and removes entries, preserving unseen files after warnings',
@@ -98,22 +105,22 @@ test(
   async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), 'retrohandler-db-'));
     try {
-      const store = openTestRepositories(path.join(root, 'library.sqlite'), testDatabase);
-      store.collections.saveScan(result('/roms', ['A', 'B']));
-      store.collections.saveScan(
+      const store = openTestRepositories(path.join(root, 'retrohandler.sqlite'), testDatabase);
+      store.romSources.saveScan(result('/roms', ['A', 'B']));
+      store.romSources.saveScan(
         result('/roms', ['A'], [{ relativePath: 'unreadable', message: 'permission denied' }])
       );
       assert.deepEqual(
-        store.roms.queryLibrary(query('/roms')).items.map((g) => g.name),
+        store.roms.queryLibrary(query()).items.map((g) => g.name),
         ['A', 'B']
       );
-      store.collections.saveScan(result('/roms', ['A', 'C']));
+      store.romSources.saveScan(result('/roms', ['A', 'C']));
       assert.deepEqual(
-        store.roms.queryLibrary(query('/roms')).items.map((g) => g.name),
+        store.roms.queryLibrary(query()).items.map((g) => g.name),
         ['A', 'C']
       );
-      store.collections.saveScan(result('/roms', ['A', 'C']));
-      assert.equal(store.roms.queryLibrary(query('/roms')).total, 2);
+      store.romSources.saveScan(result('/roms', ['A', 'C']));
+      assert.equal(store.roms.queryLibrary(query()).total, 2);
       store.database.close();
     } finally {
       await rm(root, { recursive: true, force: true });

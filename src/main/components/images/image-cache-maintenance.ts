@@ -1,7 +1,7 @@
 import { readdirSync, unlinkSync, type Stats } from 'node:fs';
 import path from 'node:path';
 import { statIfExistsSync } from '../filesystem/file-reader';
-import { sameRegularFileVersion } from '../../utils/file-version';
+import { RegularFileIdentity } from '../filesystem/regular-file-identity';
 import { resolveSafeDirectorySync } from '../filesystem/paths';
 import { isTemporaryImageName } from './image-cache-files';
 import { isImageId } from './image-identifier';
@@ -50,21 +50,20 @@ export class ImageCacheMaintenance {
   public cleanup(referenced: ReadonlySet<string>, now: number): ImageCacheCleanup {
     const receipt = { removedFiles: 0, removedBytes: 0, failedFiles: 0 };
     for (const file of this.listFiles(referenced, now)) {
-      if (!file.reclaimable) {
-        continue;
-      }
-      try {
-        const directory = resolveSafeDirectorySync(this.root);
-        const filename = path.join(directory, file.name);
-        const current = statIfExistsSync(filename);
-        if (!current || !sameRegularFileVersion(file.stats, current)) {
-          throw new Error('Cached file changed before cleanup.');
+      if (file.reclaimable) {
+        try {
+          const directory = resolveSafeDirectorySync(this.root);
+          const filename = path.join(directory, file.name);
+          const current = statIfExistsSync(filename);
+          if (!current || !RegularFileIdentity.sameVersion(file.stats, current)) {
+            throw new Error('Cached file changed before cleanup.');
+          }
+          unlinkSync(filename);
+          receipt.removedFiles++;
+          receipt.removedBytes += file.stats.size;
+        } catch {
+          receipt.failedFiles++;
         }
-        unlinkSync(filename);
-        receipt.removedFiles++;
-        receipt.removedBytes += file.stats.size;
-      } catch {
-        receipt.failedFiles++;
       }
     }
     return receipt;

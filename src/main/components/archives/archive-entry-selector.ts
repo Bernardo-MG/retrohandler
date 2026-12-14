@@ -8,14 +8,13 @@ export function selectUniqueEntry<T extends object>(
 ): EntrySelection<T> {
   let selected: T | undefined;
   for (const entry of entries) {
-    if (!matches(entry)) {
-      continue;
+    if (matches(entry)) {
+      if (selected !== undefined) {
+        return { kind: 'ambiguous' };
+      }
+      validate?.(entry);
+      selected = entry;
     }
-    if (selected !== undefined) {
-      return { kind: 'ambiguous' };
-    }
-    validate?.(entry);
-    selected = entry;
   }
   return selected === undefined ? { kind: 'missing' } : { kind: 'found', entry: selected };
 }

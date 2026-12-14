@@ -1,4 +1,4 @@
-import { sha256 } from '../../utils/hashing';
+import { sha256 } from '../hashing/sha256';
 import { requireImageFormat } from './image-validation';
 
 export const isImageId = (id: unknown): id is string =>

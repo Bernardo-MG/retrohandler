@@ -1,19 +1,20 @@
 -- name: countGames
 SELECT COUNT(*) AS total
 FROM rom_files r
+JOIN rom_sources c ON c.id = r.source_id
 LEFT JOIN rom_metadata m
-  ON m.source_root = r.source_root
-  AND m.relative_path = r.relative_path
+  ON m.rom_id = r.id
 {{where}};
 
 -- name: pageGames
 SELECT
-  r.source_root AS source,
+  c.root_path AS source,
+  c.system_id AS sourceSystemId,
   r.id,
   r.name,
-  COALESCE(NULLIF(m.system_override, ''), r.system) AS system,
-  r.relative_path AS relativePath,
-  r.extension,
+  COALESCE(m.system_override_id, c.system_id) AS systemId,
+  r.folder,
+  r.filename,
   r.bytes,
   i.status AS identificationStatus,
   i.title AS identifiedTitle,
@@ -28,61 +29,62 @@ SELECT
   m.provider_id AS metadataProviderId,
   m.provider_slug AS metadataProviderSlug,
   m.artwork_id AS metadataArtworkId,
-  m.system_override AS metadataSystemOverride
+  m.system_override_id AS metadataSystemOverride
 FROM rom_files r
+JOIN rom_sources c ON c.id = r.source_id
 LEFT JOIN rom_identifications i
-  ON i.source_root = r.source_root
-  AND i.relative_path = r.relative_path
+  ON i.rom_id = r.id
 LEFT JOIN rom_metadata m
-  ON m.source_root = r.source_root
-  AND m.relative_path = r.relative_path
+  ON m.rom_id = r.id
 {{where}}
-ORDER BY {{order}} {{direction}}, r.source_root ASC, r.relative_path ASC
+ORDER BY {{order}} {{direction}}, c.root_path ASC, r.folder ASC, r.filename ASC, r.id ASC
 LIMIT ? OFFSET ?;
 
 -- name: listSystems
-SELECT COALESCE(NULLIF(m.system_override, ''), r.system) AS system, COUNT(*) AS count
-FROM rom_files r
-LEFT JOIN rom_metadata m
-  ON m.source_root = r.source_root
-  AND m.relative_path = r.relative_path
-{{where}}
-GROUP BY COALESCE(NULLIF(m.system_override, ''), r.system)
-ORDER BY system COLLATE NOCASE;
+WITH counts AS (
+  SELECT COALESCE(m.system_override_id, c.system_id) AS systemId, COUNT(*) AS count
+  FROM rom_files r
+  JOIN rom_sources c ON c.id = r.source_id
+  LEFT JOIN rom_metadata m ON m.rom_id = r.id
+  GROUP BY COALESCE(m.system_override_id, c.system_id)
+), systems AS (
+  SELECT system_id AS systemId FROM rom_sources
+  UNION
+  SELECT systemId FROM counts
+)
+SELECT systems.systemId, COALESCE(counts.count, 0) AS count
+FROM systems
+LEFT JOIN counts ON counts.systemId = systems.systemId
+ORDER BY systems.systemId COLLATE NOCASE;
 
 -- name: bulkTargets
-SELECT r.source_root AS source, r.relative_path AS relativePath, r.name
+SELECT r.id AS romId, r.name
 FROM rom_files r
+JOIN rom_sources c ON c.id = r.source_id
 LEFT JOIN rom_metadata m
-  ON m.source_root = r.source_root
-  AND m.relative_path = r.relative_path
+  ON m.rom_id = r.id
 {{where}}
-ORDER BY r.source_root, r.relative_path
+ORDER BY c.root_path, r.folder, r.filename, r.id
 LIMIT 250001;
 
--- name: filterSource
-r.source_root = ?
-
 -- name: filterSystem
-COALESCE(NULLIF(m.system_override, ''), r.system) = ?
+COALESCE(m.system_override_id, c.system_id) = ?
 
 -- name: filterSearch
-(r.name LIKE ? ESCAPE '!' OR r.relative_path LIKE ? ESCAPE '!')
+(r.name LIKE ? ESCAPE '!' OR r.filename LIKE ? ESCAPE '!' OR r.folder LIKE ? ESCAPE '!')
 
 -- name: filterPending
 NOT EXISTS (
   SELECT 1
   FROM rom_identifications x
-  WHERE x.source_root = r.source_root
-    AND x.relative_path = r.relative_path
+  WHERE x.rom_id = r.id
 )
 
 -- name: filterStatus
 EXISTS (
   SELECT 1
   FROM rom_identifications x
-  WHERE x.source_root = r.source_root
-    AND x.relative_path = r.relative_path
+  WHERE x.rom_id = r.id
     AND x.status = ?
 )
 
@@ -90,7 +92,7 @@ EXISTS (
 r.name COLLATE NOCASE
 
 -- name: sortSystem
-COALESCE(NULLIF(m.system_override, ''), r.system) COLLATE NOCASE
+COALESCE(m.system_override_id, c.system_id) COLLATE NOCASE
 
 -- name: sortBytes
 r.bytes

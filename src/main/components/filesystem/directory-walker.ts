@@ -8,7 +8,7 @@ export interface DirectoryListing {
   files: readonly string[];
 }
 
-export interface WalkOptions {
+interface WalkOptions {
   signal?: AbortSignal;
   onWarning?: (filename: string, error: unknown) => void;
   onDirectoryFinished?: (directory: string) => void;
@@ -19,7 +19,10 @@ type DirectoryContents = DirectoryListing & { subdirectories: string[] };
 
 /** Read-only depth-first traversal; skip hidden child directories and links. */
 export class DirectoryWalker {
-  constructor(private readonly maxDepth: number) {}
+  constructor(
+    private readonly maxDepth: number,
+    private readonly maxEntries = 500_000
+  ) {}
 
   public async resolveRoot(folder: string): Promise<string> {
     const root = await realpath(folder);
@@ -31,14 +34,20 @@ export class DirectoryWalker {
 
   public async *walk(root: string, options: WalkOptions = {}): AsyncGenerator<DirectoryListing> {
     const pending: PendingDirectory[] = [{ directory: root, depth: 0 }];
+    const budget = { visited: 0 };
     while (pending.length) {
       throwIfCancelled(options.signal);
       const current = pending.pop()!;
-      const contents = await this.readOrSkip(root, current.directory, options);
+      const contents = await this.readOrSkip(root, current.directory, options, budget);
       if (contents) {
         yield { directory: contents.directory, files: contents.files };
-        for (const child of this.childDirectories(current, contents.subdirectories, options)) {
-          pending.push(child);
+        for (const directory of contents.subdirectories) {
+          throwIfCancelled(options.signal);
+          if (current.depth >= this.maxDepth) {
+            options.onWarning?.(directory, new Error('Maximum scan depth reached.'));
+          } else if (!path.basename(directory).startsWith('.')) {
+            pending.push({ directory, depth: current.depth + 1 });
+          }
         }
       }
       options.onDirectoryFinished?.(current.directory);
@@ -49,13 +58,14 @@ export class DirectoryWalker {
   private async readOrSkip(
     root: string,
     directory: string,
-    options: WalkOptions
+    options: WalkOptions,
+    budget: { visited: number }
   ): Promise<DirectoryContents | null> {
     try {
-      return await this.readDirectory(root, directory, options.signal);
+      return await this.readDirectory(root, directory, budget, options.signal);
     } catch (error) {
       throwIfCancelled(options.signal);
-      if (directory === root) {
+      if (directory === root || budget.visited > this.maxEntries) {
         throw error;
       }
       // A partial scan must report unreadable children to protect saved inventory.
@@ -67,6 +77,7 @@ export class DirectoryWalker {
   private async readDirectory(
     root: string,
     directory: string,
+    budget: { visited: number },
     signal?: AbortSignal
   ): Promise<DirectoryContents> {
     await assertUnredirectedPath(root, directory);
@@ -77,34 +88,19 @@ export class DirectoryWalker {
     const subdirectories: string[] = [];
     for await (const entry of await opendir(directory)) {
       throwIfCancelled(signal);
-      if (entry.isSymbolicLink()) {
-        continue;
+      if (++budget.visited > this.maxEntries) {
+        throw new Error(`Scan traversal limit (${this.maxEntries.toLocaleString()} entries) exceeded.`);
       }
-      const filename = path.join(directory, entry.name);
-      if (entry.isFile()) {
-        files.push(filename);
-      } else if (entry.isDirectory()) {
-        subdirectories.push(filename);
+      if (!entry.isSymbolicLink()) {
+        const filename = path.join(directory, entry.name);
+        if (entry.isFile()) {
+          files.push(filename);
+        } else if (entry.isDirectory()) {
+          subdirectories.push(filename);
+        }
       }
     }
     await assertUnredirectedPath(root, directory);
     return { directory, files, subdirectories };
-  }
-
-  private *childDirectories(
-    current: PendingDirectory,
-    children: readonly string[],
-    options: WalkOptions
-  ): Generator<PendingDirectory> {
-    for (const directory of children) {
-      throwIfCancelled(options.signal);
-      if (current.depth >= this.maxDepth) {
-        options.onWarning?.(directory, new Error('Maximum scan depth reached.'));
-        continue;
-      }
-      if (!path.basename(directory).startsWith('.')) {
-        yield { directory, depth: current.depth + 1 };
-      }
-    }
   }
 }

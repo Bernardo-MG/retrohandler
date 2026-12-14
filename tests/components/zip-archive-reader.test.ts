@@ -7,13 +7,11 @@ import { buffer } from 'node:stream/consumers';
 import { test } from 'node:test';
 import {
   ArchiveSource,
-  createArchiveReader,
-  createRestrictedArchiveReader,
+  CompositeArchiveReader,
+  SevenZipArchiveReader,
+  ZipArchiveReader,
   extractArchiveEntry
 } from '../../src/main/components/archives';
-import { CompositeArchiveReader } from '../../src/main/components/archives/composite-archive-reader';
-import { SevenZipArchiveReader } from '../../src/main/components/archives/seven-zip';
-import { ZipArchiveReader } from '../../src/main/components/archives/zip';
 import { createArchiveFixture } from '../helpers/archive-fixtures';
 
 const data = Buffer.from('123456789');
@@ -226,13 +224,16 @@ test('composite ZIP reading does not retry an integrity failure in another backe
 
 test('configured readers handle native archives and preserve the restricted policy', async () => {
   await fixture(archive(8), async (_native, filename) => {
-    for (const reader of [createArchiveReader(limits), createRestrictedArchiveReader(limits)]) {
+    for (const reader of [
+      new CompositeArchiveReader([new ZipArchiveReader(limits), new SevenZipArchiveReader()]),
+      new ZipArchiveReader(limits)
+    ]) {
       const [entry] = await reader.list(filename);
       assert.deepEqual(await buffer(await reader.open(filename, entry.name)), data);
     }
   });
   await fixture(archive(12), async (_native, filename) => {
-    const reader = createRestrictedArchiveReader(limits);
+    const reader = new ZipArchiveReader(limits);
     const [entry] = await reader.list(filename);
     await assert.rejects(reader.open(filename, entry.name), /Unsupported/);
   });

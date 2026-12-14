@@ -1,25 +1,22 @@
-import type { DesktopApi, IdentificationProgress } from '../../../shared';
+import type { IdentificationProgress } from '../../../shared';
+import type { IdentificationApi } from '../../../desktop-api';
 import { ControllerState } from '../../controllers/controller-state';
 
-type IdentificationApi = Pick<
-  DesktopApi,
-  'importDat' | 'identifyCollection' | 'cancelIdentification' | 'onIdentificationProgress'
->;
 interface IdentificationState {
   identifying: boolean;
+  importing: boolean;
   progress: IdentificationProgress | null;
   message: string;
 }
 
 export class IdentificationController extends ControllerState<IdentificationState> {
   private activeJob: string | null = null;
-  private importing = false;
 
   constructor(
     private readonly api: IdentificationApi,
     private readonly createJobId = () => `identify_${Date.now()}_${Math.random().toString(36).slice(2)}`
   ) {
-    super({ identifying: false, progress: null, message: '' });
+    super({ identifying: false, importing: false, progress: null, message: '' });
   }
 
   public connect(): () => void {
@@ -31,10 +28,10 @@ export class IdentificationController extends ControllerState<IdentificationStat
   }
 
   public async importDat(reportError: (message: string) => void): Promise<void> {
-    if (this.importing || this.activeJob) {
+    if (this.getSnapshot().importing || this.activeJob) {
       return;
     }
-    this.importing = true;
+    this.update({ importing: true });
     reportError('');
     try {
       const receipt = await this.api.importDat();
@@ -46,7 +43,7 @@ export class IdentificationController extends ControllerState<IdentificationStat
     } catch (reason) {
       reportError(`DAT import failed: ${String(reason)}`);
     } finally {
-      this.importing = false;
+      this.update({ importing: false });
     }
   }
 
@@ -55,7 +52,7 @@ export class IdentificationController extends ControllerState<IdentificationStat
     onCompleted: () => void,
     reportError: (message: string) => void
   ): Promise<void> {
-    if (!selected || this.activeJob || this.importing) {
+    if (!selected || this.activeJob || this.getSnapshot().importing) {
       return;
     }
     const jobId = this.createJobId();
@@ -63,7 +60,7 @@ export class IdentificationController extends ControllerState<IdentificationStat
     reportError('');
     this.update({ identifying: true, progress: null, message: '' });
     try {
-      const result = await this.api.identifyCollection(selected, jobId);
+      const result = await this.api.identifySystem(selected, jobId);
       this.update({
         message: `Identified ${result.verified} verified, ${result.probable} probable, ${result.ambiguous} ambiguous, ${result.unknown} unknown, ${result.unsupported} unsupported, ${result.errors} errors.`
       });

@@ -1,4 +1,3 @@
-import React from 'react';
 import type { SettingsSnapshot } from '../../shared';
 import { useApp } from './useApp';
 import { AppView } from './AppView';

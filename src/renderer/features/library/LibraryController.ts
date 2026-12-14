@@ -1,47 +1,32 @@
 import type {
-  CollectionInfo,
-  DesktopApi,
+  RomSourceInfo,
   LibraryEntry,
   LibraryPage,
   LibraryPreferences,
   LibraryQuery,
   SystemCount
 } from '../../../shared';
+import type { LibraryApi } from '../../../desktop-api';
 import { ControllerState } from '../../controllers/controller-state';
-import {
-  collectionPreferences,
-  collectionSystemSelection,
-  EMPTY_PAGE,
-  libraryQuery,
-  samePreferences,
-  selectedCollection
-} from './library-model';
+import { systemPreferences, EMPTY_PAGE, libraryQuery, samePreferences } from './library-model';
 
-type LibraryApi = Pick<
-  DesktopApi,
-  | 'listCollections'
-  | 'listSystems'
-  | 'queryLibrary'
-  | 'bulkAssignSystem'
-  | 'renameCollection'
-  | 'removeCollection'
->;
 type ReportError = (message: string) => void;
 interface LibraryState {
   preferences: LibraryPreferences;
-  collections: CollectionInfo[];
+  romSources: RomSourceInfo[];
   ready: boolean;
   page: LibraryPage;
   systems: SystemCount[];
   offset: number;
   revision: number;
   loading: boolean;
+  mutating: boolean;
   details: LibraryEntry | null;
   debouncedSearch: string;
 }
 
 export class LibraryController extends ControllerState<LibraryState> {
-  private collectionRequest = 0;
+  private sourceRequest = 0;
   private systemRequest = 0;
   private pageRequest = 0;
 
@@ -52,13 +37,14 @@ export class LibraryController extends ControllerState<LibraryState> {
   ) {
     super({
       preferences: initial,
-      collections: [],
+      romSources: [],
       ready: false,
       page: EMPTY_PAGE,
       systems: [],
       offset: 0,
       revision: 0,
       loading: true,
+      mutating: false,
       details: null,
       debouncedSearch: initial.search
     });
@@ -66,30 +52,26 @@ export class LibraryController extends ControllerState<LibraryState> {
 
   public readonly refresh = (): void => this.update({ revision: this.getSnapshot().revision + 1 });
 
-  public readonly reloadCollections = async (): Promise<void> => {
-    const request = ++this.collectionRequest;
-    const collections = await this.api.listCollections();
-    if (request === this.collectionRequest) {
-      this.update({ collections, revision: this.getSnapshot().revision + 1 });
+  public readonly reloadSources = async (): Promise<void> => {
+    const request = ++this.sourceRequest;
+    const romSources = await this.api.listRomSources();
+    if (request === this.sourceRequest) {
+      this.update({ romSources, revision: this.getSnapshot().revision + 1 });
     }
   };
 
-  public async loadInitialCollections(signal: AbortSignal): Promise<void> {
-    const request = ++this.collectionRequest;
-    const currentRequest = () => !signal.aborted && request === this.collectionRequest;
+  public async loadInitialSources(signal: AbortSignal): Promise<void> {
+    const request = ++this.sourceRequest;
+    const currentRequest = () => !signal.aborted && request === this.sourceRequest;
     try {
-      const collections = await this.api.listCollections();
+      const romSources = await this.api.listRomSources();
       if (!currentRequest()) {
         return;
       }
-      const { preferences } = this.getSnapshot();
-      this.update({ collections });
-      if (preferences.selected && !selectedCollection(collections, preferences.selected)) {
-        this.selectCollection(null);
-      }
+      this.update({ romSources });
     } catch (reason) {
       if (currentRequest()) {
-        this.reportError(`Could not load collections: ${String(reason)}`);
+        this.reportError(`Could not load ROM sources: ${String(reason)}`);
       }
     } finally {
       if (currentRequest()) {
@@ -98,28 +80,18 @@ export class LibraryController extends ControllerState<LibraryState> {
     }
   }
 
-  public async loadSystems(source: string | null, revision: number, signal: AbortSignal): Promise<void> {
+  public async loadSystems(revision: number, signal: AbortSignal): Promise<void> {
     const request = ++this.systemRequest;
     const currentRequest = () => {
       const state = this.getSnapshot();
-      return (
-        !signal.aborted &&
-        request === this.systemRequest &&
-        source === state.preferences.selected &&
-        revision === state.revision
-      );
+      return !signal.aborted && request === this.systemRequest && revision === state.revision;
     };
     try {
-      const systems = await this.api.listSystems(source);
+      const systems = await this.api.listSystems();
       if (!currentRequest()) {
         return;
       }
-      const { preferences } = this.getSnapshot();
-      if (preferences.system && !systems.some((row) => row.system === preferences.system)) {
-        this.update({ systems, preferences: { ...preferences, system: null }, offset: 0, details: null });
-      } else {
-        this.update({ systems });
-      }
+      this.update({ systems });
     } catch (reason) {
       if (currentRequest()) {
         this.reportError(String(reason));
@@ -144,7 +116,12 @@ export class LibraryController extends ControllerState<LibraryState> {
     try {
       const page = await this.api.queryLibrary(query);
       if (currentRequest()) {
-        this.update({ page });
+        const lastOffset = Math.max(0, Math.floor((page.total - 1) / query.limit) * query.limit);
+        if (offset > lastOffset) {
+          this.update({ page, offset: lastOffset });
+        } else {
+          this.update({ page });
+        }
       }
     } catch (reason) {
       if (currentRequest()) {
@@ -160,8 +137,7 @@ export class LibraryController extends ControllerState<LibraryState> {
   private sameQuery(query: LibraryQuery): boolean {
     const { preferences, debouncedSearch, offset } = this.getSnapshot();
     return (
-      query.source === preferences.selected &&
-      query.system === preferences.system &&
+      query.systemId === preferences.systemId &&
       query.sort === preferences.sort &&
       query.descending === preferences.descending &&
       query.identification === preferences.identification &&
@@ -170,9 +146,9 @@ export class LibraryController extends ControllerState<LibraryState> {
     );
   }
 
-  public readonly selectCollection = (source: string | null): void => {
+  public readonly selectSystem = (systemId: string | null): void => {
     this.update({
-      preferences: collectionPreferences(this.getSnapshot().preferences, source),
+      preferences: systemPreferences(this.getSnapshot().preferences, systemId),
       debouncedSearch: '',
       offset: 0,
       details: null
@@ -190,7 +166,6 @@ export class LibraryController extends ControllerState<LibraryState> {
 
   public readonly filterSearch = (value: string): void =>
     this.updateFilter({ search: value.slice(0, 256) }, false);
-  public readonly filterSystem = (system: string | null): void => this.updateFilter({ system });
   public readonly filterSort = (sort: LibraryPreferences['sort']): void => this.updateFilter({ sort });
   public readonly filterDescending = (descending: boolean): void => this.updateFilter({ descending });
   public readonly filterIdentification = (identification: LibraryPreferences['identification']): void =>
@@ -216,35 +191,23 @@ export class LibraryController extends ControllerState<LibraryState> {
       debouncedSearch === this.getSnapshot().preferences.search &&
       debouncedSearch !== this.getSnapshot().debouncedSearch
     ) {
-      this.update({ debouncedSearch, details: null });
+      this.update({ debouncedSearch });
     }
   }
 
-  public readonly assignCollectionSystem = async (
-    source: string,
-    systemOverride: string | null
-  ): Promise<number> => {
-    const updated = await this.api.bulkAssignSystem(collectionSystemSelection(source), systemOverride);
-    await this.reloadCollections();
-    return updated;
-  };
-  public readonly rename = async (source: string, label: string): Promise<void> => {
-    try {
-      await this.api.renameCollection(source, label);
-      await this.reloadCollections();
-    } catch (reason) {
-      this.reportError(String(reason));
-    }
-  };
   public readonly remove = async (source: string): Promise<void> => {
+    if (this.getSnapshot().mutating) {
+      this.reportError('Error: A ROM source change is already running.');
+      return;
+    }
+    this.update({ mutating: true });
     try {
-      await this.api.removeCollection(source);
-      if (this.getSnapshot().preferences.selected === source) {
-        this.selectCollection(null);
-      }
-      await this.reloadCollections();
+      await this.api.removeRomSource(source);
+      await this.reloadSources();
     } catch (reason) {
       this.reportError(String(reason));
+    } finally {
+      this.update({ mutating: false });
     }
   };
 }

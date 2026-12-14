@@ -6,15 +6,15 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { test } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
-import type { DatabaseHandle, Statement } from '../../src/main/database/sql/types';
+import type { DatabaseHandle, Statement } from '../../src/main/components/sqlite';
 import { openTestRepositories, type TestRepositories } from '../helpers/database';
 import { DatReader } from '../../src/main/identification/dat/dat-reader';
 import { FingerprintReader } from '../../src/main/components/hashing/fingerprint-reader';
 import { identificationService } from '../helpers/identification';
 import type { ScanResult } from '../../src/shared';
 
-function adapter(filename: string): DatabaseHandle {
-  const db = new DatabaseSync(filename);
+function adapter(filename: string, readOnly = false): DatabaseHandle {
+  const db = new DatabaseSync(filename, { readOnly });
   return {
     pragma: (sql) => db.exec(`PRAGMA ${sql}`),
     exec: (sql) => db.exec(sql),
@@ -48,27 +48,28 @@ function xml(games: string[]) {
 }
 async function fixture(fn: (source: string, store: TestRepositories) => Promise<void>) {
   const source = await mkdtemp(path.join(os.tmpdir(), 'retrohandler-identification-'));
-  const store = openTestRepositories(path.join(source, 'library.sqlite'), adapter);
+  const store = openTestRepositories(path.join(source, 'retrohandler.sqlite'), adapter);
   try {
     await writeFile(path.join(source, 'test.nes'), romData);
     await writeFile(path.join(source, 'packed.zip'), 'placeholder');
     const scan: ScanResult = {
       source,
+      systemId: 'nes',
       ignored: 0,
       scannedAt: new Date().toISOString(),
       games: [
         {
           id: 'rom',
           name: 'test',
-          system: 'NES',
-          relativePath: 'test.nes',
-          extension: '.nes',
+          systemId: 'nes',
+          folder: source,
+          filename: 'test.nes',
           bytes: romData.length
         },
-        { id: 'zip', name: 'packed', system: 'NES', relativePath: 'packed.zip', extension: '.zip', bytes: 11 }
+        { id: 'zip', name: 'packed', systemId: 'nes', folder: source, filename: 'packed.zip', bytes: 11 }
       ]
     };
-    store.collections.saveScan(scan);
+    store.romSources.saveScan(scan);
     await fn(source, store);
   } finally {
     store.database.close();
@@ -111,33 +112,31 @@ test('hashing computes streaming CRC32, MD5 and SHA1, and supports abort', async
 
 test('identification persists verified matching, empty ZIP, and a cache usable on rescan', async () =>
   fixture(async (source, store) => {
-    store.identification.importDat(datReader.parse(xml(['Example Game'])));
+    store.identification.importDat(datReader.parse(xml(['Example Game'])), false);
     const progress: number[] = [];
     const emptyArchive = { list: async () => [], open: async () => Readable.from([]) };
     const service = identificationService(store.identification, emptyArchive);
-    const results = await service.identifyCollection(source, {
+    const results = await service.identifySystem('nes', {
       onProgress: (p) => progress.push(p.processed)
     });
     assert.equal(results.verified, 1);
     assert.equal(results.unsupported, 1);
     assert.deepEqual(progress, [2]);
     const entries = store.roms.queryLibrary({
-      source,
       search: '',
-      system: null,
+      systemId: null,
       sort: 'name',
       descending: false,
       offset: 0,
       limit: 10
     }).items;
-    assert.equal(entries.find((e) => e.relativePath === 'test.nes')?.identificationStatus, 'verified');
-    assert.equal(entries.find((e) => e.relativePath === 'test.nes')?.identifiedTitle, 'Example Game');
-    assert.equal(entries.find((e) => e.relativePath === 'packed.zip')?.identificationStatus, 'unsupported');
+    assert.equal(entries.find((e) => e.filename === 'test.nes')?.identificationStatus, 'verified');
+    assert.equal(entries.find((e) => e.filename === 'test.nes')?.identifiedTitle, 'Example Game');
+    assert.equal(entries.find((e) => e.filename === 'packed.zip')?.identificationStatus, 'unsupported');
     assert.equal(
       store.roms.queryLibrary({
-        source,
         search: '',
-        system: null,
+        systemId: null,
         identification: 'verified',
         sort: 'name',
         descending: false,
@@ -148,9 +147,8 @@ test('identification persists verified matching, empty ZIP, and a cache usable o
     );
     assert.equal(
       store.roms.queryLibrary({
-        source,
         search: '',
-        system: null,
+        systemId: null,
         identification: 'pending',
         sort: 'name',
         descending: false,
@@ -160,40 +158,36 @@ test('identification persists verified matching, empty ZIP, and a cache usable o
       0
     );
     const hashed = await fingerprintReader.readFile(path.join(source, 'test.nes'));
-    assert.deepEqual(
-      store.identification.cachedFingerprint(source, 'test.nes', hashed.size, hashed.modifiedMs),
-      hashed
-    );
-    assert.equal((await service.identifyCollection(source)).verified, 1);
+    assert.deepEqual(store.identification.cachedFingerprint('rom', hashed.size, hashed.modifiedMs), hashed);
+    assert.equal((await service.identifySystem('nes')).verified, 1);
   }));
 
 test('conflicting DAT games are ambiguous and cancellation never replaces saved matches', async () =>
-  fixture(async (source, store) => {
-    store.identification.importDat(datReader.parse(xml(['One', 'Two'])));
+  fixture(async (_source, store) => {
+    store.identification.importDat(datReader.parse(xml(['One', 'Two'])), false);
     const service = identificationService(store.identification);
-    assert.equal((await service.identifyCollection(source)).ambiguous, 1);
+    assert.equal((await service.identifySystem('nes')).ambiguous, 1);
     const controller = new AbortController();
     await assert.rejects(
-      service.identifyCollection(source, { signal: controller.signal, onProgress: () => controller.abort() }),
+      service.identifySystem('nes', { signal: controller.signal, onProgress: () => controller.abort() }),
       { name: 'AbortError' }
     );
     const entry = store.roms
       .queryLibrary({
-        source,
         search: '',
-        system: null,
+        systemId: null,
         sort: 'name',
         descending: false,
         offset: 0,
         limit: 10
       })
-      .items.find((e) => e.relativePath === 'test.nes');
+      .items.find((e) => e.filename === 'test.nes');
     assert.equal(entry?.identificationStatus, 'ambiguous');
   }));
 
 test('reimporting same DAT replaces entries atomically', async () =>
   fixture(async (_source, store) => {
-    store.identification.importDat(datReader.parse(xml(['One'])));
+    store.identification.importDat(datReader.parse(xml(['One'])), false);
     assert.equal(
       store.identification.matchFingerprint({
         sha1,
@@ -204,7 +198,7 @@ test('reimporting same DAT replaces entries atomically', async () =>
       }).title,
       'One'
     );
-    store.identification.importDat(datReader.parse(xml(['Two'])));
+    store.identification.importDat(datReader.parse(xml(['Two'])), true);
     assert.equal(
       store.identification.matchFingerprint({
         sha1,

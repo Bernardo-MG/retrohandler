@@ -1,36 +1,30 @@
-import { dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
+import type { IpcMain } from 'electron';
 import { channels } from '../../ipc-channels';
-import type { GameMetadataInput, MetadataTarget } from '../../shared';
-import type {
-  ArtworkProvider,
-  CoverLookup,
-  CoverSearch,
-  LaunchBoxCatalogueUpdater,
-  MetadataSearch,
-  MetadataService
-} from '../metadata';
-import { RendererJobs, sendProgress } from './renderer-jobs';
-import { isRecord, isText } from './validation';
+import type { GameMetadata, GameMetadataInput } from '../../contracts/metadata';
+import { isSystemId } from '../../contracts/system-id';
+import { isRomTarget, type RomTarget } from '../../contracts/library';
+import type { MetadataSearch } from '../../contracts/plugins/metadata';
+import type { CoverLookup, CoverSearch } from '../../contracts/plugins/artwork';
+import { isRegistryId, type RegistryView } from '../components/registry';
+import { isProviderRecordId } from '../components/validation/provider-record-id';
+import type { ArtworkProvider, MetadataProvider } from '../plugins/capabilities';
+import { isRecord, isText } from '../../contracts/validation';
+import { parseRegistryId } from './validation';
+import type { LibraryOperations } from '../services/library';
 
 type MetadataIpcDependencies = {
-  metadata: Pick<MetadataService, 'search' | 'applyCandidate' | 'save'>;
-  artwork: ArtworkProvider;
-  launchBox: Pick<LaunchBoxCatalogueUpdater, 'download' | 'importFile' | 'isUpdating'>;
+  metadataProviders: RegistryView<MetadataProvider>;
+  repository: {
+    saveMetadata(romId: string, input: GameMetadataInput): GameMetadata;
+  };
+  artwork: RegistryView<ArtworkProvider>;
 };
 
-function isPathText(value: unknown): value is string {
-  return isText(value, 4096) && value.length > 0 && !value.includes('\0');
-}
-
-function parseTarget(value: unknown): MetadataTarget {
-  if (!isRecord(value)) {
+function parseTarget(value: unknown): RomTarget {
+  if (!isRomTarget(value)) {
     throw new Error('Invalid metadata target.');
   }
-  const entry = value;
-  if (!isPathText(entry.source) || !isPathText(entry.relativePath)) {
-    throw new Error('Invalid metadata target.');
-  }
-  return { source: entry.source, relativePath: entry.relativePath };
+  return { romId: value.romId };
 }
 
 function parseFields(value: unknown): GameMetadataInput {
@@ -50,15 +44,18 @@ function assertMetadataText(input: Record<string, unknown>): void {
       throw new Error('Invalid metadata fields.');
     }
   }
-  for (const name of ['providerId', 'providerSlug', 'artworkId']) {
+  for (const name of ['providerId', 'providerSlug']) {
     if (input[name] !== null && typeof input[name] !== 'string') {
       throw new Error('Invalid metadata fields.');
     }
   }
+  if (input.artworkId !== undefined && input.artworkId !== null && typeof input.artworkId !== 'string') {
+    throw new Error('Invalid metadata fields.');
+  }
 }
 
 function assertMetadataProvider(input: Record<string, unknown>): void {
-  if (input.provider !== 'manual' && input.provider !== 'launchbox') {
+  if (!isRegistryId(input.provider)) {
     throw new Error('Invalid provider.');
   }
 }
@@ -67,120 +64,96 @@ function assertSystemOverride(value: unknown): void {
   if (value === undefined || value === null) {
     return;
   }
-  if (!isText(value, 120) || !value.trim()) {
+  if (!isSystemId(value)) {
     throw new Error('Invalid system override.');
   }
 }
 
 function parseMetadataSearch(query: unknown, system: unknown): MetadataSearch {
-  if (!isText(query, 120) || !isText(system, 120)) {
-    throw new Error('Invalid LaunchBox search.');
+  if (!isText(query, 120) || !isSystemId(system)) {
+    throw new Error('Invalid metadata search.');
   }
   return { query, system };
 }
 
-function parseCandidateId(id: unknown): number {
-  if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0) {
-    throw new Error('Invalid LaunchBox match.');
+function parseCandidateId(id: unknown): string {
+  if (!isProviderRecordId(id)) {
+    throw new Error('Invalid metadata candidate.');
   }
   return id;
 }
 
-function isCoverName(value: unknown): value is string {
-  return isText(value, 200);
-}
-
-function parseCoverLookup(system: unknown, names: unknown): CoverLookup {
-  if (!isText(system, 120) || !Array.isArray(names) || names.length > 3 || !names.every(isCoverName)) {
+function parseCoverLookup(value: unknown): CoverLookup {
+  if (
+    !isRecord(value) ||
+    !isSystemId(value.system) ||
+    !isText(value.title, 200) ||
+    !value.title.trim() ||
+    (value.region !== undefined && !isText(value.region, 80)) ||
+    (value.revision !== undefined && !isText(value.revision, 80))
+  ) {
     throw new Error('Invalid artwork search.');
   }
-  return { system, names };
+  return { system: value.system, title: value.title, region: value.region, revision: value.revision };
 }
 
-function parseCoverSearch(
-  system: unknown,
-  query: unknown,
-  regionHint: unknown,
-  refresh: unknown
-): CoverSearch {
-  if (
-    !isText(system, 120) ||
-    !isText(query, 120) ||
-    !isText(regionHint, 200) ||
-    typeof refresh !== 'boolean'
-  ) {
-    throw new Error('Invalid Libretro cover search.');
+function parseCoverSearch(system: unknown, query: unknown, region: unknown): CoverSearch {
+  if (!isSystemId(system) || !isText(query, 120) || (region !== undefined && !isText(region, 200))) {
+    throw new Error('Invalid cover search.');
   }
-  return { system, query, regionHint, refresh };
+  return { system, query, region };
 }
 
-class LaunchBoxIpc {
-  private readonly updates = new RendererJobs({
-    busy: 'A LaunchBox import is already running.',
-    destroyed: 'LaunchBox sender is no longer available.'
+export function registerMetadataIpc(
+  { metadataProviders, repository, artwork }: MetadataIpcDependencies,
+  ipcMain: Pick<IpcMain, 'handle'>,
+  operations: LibraryOperations
+): void {
+  function artworkProvider(value: unknown): ArtworkProvider {
+    const id = parseRegistryId(value);
+    return artwork.require(id, `Unknown artwork provider: ${id}.`);
+  }
+
+  ipcMain.handle(channels.listMetadataProviders, () => metadataProviders.identities());
+  ipcMain.handle(channels.listArtworkProviders, () => artwork.identities());
+  ipcMain.handle(channels.searchMetadata, (_event, providerId: unknown, query: unknown, system: unknown) => {
+    const id = parseRegistryId(providerId);
+    const request = parseMetadataSearch(query, system);
+    return metadataProviders.require(id, `Unknown metadata provider: ${id}.`).search(request);
   });
-
-  constructor(private readonly updater: MetadataIpcDependencies['launchBox']) {}
-
-  public register(): void {
-    ipcMain.handle(channels.downloadLaunchBox, (event) => this.download(event));
-    ipcMain.handle(channels.cancelLaunchBoxDownload, (event) => this.cancel(event.sender.id));
-    ipcMain.handle(channels.importLaunchBox, () => this.importFile());
-  }
-
-  private async download(event: IpcMainInvokeEvent): Promise<{ count: number }> {
-    this.assertIdle();
-    const sender = event.sender;
-    const count = await this.updates.run(sender, 'download', (signal) =>
-      this.updater.download({
-        signal,
-        onProgress: (update) => sendProgress(sender, channels.onLaunchBoxProgress, update)
-      })
-    );
-    return { count };
-  }
-
-  private cancel(senderId: number): boolean {
-    return this.updates.cancel(senderId, 'download');
-  }
-
-  private async importFile(): Promise<{ count: number } | null> {
-    this.assertIdle();
-    const selection = await dialog.showOpenDialog({
-      properties: ['openFile'],
-      filters: [{ name: 'LaunchBox Metadata XML', extensions: ['xml'] }]
-    });
-    if (selection.canceled || !selection.filePaths[0]) {
-      return null;
+  ipcMain.handle(
+    channels.applyMetadataCandidate,
+    async (_event, rawProviderId: unknown, input: unknown, rawId: unknown) => {
+      const providerId = parseRegistryId(rawProviderId);
+      const target = parseTarget(input);
+      const id = parseCandidateId(rawId);
+      const provider = metadataProviders.require(providerId, `Unknown metadata provider: ${providerId}.`);
+      const candidate = await provider.getMetadata(id);
+      if (!candidate) {
+        throw new Error('Metadata candidate was not found.');
+      }
+      operations.assertIdle();
+      // Provider metadata must not replace the user's local artwork or system assignment.
+      return repository.saveMetadata(target.romId, {
+        ...candidate,
+        provider: provider.id,
+        providerId: id,
+        artworkId: undefined,
+        systemOverride: undefined
+      });
     }
-    // The updater acquires its lock again after the asynchronous file dialog.
-    return { count: await this.updater.importFile(selection.filePaths[0]) };
-  }
-
-  private assertIdle(): void {
-    if (this.updater.isUpdating) {
-      throw new Error('A LaunchBox import is already running.');
-    }
-  }
-}
-
-export function registerMetadataIpc({ metadata, artwork, launchBox }: MetadataIpcDependencies): void {
-  new LaunchBoxIpc(launchBox).register();
-  ipcMain.handle(channels.launchBoxSearch, (_event, query: unknown, system: unknown) =>
-    metadata.search(parseMetadataSearch(query, system))
   );
-  ipcMain.handle(channels.launchBoxApply, (_event, input: unknown, id: unknown) =>
-    metadata.applyCandidate(parseTarget(input), parseCandidateId(id))
-  );
-  ipcMain.handle(channels.findLibretroArtwork, (_event, system: unknown, names: unknown) =>
-    artwork.findCover(parseCoverLookup(system, names))
+  ipcMain.handle(channels.findArtwork, (_event, providerId: unknown, query: unknown) =>
+    artworkProvider(providerId).getCover(parseCoverLookup(query))
   );
   ipcMain.handle(
-    channels.searchLibretroCovers,
-    (_event, system: unknown, query: unknown, regionHint: unknown, refresh: unknown) =>
-      artwork.searchCovers(parseCoverSearch(system, query, regionHint, refresh))
+    channels.searchCovers,
+    (_event, providerId: unknown, system: unknown, query: unknown, region: unknown) =>
+      artworkProvider(providerId).search(parseCoverSearch(system, query, region))
   );
-  ipcMain.handle(channels.metadataSave, (_event, input: unknown, data: unknown) =>
-    metadata.save(parseTarget(input), parseFields(data))
-  );
+  ipcMain.handle(channels.metadataSave, (_event, input: unknown, data: unknown) => {
+    const target = parseTarget(input);
+    operations.assertIdle();
+    return repository.saveMetadata(target.romId, parseFields(data));
+  });
 }

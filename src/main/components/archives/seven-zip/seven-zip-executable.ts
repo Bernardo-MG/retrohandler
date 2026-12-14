@@ -7,12 +7,11 @@ export function resolveSevenZipExecutable(): string {
     return configured;
   }
   for (const base of [process.env.ProgramFiles, process.env['ProgramFiles(x86)']]) {
-    if (!base) {
-      continue;
-    }
-    const candidate = path.join(base, '7-Zip', '7z.exe');
-    if (existsSync(candidate)) {
-      return candidate;
+    if (base) {
+      const candidate = path.join(base, '7-Zip', '7z.exe');
+      if (existsSync(candidate)) {
+        return candidate;
+      }
     }
   }
   return '7z'; // PATH fallback; 7zz may be configured with RETROHANDLER_7ZIP.

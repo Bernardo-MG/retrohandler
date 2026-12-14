@@ -1,52 +1,76 @@
-import { dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
+import type { Dialog, IpcMain, IpcMainInvokeEvent } from 'electron';
 import { channels } from '../../ipc-channels';
 import type { IdentificationService } from '../identification';
-import type { LibraryService } from '../services/library';
+import { isSystemId } from '../../contracts/system-id';
+import type { SystemCount } from '../../shared';
 import { RendererJobs, sendProgress } from './renderer-jobs';
-import { isCollectionPath, isJobId } from './validation';
+import { isJobId } from './validation';
+import type { LibraryOperations } from '../services/library';
 
 export function registerIdentificationIpc(
-  identification: Pick<IdentificationService, 'importDat' | 'identifyCollection'>,
-  library: Pick<LibraryService, 'listCollections'>
+  identification: IdentificationService,
+  roms: { listSystems(): SystemCount[] },
+  ipcMain: Pick<IpcMain, 'handle'>,
+  dialog: Pick<Dialog, 'showOpenDialog' | 'showMessageBox'>,
+  operations: LibraryOperations,
+  shutdown: AbortSignal
 ): void {
-  const jobs = new RendererJobs({
-    busy: 'Identification is already running.',
-    destroyed: 'Identification sender is no longer available.'
-  });
+  const jobs = new RendererJobs(
+    {
+      busy: 'Identification is already running.',
+      destroyed: 'Identification sender is no longer available.'
+    },
+    shutdown
+  );
 
   async function importDat() {
-    const selection = await dialog.showOpenDialog({
-      properties: ['openFile'],
-      filters: [{ name: 'Logiqx DAT XML', extensions: ['dat', 'xml'] }]
+    return operations.run('DAT import', async () => {
+      const selection = await dialog.showOpenDialog({
+        properties: ['openFile'],
+        filters: [{ name: 'Logiqx DAT XML', extensions: ['dat', 'xml'] }]
+      });
+      if (selection.canceled || !selection.filePaths[0]) {
+        return null;
+      }
+      return identification.importDat(selection.filePaths[0], async (name) => {
+        const confirmation = await dialog.showMessageBox({
+          type: 'warning',
+          title: 'Replace DAT catalogue',
+          message: `A DAT catalogue named "${name}" already exists.`,
+          detail:
+            'Replacing it removes its previous hash entries. Your ROM files and manually assigned metadata are not changed.',
+          buttons: ['Cancel', 'Replace'],
+          defaultId: 0,
+          cancelId: 0,
+          noLink: true
+        });
+        return confirmation.response === 1;
+      });
     });
-    if (selection.canceled || !selection.filePaths[0]) {
-      return null;
-    }
-    return identification.importDat(selection.filePaths[0]);
   }
 
-  async function run(event: IpcMainInvokeEvent, source: unknown, jobId: unknown) {
-    if (!isCollectionPath(source) || !isJobId(jobId)) {
+  async function run(event: IpcMainInvokeEvent, systemId: unknown, jobId: unknown) {
+    if (!isSystemId(systemId) || !isJobId(jobId)) {
       throw new Error('Invalid identification request.');
     }
-    const collections = await library.listCollections();
-    if (!collections.some((collection) => collection.rootPath === source)) {
-      throw new Error('Collection not found.');
+    if (!roms.listSystems().some((system) => system.systemId === systemId)) {
+      throw new Error('System not found in the library.');
     }
     const sender = event.sender;
-    return jobs.run(sender, jobId, (signal) =>
-      identification.identifyCollection(source, {
-        signal,
-        onProgress: (progress) => sendProgress(sender, channels.onIdentificationProgress, { jobId, progress })
-      })
+    return operations.run('ROM identification', () =>
+      jobs.run(sender, jobId, (signal) =>
+        identification.identifySystem(systemId, {
+          signal,
+          onProgress: (progress) =>
+            sendProgress(sender, channels.onIdentificationProgress, { jobId, progress })
+        })
+      )
     );
   }
 
-  function cancel(event: IpcMainInvokeEvent, jobId: unknown): boolean {
-    return jobs.cancel(event.sender.id, jobId);
-  }
-
   ipcMain.handle(channels.importDat, importDat);
-  ipcMain.handle(channels.identifyCollection, run);
-  ipcMain.handle(channels.cancelIdentification, cancel);
+  ipcMain.handle(channels.identifySystem, run);
+  ipcMain.handle(channels.cancelIdentification, (event, jobId: unknown) =>
+    jobs.cancel(event.sender.id, jobId)
+  );
 }

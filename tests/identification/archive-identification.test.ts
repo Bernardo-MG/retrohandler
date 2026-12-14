@@ -5,6 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { test } from 'node:test';
+import { RomFormats } from '../../src/main/rom/rom-formats';
+import { createDefaultSystemCatalogue } from '../../src/main/systems';
 import type { ArchiveReader, ArchiveEntry } from '../../src/main/components/archives';
 import { selectRomEntry } from '../../src/main/identification/rom/archive-rom-selection';
 import type { IdentificationRepository } from '../../src/main/contracts/persistence';
@@ -12,16 +14,19 @@ import { identificationService } from '../helpers/identification';
 import type { IdentificationResult, LibraryEntry } from '../../src/shared';
 
 const data = Buffer.from('synthetic archive ROM');
+const catalogue = createDefaultSystemCatalogue();
+const formats = new RomFormats(() => catalogue);
+
 const romEntry: ArchiveEntry = { name: 'Game (USA).nes', size: data.length, directory: false };
 function mockArchive(entries: ArchiveEntry[], stream = data): ArchiveReader {
   return { list: async () => entries, open: async () => Readable.from([stream]) };
 }
 
 test('single-ROM selection is case-insensitive; multi-ROM and non-ROM archives are not misidentified', () => {
-  assert.equal(selectRomEntry([{ ...romEntry, name: 'Game.GBA' }])?.name, 'Game.GBA');
-  assert.equal(selectRomEntry([romEntry, { ...romEntry, name: 'Other.nes' }]), null);
-  assert.equal(selectRomEntry([{ ...romEntry, name: 'readme.txt' }]), null);
-  assert.throws(() => selectRomEntry([{ ...romEntry, size: 2 ** 31 }]), /size limit/);
+  assert.equal(selectRomEntry([{ ...romEntry, name: 'Game.GBA' }], formats)?.name, 'Game.GBA');
+  assert.equal(selectRomEntry([romEntry, { ...romEntry, name: 'Other.nes' }], formats), null);
+  assert.equal(selectRomEntry([{ ...romEntry, name: 'readme.txt' }], formats), null);
+  assert.throws(() => selectRomEntry([{ ...romEntry, size: 2 ** 31 }], formats), /size limit/);
 });
 
 test('ZIP, RAR and 7z use uncompressed ROM hashes for DAT matching', async () => {
@@ -33,11 +38,12 @@ test('ZIP, RAR and 7z use uncompressed ROM hashes for DAT matching', async () =>
       entries.push({
         id: ext,
         name: 'packed',
-        system: 'NES',
-        extension: ext,
+        systemId: 'nes',
+        sourceSystemId: 'nes',
         bytes: 18,
         source: root,
-        relativePath: `packed${ext}`
+        folder: root,
+        filename: `packed${ext}`
       });
     }
     let saved: IdentificationResult[] = [];
@@ -51,11 +57,11 @@ test('ZIP, RAR and 7z use uncompressed ROM hashes for DAT matching', async () =>
         h.sha1 === createHash('sha1').update(data).digest('hex')
           ? { status: 'verified', title: 'Matched game', datName: 'Test DAT' }
           : { status: 'unknown', title: null, datName: null },
-      saveIdentification: (_source, results) => {
+      saveIdentification: (results) => {
         saved = [...results];
       }
     };
-    const counts = await identificationService(store, mockArchive([romEntry])).identifyCollection(root);
+    const counts = await identificationService(store, mockArchive([romEntry])).identifySystem('nes');
     assert.equal(counts.verified, 3);
     assert.equal(saved.length, 3);
     assert.ok(saved.every((row) => row.fingerprint?.size === data.length));
@@ -71,10 +77,11 @@ test('archive with multiple candidate ROMs remains unsupported', async () => {
     const entry: LibraryEntry = {
       id: 'archive',
       source: root,
-      relativePath: 'bundle.zip',
+      folder: root,
+      filename: 'bundle.zip',
       name: 'bundle',
-      system: 'NES',
-      extension: '.zip',
+      systemId: 'nes',
+      sourceSystemId: 'nes',
       bytes: 7
     };
     let saved: IdentificationResult[] = [];
@@ -85,14 +92,14 @@ test('archive with multiple candidate ROMs remains unsupported', async () => {
       entriesForIdentification: () => [entry],
       cachedFingerprint: () => null,
       matchFingerprint: () => ({ status: 'unknown', title: null, datName: null }),
-      saveIdentification: (_source, rows) => {
+      saveIdentification: (rows) => {
         saved = [...rows];
       }
     };
     const counts = await identificationService(
       store,
       mockArchive([romEntry, { ...romEntry, name: 'Other.nes' }])
-    ).identifyCollection(root);
+    ).identifySystem('nes');
     assert.equal(counts.unsupported, 1);
     assert.equal(saved[0].fingerprint, null);
   } finally {
@@ -107,10 +114,11 @@ test('cancelling during archived ROM hashing does not commit partial results', a
     const entry: LibraryEntry = {
       id: 'archive',
       source: root,
-      relativePath: 'packed.zip',
+      folder: root,
+      filename: 'packed.zip',
       name: 'packed',
-      system: 'NES',
-      extension: '.zip',
+      systemId: 'nes',
+      sourceSystemId: 'nes',
       bytes: 7
     };
     const controller = new AbortController();
@@ -134,7 +142,7 @@ test('cancelling during archived ROM hashing does not commit partial results', a
       }
     };
     await assert.rejects(
-      identificationService(store, reader).identifyCollection(root, { signal: controller.signal }),
+      identificationService(store, reader).identifySystem('nes', { signal: controller.signal }),
       { name: 'AbortError' }
     );
     assert.equal(saved, false);
