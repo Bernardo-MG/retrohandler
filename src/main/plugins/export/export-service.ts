@@ -1,7 +1,7 @@
 import type { ExportOptions, ExportReceipt } from '../../../contracts/plugins/export';
 import type { LibraryEntry } from '../../../shared';
 import type { FileDestination } from '../../components/file-operations/file-destination';
-import { SystemExportError, type Exporter, type ExportValidator, type SystemExport } from '../capabilities';
+import { FolderExportError, type Exporter, type ExportValidator, type FolderExport } from '../capabilities';
 import type { ExportInputPreparer } from './export-input-preparer';
 
 export type ExportSelection = ReturnType<ExportValidator['validate']> & {
@@ -10,12 +10,12 @@ export type ExportSelection = ReturnType<ExportValidator['validate']> & {
 };
 
 interface ExportPlan {
-  readonly systems: readonly SystemExport[];
+  readonly folders: readonly FolderExport[];
   readonly warnings: readonly string[];
   readonly skippedRoms: number;
 }
 
-/** Coordinate validation, selection and sequential single-system exports. */
+/** Coordinate validation, selection and sequential single-folder exports. */
 export class ExportService {
   public readonly id: string;
   public readonly name: string;
@@ -59,43 +59,43 @@ export class ExportService {
         selected = choice;
         warnings.push(`Filename collision: ${romPath} (${group.entries.length - 1} ROMs skipped)`);
       }
-      const games = groups.get(group.systemId) ?? [];
+      const games = groups.get(group.folder) ?? [];
       games.push(selected);
-      groups.set(group.systemId, games);
+      groups.set(group.folder, games);
     }
-    const systems = Array.from(groups, ([systemId, entries]) => ({
+    const folders = Array.from(groups, ([folder, entries]) => ({
       destination,
-      systemId,
+      folder,
       entries,
       includeArtwork
     }));
-    for (const system of systems) {
-      this.validator.validateSystem(system);
+    for (const folderExport of folders) {
+      this.validator.validateFolderExport(folderExport);
     }
-    return { systems, warnings, skippedRoms: validation.skippedRoms };
+    return { folders, warnings, skippedRoms: validation.skippedRoms };
   }
 
   public async execute(plan: ExportPlan): Promise<ExportReceipt> {
     const receipt = { copied: 0, warnings: [...plan.warnings], skippedRoms: plan.skippedRoms };
     const backups: string[] = [];
-    let completedSystems = 0;
-    for (const system of plan.systems) {
+    let completedFolders = 0;
+    for (const folderExport of plan.folders) {
       try {
-        await system.destination.validateProtection();
-        const result = await this.exporter.export(system);
+        await folderExport.destination.validateProtection();
+        const result = await this.exporter.export(folderExport);
         receipt.copied += result.copied;
         receipt.warnings.push(...(result.warnings ?? []));
         backups.push(...(result.backups ?? []));
-        completedSystems++;
+        completedFolders++;
       } catch (error) {
-        if (error instanceof SystemExportError) {
+        if (error instanceof FolderExportError) {
           receipt.copied += error.receipt.copied;
           backups.push(...(error.receipt.backups ?? []));
         }
-        if (completedSystems || receipt.copied || backups.length) {
+        if (completedFolders || receipt.copied || backups.length) {
           throw new Error(
-            `Export stopped after ${receipt.copied} file(s) written and ${completedSystems} system(s) completed. ` +
-              `Failed system: ${system.systemId}. Backups: ${backups.join(', ') || 'none'}. ${String(error)}`,
+            `Export stopped after ${receipt.copied} file(s) written and ${completedFolders} folder(s) completed. ` +
+              `Failed folder: ${folderExport.folder}. Backups: ${backups.join(', ') || 'none'}. ${String(error)}`,
             { cause: error }
           );
         }

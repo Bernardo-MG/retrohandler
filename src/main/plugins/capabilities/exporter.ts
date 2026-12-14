@@ -3,15 +3,15 @@ import type { ExportReceipt, ExportValidation } from '../../../contracts/plugins
 import type { LibraryEntry } from '../../../shared';
 import type { FileDestination } from '../../components/file-operations/file-destination';
 
-export interface SystemExport {
+export interface FolderExport {
   readonly destination: FileDestination;
-  readonly systemId: string;
+  readonly folder: string;
   readonly entries: readonly LibraryEntry[];
   readonly includeArtwork: boolean;
 }
 
 export interface Exporter extends RegistryIdentity {
-  export(system: SystemExport): Promise<ExportReceipt>;
+  export(folderExport: FolderExport): Promise<ExportReceipt>;
 }
 
 export interface ExportValidator {
@@ -19,14 +19,14 @@ export interface ExportValidator {
     entries: readonly LibraryEntry[],
     overrides: Readonly<Record<string, string>>
   ): {
-    references: ReadonlyMap<string, { systemId: string; entries: readonly LibraryEntry[] }>;
+    references: ReadonlyMap<string, { folder: string; entries: readonly LibraryEntry[] }>;
     validation: ExportValidation;
   };
-  validateSystem(system: SystemExport): void;
+  validateFolderExport(folderExport: FolderExport): void;
 }
 
-/** A system write failed after changing files or creating backups. */
-export class SystemExportError extends Error {
+/** A folder write failed after changing files or creating backups. */
+export class FolderExportError extends Error {
   constructor(
     readonly receipt: ExportReceipt,
     cause: unknown

@@ -39,10 +39,10 @@ test('export IPC uses the public export workflow without selecting plugin implem
   assert.match(readFileSync(file, 'utf8'), /ExportService/);
 });
 
-test('export capability exposes only single-system execution', () => {
+test('export capability exposes only single-folder execution', () => {
   const file = path.join(mainRoot, 'plugins', 'capabilities', 'exporter.ts');
   const source = readFileSync(file, 'utf8');
-  assert.match(source, /export\(system: SystemExport\)/);
+  assert.match(source, /export\(folderExport: FolderExport\)/);
   assert.doesNotMatch(source, /\bprepare\(|\bresolve\(|ExportPreparation|ExportExecution/);
 });
 
@@ -90,8 +90,8 @@ test('export input preparation belongs to the service, not the exporter', () => 
 test('RetroPie resolves systems in validation, not in export execution', () => {
   const validator = readFileSync(path.join(retropieRoot, 'retropie-validator.ts'), 'utf8');
   const exporter = readFileSync(path.join(retropieRoot, 'retropie.ts'), 'utf8');
-  assert.match(validator, /public static resolveSystem\(/);
-  assert.match(validator, /\.resolveSystem\(/);
+  assert.match(validator, /private resolveFolder\(/);
+  assert.match(validator, /this\.resolveFolder\(/);
   assert.match(exporter, /public async export\(/);
-  assert.doesNotMatch(exporter, /\.resolveSystem\(|\bprepare\(|gamesBySystem/);
+  assert.doesNotMatch(exporter, /\.resolveFolder\(|\bprepare\(|gamesBySystem/);
 });

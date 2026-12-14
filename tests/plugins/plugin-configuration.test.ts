@@ -176,9 +176,20 @@ test('persisted mappings are used by integrations and unresolved system IDs rema
   stores.launchbox.save({ custom: ['Custom Metadata'] });
   const loaded = createBuiltinConfigurations(root);
   const catalogue = new SystemCatalogue({ systems: [system] });
-  const folders = loaded.retropie.snapshot().mappings;
-  assert.equal(RetroPieValidator.resolveSystem('custom', {}, catalogue, folders), 'custom-folder');
-  assert.equal(RetroPieValidator.resolveSystem('missing', {}, catalogue, folders), undefined);
+  const validator = new RetroPieValidator(() => catalogue, () => loaded.retropie.snapshot().mappings);
+  const entries = ['custom', 'missing'].map((systemId) => ({
+    id: systemId,
+    source: '/source',
+    folder: '/source',
+    filename: 'Game.zip',
+    name: 'Game',
+    systemId,
+    sourceSystemId: systemId,
+    bytes: 1
+  }));
+  const result = validator.validate(entries, {});
+  assert.deepEqual([...result.references.keys()], ['roms/custom-folder/game.zip']);
+  assert.deepEqual(result.validation.warnings, ['Unmapped system: missing']);
   const mappings = loaded.libretro.snapshot().mappings;
   const urls: string[] = [];
   const provider = new Libretro(

@@ -5,19 +5,14 @@ import type { FileDestination } from '../../../components/file-operations/file-d
 import type { ImageCache } from '../../../components/images';
 import { RetroPieGameList, type RetroPieGame } from './retropie-gamelist';
 import { retroPiePaths } from './retropie-paths';
-import {
-  SystemExportError,
-  type Exporter,
-  type ExportValidator,
-  type SystemExport
-} from '../../capabilities';
+import { FolderExportError, type Exporter, type ExportValidator, type FolderExport } from '../../capabilities';
 import { retroPieConfiguration } from './retropie-configuration';
 import { RetroPieValidator } from './retropie-validator';
 import { createDefaultSystemCatalogue, type SystemCatalogue } from '../../../systems';
 import type { LibraryEntry } from '../../../../shared';
 
 const MAX_XML_BYTES = 32 * 1024 * 1024;
-const MAX_SYSTEM_BYTES = 256 * 1024 * 1024;
+const MAX_FOLDER_BYTES = 256 * 1024 * 1024;
 const UTF8_DECODER = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
 /** Validate and export RetroPie metadata; ROMs are references only. */
@@ -39,34 +34,34 @@ export class RetroPie implements Exporter, ExportValidator {
     return this.validator.validate(entries, overrides);
   }
 
-  public validateSystem(system: SystemExport): void {
-    this.validator.validateSystem(system);
+  public validateFolderExport(folderExport: FolderExport): void {
+    this.validator.validateFolderExport(folderExport);
   }
 
   public async export({
     destination,
-    systemId,
+    folder,
     entries,
     includeArtwork
-  }: SystemExport): Promise<ExportReceipt> {
-    const batch = new FileBatch(destination, MAX_SYSTEM_BYTES);
+  }: FolderExport): Promise<ExportReceipt> {
+    const batch = new FileBatch(destination, MAX_FOLDER_BYTES);
     const warnings: string[] = [];
     const artworkIds = new Set(
       includeArtwork
         ? entries.map((entry) => entry.metadata?.artworkId).filter((id) => id !== null && id !== undefined)
         : []
     );
-    const availableArtworks = await this.stageArtwork(destination, systemId, artworkIds, batch, warnings);
+    const availableArtworks = await this.stageArtwork(destination, folder, artworkIds, batch, warnings);
     const games = entries.map((entry) => {
       const id = entry.metadata?.artworkId;
       return { entry, image: id && availableArtworks.has(id) ? id : null };
     });
-    await this.stageGamelist(destination, systemId, games, batch);
+    await this.stageGamelist(destination, folder, games, batch);
     try {
       await batch.write();
     } catch (error) {
       if (batch.copied || batch.backups.length) {
-        throw new SystemExportError({ copied: batch.copied, backups: batch.backups, warnings }, error);
+        throw new FolderExportError({ copied: batch.copied, backups: batch.backups, warnings }, error);
       }
       throw error;
     }
@@ -75,13 +70,13 @@ export class RetroPie implements Exporter, ExportValidator {
 
   private async stageArtwork(
     destination: FileDestination,
-    systemId: string,
+    folder: string,
     artworkIds: ReadonlySet<string>,
     batch: FileBatch,
     warnings: string[]
   ): Promise<Set<string>> {
     const availableArtworks = new Set<string>();
-    const root = retroPiePaths.system(systemId);
+    const root = retroPiePaths.folder(folder);
     for (const id of artworkIds) {
       const image = await this.artwork.read(id).catch(() => null);
       if (image === null) {
@@ -102,13 +97,13 @@ export class RetroPie implements Exporter, ExportValidator {
 
   private async stageGamelist(
     destination: FileDestination,
-    systemId: string,
+    folder: string,
     games: readonly RetroPieGame[],
     batch: FileBatch
   ): Promise<void> {
-    const target = path.posix.join(retroPiePaths.system(systemId), retroPiePaths.gamelist);
+    const target = path.posix.join(retroPiePaths.folder(folder), retroPiePaths.gamelist);
     const previous = await destination.readFile(target, MAX_XML_BYTES);
-    const gamelist = new RetroPieGameList(systemId);
+    const gamelist = new RetroPieGameList(folder);
     const xml =
       previous === null ? gamelist.generate(games) : gamelist.merge(games, UTF8_DECODER.decode(previous));
     const content = Buffer.from(xml, 'utf8');

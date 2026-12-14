@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { romSources } from '../helpers/rom-sources';
 import type { ExportOptions } from '../../src/contracts/plugins/export';
 import type { LibraryEntry } from '../../src/shared';
-import { SystemExportError, type Exporter } from '../../src/main/plugins/capabilities';
+import { FolderExportError, type Exporter } from '../../src/main/plugins/capabilities';
 import { ExportInputPreparer, ExportService } from '../../src/main/plugins/export';
 import { RetroPieValidator } from '../../src/main/plugins/implementations/retropie/retropie-validator';
 import { withTestDirectory } from '../helpers/test-directory';
@@ -47,25 +47,26 @@ async function fixture(run: (source: string, options: ExportOptions) => Promise<
   });
 }
 
-test('export service resolves every collision before invoking a single-system exporter', async () =>
+test('export service resolves every collision before invoking a single-folder exporter', async () =>
   fixture(async (source, options) => {
     const first = entry(source, 'first', 'Same.zip');
     const second = entry(source, 'second', 'same.ZIP', 'snes');
-    const third = entry(source, 'third', 'Other.zip', 'snes');
+    const third = entry(source, 'third', 'Other.zip');
     const fourth = entry(source, 'fourth', 'Later.gb', 'gb');
     const calls: string[] = [];
-    const workflow = service([first, second, third, fourth], async (system) => {
-      calls.push(`start:${system.systemId}`);
-      if (system.systemId === 'nes') {
-        assert.deepEqual(system.entries, [second, third]);
+    const workflow = service([first, second, third, fourth], async (folderExport) => {
+      const { folder, entries, destination, includeArtwork } = folderExport;
+      calls.push(`start:${folder}`);
+      if (folder === 'nes') {
+        assert.deepEqual(entries, [second, third]);
       } else {
-        assert.deepEqual(system.entries, [fourth]);
+        assert.deepEqual(entries, [fourth]);
       }
-      assert.equal(system.destination.root, options.destination);
-      assert.equal(system.includeArtwork, false);
+      assert.equal(destination.root, options.destination);
+      assert.equal(includeArtwork, false);
       await Promise.resolve();
-      calls.push(`end:${system.systemId}`);
-      return { copied: system.entries.length, warnings: [`Written ${system.systemId}`] };
+      calls.push(`end:${folder}`);
+      return { copied: entries.length, warnings: [`Written ${folder}`] };
     });
     const review = await workflow.prepare({ ...options, overrides: { snes: 'nes' } });
     assert.equal(review.validation.exportableRoms, 3);
@@ -74,10 +75,8 @@ test('export service resolves every collision before invoking a single-system ex
     assert.throws(() => workflow.plan(review, { 'roms/nes/same.zip': 'missing' }), /Invalid ROM selection/);
     assert.deepEqual(calls, []);
     const plan = workflow.plan(review, { 'roms/nes/same.zip': second.id });
-    assert.deepEqual(
-      plan.systems.map((system) => system.systemId),
-      ['nes', 'gb']
-    );
+    assert.deepEqual(plan.folders.map(({ folder }) => folder), ['nes', 'gb']);
+    assert.deepEqual(plan.folders[0].entries.map(({ systemId }) => systemId), ['snes', 'nes']);
     assert.deepEqual(calls, []);
     await assert.rejects(readdir(options.destination), { code: 'ENOENT' });
     assert.deepEqual(await workflow.execute(plan), {
@@ -88,7 +87,7 @@ test('export service resolves every collision before invoking a single-system ex
     assert.deepEqual(calls, ['start:nes', 'end:nes', 'start:gb', 'end:gb']);
   }));
 
-test('a layout conflict in a later system prevents any export invocation', async () =>
+test('a layout conflict in a later folder prevents any export invocation', async () =>
   fixture(async (source, options) => {
     const later = entry(source, 'later', 'images', 'snes');
     later.metadata = {
@@ -112,7 +111,7 @@ test('a layout conflict in a later system prevents any export invocation', async
     await assert.rejects(readdir(options.destination), { code: 'ENOENT' });
   }));
 
-test('partial system failures aggregate previously completed systems and stop execution', async () =>
+test('partial folder failures aggregate previously completed folders and stop execution', async () =>
   fixture(async (source, options) => {
     const entries = [
       entry(source, 'first', 'First.zip'),
@@ -120,10 +119,10 @@ test('partial system failures aggregate previously completed systems and stop ex
       entry(source, 'third', 'Third.gb', 'gb')
     ];
     const calls: string[] = [];
-    const workflow = service(entries, async ({ systemId }) => {
-      calls.push(systemId);
-      if (systemId === 'snes') {
-        throw new SystemExportError(
+    const workflow = service(entries, async ({ folder }) => {
+      calls.push(folder);
+      if (folder === 'snes') {
+        throw new FolderExportError(
           { copied: 1, backups: ['roms/snes/partial.bak'] },
           new Error('Write failed')
         );
@@ -133,8 +132,8 @@ test('partial system failures aggregate previously completed systems and stop ex
     const plan = workflow.plan(await workflow.prepare(options), {});
     await assert.rejects(workflow.execute(plan), (error: unknown) => {
       assert.ok(error instanceof Error);
-      assert.match(error.message, /Export stopped after 3 file\(s\) written and 1 system\(s\) completed/);
-      assert.match(error.message, /Failed system: snes/);
+      assert.match(error.message, /Export stopped after 3 file\(s\) written and 1 folder\(s\) completed/);
+      assert.match(error.message, /Failed folder: snes/);
       assert.match(error.message, /Backups: roms\/nes\/completed.bak, roms\/snes\/partial.bak/);
       assert.match(error.message, /Write failed/);
       return true;
@@ -160,7 +159,7 @@ test('RetroPie validates all overrides before export, including unused systems',
       overrides: { nes: 'a'.repeat(50), unused: 'ok_1' }
     });
     assert.equal(valid.validation.exportableRoms, 1);
-    assert.equal([...valid.references.values()][0].systemId, 'a'.repeat(50));
+    assert.equal([...valid.references.values()][0].folder, 'a'.repeat(50));
     await assert.rejects(readdir(options.destination), { code: 'ENOENT' });
   }));
 
@@ -182,8 +181,8 @@ test('generic export service passes exporter-defined mapping values unchanged to
       {
         id: 'alternative',
         name: 'Alternative',
-        export: async ({ systemId }) => {
-          assert.equal(systemId, 'nes');
+        export: async ({ folder }) => {
+          assert.equal(folder, 'target');
           return { copied: 1 };
         }
       },
@@ -191,13 +190,32 @@ test('generic export service passes exporter-defined mapping values unchanged to
         validate: (entries, overrides) => {
           assert.deepEqual(overrides, { nes: mapping });
           return {
-            references: new Map([['First.zip', { systemId: 'nes', entries }]]),
+            references: new Map([['First.zip', { folder: 'target', entries }]]),
             validation: { exportableRoms: 1, skippedRoms: 0, warnings: [], collisions: [] }
           };
         },
-        validateSystem: ({ systemId }) => assert.equal(systemId, 'nes')
+        validateFolderExport: ({ folder }) => assert.equal(folder, 'target')
       }
     );
     const selection = await workflow.prepare({ ...options, overrides: { nes: mapping } });
     assert.equal((await workflow.execute(workflow.plan(selection, {}))).copied, 1);
+  }));
+
+test('export groups use destination folders without changing library system IDs', async () =>
+  fixture(async (source, options) => {
+    const game = entry(source, 'dos-game', 'Game.zip', 'dos');
+    const calls: string[] = [];
+    const workflow = service([game], async ({ folder, entries }) => {
+      calls.push(folder);
+      assert.deepEqual(entries, [game]);
+      assert.equal(entries[0].systemId, 'dos');
+      assert.equal(entries[0].sourceSystemId, 'dos');
+      return { copied: 1 };
+    });
+    const review = await workflow.prepare({ ...options, systemId: 'dos' });
+    assert.equal(review.references.get('roms/pc/game.zip')?.folder, 'pc');
+    const plan = workflow.plan(review, {});
+    assert.deepEqual(plan.folders.map(({ folder }) => folder), ['pc']);
+    assert.equal((await workflow.execute(plan)).copied, 1);
+    assert.deepEqual(calls, ['pc']);
   }));

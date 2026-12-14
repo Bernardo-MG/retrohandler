@@ -57,7 +57,7 @@ function workflow(id: string, copied: number, write = async () => ({ copied })):
     },
     plan(_, selections) {
       assert.deepEqual({ ...selections }, {});
-      return { systems: [], warnings: [], skippedRoms: 0 };
+      return { folders: [], warnings: [], skippedRoms: 0 };
     },
     execute: write
   };
@@ -71,10 +71,10 @@ function fixture(...entries: ExportWorkflow[]) {
         { selectExportEntries: () => assert.fail('Unexpected library query') },
         romSources()
       ),
-      { id: entry.id, name: entry.name, export: async () => assert.fail('Unexpected system export') },
+      { id: entry.id, name: entry.name, export: async () => assert.fail('Unexpected folder export') },
       {
         validate: () => assert.fail('Unexpected export validation'),
-        validateSystem: () => assert.fail('Unexpected system validation')
+        validateFolderExport: () => assert.fail('Unexpected folder validation')
       }
     );
     registry.register(Object.assign(service, entry));
@@ -237,7 +237,7 @@ test('export IPC passes explicit choices to the captured preparation before exec
     }),
     plan(_, selections) {
       assert.deepEqual({ ...selections }, { [path]: 'second' });
-      return { systems: [], warnings: [], skippedRoms: 1 };
+      return { folders: [], warnings: [], skippedRoms: 1 };
     },
     execute: async (plan) => ({ copied: 1, skippedRoms: plan.skippedRoms })
   });

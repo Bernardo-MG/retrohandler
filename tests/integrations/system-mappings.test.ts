@@ -36,12 +36,22 @@ test('all bundled integration mappings refer to existing system IDs', () => {
 });
 
 test('RetroPie layout and renderer use the same explicit mappings by stable ID', () => {
-  assert.equal(RetroPieValidator.resolveSystem('snes', {}, renamed), 'snes');
-  assert.equal(RetroPieValidator.resolveSystem('custom', {}, renamed), undefined);
-  assert.equal(
-    RetroPieValidator.resolveSystem('custom', {}, renamed, { custom: 'new-folder' }),
-    'new-folder'
-  );
+  const entries = ['snes', 'custom'].map((systemId) => ({
+    id: systemId,
+    source: '/source',
+    folder: '/source',
+    filename: 'Game.zip',
+    name: 'Game',
+    systemId,
+    sourceSystemId: systemId,
+    bytes: 1
+  }));
+  const validator = new RetroPieValidator(() => renamed);
+  const result = validator.validate(entries, {});
+  assert.deepEqual([...result.references.keys()], ['roms/snes/game.zip']);
+  assert.deepEqual(result.validation.warnings, ['Unmapped system: custom']);
+  const configured = new RetroPieValidator(() => renamed, () => ({ custom: 'new-folder' }));
+  assert.ok(configured.validate([entries[1]], {}).references.has('roms/new-folder/game.zip'));
   assert.deepEqual(mappingRows(['snes', 'custom'], {}, renamed.snapshot(), retroPieMappings), [
     { systemId: 'snes', name: 'Renamed console', folder: 'snes' },
     { systemId: 'custom', name: 'Custom system', folder: '' }

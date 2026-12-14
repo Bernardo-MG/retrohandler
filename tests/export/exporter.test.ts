@@ -152,13 +152,15 @@ test('export preparation reads one complete selection', async () =>
   }));
 
 test('RetroPie layout consistently resolves target paths for the same system', () => {
-  assert.equal(RetroPieValidator.resolveSystem('custom', { custom: 'custom' }), 'custom');
+  const entry = { ...game('/source', 'Game.zip'), systemId: 'custom' };
+  const result = new RetroPieValidator().validate([entry], { custom: 'custom' });
+  assert.ok(result.references.has('roms/custom/game.zip'));
   assert.equal(
-    path.posix.join(retroPiePaths.system('custom'), retroPiePaths.artwork('cover.png')),
+    path.posix.join(retroPiePaths.folder('custom'), retroPiePaths.artwork('cover.png')),
     'roms/custom/images/cover.png'
   );
   assert.equal(
-    path.posix.join(retroPiePaths.system('custom'), retroPiePaths.gamelist),
+    path.posix.join(retroPiePaths.folder('custom'), retroPiePaths.gamelist),
     'roms/custom/gamelist.xml'
   );
 });

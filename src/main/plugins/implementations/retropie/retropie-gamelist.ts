@@ -13,7 +13,7 @@ export type RetroPieGame = {
 
 /** Convert library metadata to a RetroPie gamelist and preserve existing metadata. */
 export class RetroPieGameList {
-  constructor(private readonly systemId: string) {}
+  constructor(private readonly folder: string) {}
 
   public generate(games: readonly RetroPieGame[]): string {
     return this.createDocument(games).toXml();
@@ -40,12 +40,12 @@ export class RetroPieGameList {
     return GameListDocument.fromEntries(games.map((game) => this.toGameListEntry(game)));
   }
 
-  // Match local system-relative paths and standard RetroPie home-directory paths.
-  // Keep nested paths distinct from system-root ROMs.
+  // Match local folder-relative paths and standard RetroPie home-directory paths.
+  // Keep nested paths distinct from folder-root ROMs.
   private normalizeGameReference(value: string): string | null {
     const trimmed = value.trim();
     const absolute = RETROPIE_ROM_REFERENCE.exec(trimmed);
-    if (absolute && absolute[1] !== this.systemId) {
+    if (absolute && absolute[1] !== this.folder) {
       return null;
     }
     const reference = absolute ? absolute[2] : trimmed;

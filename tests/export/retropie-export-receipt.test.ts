@@ -69,14 +69,14 @@ async function fixture(
   }
 }
 
-test('RetroPie exporter accepts a single system without a library or platform resolver', async () =>
+test('RetroPie exporter accepts a single folder without a library or platform resolver', async () =>
   fixture(async (_, source, destination) => {
     const artwork = createTestImageCache(path.join(source, 'cache'), 1024);
     artwork.read = async () => assert.fail('Artwork is disabled');
     const exporter = new RetroPie(artwork);
     const receipt = await exporter.export({
       destination: new FileDestination(destination),
-      systemId: 'custom',
+      folder: 'custom',
       entries: [entry(source, 'Game.zip', firstId)],
       includeArtwork: false
     });
@@ -109,7 +109,7 @@ test('RetroPie stages each requested artwork once and references only available 
     ];
     const receipt = await exporter.export({
       destination: new FileDestination(destination),
-      systemId: 'nes',
+      folder: 'nes',
       entries,
       includeArtwork: true
     });
@@ -253,8 +253,8 @@ test('a later system failure reports completed files and backups and leaves subs
     const options = { systemId: null, destination, includeArtwork: true, overrides: {} };
     await assert.rejects(exportConfiguration(service, options), (error: unknown) => {
       assert.ok(error instanceof Error);
-      assert.match(error.message, /Export stopped after 2 file\(s\) written and 1 system\(s\) completed/);
-      assert.match(error.message, /Failed system: snes/);
+      assert.match(error.message, /Export stopped after 2 file\(s\) written and 1 folder\(s\) completed/);
+      assert.match(error.message, /Failed folder: snes/);
       assert.match(error.message, /Backups: roms\/nes\/gamelist\.xml\.retrohandler-[^ ]+\.bak/);
       assert.match(error.message, /Existing artwork differs/);
       return true;
@@ -273,6 +273,6 @@ test('a later system failure reports completed files and backups and leaves subs
     // A completed system counts even when all of its files are already up to date.
     await assert.rejects(
       exportConfiguration(service, options),
-      /Export stopped after 0 file\(s\) written and 1 system\(s\) completed.*Backups: none/
+      /Export stopped after 0 file\(s\) written and 1 folder\(s\) completed.*Backups: none/
     );
   }));
