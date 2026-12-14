@@ -159,8 +159,9 @@ test('plugin entry inspection rejects extra, aliased, wildcard and type-only exp
 });
 
 test('concrete plugins are isolated and reached only through public entry points', () => {
+  const sourceRoot = path.dirname(mainRoot);
   const violations: string[] = [];
-  for (const file of sourceFiles(mainRoot)) {
+  for (const file of sourceFiles(sourceRoot)) {
     for (const reference of imports(file)) {
       if (reference.startsWith('.')) {
         const target = path.resolve(path.dirname(file), reference);
@@ -171,11 +172,63 @@ test('concrete plugins are isolated and reached only through public entry points
           const configurationEntry =
             file === configurations && target === path.join(plugin, `${path.basename(plugin)}-configuration`);
           if (!mainEntry && !configurationEntry) {
-            violations.push(`${path.relative(mainRoot, file)}: ${reference}`);
+            violations.push(`${path.relative(sourceRoot, file)}: ${reference}`);
           }
         }
       }
     }
+  }
+  assert.deepEqual(violations, []);
+});
+
+test('application and plugin consumers access capabilities through their public entry point', () => {
+  const capabilities = path.join(pluginsRoot, 'capabilities');
+  const violations = sourceFiles(path.dirname(mainRoot))
+    .filter((file) => !inside(capabilities, file))
+    .flatMap((file) =>
+      imports(file)
+        .filter((reference) => {
+          if (!reference.startsWith('.')) return false;
+          const target = path.resolve(path.dirname(file), reference);
+          return inside(capabilities, target) && target !== capabilities;
+        })
+        .map((reference) => `${path.relative(mainRoot, file)}: ${reference}`)
+    );
+  assert.deepEqual(violations, []);
+});
+
+test('plugin implementations do not coordinate application workflows or register capabilities', () => {
+  const forbidden = ['plugins/export', 'services', 'contracts/persistence', 'components/registry'].map((name) =>
+    path.join(mainRoot, name)
+  );
+  const violations = packages.flatMap((directory) =>
+    sourceFiles(directory).flatMap((file) =>
+      imports(file)
+        .filter(
+          (reference) =>
+            reference.startsWith('.') &&
+            forbidden.some((target) => inside(target, path.resolve(path.dirname(file), reference)))
+        )
+        .map((reference) => `${path.relative(mainRoot, file)}: ${reference}`)
+    )
+  );
+  assert.deepEqual(violations, []);
+});
+
+test('plugin implementations use instance methods rather than static class helpers', () => {
+  const violations: string[] = [];
+  for (const file of packages.flatMap((directory) => sourceFiles(directory))) {
+    const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+    function visit(node: ts.Node): void {
+      if (
+        ts.isMethodDeclaration(node) &&
+        node.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.StaticKeyword)
+      ) {
+        violations.push(`${path.relative(mainRoot, file)}: ${node.name.getText(source)}`);
+      }
+      ts.forEachChild(node, visit);
+    }
+    visit(source);
   }
   assert.deepEqual(violations, []);
 });

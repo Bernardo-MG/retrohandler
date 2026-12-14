@@ -4,32 +4,36 @@ import path from 'node:path';
 import { test } from 'node:test';
 import ts from 'typescript';
 import { channels } from '../../src/ipc-channels';
+import { inside, sourceFiles } from '../helpers/source-inspection';
 
 const root = path.resolve(__dirname, '../../../src');
 
-test('generic capability workflows do not select built-in providers or exporters', () => {
-  const files = [
-    'main/ipc/metadata-ipc.ts',
-    'main/ipc/export-ipc.ts',
-    'renderer/features/metadata/MetadataController.ts',
-    'renderer/features/export/ExportController.ts'
-  ];
-  const builtins = new Set(['launchbox', 'libretro', 'retropie']);
+test('generic application code does not select concrete plugin implementations', () => {
+  const implementations = path.join(root, 'main', 'plugins', 'implementations');
+  const builtins = new Set(
+    readdirSync(implementations, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name.toLowerCase())
+  );
+  assert.ok(builtins.size > 0);
+  // Registration and initial user preferences may name built-in plugins; feature workflows may not.
+  const registrationAndDefaults = new Set(
+    ['main/desktop/composition.ts', 'main/desktop/builtin-configurations.ts', 'settings/default-settings.ts'].map(
+      (file) => path.join(root, file)
+    )
+  );
   const violations: string[] = [];
-  for (const file of files) {
-    const source = ts.createSourceFile(
-      file,
-      readFileSync(path.join(root, file), 'utf8'),
-      ts.ScriptTarget.Latest,
-      true
-    );
-    function visit(node: ts.Node): void {
-      if (ts.isStringLiteralLike(node) && builtins.has(node.text)) {
-        violations.push(`${file}: ${node.text}`);
+  for (const file of sourceFiles(root)) {
+    if (!inside(implementations, file) && !registrationAndDefaults.has(file)) {
+      const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+      function visit(node: ts.Node): void {
+        if (ts.isStringLiteralLike(node) && builtins.has(node.text.toLowerCase())) {
+          violations.push(`${path.relative(root, file)}: ${node.text}`);
+        }
+        ts.forEachChild(node, visit);
       }
-      ts.forEachChild(node, visit);
+      visit(source);
     }
-    visit(source);
   }
   assert.deepEqual(violations, []);
 });
@@ -118,6 +122,7 @@ test('the desktop composition root does not define plugin mapping schemas or val
 test('feature discovery requests only the relevant capability lists', () => {
   const features = [
     ['export/useExport.ts', ['listExporters']],
+    ['metadata/EnrichmentController.ts', ['listMetadataProviders', 'listArtworkProviders']],
     [
       'metadata/useMetadata.ts',
       ['listMetadataProviders', 'listArtworkProviders', 'listMetadataCatalogueProviders']

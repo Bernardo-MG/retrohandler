@@ -3,7 +3,7 @@ import { HttpClient } from '../../../components/http/http-client';
 import { RomFormats } from '../../../rom/rom-formats';
 import { createDefaultSystemCatalogue, SystemCatalogue } from '../../../systems';
 import type { CoverChoice, CoverLookup, CoverSearch } from '../../../../contracts/plugins/artwork';
-import type { ArtworkProvider } from '../../capabilities/artwork-provider';
+import type { ArtworkProvider } from '../../capabilities';
 import { LibretroCatalogue } from './libretro-catalogue';
 import { LibretroTitleMatcher } from './libretro-title-matcher';
 import { libretroConfiguration, isLibretroPlatform } from './libretro-configuration';
