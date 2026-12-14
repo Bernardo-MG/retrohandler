@@ -1,37 +1,25 @@
 import { isSystemId } from '../../../contracts/system-id';
 import type {
   MappingConfigurationSnapshot,
-  MappingValueKind
+  MappingValueKind,
+  PluginMappings
 } from '../../../contracts/plugins/configuration';
+import type { RegistryIdentity } from '../../../contracts/registry-identity';
 import type { PluginConfiguration } from './plugin-configuration';
 import { JsonConfigurationFile } from '../../components/filesystem/json-configuration-file';
 
-type MappingValueByKind = {
-  string: string;
-  'string-array': readonly string[];
-};
-
-type MappingValues<K extends MappingValueKind> = Readonly<Record<string, MappingValueByKind[K]>>;
-
-type TypedMappingSnapshot<K extends MappingValueKind> = MappingConfigurationSnapshot & {
-  kind: K;
-  mappings: MappingValues<K>;
-};
-
-export type MappingDefinition<K extends MappingValueKind> = {
-  readonly id: string;
-  readonly name: string;
+export interface MappingDefinition<K extends MappingValueKind> extends RegistryIdentity {
   readonly kind: K;
   readonly label: string;
-  readonly defaults: MappingValues<K>;
-  readonly validateValue: (value: unknown) => MappingValueByKind[K];
-};
+  readonly defaults: PluginMappings<K>;
+  readonly validateValue: (value: unknown) => PluginMappings<K>[string];
+}
 
 export class MappingConfiguration<K extends MappingValueKind>
-  implements PluginConfiguration<TypedMappingSnapshot<K>>
+  implements PluginConfiguration<MappingConfigurationSnapshot<K>>
 {
-  private current: MappingValues<K>;
-  private readonly defaults: MappingValues<K>;
+  private current: PluginMappings<K>;
+  private readonly defaults: PluginMappings<K>;
   private readonly warning: string | null;
 
   public readonly id: string;
@@ -55,17 +43,21 @@ export class MappingConfiguration<K extends MappingValueKind>
     }
   }
 
-  public snapshot(): TypedMappingSnapshot<K> {
+  public get mappings(): PluginMappings<K> {
+    return this.current;
+  }
+
+  public snapshot(): MappingConfigurationSnapshot<K> {
     return {
       pluginId: this.id,
       kind: this.definition.kind,
       label: this.definition.label,
-      mappings: this.current,
+      mappings: this.mappings,
       warning: this.warning
     };
   }
 
-  public save(value: unknown): TypedMappingSnapshot<K> {
+  public save(value: unknown): MappingConfigurationSnapshot<K> {
     if (this.warning) {
       throw new Error(this.warning);
     }
@@ -75,11 +67,11 @@ export class MappingConfiguration<K extends MappingValueKind>
     return this.snapshot();
   }
 
-  public reset(): TypedMappingSnapshot<K> {
+  public reset(): MappingConfigurationSnapshot<K> {
     return this.save(this.defaults);
   }
 
-  private validateRecord(value: unknown): MappingValues<K> {
+  private validateRecord(value: unknown): PluginMappings<K> {
     if (
       !value ||
       typeof value !== 'object' ||
@@ -88,7 +80,7 @@ export class MappingConfiguration<K extends MappingValueKind>
     ) {
       throw new Error('Invalid system mappings.');
     }
-    const result: Record<string, MappingValueByKind[K]> = Object.create(null);
+    const result: Record<string, PluginMappings<K>[string]> = Object.create(null);
     for (const [id, entry] of Object.entries(value)) {
       if (!isSystemId(id)) {
         throw new Error('Invalid mapping system ID.');

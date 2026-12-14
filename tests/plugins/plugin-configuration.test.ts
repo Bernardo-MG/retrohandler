@@ -41,9 +41,9 @@ test('configuration entry points do not load provider or persistence implementat
 test('built-in plugins provide default system mappings without creating configuration files', () =>
   fixture((root) => {
     const configurations = createBuiltinConfigurations(root);
-    const folder: string = configurations.retropie.snapshot().mappings.nes;
-    const platforms: readonly string[] = configurations.launchbox.snapshot().mappings.nes;
-    const artwork: string = configurations.libretro.snapshot().mappings.nes;
+    const folder: string = configurations.retropie.mappings.nes;
+    const platforms: readonly string[] = configurations.launchbox.mappings.nes;
+    const artwork: string = configurations.libretro.mappings.nes;
     assert.equal(folder, 'nes');
     assert.deepEqual(platforms, ['Nintendo Entertainment System']);
     assert.equal(artwork, 'Nintendo - Nintendo Entertainment System');
@@ -64,8 +64,8 @@ test('plugin configurations persist independently and reset to defaults', () =>
     assert.deepEqual({ ...loaded.retropie.snapshot().mappings }, { custom: 'custom-folder' });
     assert.deepEqual({ ...loaded.launchbox.snapshot().mappings }, { custom: ['Custom platform', 'Alias'] });
     assert.deepEqual({ ...loaded.libretro.snapshot().mappings }, { custom: 'Custom Platform' });
-    assert.ok(Object.isFrozen(loaded.launchbox.snapshot().mappings.custom));
-    assert.ok(Object.isFrozen(loaded.libretro.snapshot().mappings));
+    assert.ok(Object.isFrozen(loaded.launchbox.mappings.custom));
+    assert.ok(Object.isFrozen(loaded.libretro.mappings));
 
     assert.equal(stores.retropie.reset().mappings.nes, 'nes');
     assert.equal(stores.libretro.snapshot().mappings.custom, 'Custom Platform');
@@ -176,7 +176,7 @@ test('persisted mappings are used by integrations and unresolved system IDs rema
   stores.launchbox.save({ custom: ['Custom Metadata'] });
   const loaded = createBuiltinConfigurations(root);
   const catalogue = new SystemCatalogue({ systems: [system] });
-  const validator = new RetroPieValidator(() => catalogue, () => loaded.retropie.snapshot().mappings);
+  const validator = new RetroPieValidator(() => catalogue, () => loaded.retropie.mappings);
   const entries = ['custom', 'missing'].map((systemId) => ({
     id: systemId,
     source: '/source',
@@ -190,7 +190,9 @@ test('persisted mappings are used by integrations and unresolved system IDs rema
   const result = validator.validate(entries, {});
   assert.deepEqual([...result.references.keys()], ['roms/custom-folder/game.zip']);
   assert.deepEqual(result.validation.warnings, ['Unmapped system: missing']);
-  const mappings = loaded.libretro.snapshot().mappings;
+  loaded.retropie.save({ custom: 'new-folder', missing: 'missing-folder' });
+  assert.deepEqual([...validator.validate(entries, {}).references.keys()], ['roms/new-folder/game.zip']);
+  assert.deepEqual([...result.references.keys()], ['roms/custom-folder/game.zip']);
   const urls: string[] = [];
   const provider = new Libretro(
     createTestImageCache(root),
@@ -199,16 +201,22 @@ test('persisted mappings are used by integrations and unresolved system IDs rema
       return new Response('Unrelated.png');
     }),
     () => catalogue,
-    () => mappings
+    () => loaded.libretro.mappings
   );
   assert.deepEqual(await provider.search({ system: 'Custom', query: 'Game' }), []);
   await assert.rejects(provider.search({ system: 'Missing Art', query: 'Game' }), /No Libretro/);
   assert.deepEqual(urls, ['https://thumbnails.libretro.com/Custom%20Art/Named_Boxarts/.index']);
+  loaded.libretro.save({ custom: 'New Art' });
+  assert.deepEqual(await provider.search({ system: 'Custom', query: 'Game' }), []);
+  assert.deepEqual(urls, [
+    'https://thumbnails.libretro.com/Custom%20Art/Named_Boxarts/.index',
+    'https://thumbnails.libretro.com/New%20Art/Named_Boxarts/.index'
+  ]);
   const database = new LaunchBoxDatabase(
     path.join(root, 'catalogue.sqlite'),
     sqliteTestAdapter,
     () => catalogue,
-    () => loaded.launchbox.snapshot().mappings
+    () => loaded.launchbox.mappings
   );
   const game = { title: 'Game', released: '', description: '', developer: '', publisher: '', genre: '' };
   await database.write(
@@ -219,4 +227,6 @@ test('persisted mappings are used by integrations and unresolved system IDs rema
     { signal: new AbortController().signal, reportProgress: () => {} }
   );
   assert.equal(database.search('Game', 'Custom')[0].id, 2);
+  loaded.launchbox.save({ custom: ['Other'] });
+  assert.equal(database.search('Game', 'Custom')[0].id, 1);
 });

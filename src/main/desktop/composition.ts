@@ -79,9 +79,9 @@ export function createDesktop(root: string) {
   const formats = new RomFormats(catalogue);
   const database = openDatabase(databasePath);
   try {
-    const plugins = createBuiltinConfigurations(root);
+    const pluginConfigurations = createBuiltinConfigurations(root);
     const configurations = new Registry<PluginConfiguration<MappingConfigurationSnapshot>>();
-    for (const configuration of Object.values(plugins)) {
+    for (const configuration of Object.values(pluginConfigurations)) {
       configurations.register(configuration);
       const { warning } = configuration.snapshot();
       if (warning) {
@@ -111,15 +111,15 @@ export function createDesktop(root: string) {
       path.join(root, 'plugins', 'launchbox', 'launchbox.sqlite'),
       http,
       catalogue,
-      () => plugins.launchbox.snapshot().mappings
+      () => pluginConfigurations.launchbox.mappings
     );
     metadataProviders.register(launchBox);
     const metadataCatalogues = new Registry<MetadataCatalogueManager>();
     metadataCatalogues.register(launchBox);
     artworkProviders.register(
-      new Libretro(artwork, http, catalogue, () => plugins.libretro.snapshot().mappings)
+      new Libretro(artwork, http, catalogue, () => pluginConfigurations.libretro.mappings)
     );
-    const retroPie = new RetroPie(artwork, catalogue, () => plugins.retropie.snapshot().mappings);
+    const retroPie = new RetroPie(artwork, catalogue, () => pluginConfigurations.retropie.mappings);
     exportServices.register(new ExportService(new ExportInputPreparer(roms, romSources), retroPie, retroPie));
 
     const operations = new LibraryOperations();

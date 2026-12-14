@@ -6,13 +6,22 @@ export interface PluginConfigurationSnapshot {
 }
 
 /** Mapping-specific editor contract. Other configurations need not contain mappings. */
-export type MappingValueKind = 'string' | 'string-array';
-export type PluginMappings = Readonly<Record<string, string | readonly string[]>>;
+type MappingValueByKind = {
+  string: string;
+  'string-array': readonly string[];
+};
 
-export interface MappingConfigurationSnapshot extends PluginConfigurationSnapshot {
-  kind: MappingValueKind;
+export type MappingValueKind = keyof MappingValueByKind;
+export type PluginMappings<K extends MappingValueKind = MappingValueKind> = Readonly<
+  Record<string, MappingValueByKind[K]>
+>;
+
+export interface MappingConfigurationSnapshot<
+  K extends MappingValueKind = MappingValueKind
+> extends PluginConfigurationSnapshot {
+  kind: K;
   label: string;
-  mappings: PluginMappings;
+  mappings: PluginMappings<K>;
 }
 
 export interface PluginConfigurationApi {

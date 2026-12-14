@@ -138,6 +138,27 @@ test('the generic configuration contract accepts non-mapping snapshots', () => {
   assert.equal('mappings' in selected.snapshot(), false);
 });
 
+test('runtime mappings share the immutable editor values and follow configuration changes', (t) => {
+  const directory = mkdtempSync(path.join(os.tmpdir(), 'rh-runtime-mappings-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const file = path.join(directory, 'mappings.json');
+  const store = singleStore(file);
+  const original = store.mappings;
+  assert.equal(original, store.snapshot().mappings);
+  assert.ok(Object.isFrozen(original));
+  const saved = store.save({ nes: 'custom' });
+  assert.equal(store.mappings, saved.mappings);
+  assert.equal(store.mappings.nes, 'custom');
+  assert.equal(original.nes, 'default');
+  assert.equal(singleStore(file).mappings.nes, 'custom');
+  assert.throws(() => store.save({ nes: [] }), /Invalid mapping/);
+  assert.equal(store.mappings, saved.mappings);
+  const reset = store.reset();
+  assert.equal(store.mappings, reset.mappings);
+  assert.equal(store.mappings.nes, 'default');
+  assert.equal(saved.mappings.nes, 'custom');
+});
+
 test('invalid mapping saves leave stored configuration unchanged', (t) => {
   const directory = mkdtempSync(path.join(os.tmpdir(), 'rh-configuration-validation-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
@@ -165,7 +186,9 @@ test('oversized mappings are rejected without changing stored configuration', (t
   });
   store.save({ nes: 'saved' });
   const before = readFileSync(file, 'utf8');
+  const mappings = store.mappings;
   assert.throws(() => store.save({ nes: 'a'.repeat(100) }), /size limit/);
+  assert.equal(store.mappings, mappings);
   assert.equal(store.snapshot().mappings.nes, 'saved');
   assert.equal(readFileSync(file, 'utf8'), before);
 });
