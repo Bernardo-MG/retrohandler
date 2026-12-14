@@ -18,9 +18,11 @@ test('generic application code does not select concrete plugin implementations',
   assert.ok(builtins.size > 0);
   // Registration and initial user preferences may name built-in plugins; feature workflows may not.
   const registrationAndDefaults = new Set(
-    ['main/desktop/composition.ts', 'main/desktop/builtin-configurations.ts', 'settings/default-settings.ts'].map(
-      (file) => path.join(root, file)
-    )
+    [
+      'main/desktop/composition.ts',
+      'main/desktop/builtin-configurations.ts',
+      'settings/default-settings.ts'
+    ].map((file) => path.join(root, file))
   );
   const violations: string[] = [];
   for (const file of sourceFiles(root)) {
