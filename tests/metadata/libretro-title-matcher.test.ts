@@ -34,8 +34,10 @@ test('Libretro keeps title matching independent of unknown or omitted regions', 
 });
 
 test('Libretro constructs one filename from structured game identity', () => {
-  assert.equal(matcher.filename({ system: 'nes', title: 'Game & More', region: 'USA', revision: 'Rev 1' }),
-    'Game _ More (USA) (Rev 1).png');
+  assert.equal(
+    matcher.filename({ system: 'nes', title: 'Game & More', region: 'USA', revision: 'Rev 1' }),
+    'Game _ More (USA) (Rev 1).png'
+  );
   assert.equal(matcher.filename({ system: 'nes', title: 'Game.unknown' }), 'Game.unknown.png');
   assert.equal(matcher.filename({ system: 'nes', title: '' }), null);
   assert.equal(matcher.filename({ system: 'nes', title: 'a'.repeat(217) }), null);

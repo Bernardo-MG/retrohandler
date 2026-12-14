@@ -176,7 +176,10 @@ test('persisted mappings are used by integrations and unresolved system IDs rema
   stores.launchbox.save({ custom: ['Custom Metadata'] });
   const loaded = createBuiltinConfigurations(root);
   const catalogue = new SystemCatalogue({ systems: [system] });
-  const validator = new RetroPieValidator(() => catalogue, () => loaded.retropie.mappings);
+  const validator = new RetroPieValidator(
+    () => catalogue,
+    () => loaded.retropie.mappings
+  );
   const entries = ['custom', 'missing'].map((systemId) => ({
     id: systemId,
     source: '/source',

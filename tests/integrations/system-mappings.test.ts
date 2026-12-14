@@ -50,7 +50,10 @@ test('RetroPie layout and renderer use the same explicit mappings by stable ID',
   const result = validator.validate(entries, {});
   assert.deepEqual([...result.references.keys()], ['roms/snes/game.zip']);
   assert.deepEqual(result.validation.warnings, ['Unmapped system: custom']);
-  const configured = new RetroPieValidator(() => renamed, () => ({ custom: 'new-folder' }));
+  const configured = new RetroPieValidator(
+    () => renamed,
+    () => ({ custom: 'new-folder' })
+  );
   assert.ok(configured.validate([entries[1]], {}).references.has('roms/new-folder/game.zip'));
   assert.deepEqual(mappingRows(['snes', 'custom'], {}, renamed.snapshot(), retroPieMappings), [
     { systemId: 'snes', name: 'Renamed console', folder: 'snes' },
@@ -116,8 +119,13 @@ test('LaunchBox searches using explicit mappings even when the system has been r
     { signal: new AbortController().signal, reportProgress: () => {} }
   );
   assert.equal(database.search('Game', 'Renamed console')[0].id, 2);
-  const custom = new LaunchBoxDatabase(file, sqliteTestAdapter, () => renamed, () => ({
-    custom: ['Other platform']
-  }));
+  const custom = new LaunchBoxDatabase(
+    file,
+    sqliteTestAdapter,
+    () => renamed,
+    () => ({
+      custom: ['Other platform']
+    })
+  );
   assert.equal(custom.search('Game', 'custom')[0].id, 3);
 });

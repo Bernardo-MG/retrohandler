@@ -16,7 +16,12 @@ import type { LibraryEntry } from '../../src/shared';
 const artworkId = `${'a'.repeat(64)}.png`;
 const fields = { description: '', released: '', developer: '', publisher: '', genre: '', providerSlug: null };
 const manual: GameMetadataInput = { ...fields, title: 'Curated', provider: 'manual', providerId: null };
-const coverRequest = (title: string): CoverLookup => ({ system: 'nes', title, region: 'USA', revision: 'Rev 1' });
+const coverRequest = (title: string): CoverLookup => ({
+  system: 'nes',
+  title,
+  region: 'USA',
+  revision: 'Rev 1'
+});
 
 function fixture(t: TestContext, names: string[]) {
   const root = mkdtempSync(path.join(os.tmpdir(), 'rh-enrichment-'));
@@ -26,11 +31,28 @@ function fixture(t: TestContext, names: string[]) {
     rmSync(root, { recursive: true, force: true });
   });
   repos.romSources.saveScan({
-    source: root, systemId: 'nes', scannedAt: '2026-01-01T00:00:00Z', ignored: 0,
-    games: names.map((name, index) => ({ id: `rom${index}`, name, systemId: 'nes', folder: root,
-      filename: `${name} (USA) (Rev 1).nes`, bytes: 1 }))
+    source: root,
+    systemId: 'nes',
+    scannedAt: '2026-01-01T00:00:00Z',
+    ignored: 0,
+    games: names.map((name, index) => ({
+      id: `rom${index}`,
+      name,
+      systemId: 'nes',
+      folder: root,
+      filename: `${name} (USA) (Rev 1).nes`,
+      bytes: 1
+    }))
   });
-  const entries = () => repos.roms.queryLibrary({ search: '', systemId: null, sort: 'name', descending: false, limit: 200, offset: 0 }).items;
+  const entries = () =>
+    repos.roms.queryLibrary({
+      search: '',
+      systemId: null,
+      sort: 'name',
+      descending: false,
+      limit: 200,
+      offset: 0
+    }).items;
   return { ...repos, entries, job: new CollectionEnrichment(repos.roms, repos.metadata) };
 }
 
@@ -38,7 +60,8 @@ function providers() {
   const queries: string[] = [];
   const covers: CoverLookup[] = [];
   const metadata: MetadataProvider = {
-    id: 'database', name: 'Database',
+    id: 'database',
+    name: 'Database',
     search: (request) => {
       assert.equal(request.exact, true);
       assert.equal(request.system, 'nes');
@@ -49,7 +72,8 @@ function providers() {
     getMetadata: (id) => ({ ...fields, title: id, developer: 'Studio' })
   };
   const artwork: ArtworkProvider = {
-    id: 'artwork', name: 'Artwork',
+    id: 'artwork',
+    name: 'Artwork',
     getCover: async (query) => {
       covers.push(query);
       return artworkId;
@@ -60,11 +84,38 @@ function providers() {
 }
 
 test('structured identity uses verified titles, explicit regions and revisions without guessing', () => {
-  const entry: LibraryEntry = { id: 'rom', name: 'Provisional', systemId: 'nes', sourceSystemId: 'nes', source: '/roms', folder: '/roms', filename: 'Game (EU) (Rev 1) [!].nes', bytes: 1 };
-  assert.deepEqual(romSearchIdentity(entry), { system: 'nes', title: 'Game', region: 'Europe', revision: 'Rev 1' });
-  assert.deepEqual(romSearchIdentity({ ...entry, identifiedTitle: 'Correct (Japan)', identificationStatus: 'verified' }), { system: 'nes', title: 'Correct', region: 'Japan', revision: 'Rev 1' });
-  assert.deepEqual(romSearchIdentity({ ...entry, filename: 'Game (Subtitle).nes' }), { system: 'nes', title: 'Game (Subtitle)', region: undefined, revision: undefined });
-  assert.deepEqual(romSearchIdentity({ ...entry, filename: 'Game (region: Custom Territory).nes' }), { system: 'nes', title: 'Game', region: 'Custom Territory', revision: undefined });
+  const entry: LibraryEntry = {
+    id: 'rom',
+    name: 'Provisional',
+    systemId: 'nes',
+    sourceSystemId: 'nes',
+    source: '/roms',
+    folder: '/roms',
+    filename: 'Game (EU) (Rev 1) [!].nes',
+    bytes: 1
+  };
+  assert.deepEqual(romSearchIdentity(entry), {
+    system: 'nes',
+    title: 'Game',
+    region: 'Europe',
+    revision: 'Rev 1'
+  });
+  assert.deepEqual(
+    romSearchIdentity({ ...entry, identifiedTitle: 'Correct (Japan)', identificationStatus: 'verified' }),
+    { system: 'nes', title: 'Correct', region: 'Japan', revision: 'Rev 1' }
+  );
+  assert.deepEqual(romSearchIdentity({ ...entry, filename: 'Game (Subtitle).nes' }), {
+    system: 'nes',
+    title: 'Game (Subtitle)',
+    region: undefined,
+    revision: undefined
+  });
+  assert.deepEqual(romSearchIdentity({ ...entry, filename: 'Game (region: Custom Territory).nes' }), {
+    system: 'nes',
+    title: 'Game',
+    region: 'Custom Territory',
+    revision: undefined
+  });
 });
 
 test('enrichment saves exact matches, skips ambiguous metadata, preserves manual fields and is repeatable', async (t) => {
@@ -72,8 +123,17 @@ test('enrichment saves exact matches, skips ambiguous metadata, preserves manual
   f.metadata.saveMetadata('rom2', { ...manual, artworkId, systemOverride: 'nes' });
   const p = providers();
   const progress: EnrichmentProgress[] = [];
-  const receipt = await f.job.run(null, p.metadata, p.artwork, new AbortController().signal, (value) => progress.push(value));
-  assert.deepEqual(receipt, { processed: 3, metadataAdded: 1, coversAdded: 2, unresolved: 1, errors: 0, cancelled: false });
+  const receipt = await f.job.run(null, p.metadata, p.artwork, new AbortController().signal, (value) =>
+    progress.push(value)
+  );
+  assert.deepEqual(receipt, {
+    processed: 3,
+    metadataAdded: 1,
+    coversAdded: 2,
+    unresolved: 1,
+    errors: 0,
+    cancelled: false
+  });
   assert.deepEqual(p.queries, ['Ambiguous', 'Exact']);
   assert.deepEqual(p.covers, [coverRequest('Ambiguous'), coverRequest('Exact')]);
   assert.equal(progress.at(-1)?.total, 3);
@@ -107,7 +167,9 @@ test('enrichment reports failures without losing successful metadata and support
     return artworkId;
   };
   const progress: EnrichmentProgress[] = [];
-  const receipt = await f.job.run('nes', p.metadata, p.artwork, controller.signal, (value) => progress.push(value));
+  const receipt = await f.job.run('nes', p.metadata, p.artwork, controller.signal, (value) =>
+    progress.push(value)
+  );
   assert.equal(receipt.cancelled, true);
   assert.equal(receipt.processed, 1);
   assert.equal(receipt.errors, 1);
@@ -121,7 +183,10 @@ test('enrichment reports failures without losing successful metadata and support
 });
 
 test('enrichment reads the entire collection in pages rather than just the visible page', async (t) => {
-  const f = fixture(t, Array.from({ length: 205 }, (_, i) => `Game ${String(i).padStart(3, '0')}`));
+  const f = fixture(
+    t,
+    Array.from({ length: 205 }, (_, i) => `Game ${String(i).padStart(3, '0')}`)
+  );
   const p = providers();
   const receipt = await f.job.run(null, p.metadata, p.artwork, new AbortController().signal, () => {});
   assert.equal(receipt.processed, 205);
@@ -130,7 +195,6 @@ test('enrichment reads the entire collection in pages rather than just the visib
   assert.equal(p.queries.length, 205);
   assert.equal(new Set(p.queries).size, 205);
 });
-
 
 test('system assignment placeholders remain eligible for automatic metadata while preserving the override', async (t) => {
   const f = fixture(t, ['Assigned']);

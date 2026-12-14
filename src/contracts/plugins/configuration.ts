@@ -16,9 +16,8 @@ export type PluginMappings<K extends MappingValueKind = MappingValueKind> = Read
   Record<string, MappingValueByKind[K]>
 >;
 
-export interface MappingConfigurationSnapshot<
-  K extends MappingValueKind = MappingValueKind
-> extends PluginConfigurationSnapshot {
+export interface MappingConfigurationSnapshot<K extends MappingValueKind = MappingValueKind>
+  extends PluginConfigurationSnapshot {
   kind: K;
   label: string;
   mappings: PluginMappings<K>;

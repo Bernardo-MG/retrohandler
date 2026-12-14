@@ -35,7 +35,10 @@ test('RetroPie validation snapshots mappings and overrides per export and refres
   const first = validator.validate(entries, overrides);
   mappings.nes = 'changed';
   overrides.unknown = 'other';
-  assert.deepEqual([...first.references.values()].map(({ folder }) => folder), ['nes', 'custom']);
+  assert.deepEqual(
+    [...first.references.values()].map(({ folder }) => folder),
+    ['nes', 'custom']
+  );
   assert.deepEqual(
     [...validator.validate(entries, overrides).references.values()].map(({ folder }) => folder),
     ['changed', 'other']

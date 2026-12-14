@@ -55,7 +55,10 @@ function tags(value: string) {
     const explicit = /^region\s*[:=]\s*(.+)$/i.exec(value)?.[1].trim();
     const regions = value.split(',').map(regionName);
     if (explicit) {
-      region ??= explicit.split(',').map((part) => regionName(part) ?? part.trim()).join(', ');
+      region ??= explicit
+        .split(',')
+        .map((part) => regionName(part) ?? part.trim())
+        .join(', ');
     } else if (regions.every((part) => part !== undefined)) {
       region ??= regions.join(', ');
     } else if (REVISION.test(value)) {

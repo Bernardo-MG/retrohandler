@@ -337,7 +337,10 @@ test('LaunchBox ranks all prefix matches before limiting results and uses the ti
     const db = new DatabaseSync(file, { readOnly: true });
     try {
       assert.deepEqual(
-        db.prepare('PRAGMA table_info(games)').all().map(({ name }) => name),
+        db
+          .prepare('PRAGMA table_info(games)')
+          .all()
+          .map(({ name }) => name),
         ['id', 'title', 'platform', 'released', 'description', 'developer', 'publisher', 'genre']
       );
       assert.equal(db.prepare('PRAGMA user_version').get()?.user_version, 4);

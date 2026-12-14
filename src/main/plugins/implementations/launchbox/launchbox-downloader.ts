@@ -94,9 +94,7 @@ export class LaunchBoxDownloader {
   private responseValidator(response: Response, url: string): LaunchBoxValidator | null {
     const etag = this.validEtag(response.headers.get('etag'));
     const lastModified = this.validLastModified(response.headers.get('last-modified'));
-    return etag !== null || lastModified !== null
-      ? { url: response.url || url, etag, lastModified }
-      : null;
+    return etag !== null || lastModified !== null ? { url: response.url || url, etag, lastModified } : null;
   }
 
   private validEtag(value: string | null): string | null {

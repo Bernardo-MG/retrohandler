@@ -23,7 +23,10 @@ export class LibretroTitleMatcher {
       .filter(Boolean)
       .map((tag) => ` (${tag})`)
       .join('');
-    const filename = `${title}${tags}`.replace(/[&*/<>:|?"\\%]/g, '_').replace(/\s+/g, ' ').trim();
+    const filename = `${title}${tags}`
+      .replace(/[&*/<>:|?"\\%]/g, '_')
+      .replace(/\s+/g, ' ')
+      .trim();
     return filename.length <= 216 && !/[\x00-\x1f]/.test(filename) ? `${filename}.png` : null;
   }
 

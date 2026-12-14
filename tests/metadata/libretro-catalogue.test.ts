@@ -5,8 +5,8 @@ import { HttpClient } from '../../src/main/components/http/http-client';
 
 test('Libretro decodes safe filenames from HTML catalogue listings', async () => {
   const catalogue = new LibretroCatalogue(
-    new HttpClient(async () =>
-      new Response('<a href="Alien%203%20%28Europe%29.png">art</a><a href="../bad.png">bad</a>')
+    new HttpClient(
+      async () => new Response('<a href="Alien%203%20%28Europe%29.png">art</a><a href="../bad.png">bad</a>')
     )
   );
   assert.deepEqual(await catalogue.filenames('Nintendo - Game Boy'), ['Alien 3 (Europe).png']);

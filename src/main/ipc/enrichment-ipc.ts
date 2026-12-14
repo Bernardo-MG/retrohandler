@@ -40,7 +40,5 @@ export function registerEnrichmentIpc(
       })
     );
   });
-  ipcMain.handle(channels.cancelEnrichment, (event, jobId: unknown) =>
-    jobs.cancel(event.sender.id, jobId)
-  );
+  ipcMain.handle(channels.cancelEnrichment, (event, jobId: unknown) => jobs.cancel(event.sender.id, jobId));
 }

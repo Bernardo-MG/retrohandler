@@ -115,5 +115,8 @@ test('metadata and artwork capabilities are discovered and executed independentl
     invoke(channels.searchMetadata, 'art-only', 'Game', 'nes'),
     /Unknown metadata provider/
   );
-  await assert.rejects(invoke(channels.findArtwork, 'missing', { system: 'nes', title: 'Game' }), /Unknown artwork provider/);
+  await assert.rejects(
+    invoke(channels.findArtwork, 'missing', { system: 'nes', title: 'Game' }),
+    /Unknown artwork provider/
+  );
 });

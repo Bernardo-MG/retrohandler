@@ -75,8 +75,14 @@ test('export service resolves every collision before invoking a single-folder ex
     assert.throws(() => workflow.plan(review, { 'roms/nes/same.zip': 'missing' }), /Invalid ROM selection/);
     assert.deepEqual(calls, []);
     const plan = workflow.plan(review, { 'roms/nes/same.zip': second.id });
-    assert.deepEqual(plan.folders.map(({ folder }) => folder), ['nes', 'gb']);
-    assert.deepEqual(plan.folders[0].entries.map(({ systemId }) => systemId), ['snes', 'nes']);
+    assert.deepEqual(
+      plan.folders.map(({ folder }) => folder),
+      ['nes', 'gb']
+    );
+    assert.deepEqual(
+      plan.folders[0].entries.map(({ systemId }) => systemId),
+      ['snes', 'nes']
+    );
     assert.deepEqual(calls, []);
     await assert.rejects(readdir(options.destination), { code: 'ENOENT' });
     assert.deepEqual(await workflow.execute(plan), {
@@ -215,7 +221,10 @@ test('export groups use destination folders without changing library system IDs'
     const review = await workflow.prepare({ ...options, systemId: 'dos' });
     assert.equal(review.references.get('roms/pc/game.zip')?.folder, 'pc');
     const plan = workflow.plan(review, {});
-    assert.deepEqual(plan.folders.map(({ folder }) => folder), ['pc']);
+    assert.deepEqual(
+      plan.folders.map(({ folder }) => folder),
+      ['pc']
+    );
     assert.equal((await workflow.execute(plan)).copied, 1);
     assert.deepEqual(calls, ['pc']);
   }));

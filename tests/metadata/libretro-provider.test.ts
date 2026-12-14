@@ -27,7 +27,8 @@ test('Libretro cover is platform-restricted, cached, and returns null on 404', a
     };
     const id = await createProvider(dir, mocked).getCover({
       system: 'Nintendo Entertainment System',
-      title: 'A & B', region: 'USA'
+      title: 'A & B',
+      region: 'USA'
     });
     assert.match(id ?? '', /^[a-f0-9]{64}\.png$/);
     assert.ok(
@@ -81,10 +82,7 @@ test('Libretro accepts catalogue IDs, names and platform mappings and preserves 
         `https://thumbnails.libretro.com/${encodeURIComponent(platform)}/Named_Boxarts/Alien%203%20(Europe).png`
       );
     }
-    await assert.rejects(
-      provider.getCover({ system: 'Needs identification', title: 'Game' }),
-      /No Libretro/
-    );
+    await assert.rejects(provider.getCover({ system: 'Needs identification', title: 'Game' }), /No Libretro/);
     assert.equal(requested.length, cases.length);
   } finally {
     await rm(root, { recursive: true, force: true });
@@ -104,7 +102,8 @@ test('Libretro tries the same precise filename on both sources without guessing 
     };
     const found = await createProvider(root, request).getCover({
       system: 'Game Boy',
-      title: 'Alien 3', region: 'Europe'
+      title: 'Alien 3',
+      region: 'Europe'
     });
     assert.equal(found, null);
     assert.equal(urls.length, 2);
@@ -121,7 +120,10 @@ test('Libretro catalogue matches alternate title tags and excludes unrelated gam
     new HttpClient(async (url) => new Response(String(url).endsWith('/.index') ? files : png))
   );
   const matches = await provider.search({ system: 'NES', query: 'Alien 3', region: 'europe' });
-  assert.deepEqual(matches.map(({ title }) => title), ['Alien 3 (1993)(LJN)(EU)', 'Alien 3 (USA)']);
+  assert.deepEqual(
+    matches.map(({ title }) => title),
+    ['Alien 3 (1993)(LJN)(EU)', 'Alien 3 (USA)']
+  );
 });
 
 test('Libretro search returns cached image previews and skips unavailable catalogue entries', async () => {

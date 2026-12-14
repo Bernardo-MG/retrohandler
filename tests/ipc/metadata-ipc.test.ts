@@ -85,8 +85,14 @@ test('artwork IPC resolves the selected provider and forwards arbitrary regions'
   assert.deepEqual(await invoke(channels.searchCovers, 'art', 'nes', 'Game', 'Custom Territory'), [
     { title: 'Game', artworkId: 'cover.png' }
   ]);
-  await assert.rejects(invoke(channels.findArtwork, 'missing', { system: 'nes', title: 'Game' }), /Unknown artwork provider/);
-  await assert.rejects(invoke(channels.findArtwork, 'art', { system: 'nes', title: 1 }), /Invalid artwork search/);
+  await assert.rejects(
+    invoke(channels.findArtwork, 'missing', { system: 'nes', title: 'Game' }),
+    /Unknown artwork provider/
+  );
+  await assert.rejects(
+    invoke(channels.findArtwork, 'art', { system: 'nes', title: 1 }),
+    /Invalid artwork search/
+  );
   await assert.rejects(invoke(channels.searchCovers, 'art', 'nes', 'Game', 1), /Invalid cover search/);
   await assert.rejects(
     invoke(channels.searchMetadata, 'missing', 'Game', 'nes'),

@@ -45,7 +45,11 @@ const requests: [keyof DesktopApi, string, unknown[]][] = [
   ['findArtwork', 'artwork:find', ['libretro', { system: 'nes', title: 'Game' }]],
   ['searchCovers', 'artwork:search-covers', ['libretro', 'system', 'query', 'Custom Territory']],
   ['metadataSave', 'metadata:save', ['target', 'data']],
-  ['enrichCollection', 'library:enrich', [{ systemId: null, metadataProviderId: 'launchbox', artworkProviderId: 'libretro' }, 'job']],
+  [
+    'enrichCollection',
+    'library:enrich',
+    [{ systemId: null, metadataProviderId: 'launchbox', artworkProviderId: 'libretro' }, 'job']
+  ],
   ['cancelEnrichment', 'library:enrich-cancel', ['job']],
   ['importDat', 'dat:import', []],
   ['identifySystem', 'identity:run', ['systemId', 'jobId']],

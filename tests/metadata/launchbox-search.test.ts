@@ -28,8 +28,14 @@ test('LaunchBox searches original titles and ranks platform mappings case-insens
     ],
     { signal: new AbortController().signal, reportProgress: () => {} }
   );
-  assert.deepEqual(database.search('  A GAME ', 'nes').map(({ id }) => id), [2, 1, 3]);
-  assert.deepEqual(database.search('A  Game', 'nes').map(({ id }) => id), [4]);
+  assert.deepEqual(
+    database.search('  A GAME ', 'nes').map(({ id }) => id),
+    [2, 1, 3]
+  );
+  assert.deepEqual(
+    database.search('A  Game', 'nes').map(({ id }) => id),
+    [4]
+  );
 });
 
 test('LaunchBox ranks explicit aliases without merging distinct punctuation', async (t) => {
@@ -49,5 +55,8 @@ test('LaunchBox ranks explicit aliases without merging distinct punctuation', as
     ],
     { signal: new AbortController().signal, reportProgress: () => {} }
   );
-  assert.deepEqual(database.search('A Game', 'NES').map(({ id }) => id), [2, 3, 1]);
+  assert.deepEqual(
+    database.search('A Game', 'NES').map(({ id }) => id),
+    [2, 3, 1]
+  );
 });
