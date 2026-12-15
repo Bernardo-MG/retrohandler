@@ -1,7 +1,7 @@
 /** Infer a region label from conventional filename tags without a region vocabulary. */
 export function detectRomRegion(filename: string): string | undefined {
   const basename = filename.split(/[\\/]/).at(-1) ?? '';
-  const tags = Array.from(basename.matchAll(/\(([^()]*)\)|\[([^\[\]]*)\]/g), (match) =>
+  const tags = Array.from(basename.matchAll(/\(([^()]*)\)|\[([^[\]]*)\]/g), (match) =>
     (match[1] ?? match[2]).trim()
   );
   for (const tag of tags) {

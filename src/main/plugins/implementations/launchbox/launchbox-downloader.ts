@@ -70,7 +70,7 @@ export class LaunchBoxDownloader {
       });
     } catch (error) {
       if (error instanceof ResponseBodyError && error.reason === 'too-large') {
-        throw new Error('LaunchBox archive exceeds download limit.');
+        throw new Error('LaunchBox archive exceeds download limit.', { cause: error });
       }
       throw error;
     }

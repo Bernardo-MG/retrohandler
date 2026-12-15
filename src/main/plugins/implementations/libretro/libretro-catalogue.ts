@@ -235,9 +235,9 @@ export class LibretroCatalogue {
         throw error;
       }
       if (error.reason === 'missing') {
-        throw new Error('Libretro artwork index is empty.');
+        throw new Error('Libretro artwork index is empty.', { cause: error });
       }
-      throw new Error(`Libretro artwork index exceeds ${maxBytes / (1024 * 1024)} MiB.`);
+      throw new Error(`Libretro artwork index exceeds ${maxBytes / (1024 * 1024)} MiB.`, { cause: error });
     }
   }
 }

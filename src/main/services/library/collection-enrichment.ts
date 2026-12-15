@@ -40,11 +40,10 @@ export class CollectionEnrichment {
       cancelled: false
     };
     let lastError: string | null = null;
-    let total = 0;
     try {
       throwIfCancelled(signal);
       let page = this.roms.queryLibrary(query);
-      total = page.total;
+      const total = page.total;
       while (page.items.length > 0) {
         for (const entry of page.items) {
           throwIfCancelled(signal);
