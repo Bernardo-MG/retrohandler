@@ -19,17 +19,18 @@ function verifyPackage(base = root, directoryOnly = false, runSmoke = true) {
   const resources = path.join(unpacked, 'resources');
   assertX64Pe(executable);
   assertNonempty(path.join(resources, 'app.asar'));
-  assertX64Pe(
-    path.join(
-      resources,
-      'app.asar.unpacked',
-      'node_modules',
-      'better-sqlite3',
-      'build',
-      'Release',
-      'better_sqlite3.node'
-    )
-  );
+  const sqlite = path.join(resources, 'app.asar.unpacked', 'node_modules', 'better-sqlite3');
+  // Match better-sqlite3's default binding lookup order, including its Windows prebuild.
+  const candidates = [
+    path.join(sqlite, 'build', 'Debug', 'better_sqlite3.node'),
+    path.join(sqlite, 'build', 'Release', 'better_sqlite3.node'),
+    path.join(sqlite, 'prebuilds', 'win32-x64.node')
+  ];
+  const native = candidates.find((file) => fs.existsSync(file));
+  if (!native) {
+    throw new Error(`Missing unpacked better-sqlite3 Windows x64 binding. Checked: ${candidates.join(', ')}`);
+  }
+  assertX64Pe(native);
   if (!directoryOnly) {
     // NSIS installers may have a 32-bit bootstrap even for an x64 payload.
     assertNonempty(path.join(release, `RetroHandler-Setup-${manifest.version}-x64.exe`));

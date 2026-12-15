@@ -89,3 +89,29 @@ test('package verification requires installer, archive and native binary', () =>
     put(native, pe(0x14c));
     assert.throws(() => verifyPackage(dir, false, false), /x64/);
   }));
+
+test('package verification accepts the Windows prebuild but rejects absent or incompatible bindings', () =>
+  fixture((dir) => {
+    const app = path.join(dir, 'release', 'win-unpacked');
+    const resources = path.join(app, 'resources');
+    const sqlite = path.join(resources, 'app.asar.unpacked', 'node_modules', 'better-sqlite3');
+    const prebuild = path.join(sqlite, 'prebuilds', 'win32-x64.node');
+    put(path.join(app, 'RetroHandler.exe'), pe());
+    put(path.join(resources, 'app.asar'), 'archive');
+    put(path.join(sqlite, 'prebuilds', 'win32-arm64.node'), pe(0xaa64));
+    assert.throws(() => verifyPackage(dir, true, false), /Missing unpacked better-sqlite3/);
+    put(prebuild, pe(0x14c));
+    assert.throws(() => verifyPackage(dir, true, false), /x64/);
+    put(prebuild, pe());
+    assert.doesNotThrow(() => verifyPackage(dir, true, false));
+
+    const release = path.join(sqlite, 'build', 'Release', 'better_sqlite3.node');
+    const debug = path.join(sqlite, 'build', 'Debug', 'better_sqlite3.node');
+    put(release, pe(0x14c));
+    assert.throws(() => verifyPackage(dir, true, false), /x64/);
+    put(debug, pe());
+    assert.doesNotThrow(() => verifyPackage(dir, true, false));
+    put(release, pe());
+    put(debug, pe(0x14c));
+    assert.throws(() => verifyPackage(dir, true, false), /x64/);
+  }));
