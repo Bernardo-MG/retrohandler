@@ -53,6 +53,11 @@
     "vite": "^7.3.2",
     "wait-on": "^9.5.1"
   },
+  "allowScripts": {
+    "better-sqlite3": false,
+    "electron-winstaller": false,
+    "esbuild@0.28.2": true
+  },
   "build": {
     "appId": "com.retrohandler.desktop",
     "productName": "RetroHandler",
