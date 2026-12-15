@@ -17,7 +17,7 @@ export async function statIfExists(file: string): Promise<Stats | null> {
         if (parent !== path.resolve(file)) {
           const info = await statIfExists(parent);
           if (info && !info.isDirectory()) {
-            throw new Error(`ENOTDIR: not a directory: ${parent}`);
+            throw new Error(`ENOTDIR: not a directory: ${parent}`, { cause: error });
           }
         }
       }
@@ -38,7 +38,7 @@ export function statIfExistsSync(file: string): Stats | null {
         if (parent !== path.resolve(file)) {
           const info = statIfExistsSync(parent);
           if (info && !info.isDirectory()) {
-            throw new Error(`ENOTDIR: not a directory: ${parent}`);
+            throw new Error(`ENOTDIR: not a directory: ${parent}`, { cause: error });
           }
         }
       }
