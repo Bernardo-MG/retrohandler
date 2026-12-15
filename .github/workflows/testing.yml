@@ -9,7 +9,7 @@ jobs:
   format:
     name: Formatting
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -25,7 +25,7 @@ jobs:
     name: Code quality
     needs: format
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -41,7 +41,7 @@ jobs:
     name: Type checking
     needs: lint
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -57,7 +57,7 @@ jobs:
     name: Tests and coverage
     needs: typecheck
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -70,10 +70,10 @@ jobs:
         run: npm run test:coverage
 
   build:
-    name: Windows package and runtime verification
+    name: Application packaging and runtime verification
     needs: test
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -82,5 +82,5 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
-      - name: Build and verify unpacked Windows application
+      - name: Verify packaged application
         run: npm run build:dir

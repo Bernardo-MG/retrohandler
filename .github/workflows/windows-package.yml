@@ -1,12 +1,15 @@
 name: Windows package
+
 on:
   workflow_dispatch:
+
 permissions:
   contents: read
+
 jobs:
   package:
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
