@@ -1,11 +1,7 @@
-const { createRequire } = require('node:module');
-
-// npm exec installs the pinned lint tools together, outside the application dependency tree.
-const toolRequire = createRequire(process.argv[1]);
-const js = toolRequire('@eslint/js');
-const parser = toolRequire('@typescript-eslint/parser');
-const typescript = toolRequire('@typescript-eslint/eslint-plugin');
-const hooks = toolRequire('eslint-plugin-react-hooks');
+const js = require('@eslint/js');
+const parser = require('@typescript-eslint/parser');
+const typescript = require('@typescript-eslint/eslint-plugin');
+const hooks = require('eslint-plugin-react-hooks');
 
 module.exports = [
   { ignores: ['dist/**', 'dist-electron/**', 'dist-tests/**', 'release/**', 'coverage/**'] },
