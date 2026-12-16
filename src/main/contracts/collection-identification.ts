@@ -83,8 +83,17 @@ export interface FileObservation {
   availability: InspectedFileAvailability;
 }
 
-export type CollectionIdentificationStatus = 'pending' | 'unknown' | 'probable' | 'verified' | 'ambiguous';
-export type CompletenessStatus = 'unknown' | 'complete' | 'partial' | 'missing';
+export const COLLECTION_IDENTIFICATION_STATUSES = [
+  'pending',
+  'unknown',
+  'probable',
+  'verified',
+  'ambiguous'
+] as const;
+export type CollectionIdentificationStatus = (typeof COLLECTION_IDENTIFICATION_STATUSES)[number];
+
+export const COMPLETENESS_STATUSES = ['unknown', 'complete', 'partial', 'missing'] as const;
+export type CompletenessStatus = (typeof COMPLETENESS_STATUSES)[number];
 
 export interface Completeness {
   status: CompletenessStatus;
