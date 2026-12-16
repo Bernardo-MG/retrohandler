@@ -1,0 +1,156 @@
+import path from 'node:path';
+import {
+  ArchiveSource,
+  assertArchiveEntryCount,
+  assertArchiveEntrySize,
+  DEFAULT_MAX_ARCHIVE_ENTRIES,
+  isArchiveExtension,
+  type ArchiveReader
+} from '../../components/archives';
+import { statIfExists } from '../../components/filesystem/file-reader';
+import { isFilenameSegment } from '../../components/filesystem/filename';
+import { assertUnredirectedPath, childOf, resolveSafeDirectory } from '../../components/filesystem/paths';
+import { RegularFileIdentity } from '../../components/filesystem/regular-file-identity';
+import { FingerprintReader } from '../../components/hashing/fingerprint-reader';
+import type {
+  FileInspection,
+  InspectedContent,
+  InspectedFileAvailability,
+  InspectionTarget
+} from '../../contracts/collection-identification';
+import { throwIfCancelled } from '../../utils/cancellation';
+import { MAX_ROM_BYTES } from '../rom/archive-rom-selection';
+import { ChdFingerprintReader } from './chd-fingerprint';
+import { archiveEntryPath } from './content-path';
+import { streamFingerprints } from './fingerprints';
+
+const MAX_ARCHIVE_TOTAL_BYTES = 16 * 1024 * 1024 * 1024;
+
+export interface InspectionObservation {
+  identity: RegularFileIdentity;
+  /** Null means an existing inspection still corresponds to the observed file version. */
+  inspection: FileInspection | null;
+}
+
+/** Inspect every content member of one registered physical file without extracting or writing it. */
+export class CollectionContentInspector {
+  constructor(
+    private readonly archives: ArchiveReader,
+    private readonly fingerprints = new FingerprintReader(),
+    private readonly chd = new ChdFingerprintReader()
+  ) {}
+
+  public async inspect(target: InspectionTarget, signal?: AbortSignal): Promise<InspectionObservation> {
+    throwIfCancelled(signal);
+    const identity = await this.observe(target);
+    const { size: bytes, mtimeMs: modifiedAt } = identity.stats;
+    if (target.inspectionStatus === 'inspected' && this.sameVersion(target, identity)) {
+      throwIfCancelled(signal);
+      return { identity, inspection: null };
+    }
+    const extension = path.extname(target.filename).toLowerCase();
+    const contents = isArchiveExtension(extension)
+      ? await this.inspectArchive(identity, signal)
+      : [await this.inspectDirect(identity, extension, signal)];
+    await identity.assertUnchanged('Physical file changed during inspection.');
+    throwIfCancelled(signal);
+    const status = contents.length && contents.every((content) => content.fingerprints.length)
+      ? 'inspected'
+      : 'unsupported';
+    return { identity, inspection: { bytes, modifiedAt, status, contents } };
+  }
+
+  public async availability(target: InspectionTarget, signal?: AbortSignal): Promise<InspectedFileAvailability> {
+    throwIfCancelled(signal);
+    try {
+      const identity = await this.observe(target);
+      throwIfCancelled(signal);
+      return this.sameVersion(target, identity) ? 'available' : 'changed';
+    } catch (error) {
+      throwIfCancelled(signal);
+      return (error as NodeJS.ErrnoException).code === 'ENOENT' ? 'missing' : 'unavailable';
+    }
+  }
+
+  private async observe(target: InspectionTarget): Promise<RegularFileIdentity> {
+    if (
+      !path.isAbsolute(target.path) || !isFilenameSegment(target.filename) || !isFilenameSegment(target.entryName) ||
+      path.isAbsolute(target.relativePath) || !!path.win32.parse(target.relativePath).root ||
+      target.relativePath.split(/[/\\]/).includes('..') ||
+      target.relativePath !== path.normalize(target.relativePath)
+    ) {
+      throw new Error('Invalid registered physical file path.');
+    }
+    const root = await resolveSafeDirectory(target.path);
+    const filename = path.resolve(root, target.relativePath, target.filename);
+    if (path.relative(root, target.path) || !childOf(root, filename)) {
+      throw new Error('Physical file is outside the registered ROM directory.');
+    }
+    const entry = path.join(root, target.entryName);
+    const entryInfo = await statIfExists(entry);
+    if (entryInfo && ((!entryInfo.isDirectory() && !entryInfo.isFile()) || (entryInfo.isDirectory() && !childOf(entry, filename)))) {
+      throw new Error('Physical file is outside the ROM entry boundary.');
+    }
+    const directory = await resolveSafeDirectory(path.dirname(filename));
+    if (path.relative(directory, path.dirname(filename))) {
+      throw new Error('Physical file directory was redirected.');
+    }
+    const identity = await RegularFileIdentity.observe(filename, 'Physical file changed during inspection.');
+    await assertUnredirectedPath(root, filename);
+    return identity;
+  }
+
+  private sameVersion(target: InspectionTarget, identity: RegularFileIdentity): boolean {
+    return identity.stats.size === target.bytes && identity.stats.mtimeMs === target.modifiedAt;
+  }
+
+  private async inspectDirect(
+    identity: RegularFileIdentity,
+    extension: string,
+    signal?: AbortSignal
+  ): Promise<InspectedContent> {
+    if (extension === '.chd') {
+      const fingerprint = await this.chd.readFile(identity, signal);
+      return { entryPath: null, bytes: identity.stats.size, fingerprints: fingerprint ? [fingerprint] : [] };
+    }
+    const hashes = await this.fingerprints.readFile(identity.filename, signal);
+    if (hashes.size !== identity.stats.size || hashes.modifiedMs !== identity.stats.mtimeMs) {
+      throw new Error('Physical file changed during inspection.');
+    }
+    return { entryPath: null, bytes: hashes.size, fingerprints: streamFingerprints(hashes) };
+  }
+
+  private async inspectArchive(identity: RegularFileIdentity, signal?: AbortSignal): Promise<InspectedContent[]> {
+    const source = new ArchiveSource(this.archives, identity);
+    const entries = await source.list(signal);
+    assertArchiveEntryCount(entries.length, DEFAULT_MAX_ARCHIVE_ENTRIES);
+    const paths = new Set<string>();
+    let total = 0;
+    const members = entries.filter((entry) => !entry.directory).map((entry) => {
+      const entryPath = archiveEntryPath(entry.name);
+      if (paths.has(entryPath)) {
+        throw new Error(`Ambiguous archive member: ${entryPath}`);
+      }
+      paths.add(entryPath);
+      assertArchiveEntrySize(entry.size, MAX_ROM_BYTES, 'ROM entry exceeds size limit.');
+      total += entry.size;
+      if (total > MAX_ARCHIVE_TOTAL_BYTES) {
+        throw new Error('Archive inspection exceeds 16 GiB of uncompressed data.');
+      }
+      return { entry, entryPath };
+    });
+    const contents: InspectedContent[] = [];
+    for (const { entry, entryPath } of members) {
+      throwIfCancelled(signal);
+      const fingerprints = await source.readEntry(entry, async (stream) => {
+        if (path.posix.extname(entryPath).toLowerCase() === '.chd') {
+          const fingerprint = await this.chd.readStream(stream, entry.size, signal);
+          return fingerprint ? [fingerprint] : [];
+        }
+        return streamFingerprints(await this.fingerprints.readStream(stream, entry.size, signal));
+      }, signal);
+      contents.push({ entryPath, bytes: entry.size, fingerprints });
+    }
+    return contents;
+  }
+}

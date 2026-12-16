@@ -3,7 +3,7 @@ import { createDefaultSystemCatalogue, type SystemCatalogue } from '../systems';
 import { throwIfCancelled } from '../utils/cancellation';
 import { DirectoryWalker, type DirectoryListing } from '../components/filesystem/directory-walker';
 import { assertUnredirectedPath } from '../components/filesystem/paths';
-import { DiscDescriptorReader } from './disc-descriptor-reader';
+import { DiscDescriptorReader } from '../rom/disc-descriptor-reader';
 import { RomClassifier } from './rom-classifier';
 import { ScanJob } from './scan-job';
 import type { ScanOptions } from './scan-options';

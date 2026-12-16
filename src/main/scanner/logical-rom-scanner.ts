@@ -6,7 +6,7 @@ import { DirectoryWalker } from '../components/filesystem/directory-walker';
 import { assertUnredirectedPath, childOf } from '../components/filesystem/paths';
 import { createDefaultSystemCatalogue, type SystemCatalogue } from '../systems';
 import { throwIfCancelled } from '../utils/cancellation';
-import { DiscDescriptorReader } from './disc-descriptor-reader';
+import { DiscDescriptorReader } from '../rom/disc-descriptor-reader';
 import type { ScanOptions } from './scan-options';
 
 const MAX_FILES = 250_000;
@@ -104,7 +104,7 @@ export class LogicalRomScanner {
         if (++references > MAX_FILES) {
           throw new Error('Scan descriptor reference limit exceeded.');
         }
-        const target = this.resolveReference(root, filename, name);
+        const target = this.descriptors.resolveReference(root, filename, name);
         const actual = remaining.get(fileKey(target));
         if (actual === undefined) {
           warn(filename, new Error(`Missing descriptor dependency: ${name}`));
@@ -198,22 +198,6 @@ export class LogicalRomScanner {
 
   private isDescriptor(filename: string): boolean {
     return this.descriptors.supports(filename) || this.descriptors.isPlaylist(filename);
-  }
-
-  private resolveReference(root: string, descriptor: string, reference: string): string {
-    if (
-      !reference ||
-      /[\0:]/.test(reference) ||
-      path.win32.isAbsolute(reference) ||
-      path.posix.isAbsolute(reference)
-    ) {
-      throw new Error(`Invalid descriptor reference in ${descriptor}: ${reference}`);
-    }
-    const target = path.resolve(path.dirname(descriptor), reference.replace(/[/\\]/g, path.sep));
-    if (!childOf(root, target)) {
-      throw new Error(`Descriptor reference escapes scan directory: ${reference}`);
-    }
-    return target;
   }
 
   private collectMembers(

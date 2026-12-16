@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { lstat } from 'node:fs/promises';
 import { readRegular } from '../components/filesystem/file-reader';
+import { childOf } from '../components/filesystem/paths';
 
 const MAX_DESCRIPTOR_BYTES = 1024 * 1024;
 const CUE_TRACK = /^\s*FILE\s+(?:"([^"]+)"|([^\s]+))\s+/i;
@@ -39,6 +40,18 @@ export class DiscDescriptorReader {
       return this.parsePlaylist(lines);
     }
     return this.parseTracks(extension, lines);
+  }
+
+  /** Resolve a reference without allowing absolute paths or escapes from the ROM boundary. */
+  public resolveReference(root: string, descriptor: string, reference: string): string {
+    if (!reference || /[\0:]/.test(reference) || path.win32.isAbsolute(reference) || path.posix.isAbsolute(reference)) {
+      throw new Error(`Invalid descriptor reference in ${descriptor}: ${reference}`);
+    }
+    const target = path.resolve(path.dirname(descriptor), reference.replace(/[/\\]/g, path.sep));
+    if (!childOf(root, target)) {
+      throw new Error(`Descriptor reference escapes directory boundary: ${reference}`);
+    }
+    return target;
   }
 
   private parsePlaylist(lines: readonly string[]): Set<string> {

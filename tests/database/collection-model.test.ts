@@ -224,7 +224,7 @@ test('reject circular and escaping descriptor references without committing a sc
       const service = new CollectionScanService(repository, new LogicalRomScanner());
       await assert.rejects(service.scanFolder(root, 'psx'), /Circular/);
       await writeFile(first, '../outside.chd\n');
-      await assert.rejects(service.scanFolder(root, 'psx'), /escapes scan directory/);
+      await assert.rejects(service.scanFolder(root, 'psx'), /escapes directory boundary/);
       assert.deepEqual(executor.findAll({ sql: 'SELECT * FROM roms' }), []);
     });
   }));
