@@ -30,3 +30,14 @@ export interface DiscoveredRom {
   entryName: string;
   files: readonly string[];
 }
+
+/** Availability is checked against the filesystem, never stored as catalogue data. */
+export type FileAvailability = 'available' | 'missing' | 'unavailable';
+
+export interface CollectionFileDetails extends CollectionFile {
+  availability: FileAvailability;
+}
+
+export interface CollectionRegistration {
+  register(discoveries: readonly DiscoveredRom[]): CollectionRom[];
+}

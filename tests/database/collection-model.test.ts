@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { test } from 'node:test';
 import { QueryExecutor, SqlQueryRegistry } from '../../src/main/components/sqlite';
 import { SqliteCollectionRepository } from '../../src/main/database/repositories/collection';
+import { LogicalRomScanner } from '../../src/main/scanner/logical-rom-scanner';
+import { CollectionScanService } from '../../src/main/services/library/collection-scan-service';
 import { sqliteTestAdapter } from '../helpers/sqlite-test-adapter';
 import { withTestDirectory } from '../helpers/test-directory';
 
@@ -139,3 +141,152 @@ test('removing a ROM removes its fingerprints and DAT matches but preserves the 
     assert.deepEqual(executor.findAll({ sql: 'PRAGMA foreign_key_check' }), []);
   });
 });
+
+
+test('scan a playlist with nested disc descriptors and register a single logical ROM', () =>
+  withTestDirectory('collection-', async (root) => {
+    const disc = path.join(root, 'Disc 1');
+    await mkdir(disc);
+    await writeFile(path.join(root, 'Game (USA).m3u'), '#EXTM3U\nDisc 1\\game.cue\nDisc2.chd\n');
+    await writeFile(path.join(disc, 'game.cue'), 'FILE "track.bin" BINARY\n');
+    await writeFile(path.join(disc, 'track.bin'), 'track');
+    await writeFile(path.join(root, 'Disc2.chd'), 'disc');
+    await writeFile(path.join(root, 'readme.txt'), 'ignored');
+    await withCollection(async (repository) => {
+      const service = new CollectionScanService(repository, new LogicalRomScanner());
+      const result = await service.scanFolder(root, 'psx');
+      assert.equal(result.roms.length, 1);
+      assert.equal(result.ignored, 1);
+      assert.deepEqual(result.warnings, []);
+      const [rom] = result.roms;
+      assert.equal(rom.title, 'Game (USA)');
+      assert.equal(rom.entryName, 'Game (USA).m3u');
+      assert.deepEqual(repository.filesForRom(rom.id).map((file) => file.filename).sort(), [
+        'Disc2.chd', 'Game (USA).m3u', 'game.cue', 'track.bin'
+      ]);
+      await unlink(path.join(disc, 'track.bin'));
+      const again = await service.scanFolder(root, 'psx');
+      assert.equal(again.roms[0].id, rom.id);
+      assert.equal(again.warnings.length, 1);
+      assert.equal(repository.fileDetails(rom.id).find((file) => file.filename === 'track.bin')?.availability, 'missing');
+    });
+  }));
+
+test('scan folder-based releases, discover additions, relocate and remove without deleting physical files', () =>
+  withTestDirectory('collection-', async (root) => {
+    const original = path.join(root, 'original');
+    const folder = path.join(original, 'Doom');
+    await mkdir(path.join(folder, 'DATA'), { recursive: true });
+    await writeFile(path.join(folder, 'DOOM.EXE'), 'exe');
+    await withCollection(async (repository, executor) => {
+      const service = new CollectionScanService(repository, new LogicalRomScanner());
+      const [rom] = (await service.scanFolder(original, 'dos')).roms;
+      assert.equal(rom.entryName, 'Doom');
+      await writeFile(path.join(folder, 'DATA', 'LEVEL.DAT'), 'level');
+      assert.equal((await service.scanFolder(original, 'dos')).roms[0].id, rom.id);
+      const files = repository.filesForRom(rom.id);
+      assert.equal(files.length, 2);
+      executor.execute({ sql: "INSERT INTO games (id, title) VALUES (1, 'Doom')" });
+      executor.execute({ sql: "UPDATE roms SET game_id = 1, title = 'Custom Doom' WHERE id = ?" }, rom.id);
+      executor.execute({ sql: "INSERT INTO companies VALUES (1, 'Example')" });
+      executor.execute({ sql: 'INSERT INTO rom_developers VALUES (?, 1)' }, rom.id);
+      executor.execute({ sql: 'INSERT INTO rom_contents (id, file_id, bytes) VALUES (1, ?, 3)' }, files[0].id);
+      executor.execute({ sql: "INSERT INTO rom_fingerprints VALUES (1, 'crc32', '01234567')" });
+      const destination = path.join(root, 'destination');
+      await mkdir(destination);
+      const relocatedFolder = path.join(destination, 'Renamed');
+      await rename(folder, relocatedFolder);
+      assert.ok(repository.fileDetails(rom.id).every((file) => file.availability === 'missing'));
+      const moved = repository.relocate(rom.id, destination, 'Renamed');
+      assert.equal(moved.id, rom.id);
+      assert.equal(moved.title, 'Custom Doom');
+      assert.equal(moved.gameId, 1);
+      assert.deepEqual(repository.filesForRom(rom.id).map((file) => file.relativePath), [
+        'Renamed', path.join('Renamed', 'DATA')
+      ]);
+      assert.ok(repository.fileDetails(rom.id).every((file) => file.availability === 'available'));
+      assert.deepEqual(executor.findAll({ sql: 'SELECT * FROM rom_fingerprints' }), []);
+      assert.equal(repository.remove([rom.id, rom.id]), 1);
+      assert.equal(repository.findRom(rom.id), null);
+      assert.deepEqual(executor.findAll({ sql: 'SELECT * FROM games' }), []);
+      assert.deepEqual(executor.findAll({ sql: 'SELECT * FROM companies' }), []);
+      assert.equal(await readFile(path.join(relocatedFolder, 'DOOM.EXE'), 'utf8'), 'exe');
+    });
+  }));
+
+test('reject circular and escaping descriptor references without committing a scan', () =>
+  withTestDirectory('collection-', async (root) => {
+    const first = path.join(root, 'a.m3u');
+    const second = path.join(root, 'b.m3u');
+    await writeFile(first, 'b.m3u\n');
+    await writeFile(second, 'a.m3u\n');
+    await withCollection(async (repository, executor) => {
+      const service = new CollectionScanService(repository, new LogicalRomScanner());
+      await assert.rejects(service.scanFolder(root, 'psx'), /Circular/);
+      await writeFile(first, '../outside.chd\n');
+      await assert.rejects(service.scanFolder(root, 'psx'), /escapes scan directory/);
+      assert.deepEqual(executor.findAll({ sql: 'SELECT * FROM roms' }), []);
+    });
+  }));
+
+test('reject a shared track across releases and leave the collection unchanged', () =>
+  withTestDirectory('collection-', async (root) => {
+    await writeFile(path.join(root, 'a.cue'), 'FILE "track.bin" BINARY\n');
+    await writeFile(path.join(root, 'b.cue'), 'FILE "track.bin" BINARY\n');
+    await writeFile(path.join(root, 'track.bin'), 'track');
+    await withCollection(async (repository, executor) => {
+      const service = new CollectionScanService(repository, new LogicalRomScanner());
+      await assert.rejects(service.scanFolder(root, 'psx'), /multiple discovered ROMs/);
+      assert.deepEqual(executor.findAll({ sql: 'SELECT * FROM roms' }), []);
+    });
+  }));
+
+test('cancel a logical scan before committing its ROMs', () =>
+  withTestDirectory('collection-', async (root) => {
+    await writeFile(path.join(root, 'game.nes'), 'rom');
+    await withCollection(async (repository, executor) => {
+      const controller = new AbortController();
+      const service = new CollectionScanService(repository, new LogicalRomScanner());
+      await assert.rejects(service.scanFolder(root, 'nes', {
+        signal: controller.signal,
+        onProgress: () => controller.abort()
+      }), { name: 'AbortError' });
+      assert.deepEqual(executor.findAll({ sql: 'SELECT * FROM roms' }), []);
+    });
+  }));
+
+
+test('discover standalone cartridge files and archives as individual releases', () =>
+  withTestDirectory('collection-', async (root) => {
+    await writeFile(path.join(root, 'Game (USA).nes'), 'rom');
+    await writeFile(path.join(root, 'Game (Japan).zip'), 'archive');
+    await writeFile(path.join(root, 'notes.txt'), 'notes');
+    await withCollection(async (repository) => {
+      const service = new CollectionScanService(repository, new LogicalRomScanner());
+      const result = await service.scanFolder(root, 'nes');
+      assert.equal(result.ignored, 1);
+      assert.deepEqual(result.roms.map((rom) => rom.entryName).sort(), [
+        'Game (Japan).zip',
+        'Game (USA).nes'
+      ]);
+      for (const rom of result.roms) {
+        const [file] = repository.filesForRom(rom.id);
+        assert.equal(repository.filesForRom(rom.id).length, 1);
+        assert.equal(file.relativePath, '.');
+        assert.equal(file.filename, rom.entryName);
+      }
+    });
+  }));
+
+test('reject relocation onto another registered release and keep both original records', () =>
+  withTestDirectory('collection-', async (root) => {
+    await writeFile(path.join(root, 'a.nes'), 'a');
+    await writeFile(path.join(root, 'b.nes'), 'b');
+    await withCollection(async (repository) => {
+      const service = new CollectionScanService(repository, new LogicalRomScanner());
+      const [a, b] = (await service.scanFolder(root, 'nes')).roms;
+      assert.throws(() => repository.relocate(a.id, root, b.entryName), /already belongs/);
+      assert.equal(repository.findRom(a.id)?.entryName, a.entryName);
+      assert.equal(repository.findRom(b.id)?.entryName, b.entryName);
+    });
+  }));

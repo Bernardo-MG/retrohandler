@@ -43,3 +43,22 @@ SELECT id, rom_id AS romId, relative_path AS relativePath, filename, bytes,
   modified_at AS modifiedAt, inspection_status AS inspectionStatus
 FROM rom_files
 WHERE rom_id = ? AND relative_path = ? AND filename = ?;
+
+-- name: relocateRom
+UPDATE roms SET path = ?, entry_name = ? WHERE id = ?;
+
+-- name: relocateFile
+UPDATE rom_files SET relative_path = ?, filename = ?, bytes = ?, modified_at = ?,
+  inspection_status = 'pending'
+WHERE id = ?;
+
+-- name: removeRom
+DELETE FROM roms WHERE id = ?;
+
+-- name: deleteUnusedGames
+DELETE FROM games WHERE NOT EXISTS (SELECT 1 FROM roms WHERE roms.game_id = games.id);
+
+-- name: deleteUnusedCompanies
+DELETE FROM companies
+WHERE NOT EXISTS (SELECT 1 FROM rom_developers WHERE rom_developers.company_id = companies.id)
+  AND NOT EXISTS (SELECT 1 FROM rom_publishers WHERE rom_publishers.company_id = companies.id);

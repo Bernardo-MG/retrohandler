@@ -3,9 +3,17 @@ import { lstatSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { isSystemId } from '../../../contracts/system-id';
 import { isFilenameSegment } from '../../components/filesystem/filename';
+import { statIfExistsSync } from '../../components/filesystem/file-reader';
 import { childOf, resolveSafeDirectorySync } from '../../components/filesystem/paths';
 import type { QueryExecutor } from '../../components/sqlite';
-import type { CollectionFile, CollectionRom, DiscoveredRom } from '../../contracts/collection';
+import type {
+  CollectionFile,
+  CollectionFileDetails,
+  CollectionRegistration,
+  CollectionRom,
+  DiscoveredRom,
+  FileAvailability
+} from '../../contracts/collection';
 
 type ObservedFile = Pick<CollectionFile, 'relativePath' | 'filename' | 'bytes'> & {
   modifiedAt: number;
@@ -19,26 +27,12 @@ function locationKey(filename: string): string {
 }
 
 /** Persist logical ROMs and their physical file inventory without writing to ROM locations. */
-export class SqliteCollectionRepository {
+export class SqliteCollectionRepository implements CollectionRegistration {
   constructor(private readonly executor: QueryExecutor) {}
 
   public register(discoveries: readonly DiscoveredRom[]): CollectionRom[] {
     return this.executor.transaction(() => {
-      const roms = this.executor.findAll<CollectionRom>('collection.listRoms');
-      const byId = new Map(roms.map((rom) => [rom.id, rom]));
-      const locations = new Map(roms.map((rom) => [locationKey(path.join(rom.path, rom.entryName)), rom]));
-      const files = new Map<string, CollectionFile>();
-      for (const file of this.executor.findAll<CollectionFile>('collection.listFiles')) {
-        const rom = byId.get(file.romId);
-        if (!rom) {
-          throw new Error('Physical file has no registered ROM.');
-        }
-        const key = locationKey(path.join(rom.path, file.relativePath, file.filename));
-        if (files.has(key)) {
-          throw new Error(`Duplicate registered physical file: ${key}`);
-        }
-        files.set(key, file);
-      }
+      const { locations, files } = this.inventory();
       const registered = new Map<string, CollectionRom>();
       for (const discovery of discoveries) {
         const observed = this.observe(discovery);
@@ -94,6 +88,155 @@ export class SqliteCollectionRepository {
 
   public filesForRom(id: string): CollectionFile[] {
     return this.executor.findAll<CollectionFile>('collection.filesForRom', id);
+  }
+
+  public fileDetails(id: string): CollectionFileDetails[] {
+    const rom = this.requireRom(id);
+    return this.filesForRom(id).map((file) => ({
+      ...file,
+      availability: this.availability(rom, file)
+    }));
+  }
+
+  /** Relocate records to files the user has already moved; never move files ourselves. */
+  public relocate(id: string, directory: string, entryName: string): CollectionRom {
+    if (!path.isAbsolute(directory) || !isFilenameSegment(entryName)) {
+      throw new Error('Invalid ROM relocation target.');
+    }
+    return this.executor.transaction(() => {
+      const rom = this.requireRom(id);
+      const inventory = this.filesForRom(id);
+      const entryKey = locationKey(path.join(rom.path, rom.entryName));
+      const entryIsFile = inventory.some((file) => this.fileKey(rom, file) === entryKey);
+      const destinations = inventory.map((file) => {
+        if (entryIsFile) {
+          return path.join(
+            directory,
+            file.relativePath,
+            this.fileKey(rom, file) === entryKey ? entryName : file.filename
+          );
+        }
+        const absolute = path.resolve(rom.path, file.relativePath, file.filename);
+        const oldBoundary = path.join(rom.path, rom.entryName);
+        if (!childOf(oldBoundary, absolute)) {
+          throw new Error('Registered physical file is outside the ROM boundary.');
+        }
+        return path.join(directory, entryName, path.relative(oldBoundary, absolute));
+      });
+      const observed = this.observe({ ...rom, path: directory, entryName, files: destinations });
+      const { locations, files } = this.inventory();
+      const existing = locations.get(locationKey(path.join(observed.path, observed.entryName)));
+      if (existing && existing.id !== id) {
+        throw new Error('ROM entry already belongs to another ROM.');
+      }
+      if (observed.files.length !== inventory.length) {
+        throw new Error('Relocation would merge physical files.');
+      }
+      const observedByPath = new Map(
+        observed.files.map((file) => [
+          locationKey(path.join(observed.path, file.relativePath, file.filename)),
+          file
+        ])
+      );
+      const relocated = inventory.map((file, index) => {
+        const key = locationKey(realpathSync.native(destinations[index]));
+        const replacement = observedByPath.get(key);
+        const owner = files.get(key);
+        if (!replacement || (owner && owner.id !== file.id)) {
+          throw new Error('Relocation target is already registered or is not a unique physical file.');
+        }
+        return { file, replacement, key };
+      });
+      this.executor.execute('collection.relocateRom', observed.path, entryName, id);
+      for (const { file, replacement, key } of relocated) {
+        if (
+          key !== this.fileKey(rom, file) ||
+          file.relativePath !== replacement.relativePath ||
+          file.filename !== replacement.filename ||
+          file.bytes !== replacement.bytes ||
+          file.modifiedAt !== replacement.modifiedAt
+        ) {
+          // Relocation can point to different content even when timestamps and sizes match.
+          this.executor.execute('collection.deleteContents', file.id);
+          this.executor.execute(
+            'collection.relocateFile',
+            replacement.relativePath,
+            replacement.filename,
+            replacement.bytes,
+            replacement.modifiedAt,
+            file.id
+          );
+        }
+      }
+      return this.requireRom(id);
+    });
+  }
+
+  /** Forget collection records, including orphaned groups and companies, not physical files. */
+  public remove(ids: readonly string[]): number {
+    return this.executor.transaction(() => {
+      const unique = new Set(ids);
+      for (const id of unique) {
+        this.requireRom(id);
+        this.executor.execute('collection.removeRom', id);
+      }
+      this.executor.execute('collection.deleteUnusedGames');
+      this.executor.execute('collection.deleteUnusedCompanies');
+      return unique.size;
+    });
+  }
+
+  private requireRom(id: string): CollectionRom {
+    const rom = this.findRom(id);
+    if (!rom) {
+      throw new Error('ROM not found in the collection.');
+    }
+    return rom;
+  }
+
+  private inventory(): { locations: Map<string, CollectionRom>; files: Map<string, CollectionFile> } {
+    const roms = this.executor.findAll<CollectionRom>('collection.listRoms');
+    const byId = new Map(roms.map((rom) => [rom.id, rom]));
+    const locations = new Map(roms.map((rom) => [locationKey(path.join(rom.path, rom.entryName)), rom]));
+    const files = new Map<string, CollectionFile>();
+    for (const file of this.executor.findAll<CollectionFile>('collection.listFiles')) {
+      const rom = byId.get(file.romId);
+      if (!rom) {
+        throw new Error('Physical file has no registered ROM.');
+      }
+      const key = this.fileKey(rom, file);
+      if (files.has(key)) {
+        throw new Error(`Duplicate registered physical file: ${key}`);
+      }
+      files.set(key, file);
+    }
+    return { locations, files };
+  }
+
+  private fileKey(rom: CollectionRom, file: CollectionFile): string {
+    return locationKey(path.join(rom.path, file.relativePath, file.filename));
+  }
+
+  private availability(rom: CollectionRom, file: CollectionFile): FileAvailability {
+    try {
+      const filename = path.resolve(rom.path, file.relativePath, file.filename);
+      if (!isFilenameSegment(file.filename) || !childOf(rom.path, filename)) {
+        return 'unavailable';
+      }
+      const parent = resolveSafeDirectorySync(path.dirname(filename));
+      if (locationKey(parent) !== locationKey(path.dirname(filename))) {
+        return 'unavailable';
+      }
+      const info = statIfExistsSync(filename);
+      if (!info) {
+        return 'missing';
+      }
+      return info.isFile() && locationKey(realpathSync.native(filename)) === locationKey(filename)
+        ? 'available'
+        : 'unavailable';
+    } catch {
+      return 'unavailable';
+    }
   }
 
   private insertRom(rom: ObservedRom): CollectionRom {
