@@ -42,7 +42,7 @@ test('export IPC uses the public export workflow without selecting plugin implem
 test('export capability exposes only single-folder execution', () => {
   const file = path.join(mainRoot, 'plugins', 'capabilities', 'exporter.ts');
   const source = readFileSync(file, 'utf8');
-  assert.match(source, /export\(folderExport: FolderExport\)/);
+  assert.match(source, /export\(folderExport: FolderExport<T>\)/);
   assert.doesNotMatch(source, /\bprepare\(|\bresolve\(|ExportPreparation|ExportExecution/);
 });
 

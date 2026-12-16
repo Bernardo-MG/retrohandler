@@ -29,7 +29,7 @@ export class GameListDocument {
     const root = document.documentElement!;
     for (const entry of entries) {
       root.appendChild(document.createTextNode('\n  '));
-      root.appendChild(this.createGame(document, entry));
+      root.appendChild(this.createRecord(document, entry));
     }
     root.appendChild(document.createTextNode(entries.length ? '\n' : '\n\n'));
     const xml = new XMLSerializer().serializeToString(document);
@@ -63,13 +63,15 @@ export class GameListDocument {
     }
   }
 
-  private static createGame(document: Document, game: GameListEntry): Element {
-    const element = document.createElement('game');
+  private static createRecord(document: Document, game: GameListEntry): Element {
+    const element = document.createElement(game.kind ?? 'game');
     const fields: Array<[string, string | null | undefined]> = [
       ['path', game.path],
       ['name', game.name],
       ['desc', game.description],
       ['image', game.image],
+      ['marquee', game.marquee],
+      ['players', game.players],
       ['releasedate', formatReleaseDate(game.released || '')],
       ['developer', game.developer],
       ['publisher', game.publisher],

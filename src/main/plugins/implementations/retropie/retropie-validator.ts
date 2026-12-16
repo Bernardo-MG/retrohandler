@@ -1,41 +1,51 @@
 import path from 'node:path';
-import type { LibraryEntry } from '../../../../shared';
 import type { ExportValidation } from '../../../../contracts/plugins/export';
-import { isFilenameSegment, isPortableFilename } from '../../../components/filesystem/filename';
+import { isPortableFilename } from '../../../components/filesystem/filename';
 import { isImageId } from '../../../components/images';
-import { hasInvalidXmlChars } from '../../../components/xml/xml-text';
 import { portablePathKey } from '../../../components/filesystem/paths';
 import type { ExportValidator, FolderExport } from '../../capabilities';
 import { isRetroPieFolder, retroPieConfiguration } from './retropie-configuration';
 import { createDefaultSystemCatalogue, type SystemCatalogue } from '../../../systems';
 import { retroPiePaths } from './retropie-paths';
+import { RetroPieReference, type RetroPieInput } from './retropie-reference';
+import { RetroPieArtwork } from './retropie-artwork';
+import { RetroPieFolderInventory } from './retropie-folder-inventory';
 
-export class RetroPieValidator implements ExportValidator {
+export class RetroPieValidator implements ExportValidator<RetroPieInput> {
   constructor(
     private readonly systems: () => SystemCatalogue = createDefaultSystemCatalogue,
     private readonly mappings: () => Readonly<Partial<Record<string, string>>> = () =>
       retroPieConfiguration.defaults
   ) {}
 
-  public validate(entries: readonly LibraryEntry[], overrides: Readonly<Record<string, string>>) {
+  public validate<T extends RetroPieInput>(
+    entries: readonly T[],
+    overrides: Readonly<Record<string, string>>
+  ) {
     for (const folder of Object.values(overrides)) {
       this.validateFolder(folder);
     }
     const catalogue = this.systems();
     const configured = { ...this.mappings() };
     const selected = { ...overrides };
-    const references = new Map<string, { folder: string; entries: LibraryEntry[] }>();
+    const references = new Map<string, { folder: string; entries: T[] }>();
     const warnings: string[] = [];
+    const paths = new Map<T, RetroPieReference>();
     for (const entry of entries) {
       const folder = this.resolveFolder(entry.systemId, selected, catalogue, configured);
       if (!folder) {
         warnings.push(`Unmapped system: ${entry.systemId}`);
       } else {
         this.validateFolder(folder);
-        if (!isFilenameSegment(entry.filename) || hasInvalidXmlChars(entry.filename)) {
-          warnings.push(`Unsupported filename: ${entry.filename}`);
-        } else {
-          const romPath = path.posix.join(retroPiePaths.folder(folder), entry.filename);
+        let reference: RetroPieReference | undefined;
+        try {
+          reference = new RetroPieReference(entry);
+        } catch (error) {
+          warnings.push(error instanceof Error ? error.message : String(error));
+        }
+        if (reference) {
+          paths.set(entry, reference);
+          const romPath = path.posix.join(retroPiePaths.folder(folder), reference.name);
           const key = portablePathKey(romPath);
           const group = references.get(key) ?? { folder, entries: [] };
           group.entries.push(entry);
@@ -56,11 +66,10 @@ export class RetroPieValidator implements ExportValidator {
       if (group.entries.length > 1) {
         collisions.push({
           path: romPath,
-          candidates: group.entries.map((entry) => ({
-            id: entry.id,
-            source: entry.source,
-            path: path.join(entry.folder, entry.filename)
-          }))
+          candidates: group.entries.map((entry) => {
+            const reference = paths.get(entry)!;
+            return { id: entry.id, source: reference.source, path: reference.localPath };
+          })
         });
       }
     }
@@ -91,18 +100,14 @@ export class RetroPieValidator implements ExportValidator {
     }
   }
 
-  /** Reserve the artwork directory before execution, without reading the cache. */
-  public validateFolderExport({ folder, entries, includeArtwork }: FolderExport): void {
+  /** Check physical companion paths and reserved outputs after collision resolution. */
+  public validateFolderExport({ folder, entries, includeArtwork }: FolderExport<RetroPieInput>): void {
     this.validateFolder(folder);
-    const { artworkDirectory } = retroPiePaths;
-    if (
-      includeArtwork &&
-      entries.some((entry) => isImageId(entry.metadata?.artworkId)) &&
-      entries.some((entry) => portablePathKey(entry.filename) === portablePathKey(artworkDirectory))
-    ) {
-      throw new Error(
-        `Duplicate export destination: ${path.posix.join(retroPiePaths.folder(folder), artworkDirectory)}`
-      );
-    }
+    const hasArtwork = includeArtwork && entries.some((entry) => {
+      const artwork = new RetroPieArtwork(entry);
+      return artwork.imageCandidates.some(isImageId) || isImageId(artwork.marquee);
+    });
+    const inventory = new RetroPieFolderInventory(folder, hasArtwork);
+    inventory.validate(entries.map((entry) => new RetroPieReference(entry)));
   }
 }

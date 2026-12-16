@@ -1,35 +1,36 @@
 import type { ExportOptions, ExportReceipt } from '../../../contracts/plugins/export';
+import type { CollectionExportEntry } from '../../contracts/collection-export';
 import type { LibraryEntry } from '../../../shared';
 import type { FileDestination } from '../../components/file-operations/file-destination';
 import { FolderExportError, type Exporter, type ExportValidator, type FolderExport } from '../capabilities';
 import type { ExportInputPreparer } from './export-input-preparer';
 
-export type ExportSelection = ReturnType<ExportValidator['validate']> & {
+export type ExportSelection<T = LibraryEntry> = ReturnType<ExportValidator<T>['validate']> & {
   readonly destination: FileDestination;
   readonly includeArtwork: boolean;
 };
 
-interface ExportPlan {
-  readonly folders: readonly FolderExport[];
+interface ExportPlan<T> {
+  readonly folders: readonly FolderExport<T>[];
   readonly warnings: readonly string[];
   readonly skippedRoms: number;
 }
 
 /** Coordinate validation, selection and sequential single-folder exports. */
-export class ExportService {
+export class ExportService<T extends LibraryEntry | CollectionExportEntry = LibraryEntry> {
   public readonly id: string;
   public readonly name: string;
 
   constructor(
-    private readonly input: ExportInputPreparer,
-    private readonly exporter: Exporter,
-    private readonly validator: ExportValidator
+    private readonly input: ExportInputPreparer<T>,
+    private readonly exporter: Exporter<NoInfer<T>>,
+    private readonly validator: ExportValidator<NoInfer<T>>
   ) {
     this.id = exporter.id;
     this.name = exporter.name;
   }
 
-  public async prepare(options: ExportOptions): Promise<ExportSelection> {
+  public async prepare(options: ExportOptions): Promise<ExportSelection<T>> {
     const { entries, destination } = await this.input.prepare(options);
     return {
       ...this.validator.validate(entries, options.overrides),
@@ -38,13 +39,13 @@ export class ExportService {
     };
   }
 
-  public plan(selection: ExportSelection, selections: Readonly<Record<string, string>>): ExportPlan {
+  public plan(selection: ExportSelection<T>, selections: Readonly<Record<string, string>>): ExportPlan<T> {
     const { references, validation, destination, includeArtwork } = selection;
     const collisionPaths = new Set(validation.collisions.map((collision) => collision.path));
     if (Object.keys(selections).some((key) => !collisionPaths.has(key))) {
       throw new Error('Invalid export filename collision selection.');
     }
-    const groups = new Map<string, LibraryEntry[]>();
+    const groups = new Map<string, T[]>();
     const warnings = [...validation.warnings];
     for (const [romPath, group] of references) {
       let selected = group.entries[0];
@@ -75,7 +76,7 @@ export class ExportService {
     return { folders, warnings, skippedRoms: validation.skippedRoms };
   }
 
-  public async execute(plan: ExportPlan): Promise<ExportReceipt> {
+  public async execute(plan: ExportPlan<T>): Promise<ExportReceipt> {
     const receipt = { copied: 0, warnings: [...plan.warnings], skippedRoms: plan.skippedRoms };
     const backups: string[] = [];
     let completedFolders = 0;

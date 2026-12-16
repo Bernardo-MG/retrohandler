@@ -3,26 +3,26 @@ import type { ExportReceipt, ExportValidation } from '../../../contracts/plugins
 import type { LibraryEntry } from '../../../shared';
 import type { FileDestination } from '../../components/file-operations/file-destination';
 
-export interface FolderExport {
+export interface FolderExport<T = LibraryEntry> {
   readonly destination: FileDestination;
   readonly folder: string;
-  readonly entries: readonly LibraryEntry[];
+  readonly entries: readonly T[];
   readonly includeArtwork: boolean;
 }
 
-export interface Exporter extends RegistryIdentity {
-  export(folderExport: FolderExport): Promise<ExportReceipt>;
+export interface Exporter<T = LibraryEntry> extends RegistryIdentity {
+  export(folderExport: FolderExport<T>): Promise<ExportReceipt>;
 }
 
-export interface ExportValidator {
+export interface ExportValidator<T = LibraryEntry> {
   validate(
-    entries: readonly LibraryEntry[],
+    entries: readonly T[],
     overrides: Readonly<Record<string, string>>
   ): {
-    references: ReadonlyMap<string, { folder: string; entries: readonly LibraryEntry[] }>;
+    references: ReadonlyMap<string, { folder: string; entries: readonly T[] }>;
     validation: ExportValidation;
   };
-  validateFolderExport(folderExport: FolderExport): void;
+  validateFolderExport(folderExport: FolderExport<T>): void;
 }
 
 /** A folder write failed after changing files or creating backups. */
