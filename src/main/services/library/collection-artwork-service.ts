@@ -1,0 +1,67 @@
+import { ARTWORK_TYPES, type ArtworkCandidate, type ArtworkType, type MetadataUpdateMode, type RomArtwork } from '../../../contracts/collection-metadata';
+import type { CoverLookup, CoverSearch } from '../../../contracts/plugins/artwork';
+import type { ImageCache } from '../../components/images';
+import { isImageId } from '../../components/images';
+import type { CollectionArtworkRepository } from '../../contracts/collection-metadata';
+import type { ArtworkProvider } from '../../plugins/capabilities';
+import { throwIfCancelled } from '../../utils/cancellation';
+
+/** Assign only validated content addresses; the cache owns the image files. */
+export class CollectionArtworkService {
+  constructor(
+    private readonly repository: CollectionArtworkRepository,
+    private readonly cache: Pick<ImageCache, 'read'>
+  ) {}
+
+  public list(romId: string): RomArtwork[] {
+    return this.repository.list(romId);
+  }
+
+  public async assign(
+    romId: string,
+    type: ArtworkType,
+    filename: string,
+    mode: MetadataUpdateMode = 'replace',
+    signal?: AbortSignal
+  ): Promise<boolean> {
+    throwIfCancelled(signal);
+    if (!ARTWORK_TYPES.includes(type) || !isImageId(filename)) {
+      throw new Error('Invalid artwork assignment.');
+    }
+    await this.cache.read(filename);
+    throwIfCancelled(signal);
+    return this.repository.assign(romId, type, filename, mode);
+  }
+
+  public remove(romId: string, type: ArtworkType): boolean {
+    return this.repository.remove(romId, type);
+  }
+
+  public async lookup(provider: ArtworkProvider, query: CoverLookup & { type: ArtworkType }, signal?: AbortSignal): Promise<string | null> {
+    this.requireSupportedType(provider, query.type);
+    throwIfCancelled(signal);
+    const filename = await provider.getCover(query, signal);
+    throwIfCancelled(signal);
+    if (filename !== null && !isImageId(filename)) {
+      throw new Error('Provider returned an invalid artwork filename.');
+    }
+    return filename;
+  }
+
+  public async search(provider: ArtworkProvider, query: CoverSearch & { type: ArtworkType }): Promise<ArtworkCandidate[]> {
+    this.requireSupportedType(provider, query.type);
+    const results = await provider.search(query);
+    return results.map(({ title, artworkId }) => {
+      if (!isImageId(artworkId)) {
+        throw new Error('Provider returned an invalid artwork filename.');
+      }
+      return { title, type: query.type, filename: artworkId };
+    });
+  }
+
+  private requireSupportedType(provider: ArtworkProvider, type: ArtworkType): void {
+    if (!ARTWORK_TYPES.includes(type) || !provider.artworkTypes?.includes(type)) {
+      throw new Error(`Unsupported artwork type: ${type}.`);
+    }
+  }
+}

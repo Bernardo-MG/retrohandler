@@ -45,7 +45,7 @@ function regionName(value: string): string | undefined {
   }
 }
 
-function tags(value: string) {
+export function romTitleTags(value: string) {
   let title = value.trim().replace(/\s*\[!\]$/, '');
   let region: string | undefined;
   let revision: string | undefined;
@@ -75,11 +75,11 @@ function tags(value: string) {
 /** Derive known identity information without guessing missing regions or revisions. */
 export function romSearchIdentity(entry: LibraryEntry): CoverLookup {
   const filename = entry.filename.split(/[\\/]/).at(-1) ?? '';
-  const raw = tags(filename.replace(/\.[^.]+$/, ''));
+  const raw = romTitleTags(filename.replace(/\.[^.]+$/, ''));
   const identified = entry.identificationStatus === 'verified' || entry.identificationStatus === 'probable';
   const curated =
     entry.metadata?.provider !== PROVISIONAL_METADATA_SOURCE ? entry.metadata?.title : undefined;
-  const identity = tags((identified && entry.identifiedTitle) || curated || raw.title || entry.name);
+  const identity = romTitleTags((identified && entry.identifiedTitle) || curated || raw.title || entry.name);
   return {
     system: entry.systemId,
     title: identity.title,

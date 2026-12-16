@@ -54,7 +54,8 @@ test('plugin contracts are separate from implementation packages', () => {
         imports.map((statement) => statement.getText(tree)),
         [
           "import type { RegistryIdentity } from '../registry-identity';",
-          "import type { MetadataFields } from '../metadata';"
+          "import type { MetadataFields } from '../metadata';",
+          "import type { CollectionMetadataFields } from '../collection-metadata';"
         ]
       );
     } else if (path.basename(file) === 'export.ts') {
@@ -65,7 +66,15 @@ test('plugin contracts are separate from implementation packages', () => {
           "import { isSystemId } from '../system-id';"
         ]
       );
-    } else if (['configuration.ts', 'metadata-catalogue.ts', 'artwork.ts'].includes(path.basename(file))) {
+    } else if (path.basename(file) === 'artwork.ts') {
+      assert.deepEqual(
+        imports.map((statement) => statement.getText(tree)),
+        [
+          "import type { RegistryIdentity } from '../registry-identity';",
+          "import type { ArtworkType } from '../collection-metadata';"
+        ]
+      );
+    } else if (['configuration.ts', 'metadata-catalogue.ts'].includes(path.basename(file))) {
       assert.deepEqual(
         imports.map((statement) => statement.getText(tree)),
         ["import type { RegistryIdentity } from '../registry-identity';"]

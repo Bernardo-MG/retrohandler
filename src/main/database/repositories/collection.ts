@@ -21,11 +21,6 @@ type ObservedFile = Pick<CollectionFile, 'relativePath' | 'filename' | 'bytes'> 
 
 type ObservedRom = Omit<DiscoveredRom, 'files'> & { files: ObservedFile[] };
 
-function locationKey(filename: string): string {
-  const normalized = path.normalize(filename);
-  return process.platform === 'win32' ? normalized.toLowerCase() : normalized;
-}
-
 /** Persist logical ROMs and their physical file inventory without writing to ROM locations. */
 export class SqliteCollectionRepository implements CollectionRegistration {
   constructor(private readonly executor: QueryExecutor) {}
@@ -36,14 +31,14 @@ export class SqliteCollectionRepository implements CollectionRegistration {
       const registered = new Map<string, CollectionRom>();
       for (const discovery of discoveries) {
         const observed = this.observe(discovery);
-        const key = locationKey(path.join(observed.path, observed.entryName));
+        const key = this.locationKey(path.join(observed.path, observed.entryName));
         let rom = locations.get(key);
         if (!rom) {
           rom = this.insertRom(observed);
           locations.set(key, rom);
         }
         for (const file of observed.files) {
-          const filename = locationKey(path.join(observed.path, file.relativePath, file.filename));
+          const filename = this.locationKey(path.join(observed.path, file.relativePath, file.filename));
           const existing = files.get(filename);
           if (existing && existing.romId !== rom.id) {
             throw new Error(`Physical file already belongs to another ROM: ${filename}`);
@@ -106,7 +101,7 @@ export class SqliteCollectionRepository implements CollectionRegistration {
     return this.executor.transaction(() => {
       const rom = this.requireRom(id);
       const inventory = this.filesForRom(id);
-      const entryKey = locationKey(path.join(rom.path, rom.entryName));
+      const entryKey = this.locationKey(path.join(rom.path, rom.entryName));
       const entryIsFile = inventory.some((file) => this.fileKey(rom, file) === entryKey);
       const destinations = inventory.map((file) => {
         if (entryIsFile) {
@@ -125,7 +120,7 @@ export class SqliteCollectionRepository implements CollectionRegistration {
       });
       const observed = this.observe({ ...rom, path: directory, entryName, files: destinations });
       const { locations, files } = this.inventory();
-      const existing = locations.get(locationKey(path.join(observed.path, observed.entryName)));
+      const existing = locations.get(this.locationKey(path.join(observed.path, observed.entryName)));
       if (existing && existing.id !== id) {
         throw new Error('ROM entry already belongs to another ROM.');
       }
@@ -134,12 +129,12 @@ export class SqliteCollectionRepository implements CollectionRegistration {
       }
       const observedByPath = new Map(
         observed.files.map((file) => [
-          locationKey(path.join(observed.path, file.relativePath, file.filename)),
+          this.locationKey(path.join(observed.path, file.relativePath, file.filename)),
           file
         ])
       );
       const relocated = inventory.map((file, index) => {
-        const key = locationKey(realpathSync.native(destinations[index]));
+        const key = this.locationKey(realpathSync.native(destinations[index]));
         const replacement = observedByPath.get(key);
         const owner = files.get(key);
         if (!replacement || (owner && owner.id !== file.id)) {
@@ -197,7 +192,7 @@ export class SqliteCollectionRepository implements CollectionRegistration {
   private inventory(): { locations: Map<string, CollectionRom>; files: Map<string, CollectionFile> } {
     const roms = this.executor.findAll<CollectionRom>('collection.listRoms');
     const byId = new Map(roms.map((rom) => [rom.id, rom]));
-    const locations = new Map(roms.map((rom) => [locationKey(path.join(rom.path, rom.entryName)), rom]));
+    const locations = new Map(roms.map((rom) => [this.locationKey(path.join(rom.path, rom.entryName)), rom]));
     const files = new Map<string, CollectionFile>();
     for (const file of this.executor.findAll<CollectionFile>('collection.listFiles')) {
       const rom = byId.get(file.romId);
@@ -213,8 +208,13 @@ export class SqliteCollectionRepository implements CollectionRegistration {
     return { locations, files };
   }
 
+  private locationKey(filename: string): string {
+    const normalized = path.normalize(filename);
+    return process.platform === 'win32' ? normalized.toLowerCase() : normalized;
+  }
+
   private fileKey(rom: CollectionRom, file: CollectionFile): string {
-    return locationKey(path.join(rom.path, file.relativePath, file.filename));
+    return this.locationKey(path.join(rom.path, file.relativePath, file.filename));
   }
 
   private availability(rom: CollectionRom, file: CollectionFile): FileAvailability {
@@ -224,14 +224,14 @@ export class SqliteCollectionRepository implements CollectionRegistration {
         return 'unavailable';
       }
       const parent = resolveSafeDirectorySync(path.dirname(filename));
-      if (locationKey(parent) !== locationKey(path.dirname(filename))) {
+      if (this.locationKey(parent) !== this.locationKey(path.dirname(filename))) {
         return 'unavailable';
       }
       const info = statIfExistsSync(filename);
       if (!info) {
         return 'missing';
       }
-      return info.isFile() && locationKey(realpathSync.native(filename)) === locationKey(filename)
+      return info.isFile() && this.locationKey(realpathSync.native(filename)) === this.locationKey(filename)
         ? 'available'
         : 'unavailable';
     } catch {
@@ -260,7 +260,7 @@ export class SqliteCollectionRepository implements CollectionRegistration {
     const entryInfo = lstatSync(entry);
     if (
       (!entryInfo.isDirectory() && !entryInfo.isFile()) ||
-      locationKey(realpathSync.native(entry)) !== locationKey(entry)
+      this.locationKey(realpathSync.native(entry)) !== this.locationKey(entry)
     ) {
       throw new Error('Unsafe ROM entry.');
     }
@@ -277,17 +277,17 @@ export class SqliteCollectionRepository implements CollectionRegistration {
         throw new Error('Physical file is outside the ROM boundary.');
       }
       const info = lstatSync(absolute);
-      if (!info.isFile() || locationKey(realpathSync.native(absolute)) !== locationKey(absolute)) {
+      if (!info.isFile() || this.locationKey(realpathSync.native(absolute)) !== this.locationKey(absolute)) {
         throw new Error('Unsafe physical ROM file.');
       }
-      files.set(locationKey(absolute), {
+      files.set(this.locationKey(absolute), {
         relativePath: path.relative(root, parent) || '.',
         filename,
         bytes: info.size,
         modifiedAt: info.mtimeMs
       });
     }
-    if (entryInfo.isFile() && !files.has(locationKey(entry))) {
+    if (entryInfo.isFile() && !files.has(this.locationKey(entry))) {
       throw new Error('ROM entry is missing from its physical file inventory.');
     }
     return { ...discovery, title: discovery.title.trim(), path: root, files: [...files.values()] };

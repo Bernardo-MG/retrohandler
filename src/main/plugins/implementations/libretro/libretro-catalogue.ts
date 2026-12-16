@@ -9,12 +9,14 @@ const GITHUB_API = 'https://api.github.com/repos/libretro-thumbnails';
 const GITHUB_RAW = 'https://raw.githubusercontent.com/libretro-thumbnails';
 const MAX_INDEX_BYTES = 4 * 1024 * 1024;
 const MAX_GITHUB_TREE_BYTES = 32 * 1024 * 1024;
-const BOXART_TIMEOUT_MS = 12000;
+const ARTWORK_TIMEOUT_MS = 12000;
 const INDEX_TIMEOUT_MS = 15000;
 const MAX_INDEX_ITEMS = 80000;
-const MAX_CACHED_PLATFORMS = 8;
+const MAX_CACHED_INDEXES = 8;
 const MAX_PENDING_INDEXES = 4;
 const INDEX_TTL_MS = 60 * 60 * 1000;
+
+export type LibretroArtworkDirectory = 'Named_Boxarts' | 'Named_Snaps' | 'Named_Titles';
 
 type CachedIndex = { expires: number; files: readonly string[] };
 
@@ -28,42 +30,46 @@ export class LibretroCatalogue {
     private readonly now = Date.now
   ) {}
 
-  public async filenames(platform: string): Promise<readonly string[]> {
+  public async filenames(
+    platform: string,
+    directory: LibretroArtworkDirectory = 'Named_Boxarts'
+  ): Promise<readonly string[]> {
+    const cacheKey = JSON.stringify([platform, directory]);
     const now = this.now();
     for (const [key, entry] of this.cache) {
       if (entry.expires <= now) {
         this.cache.delete(key);
       }
     }
-    const cached = this.cache.get(platform);
+    const cached = this.cache.get(cacheKey);
     if (cached) {
-      this.cache.delete(platform);
-      this.cache.set(platform, cached);
+      this.cache.delete(cacheKey);
+      this.cache.set(cacheKey, cached);
       return cached.files;
     }
-    const pending = this.pending.get(platform);
+    const pending = this.pending.get(cacheKey);
     if (pending) {
       return pending;
     }
     if (this.pending.size >= MAX_PENDING_INDEXES) {
       throw new Error('Too many Libretro catalogue requests are running.');
     }
-    const request = this.loadBoxartNames(platform).then((names) => {
+    const request = this.loadArtworkNames(platform, directory).then((names) => {
       const files = Object.freeze(names);
-      if (this.cache.size >= MAX_CACHED_PLATFORMS) {
+      if (this.cache.size >= MAX_CACHED_INDEXES) {
         const oldest = this.cache.keys().next();
         if (!oldest.done) {
           this.cache.delete(oldest.value);
         }
       }
-      this.cache.set(platform, { expires: this.now() + INDEX_TTL_MS, files });
+      this.cache.set(cacheKey, { expires: this.now() + INDEX_TTL_MS, files });
       return files;
     });
-    this.pending.set(platform, request);
+    this.pending.set(cacheKey, request);
     try {
       return await request;
     } finally {
-      this.pending.delete(platform);
+      this.pending.delete(cacheKey);
     }
   }
 
@@ -73,9 +79,10 @@ export class LibretroCatalogue {
     filename: string,
     maxBytes: number,
     mode: 'exact' | 'preview' = 'exact',
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    directory: LibretroArtworkDirectory = 'Named_Boxarts'
   ): Promise<Buffer | null> {
-    const suffix = `Named_Boxarts/${encodeURIComponent(filename)}`;
+    const suffix = `${directory}/${encodeURIComponent(filename)}`;
     const sources = [
       { name: 'primary', url: `${THUMBNAIL_HOST}/${encodeURIComponent(platform)}/${suffix}` },
       { name: 'mirror', url: `${GITHUB_RAW}/${this.githubRepo(platform)}/master/${suffix}` }
@@ -109,11 +116,11 @@ export class LibretroCatalogue {
     return null;
   }
 
-  private async loadBoxartNames(platform: string): Promise<string[]> {
+  private async loadArtworkNames(platform: string, directory: LibretroArtworkDirectory): Promise<string[]> {
     const sources = [
-      { name: '.index', read: () => this.readThumbnailIndex(platform, '.index') },
-      { name: 'directory listing', read: () => this.readThumbnailIndex(platform, '') },
-      { name: 'GitHub', read: () => this.readGithubBoxartNames(platform) }
+      { name: '.index', read: () => this.readThumbnailIndex(platform, directory, '.index') },
+      { name: 'directory listing', read: () => this.readThumbnailIndex(platform, directory, '') },
+      { name: 'GitHub', read: () => this.readGithubArtworkNames(platform, directory) }
     ];
     const errors: string[] = [];
     for (const { name, read } of sources) {
@@ -130,11 +137,11 @@ export class LibretroCatalogue {
     throw new Error(`Libretro artwork catalogue unavailable for ${platform} (${errors.join('; ')}).`);
   }
 
-  private isBoxartName(value: string): boolean {
+  private isArtworkName(value: string): boolean {
     return value.toLowerCase().endsWith('.png') && value.length <= 220 && isSafeUrlPathSegment(value);
   }
 
-  private parseBoxartIndex(data: string): string[] {
+  private parseArtworkIndex(data: string): string[] {
     const names = new Set<string>();
     const values = /<(?:html|a)\b/i.test(data)
       ? data.matchAll(/href\s*=\s*["']([^"']+\.png)["']/gi)
@@ -143,7 +150,7 @@ export class LibretroCatalogue {
       const name = typeof value === 'string' ? value.trim() : value[1].replace(/&amp;/g, '&');
       try {
         const decoded = decodeURIComponent(name);
-        if (this.isBoxartName(decoded)) {
+        if (this.isArtworkName(decoded)) {
           names.add(decoded);
         }
       } catch {
@@ -157,7 +164,7 @@ export class LibretroCatalogue {
   }
 
   private async readImage(url: string, maxBytes: number, signal?: AbortSignal): Promise<Buffer | null> {
-    const timeout = AbortSignal.timeout(BOXART_TIMEOUT_MS);
+    const timeout = AbortSignal.timeout(ARTWORK_TIMEOUT_MS);
     const response = await this.http.get(url, {
       redirect: 'error',
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout
@@ -177,8 +184,12 @@ export class LibretroCatalogue {
     return bytes;
   }
 
-  private async readThumbnailIndex(platform: string, relative: '.index' | ''): Promise<string[]> {
-    const url = `${THUMBNAIL_HOST}/${encodeURIComponent(platform)}/Named_Boxarts/${relative}`;
+  private async readThumbnailIndex(
+    platform: string,
+    directory: LibretroArtworkDirectory,
+    relative: '.index' | ''
+  ): Promise<string[]> {
+    const url = `${THUMBNAIL_HOST}/${encodeURIComponent(platform)}/${directory}/${relative}`;
     const response = await this.http.get(url, {
       redirect: 'error',
       signal: AbortSignal.timeout(INDEX_TIMEOUT_MS)
@@ -187,19 +198,19 @@ export class LibretroCatalogue {
       await response.body?.cancel();
       throw new Error(`HTTP ${response.status}`);
     }
-    return this.parseBoxartIndex(await this.readIndexText(response, MAX_INDEX_BYTES));
+    return this.parseArtworkIndex(await this.readIndexText(response, MAX_INDEX_BYTES));
   }
 
-  private async readGithubBoxartNames(platform: string): Promise<string[]> {
+  private async readGithubArtworkNames(platform: string, directory: LibretroArtworkDirectory): Promise<string[]> {
     const root = await this.loadGithubTree(platform, 'master');
-    const boxarts = root.find((entry) => entry.path === 'Named_Boxarts' && entry.type === 'tree');
-    if (!boxarts || typeof boxarts.sha !== 'string' || !/^[a-f0-9]{40}$/i.test(boxarts.sha)) {
-      throw new Error('GitHub Named_Boxarts tree not found.');
+    const artwork = root.find((entry) => entry.path === directory && entry.type === 'tree');
+    if (!artwork || typeof artwork.sha !== 'string' || !/^[a-f0-9]{40}$/i.test(artwork.sha)) {
+      throw new Error(`GitHub ${directory} tree not found.`);
     }
-    const entries = await this.loadGithubTree(platform, boxarts.sha);
+    const entries = await this.loadGithubTree(platform, artwork.sha);
     const names = new Set<string>();
     for (const entry of entries) {
-      if (entry.type === 'blob' && this.isBoxartName(entry.path)) {
+      if (entry.type === 'blob' && this.isArtworkName(entry.path)) {
         names.add(entry.path);
         if (names.size === MAX_INDEX_ITEMS) {
           break;

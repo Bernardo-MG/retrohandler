@@ -5,6 +5,9 @@ import { initializeSchema } from './schema';
 export { SqliteRomSourceRepository } from './repositories/rom-sources';
 export { SqliteIdentificationRepository } from './repositories/identification';
 export { SqliteCollectionIdentificationRepository } from './repositories/collection-identification';
+export { SqliteCollectionRepository } from './repositories/collection';
+export { SqliteCollectionMetadataRepository } from './repositories/collection-metadata';
+export { SqliteCollectionArtworkRepository } from './repositories/collection-artwork';
 export { SqliteMetadataRepository } from './repositories/metadata';
 export { SqliteRomRepository } from './repositories/roms';
 
