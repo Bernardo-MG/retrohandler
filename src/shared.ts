@@ -88,15 +88,6 @@ export interface CacheCleanupReceipt {
   failedFiles: number;
 }
 
-/** A registered ROM directory belonging to one system. */
-export interface RomSourceInfo {
-  rootPath: string;
-  systemId: string;
-  scannedAt: string;
-  gameCount: number;
-  ignored: number;
-  warningCount: number;
-}
 export interface LibraryEntry extends Rom {
   source: string;
   sourceSystemId: string;

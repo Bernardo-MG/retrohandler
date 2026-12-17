@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { test } from 'node:test';
-import { romSources } from '../helpers/rom-sources';
+import { protectedRoots } from '../helpers/protected-roots';
 import { withTestDirectory } from '../helpers/test-directory';
 import type { ExportOptions } from '../../src/contracts/plugins/export';
 import type { LibraryEntry } from '../../src/shared';
@@ -40,7 +40,7 @@ test('export input protects every indexed directory in one selection', async () 
         return [...entries];
       }
     };
-    const preparer = new ExportInputPreparer(library, { listRomSources: () => [] });
+    const preparer = new ExportInputPreparer(library, { protectedRoots: () => [] });
     const destination = path.join(second, 'export');
     await assert.rejects(preparer.prepare(optionsFor(destination)), /overlaps a ROM source/);
     assert.deepEqual(selections, [null]);
@@ -57,7 +57,7 @@ test('one input preparer reads current library contents for every preparation', 
       {
         selectExportEntries: async () => [...entries]
       },
-      romSources()
+      protectedRoots()
     );
     const options = { ...optionsFor(path.join(root, 'export')), systemId: 'nes' };
     const first = await preparer.prepare(options);
@@ -81,9 +81,7 @@ test('selected systems include all their directories and protect even unselected
         return selected;
       }
     };
-    const sources = romSources(() => [
-      { rootPath: empty, systemId: 'snes', gameCount: 0, scannedAt: '', ignored: 0, warningCount: 0 }
-    ]);
+    const sources = protectedRoots(() => [empty]);
     const preparer = new ExportInputPreparer(library, sources);
     const request = { ...optionsFor(path.join(root, 'export')), systemId: 'nes' };
     const prepared = await preparer.prepare(request);
@@ -95,16 +93,7 @@ test('selected systems include all their directories and protect even unselected
       preparer.prepare({ ...request, destination: path.join(empty, 'export') }),
       /overlaps a ROM source/
     );
-    sources.listRomSources = () => [
-      {
-        rootPath: request.destination,
-        systemId: 'snes',
-        gameCount: 0,
-        scannedAt: '',
-        ignored: 0,
-        warningCount: 0
-      }
-    ];
+    sources.protectedRoots = () => [request.destination];
     await assert.rejects(prepared.destination.validateProtection(), /overlaps a ROM source/);
   }));
 
@@ -115,7 +104,7 @@ test('export input rejects an oversized selection from any library implementatio
       selectExportEntries: () => Array<LibraryEntry>(250_001).fill(game(source))
     };
     await assert.rejects(
-      new ExportInputPreparer(library, romSources()).prepare(optionsFor(path.join(root, 'export'))),
+      new ExportInputPreparer(library, protectedRoots()).prepare(optionsFor(path.join(root, 'export'))),
       /250,000 entry limit/
     );
   }));

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { test } from 'node:test';
-import { romSources } from '../helpers/rom-sources';
+import { protectedRoots } from '../helpers/protected-roots';
 import { withTestDirectory } from '../helpers/test-directory';
 import { exportConfiguration, retroPieExportService } from '../helpers/export-configuration';
 import type { LibraryEntry } from '../../src/shared';
@@ -49,9 +49,7 @@ test('overlapping destinations are rejected before creating the platform resolve
     const service = retroPieExportService(
       new ExportInputPreparer(
         libraryFor([]),
-        romSources(() => [
-          { rootPath: source, systemId: 'snes', gameCount: 0, ignored: 0, warningCount: 0, scannedAt: '' }
-        ])
+        protectedRoots(() => [source])
       ),
       createTestImageCache(path.join(root, 'cache')),
       () => {
@@ -70,7 +68,7 @@ test('RetroPie export writes gamelists without reading or copying ROMs', async (
   fixture(async (root, source, destination) => {
     const entries = [game(source, 'Game.zip')];
     const service = retroPieExportService(
-      new ExportInputPreparer(libraryFor(entries), romSources()),
+      new ExportInputPreparer(libraryFor(entries), protectedRoots()),
       createTestImageCache(path.join(root, 'cache'))
     );
     assert.deepEqual(await exportConfiguration(service, optionsFor(destination)), {
@@ -87,7 +85,7 @@ test('one service can prepare and execute independent destinations without a com
   fixture(async (root, source, destination) => {
     await writeFile(path.join(source, 'Game.zip'), 'data');
     const service = retroPieExportService(
-      new ExportInputPreparer(libraryFor([game(source, 'Game.zip')]), romSources()),
+      new ExportInputPreparer(libraryFor([game(source, 'Game.zip')]), protectedRoots()),
       createTestImageCache(path.join(root, 'cache'))
     );
     const options = optionsFor(destination);
@@ -120,7 +118,7 @@ test('the service can retry after a preparation failure', async () =>
             return library.selectExportEntries(systemId);
           }
         },
-        romSources()
+        protectedRoots()
       ),
       createTestImageCache(path.join(root, 'cache'))
     );
@@ -146,7 +144,7 @@ test('export preparation reads one complete selection', async () =>
         return [...entries];
       }
     };
-    const input = await new ExportInputPreparer(library, romSources()).prepare(optionsFor(destination));
+    const input = await new ExportInputPreparer(library, protectedRoots()).prepare(optionsFor(destination));
     assert.deepEqual(input.entries, entries);
     assert.deepEqual(selections, [null]);
   }));
@@ -180,7 +178,7 @@ test('concurrent exports from one RetroPie service keep their layout and files i
             return selected;
           }
         },
-        romSources()
+        protectedRoots()
       ),
       createTestImageCache(path.join(root, 'cache'))
     );

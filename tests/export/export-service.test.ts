@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { test } from 'node:test';
-import { romSources } from '../helpers/rom-sources';
+import { protectedRoots } from '../helpers/protected-roots';
 import type { ExportOptions } from '../../src/contracts/plugins/export';
 import type { LibraryEntry } from '../../src/shared';
 import { FolderExportError, type Exporter } from '../../src/main/plugins/capabilities';
@@ -29,7 +29,7 @@ function service(entries: readonly LibraryEntry[], run: Exporter['export']): Exp
       selectExportEntries: (systemId) =>
         entries.filter((entry) => systemId === null || entry.systemId === systemId)
     },
-    romSources()
+    protectedRoots()
   );
   return new ExportService(input, { id: 'test', name: 'Test', export: run }, new RetroPieValidator());
 }
@@ -180,7 +180,7 @@ test('RetroPie validates resolved configuration values before constructing desti
 test('generic export service passes exporter-defined mapping values unchanged to its validator', async () =>
   fixture(async (source, options) => {
     const game = entry(source, 'first', 'First.zip');
-    const input = new ExportInputPreparer({ selectExportEntries: () => [game] }, romSources());
+    const input = new ExportInputPreparer({ selectExportEntries: () => [game] }, protectedRoots());
     const mapping = 'Nintendo / NES';
     const workflow = new ExportService(
       input,

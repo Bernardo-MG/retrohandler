@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promis
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { romSources } from '../helpers/rom-sources';
+import { protectedRoots } from '../helpers/protected-roots';
 import { createTestImageCache } from '../helpers/image-cache';
 import { exportConfiguration, retroPieExportService } from '../helpers/export-configuration';
 import type { LibraryEntry } from '../../src/shared';
@@ -48,7 +48,7 @@ function createService(
   read: ImageCache['read'] = async () => ({ body, mime: 'image/png' })
 ): ExportService {
   return retroPieExportService(
-    new ExportInputPreparer({ selectExportEntries: () => [...entries] }, romSources()),
+    new ExportInputPreparer({ selectExportEntries: () => [...entries] }, protectedRoots()),
     Object.assign(createTestImageCache(path.join(entries[0].source, 'cache'), 1024), { read })
   );
 }

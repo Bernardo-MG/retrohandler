@@ -2,7 +2,6 @@ import path from 'node:path';
 import type { CollectionExportEntry, CollectionExportLibrary } from '../../contracts/collection-export';
 import type { LibraryEntry } from '../../../shared';
 import { MAX_EXPORT_ENTRIES, type ExportOptions } from '../../../contracts/plugins/export';
-import type { RomSourceRepository } from '../../contracts/persistence';
 import { FileDestination } from '../../components/file-operations/file-destination';
 
 /** A complete, stable selection, never a partial page. */
@@ -14,9 +13,7 @@ export type ExportLibrary<T = LibraryEntry> = {
 export class ExportInputPreparer<T extends LibraryEntry | CollectionExportEntry = LibraryEntry> {
   constructor(
     private readonly library: ExportLibrary<T>,
-    private readonly sources:
-      | Pick<RomSourceRepository, 'listRomSources'>
-      | Pick<CollectionExportLibrary, 'protectedRoots'>
+    private readonly sources: Pick<CollectionExportLibrary, 'protectedRoots'>
   ) {}
 
   public async prepare(options: ExportOptions): Promise<{ entries: T[]; destination: FileDestination }> {
@@ -41,10 +38,7 @@ export class ExportInputPreparer<T extends LibraryEntry | CollectionExportEntry 
   }
 
   private protectedRoots(): string[] {
-    const roots =
-      'protectedRoots' in this.sources
-        ? this.sources.protectedRoots()
-        : this.sources.listRomSources().map((source) => source.rootPath);
+    const roots = this.sources.protectedRoots();
     if (roots.some((root) => !path.isAbsolute(root))) {
       throw new Error('Invalid ROM containing directory.');
     }
