@@ -3,7 +3,7 @@ import { dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { IpcLifecycle } from '../ipc/ipc-lifecycle';
 import { CollectionContentInspector, CollectionIdentificationService } from '../identification';
 import { CompositeArchiveReader, SevenZipArchiveReader, ZipArchiveReader } from '../components/archives';
-import { MAX_ROM_BYTES } from '../identification/rom/archive-rom-selection';
+import { MAX_ROM_BYTES } from '../identification/collection/limits';
 import type { ArtworkReferences } from '../contracts/persistence';
 import {
   CollectionArtworkService,

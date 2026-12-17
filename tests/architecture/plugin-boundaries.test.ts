@@ -242,14 +242,13 @@ test('plugin implementations use instance methods rather than static class helpe
   assert.deepEqual(violations, []);
 });
 
-test('plugin, component, database, ROM strategy and settings modules do not mix classes and standalone functions', () => {
+test('plugin, component, database and settings modules do not mix classes and standalone functions', () => {
   const violations: string[] = [];
   const files = [
     ...sourceFiles(pluginsRoot),
     ...sourceFiles(path.join(mainRoot, 'components')),
     ...sourceFiles(path.join(mainRoot, 'database')),
-    ...sourceFiles(path.join(mainRoot, 'settings')),
-    ...sourceFiles(path.join(mainRoot, 'identification', 'rom'))
+    ...sourceFiles(path.join(mainRoot, 'settings'))
   ];
   for (const file of files) {
     const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);

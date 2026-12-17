@@ -19,7 +19,7 @@ import type {
   InspectionTarget
 } from '../../../contracts/collection-identification';
 import { throwIfCancelled } from '../../utils/cancellation';
-import { MAX_ROM_BYTES } from '../rom/archive-rom-selection';
+import { MAX_ROM_BYTES } from './limits';
 import { ChdFingerprintReader } from './chd-fingerprint';
 import { archiveEntryPath } from './content-path';
 import { streamFingerprints } from './fingerprints';

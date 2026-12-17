@@ -1,4 +1,3 @@
-export { IdentificationService } from './identification-service';
 export {
   CollectionIdentificationService,
   type CollectionIdentificationOptions
