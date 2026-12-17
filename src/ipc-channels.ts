@@ -31,15 +31,6 @@ export const channels = {
   searchCovers: 'artwork:search-covers',
   metadataSave: 'metadata:save',
 
-  enrichCollection: 'library:enrich',
-  cancelEnrichment: 'library:enrich-cancel',
-  onEnrichmentProgress: 'library:enrich-progress',
-
-  importDat: 'dat:import',
-  identifySystem: 'identity:run',
-  cancelIdentification: 'identity:cancel',
-  onIdentificationProgress: 'identity:progress',
-
   chooseExportFolder: 'export:choose',
   prepareExport: 'export:prepare',
   runExport: 'export:run',
@@ -95,14 +86,19 @@ export const channels = {
     | 'scanIndexedFolder'
     | 'cancelScan'
     | 'onScanProgress'
+    | 'enrichCollection'
+    | 'cancelEnrichment'
+    | 'onEnrichmentProgress'
+    | 'importDat'
+    | 'identifySystem'
+    | 'cancelIdentification'
+    | 'onIdentificationProgress'
   >,
   string
 >;
 
 export type ProgressMethod =
-  | 'onEnrichmentProgress'
   | 'onMetadataCatalogueProgress'
-  | 'onIdentificationProgress'
   | 'onCollectionScanProgress'
   | 'onCollectionInspectionProgress'
   | 'onCollectionEnrichmentProgress';
