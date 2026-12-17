@@ -19,7 +19,9 @@ const ARTWORK_DIRECTORIES: Readonly<Partial<Record<ArtworkType, LibretroArtworkD
 export class Libretro implements ArtworkProvider {
   public readonly id = libretroConfiguration.id;
   public readonly name = libretroConfiguration.name;
-  public readonly artworkTypes: readonly ArtworkType[] = Object.freeze(Object.keys(ARTWORK_DIRECTORIES) as ArtworkType[]);
+  public readonly artworkTypes: readonly ArtworkType[] = Object.freeze(
+    Object.keys(ARTWORK_DIRECTORIES) as ArtworkType[]
+  );
 
   private readonly catalogue: LibretroCatalogue;
   private readonly matcher: LibretroTitleMatcher;
@@ -124,7 +126,14 @@ export class Libretro implements ArtworkProvider {
     filename: string,
     directory: LibretroArtworkDirectory
   ): Promise<CoverChoice | null> {
-    const bytes = await this.catalogue.download(platform, filename, this.artwork.maxImageBytes, 'preview', undefined, directory);
+    const bytes = await this.catalogue.download(
+      platform,
+      filename,
+      this.artwork.maxImageBytes,
+      'preview',
+      undefined,
+      directory
+    );
     if (bytes === null) {
       return null;
     }

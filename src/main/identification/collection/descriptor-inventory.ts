@@ -15,7 +15,9 @@ export class DescriptorInventoryReader {
   constructor(private readonly reader = new DiscDescriptorReader()) {}
 
   public async read(files: readonly FileObservation[], signal?: AbortSignal): Promise<DescriptorInventory> {
-    const inventory = new Map(files.map(({ file }) => [this.key(path.resolve(file.path, file.relativePath, file.filename)), file.id]));
+    const inventory = new Map(
+      files.map(({ file }) => [this.key(path.resolve(file.path, file.relativePath, file.filename)), file.id])
+    );
     const graph = new Map<number, Set<number>>();
     let known = true;
     let playlist = false;
@@ -35,7 +37,10 @@ export class DescriptorInventoryReader {
             await assertUnredirectedPath(file.path, descriptor);
             throwIfCancelled(signal);
             const dependencies = new Set<number>();
-            known &&= references.size > 0 && identity.stats.size === file.bytes && identity.stats.mtimeMs === file.modifiedAt;
+            known &&=
+              references.size > 0 &&
+              identity.stats.size === file.bytes &&
+              identity.stats.mtimeMs === file.modifiedAt;
             for (const name of references) {
               const target = this.reader.resolveReference(file.path, descriptor, name);
               const dependency = inventory.get(this.key(target));

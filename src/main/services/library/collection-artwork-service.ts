@@ -1,4 +1,10 @@
-import { ARTWORK_TYPES, type ArtworkCandidate, type ArtworkType, type MetadataUpdateMode, type RomArtwork } from '../../../contracts/collection-metadata';
+import {
+  ARTWORK_TYPES,
+  type ArtworkCandidate,
+  type ArtworkType,
+  type MetadataUpdateMode,
+  type RomArtwork
+} from '../../../contracts/collection-metadata';
 import type { CoverLookup, CoverSearch } from '../../../contracts/plugins/artwork';
 import type { ImageCache } from '../../components/images';
 import { isImageId } from '../../components/images';
@@ -37,7 +43,11 @@ export class CollectionArtworkService {
     return this.repository.remove(romId, type);
   }
 
-  public async lookup(provider: ArtworkProvider, query: CoverLookup & { type: ArtworkType }, signal?: AbortSignal): Promise<string | null> {
+  public async lookup(
+    provider: ArtworkProvider,
+    query: CoverLookup & { type: ArtworkType },
+    signal?: AbortSignal
+  ): Promise<string | null> {
     this.requireSupportedType(provider, query.type);
     throwIfCancelled(signal);
     const filename = await provider.getCover(query, signal);
@@ -48,7 +58,10 @@ export class CollectionArtworkService {
     return filename;
   }
 
-  public async search(provider: ArtworkProvider, query: CoverSearch & { type: ArtworkType }): Promise<ArtworkCandidate[]> {
+  public async search(
+    provider: ArtworkProvider,
+    query: CoverSearch & { type: ArtworkType }
+  ): Promise<ArtworkCandidate[]> {
     this.requireSupportedType(provider, query.type);
     const results = await provider.search(query);
     return results.map(({ title, artworkId }) => {

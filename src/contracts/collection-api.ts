@@ -67,7 +67,10 @@ export interface CollectionArtworkProvider extends RegistryIdentity {
 
 /** Renderer-facing operations on logical releases; no repository or filesystem objects cross IPC. */
 export interface CollectionApi {
-  queryCollection(query: CollectionBrowseQuery, jobId: string): Promise<CollectionLibraryPage<CollectionLibraryEntry>>;
+  queryCollection(
+    query: CollectionBrowseQuery,
+    jobId: string
+  ): Promise<CollectionLibraryPage<CollectionLibraryEntry>>;
   cancelCollectionQuery(jobId: string): Promise<boolean>;
   getCollectionStatistics(): Promise<CollectionLibraryStatistics>;
   getCollectionFiles(romId: string): Promise<CollectionFileDetails[]>;
@@ -89,20 +92,38 @@ export interface CollectionApi {
   inspectCollectionRom(romId: string, jobId: string): Promise<FileInspectionReceipt[]>;
   inspectCollectionSystem(systemId: string, jobId: string): Promise<FileInspectionReceipt[]>;
   cancelCollectionInspection(jobId: string): Promise<boolean>;
-  onCollectionInspectionProgress(listener: (update: { jobId: string; progress: CollectionInspectionProgress }) => void): () => void;
+  onCollectionInspectionProgress(
+    listener: (update: { jobId: string; progress: CollectionInspectionProgress }) => void
+  ): () => void;
   getCollectionIdentification(romId: string): Promise<CollectionIdentification>;
   compareCollectionRom(romId: string, datGameId: number): Promise<DatComparison>;
   getCollectionMetadata(romId: string): Promise<CollectionMetadata | null>;
   getReferenceCatalogues(): Promise<ReferenceCatalogues>;
   updateCollectionMetadata(romId: string, patch: MetadataPatch): Promise<CollectionMetadata>;
-  applyCollectionMetadata(providerId: string, romId: string, candidateId: string, fields: readonly MetadataField[]): Promise<CollectionMetadata>;
+  applyCollectionMetadata(
+    providerId: string,
+    romId: string,
+    candidateId: string,
+    fields: readonly MetadataField[]
+  ): Promise<CollectionMetadata>;
   listCollectionArtworks(romId: string): Promise<RomArtwork[]>;
   listCollectionArtworkProviders(): Promise<CollectionArtworkProvider[]>;
-  findCollectionArtwork(providerId: string, query: CoverLookup & { type: ArtworkType }): Promise<string | null>;
-  searchCollectionArtwork(providerId: string, query: CoverSearch & { type: ArtworkType }): Promise<ArtworkCandidate[]>;
+  findCollectionArtwork(
+    providerId: string,
+    query: CoverLookup & { type: ArtworkType }
+  ): Promise<string | null>;
+  searchCollectionArtwork(
+    providerId: string,
+    query: CoverSearch & { type: ArtworkType }
+  ): Promise<ArtworkCandidate[]>;
   assignCollectionArtwork(romId: string, type: ArtworkType, filename: string): Promise<boolean>;
   removeCollectionArtwork(romId: string, type: ArtworkType): Promise<boolean>;
-  enrichCollectionMetadata(request: CollectionEnrichmentRequest, jobId: string): Promise<CollectionEnrichmentResult>;
+  enrichCollectionMetadata(
+    request: CollectionEnrichmentRequest,
+    jobId: string
+  ): Promise<CollectionEnrichmentResult>;
   cancelCollectionEnrichment(jobId: string): Promise<boolean>;
-  onCollectionEnrichmentProgress(listener: (update: { jobId: string; progress: CollectionEnrichmentProgress }) => void): () => void;
+  onCollectionEnrichmentProgress(
+    listener: (update: { jobId: string; progress: CollectionEnrichmentProgress }) => void
+  ): () => void;
 }

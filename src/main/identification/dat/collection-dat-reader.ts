@@ -35,16 +35,23 @@ export class CollectionDatReader {
 
   private visitor(catalogue: MutableCatalogue): DatVisitor {
     return {
-      name: (name) => { catalogue.name = name; },
+      name: (name) => {
+        catalogue.name = name;
+      },
       game: (attributes) => {
         const entries: DatEntryDefinition[] = [];
         catalogue.games.push({ name: attributes.name ?? '', parent: attributes.cloneof || null, entries });
         return (kind, fields) => {
           const fingerprints: Fingerprint[] = [];
           if (fields.status?.toLowerCase() !== 'nodump') {
-            const algorithms: readonly [FingerprintAlgorithm, string][] = kind === 'disk'
-              ? [['chd_sha1', 'sha1']]
-              : [['crc32', 'crc'], ['md5', 'md5'], ['sha1', 'sha1']];
+            const algorithms: readonly [FingerprintAlgorithm, string][] =
+              kind === 'disk'
+                ? [['chd_sha1', 'sha1']]
+                : [
+                    ['crc32', 'crc'],
+                    ['md5', 'md5'],
+                    ['sha1', 'sha1']
+                  ];
             for (const [algorithm, attribute] of algorithms) {
               if (fields[attribute]) {
                 fingerprints.push({ algorithm, hash: fields[attribute] });

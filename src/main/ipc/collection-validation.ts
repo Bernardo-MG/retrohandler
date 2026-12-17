@@ -1,7 +1,13 @@
 import { isRomTarget } from '../../contracts/library';
 import { isSystemId } from '../../contracts/system-id';
 import { isIntegerInRange, isOneOf, isRecord, isText } from '../../contracts/validation';
-import { ARTWORK_TYPES, METADATA_FIELDS, type ArtworkType, type MetadataField, type MetadataPatch } from '../../contracts/collection-metadata';
+import {
+  ARTWORK_TYPES,
+  METADATA_FIELDS,
+  type ArtworkType,
+  type MetadataField,
+  type MetadataPatch
+} from '../../contracts/collection-metadata';
 import type { CollectionBrowseQuery } from '../../contracts/collection-library';
 import type { CoverLookup, CoverSearch } from '../../contracts/plugins/artwork';
 import type { CollectionEnrichmentRequest } from '../../contracts/collection-api';
@@ -88,12 +94,20 @@ function validMetadataValue(field: MetadataField, input: unknown): boolean {
     case 'maxPlayers':
       return input === null || isIntegerInRange(input, 1, Number.MAX_SAFE_INTEGER);
     default:
-      return Array.isArray(input) && input.length <= 1000 && Array.from(input).every((item) => isMetadataText(item, 1024));
+      return (
+        Array.isArray(input) &&
+        input.length <= 1000 &&
+        Array.from(input).every((item) => isMetadataText(item, 1024))
+      );
   }
 }
 
 export function parseCollectionMetadataFields(value: unknown): MetadataField[] {
-  if (!Array.isArray(value) || value.length > METADATA_FIELDS.length || !Array.from(value).every((field) => isOneOf(field, METADATA_FIELDS))) {
+  if (
+    !Array.isArray(value) ||
+    value.length > METADATA_FIELDS.length ||
+    !Array.from(value).every((field) => isOneOf(field, METADATA_FIELDS))
+  ) {
     throw new Error('Invalid metadata field selection.');
   }
   return [...new Set<MetadataField>(value)];
@@ -108,37 +122,61 @@ export function parseArtworkType(value: unknown): ArtworkType {
 
 export function parseCollectionArtworkLookup(value: unknown): CoverLookup & { type: ArtworkType } {
   if (
-    !isRecord(value) || !isSystemId(value.system) || !isMetadataText(value.title, 200) || !value.title.trim() ||
+    !isRecord(value) ||
+    !isSystemId(value.system) ||
+    !isMetadataText(value.title, 200) ||
+    !value.title.trim() ||
     (value.region !== undefined && !isMetadataText(value.region, 200)) ||
     (value.revision !== undefined && !isMetadataText(value.revision, 80))
   ) {
     throw new Error('Invalid artwork lookup.');
   }
-  return { system: value.system, title: value.title, region: value.region, revision: value.revision, type: parseArtworkType(value.type) };
+  return {
+    system: value.system,
+    title: value.title,
+    region: value.region,
+    revision: value.revision,
+    type: parseArtworkType(value.type)
+  };
 }
 
 export function parseCollectionArtworkSearch(value: unknown): CoverSearch & { type: ArtworkType } {
   if (
-    !isRecord(value) || !isSystemId(value.system) || !isMetadataText(value.query, 120) || !value.query.trim() ||
+    !isRecord(value) ||
+    !isSystemId(value.system) ||
+    !isMetadataText(value.query, 120) ||
+    !value.query.trim() ||
     (value.region !== undefined && !isMetadataText(value.region, 200))
   ) {
     throw new Error('Invalid artwork search.');
   }
-  return { system: value.system, query: value.query, region: value.region, type: parseArtworkType(value.type) };
+  return {
+    system: value.system,
+    query: value.query,
+    region: value.region,
+    type: parseArtworkType(value.type)
+  };
 }
 
 export function parseCollectionEnrichment(value: unknown): CollectionEnrichmentRequest {
   if (!isRecord(value) || (value.systemId !== null && !isSystemId(value.systemId))) {
     throw new Error('Invalid collection enrichment request.');
   }
-  const metadataProviderId = value.metadataProviderId === undefined ? undefined : parseRegistryId(value.metadataProviderId);
-  const artworkProviderId = value.artworkProviderId === undefined ? undefined : parseRegistryId(value.artworkProviderId);
+  const metadataProviderId =
+    value.metadataProviderId === undefined ? undefined : parseRegistryId(value.metadataProviderId);
+  const artworkProviderId =
+    value.artworkProviderId === undefined ? undefined : parseRegistryId(value.artworkProviderId);
   if (!metadataProviderId && !artworkProviderId) {
     throw new Error('Select at least one enrichment provider.');
   }
   let artworkTypes: ArtworkType[] | undefined;
   if (value.artworkTypes !== undefined) {
-    if (!artworkProviderId || !Array.isArray(value.artworkTypes) || !value.artworkTypes.length || value.artworkTypes.length > ARTWORK_TYPES.length) {
+    if (
+      !artworkProviderId ||
+      !Array.isArray(value.artworkTypes) ||
+      !value.artworkTypes.length ||
+      value.artworkTypes.length > ARTWORK_TYPES.length
+    ) {
       throw new Error('Invalid enrichment artwork types.');
     }
     artworkTypes = [...new Set(Array.from(value.artworkTypes, parseArtworkType))];

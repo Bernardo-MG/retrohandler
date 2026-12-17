@@ -32,7 +32,11 @@ export class ChdFingerprintReader {
   }
 
   /** Exhaust the archive entry and verify its advertised size, retaining only the CHD header. */
-  public async readStream(stream: Readable, bytes: number, signal?: AbortSignal): Promise<Fingerprint | null> {
+  public async readStream(
+    stream: Readable,
+    bytes: number,
+    signal?: AbortSignal
+  ): Promise<Fingerprint | null> {
     throwIfCancelled(signal);
     if (signal) {
       addAbortSignal(signal, stream);

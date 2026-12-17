@@ -201,7 +201,10 @@ export class LibretroCatalogue {
     return this.parseArtworkIndex(await this.readIndexText(response, MAX_INDEX_BYTES));
   }
 
-  private async readGithubArtworkNames(platform: string, directory: LibretroArtworkDirectory): Promise<string[]> {
+  private async readGithubArtworkNames(
+    platform: string,
+    directory: LibretroArtworkDirectory
+  ): Promise<string[]> {
     const root = await this.loadGithubTree(platform, 'master');
     const artwork = root.find((entry) => entry.path === directory && entry.type === 'tree');
     if (!artwork || typeof artwork.sha !== 'string' || !/^[a-f0-9]{40}$/i.test(artwork.sha)) {

@@ -12,7 +12,10 @@ export class RetroPieFolderInventory {
   private readonly paths = new Map<string, Reservation>();
   private readonly exclusiveDirectories = new Map<string, RetroPieReference | null>();
 
-  constructor(private readonly folder: string, artwork: boolean) {
+  constructor(
+    private readonly folder: string,
+    artwork: boolean
+  ) {
     this.reserve(retroPiePaths.gamelist, 'file');
     if (artwork) {
       this.reserve(retroPiePaths.artworkDirectory, 'directory');

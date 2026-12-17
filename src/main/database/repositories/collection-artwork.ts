@@ -1,4 +1,9 @@
-import { ARTWORK_TYPES, type ArtworkType, type MetadataUpdateMode, type RomArtwork } from '../../../contracts/collection-metadata';
+import {
+  ARTWORK_TYPES,
+  type ArtworkType,
+  type MetadataUpdateMode,
+  type RomArtwork
+} from '../../../contracts/collection-metadata';
 import type { CollectionArtworkRepository } from '../../contracts/collection-metadata';
 import { isImageId } from '../../components/images';
 import type { QueryExecutor } from '../../components/sqlite';
@@ -9,10 +14,17 @@ export class SqliteCollectionArtworkRepository implements CollectionArtworkRepos
 
   public list(romId: string): RomArtwork[] {
     this.requireRom(romId);
-    return this.executor.findAll<RomArtwork>('collection-artwork.list', romId).map(({ type, filename }) => ({ type, filename }));
+    return this.executor
+      .findAll<RomArtwork>('collection-artwork.list', romId)
+      .map(({ type, filename }) => ({ type, filename }));
   }
 
-  public assign(romId: string, type: ArtworkType, filename: string, mode: MetadataUpdateMode = 'replace'): boolean {
+  public assign(
+    romId: string,
+    type: ArtworkType,
+    filename: string,
+    mode: MetadataUpdateMode = 'replace'
+  ): boolean {
     this.validateType(type);
     if (!isImageId(filename)) {
       throw new Error('Invalid artwork filename.');
@@ -36,7 +48,11 @@ export class SqliteCollectionArtworkRepository implements CollectionArtworkRepos
   }
 
   public getReferencedArtworkIds(): Set<string> {
-    return new Set(this.executor.findAll<{ filename: string }>('collection-artwork.referencedFilenames').map(({ filename }) => filename));
+    return new Set(
+      this.executor
+        .findAll<{ filename: string }>('collection-artwork.referencedFilenames')
+        .map(({ filename }) => filename)
+    );
   }
 
   private validateType(type: ArtworkType): void {

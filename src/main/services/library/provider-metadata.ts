@@ -1,4 +1,9 @@
-import { METADATA_FIELDS, type MetadataField, type MetadataPatch, type ReferenceCatalogues } from '../../../contracts/collection-metadata';
+import {
+  METADATA_FIELDS,
+  type MetadataField,
+  type MetadataPatch,
+  type ReferenceCatalogues
+} from '../../../contracts/collection-metadata';
 import type { ProviderMetadata } from '../../../contracts/plugins/metadata';
 import { companyKey, companyName, isMaxPlayers, isReleaseDate } from '../../contracts/metadata-values';
 
@@ -48,8 +53,12 @@ export function providerMetadataPatch(
     developers: companies(candidate.developers),
     publishers: companies(candidate.publishers)
   };
-  return Object.fromEntries(fields.flatMap((field) => {
-    const value = values[field];
-    return value !== undefined && value !== null && (!Array.isArray(value) || value.length > 0) ? [[field, value]] : [];
-  }));
+  return Object.fromEntries(
+    fields.flatMap((field) => {
+      const value = values[field];
+      return value !== undefined && value !== null && (!Array.isArray(value) || value.length > 0)
+        ? [[field, value]]
+        : [];
+    })
+  );
 }

@@ -1,4 +1,9 @@
-import { METADATA_FIELDS, type CollectionMetadata, type MetadataField, type MetadataUpdateMode } from '../../../contracts/collection-metadata';
+import {
+  METADATA_FIELDS,
+  type CollectionMetadata,
+  type MetadataField,
+  type MetadataUpdateMode
+} from '../../../contracts/collection-metadata';
 import type { ProviderMetadata } from '../../../contracts/plugins/metadata';
 import type { CollectionMetadataRepository } from '../../contracts/collection-metadata';
 import type { MetadataProvider } from '../../plugins/capabilities';

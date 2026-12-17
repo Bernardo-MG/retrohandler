@@ -2,10 +2,27 @@ import type { QueryExecutor } from '../components/sqlite';
 
 const VERSION = 1;
 const TABLES = [
-  'companies', 'dat_entries', 'dat_fingerprints', 'dat_games', 'dat_sets', 'games',
-  'genres', 'languages', 'regions', 'rom_artworks', 'rom_contents', 'rom_dat_matches',
-  'rom_developers', 'rom_files', 'rom_fingerprints', 'rom_genres', 'rom_languages',
-  'rom_metadata', 'rom_publishers', 'rom_regions', 'roms'
+  'companies',
+  'dat_entries',
+  'dat_fingerprints',
+  'dat_games',
+  'dat_sets',
+  'games',
+  'genres',
+  'languages',
+  'regions',
+  'rom_artworks',
+  'rom_contents',
+  'rom_dat_matches',
+  'rom_developers',
+  'rom_files',
+  'rom_fingerprints',
+  'rom_genres',
+  'rom_languages',
+  'rom_metadata',
+  'rom_publishers',
+  'rom_regions',
+  'roms'
 ] as const;
 
 /** Open only a fresh database or the approved collection schema, never an older model. */
@@ -21,13 +38,18 @@ export function initializeCollectionSchema(executor: QueryExecutor): void {
     if (version !== VERSION) {
       throw new Error('Unsupported collection database version. Back up the database and move it aside.');
     }
-    const tables = objects.filter(({ type }) => type === 'table').map(({ name }) => name).sort();
+    const tables = objects
+      .filter(({ type }) => type === 'table')
+      .map(({ name }) => name)
+      .sort();
     if (
       tables.length !== TABLES.length ||
       TABLES.some((table, index) => tables[index] !== table) ||
       objects.some(({ type }) => type !== 'table' && type !== 'index')
     ) {
-      throw new Error('Database does not match the collection model. Back it up and move it aside before starting.');
+      throw new Error(
+        'Database does not match the collection model. Back it up and move it aside before starting.'
+      );
     }
   });
 }

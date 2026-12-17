@@ -26,7 +26,8 @@ export function createCollectionApi(client: IpcClient): CollectionApi {
     inspectCollectionRom: (romId, jobId) => client.invoke('inspectCollectionRom', romId, jobId),
     inspectCollectionSystem: (systemId, jobId) => client.invoke('inspectCollectionSystem', systemId, jobId),
     cancelCollectionInspection: (jobId) => client.invoke('cancelCollectionInspection', jobId),
-    onCollectionInspectionProgress: (listener) => client.subscribe('onCollectionInspectionProgress', listener),
+    onCollectionInspectionProgress: (listener) =>
+      client.subscribe('onCollectionInspectionProgress', listener),
     getCollectionIdentification: (romId) => client.invoke('getCollectionIdentification', romId),
     compareCollectionRom: (romId, datGameId) => client.invoke('compareCollectionRom', romId, datGameId),
     getCollectionMetadata: (romId) => client.invoke('getCollectionMetadata', romId),
@@ -37,7 +38,8 @@ export function createCollectionApi(client: IpcClient): CollectionApi {
     listCollectionArtworks: (romId) => client.invoke('listCollectionArtworks', romId),
     listCollectionArtworkProviders: () => client.invoke('listCollectionArtworkProviders'),
     findCollectionArtwork: (providerId, query) => client.invoke('findCollectionArtwork', providerId, query),
-    searchCollectionArtwork: (providerId, query) => client.invoke('searchCollectionArtwork', providerId, query),
+    searchCollectionArtwork: (providerId, query) =>
+      client.invoke('searchCollectionArtwork', providerId, query),
     assignCollectionArtwork: (romId, type, filename) =>
       client.invoke('assignCollectionArtwork', romId, type, filename),
     removeCollectionArtwork: (romId, type) => client.invoke('removeCollectionArtwork', romId, type),

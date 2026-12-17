@@ -3,7 +3,14 @@ import type { LaunchBoxGame } from './launchbox-types';
 
 /** LaunchBox separates genres and company lists with semicolons. Company punctuation is significant. */
 function values(value: string): string[] {
-  return [...new Set(value.split(';').map((part) => part.trim()).filter(Boolean))];
+  return [
+    ...new Set(
+      value
+        .split(';')
+        .map((part) => part.trim())
+        .filter(Boolean)
+    )
+  ];
 }
 
 const GENRE_ALIASES: Readonly<Record<string, readonly string[]>> = {
@@ -15,25 +22,29 @@ const GENRE_ALIASES: Readonly<Record<string, readonly string[]>> = {
   'role-playing-rpg': ['rpg'],
   'beat-em-up': ['beat-em-up'],
   'beat-them-up': ['beat-em-up'],
-  'board': ['board-game'],
-  'card': ['card-game'],
-  'platformer': ['platform'],
+  board: ['board-game'],
+  card: ['card-game'],
+  platformer: ['platform'],
   'music-and-rhythm': ['music'],
-  'rhythm': ['music'],
+  rhythm: ['music'],
   'first-person-shooter': ['shooter'],
   'third-person-shooter': ['shooter'],
   'shoot-em-up': ['shooter'],
   'real-time-strategy': ['strategy'],
   'turn-based-strategy': ['strategy'],
-  'sport': ['sports'],
-  'quiz': ['trivia']
+  sport: ['sports'],
+  quiz: ['trivia']
 };
 
 /** Map provider labels to application codes; the collection validates its controlled vocabulary. */
 function genres(value: string): string[] {
   const codes = new Set<string>();
   for (const label of values(value)) {
-    const key = label.toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const key = label
+      .toLowerCase()
+      .replace(/['’]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '');
     const mapped = Object.hasOwn(GENRE_ALIASES, key) ? GENRE_ALIASES[key] : [key];
     for (const code of mapped) {
       if (code) {

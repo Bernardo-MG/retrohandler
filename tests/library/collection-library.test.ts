@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { test } from 'node:test';
 import { QueryExecutor, SqlQueryRegistry } from '../../src/main/components/sqlite';
-import type { CollectionIdentification, CompletenessStatus } from '../../src/contracts/collection-identification';
+import type {
+  CollectionIdentification,
+  CompletenessStatus
+} from '../../src/contracts/collection-identification';
 import type { CollectionBrowseQuery, CollectionLibraryQuery } from '../../src/contracts/collection-library';
 import type { CollectionIdentificationReader } from '../../src/main/contracts/collection-library';
 import { SqliteCollectionLibraryRepository } from '../../src/main/database/repositories/collection-library';
@@ -44,7 +47,9 @@ function seed(executor: QueryExecutor): void {
   executor.execute({ sql: 'INSERT INTO rom_metadata VALUES (?, ?, ?, ?)' }, 'a', 'Description', '1985', 2);
   executor.execute({ sql: 'INSERT INTO rom_artworks VALUES (?, ?, ?)' }, 'a', 'boxart', COVER);
   executor.execute({ sql: 'INSERT INTO rom_artworks VALUES (?, ?, ?)' }, 'a', 'screenshot', COVER);
-  executor.execute({ sql: "INSERT INTO rom_genres VALUES ('a', 'platform'), ('a', 'action'), ('b', 'platform')" });
+  executor.execute({
+    sql: "INSERT INTO rom_genres VALUES ('a', 'platform'), ('a', 'action'), ('b', 'platform')"
+  });
   executor.execute({ sql: "INSERT INTO rom_regions VALUES ('a', 'US'), ('b', 'JP')" });
   executor.execute({ sql: "INSERT INTO rom_languages VALUES ('a', 'en'), ('b', 'ja')" });
 }
@@ -59,16 +64,17 @@ function result(
 ): CollectionIdentification {
   return {
     status,
-    completeness: completeness === null
-      ? null
-      : {
-          status: completeness,
-          expected: 2,
-          matched: completeness === 'complete' ? 2 : 1,
-          missing: completeness === 'unknown' ? null : completeness === 'complete' ? 0 : 1,
-          extra: completeness === 'unknown' ? null : 0,
-          exact: completeness === 'complete'
-        },
+    completeness:
+      completeness === null
+        ? null
+        : {
+            status: completeness,
+            expected: 2,
+            matched: completeness === 'complete' ? 2 : 1,
+            missing: completeness === 'unknown' ? null : completeness === 'complete' ? 0 : 1,
+            extra: completeness === 'unknown' ? null : 0,
+            exact: completeness === 'complete'
+          },
     comparisons: []
   };
 }
@@ -98,7 +104,10 @@ test('an empty library has no groups or systems and zero totals', () =>
     assert.deepEqual(repository.listGames(), []);
     assert.equal(repository.findEntry('absent'), null);
     const statistics = repository.statistics();
-    assert.deepEqual({ ...statistics.total }, { romCount: 0, groupedRomCount: 0, gameCount: 0, fileCount: 0, bytes: 0 });
+    assert.deepEqual(
+      { ...statistics.total },
+      { romCount: 0, groupedRomCount: 0, gameCount: 0, fileCount: 0, bytes: 0 }
+    );
     assert.deepEqual(statistics.systems, []);
   }));
 
@@ -107,25 +116,49 @@ test('browse logical ROMs across directories and count their physical files only
     seed(executor);
     const page = repository.queryLibrary(query({ systemId: 'nes', sort: 'bytes', descending: true }));
     assert.equal(page.total, 3);
-    assert.deepEqual(page.items.map(({ id, bytes, fileCount }) => [id, bytes, fileCount]), [
-      ['a', 15, 2], ['b', 8, 1]
-    ]);
+    assert.deepEqual(
+      page.items.map(({ id, bytes, fileCount }) => [id, bytes, fileCount]),
+      [
+        ['a', 15, 2],
+        ['b', 8, 1]
+      ]
+    );
     assert.equal(page.items[0].releaseDate, '1985');
     assert.equal(page.items[0].boxartFilename, COVER);
     assert.equal(page.items[1].boxartFilename, null);
     assert.equal(page.items[1].releaseDate, null);
-    assert.deepEqual(repository.queryLibrary(query({ systemId: 'nes', sort: 'bytes', descending: true, offset: 2 })).items.map(({ id }) => id), ['d']);
-    assert.deepEqual(repository.queryLibrary(query({ systemId: 'snes' })).items.map(({ id }) => id), ['c']);
+    assert.deepEqual(
+      repository
+        .queryLibrary(query({ systemId: 'nes', sort: 'bytes', descending: true, offset: 2 }))
+        .items.map(({ id }) => id),
+      ['d']
+    );
+    assert.deepEqual(
+      repository.queryLibrary(query({ systemId: 'snes' })).items.map(({ id }) => id),
+      ['c']
+    );
     assert.deepEqual(repository.queryLibrary(query({ offset: 100 })), { items: [], total: 4 });
   }));
 
 test('title, system and byte ordering have deterministic pagination for duplicate titles', () =>
   withLibrary((repository, executor) => {
     seed(executor);
-    assert.deepEqual(repository.queryLibrary(query()).items.map(({ id }) => id), ['d', 'a']);
-    assert.deepEqual(repository.queryLibrary(query({ offset: 2 })).items.map(({ id }) => id), ['b', 'c']);
-    assert.deepEqual(repository.queryLibrary(query({ descending: true, limit: 4 })).items.map(({ id }) => id), ['c', 'a', 'b', 'd']);
-    assert.deepEqual(repository.matchingRomIds(query({ sort: 'system', descending: true, offset: 1, limit: 1 })), ['c', 'a', 'b', 'd']);
+    assert.deepEqual(
+      repository.queryLibrary(query()).items.map(({ id }) => id),
+      ['d', 'a']
+    );
+    assert.deepEqual(
+      repository.queryLibrary(query({ offset: 2 })).items.map(({ id }) => id),
+      ['b', 'c']
+    );
+    assert.deepEqual(
+      repository.queryLibrary(query({ descending: true, limit: 4 })).items.map(({ id }) => id),
+      ['c', 'a', 'b', 'd']
+    );
+    assert.deepEqual(
+      repository.matchingRomIds(query({ sort: 'system', descending: true, offset: 1, limit: 1 })),
+      ['c', 'a', 'b', 'd']
+    );
     assert.deepEqual(repository.matchingRomIds(query({ sort: 'bytes' })), ['d', 'b', 'a', 'c']);
   }));
 
@@ -140,8 +173,13 @@ test('literal search and reference filters intersect without duplicating matchin
     assert.deepEqual(repository.matchingRomIds(query({ search: '%' })), ['d']);
     assert.equal(repository.queryLibrary(query({ search: "' OR 1=1 --" })).total, 0);
     assert.equal(repository.queryLibrary(query({ genre: 'platform' })).total, 2);
-    assert.deepEqual(repository.matchingRomIds(query({ genre: 'action', region: 'US', language: 'en' })), ['a']);
-    assert.equal(repository.queryLibrary(query({ genre: 'platform', region: 'JP', language: 'en' })).total, 0);
+    assert.deepEqual(repository.matchingRomIds(query({ genre: 'action', region: 'US', language: 'en' })), [
+      'a'
+    ]);
+    assert.equal(
+      repository.queryLibrary(query({ genre: 'platform', region: 'JP', language: 'en' })).total,
+      0
+    );
     assert.equal(repository.queryLibrary(query({ systemId: 'snes', genre: 'platform' })).total, 0);
   }));
 
@@ -166,7 +204,10 @@ test('reassign and ungroup releases transactionally, pruning empty game groups',
     const first = repository.createGame('First', ['a', 'b']);
     const second = repository.createGame('Second', ['c']);
     assert.equal(repository.setGame(first.id, ['c', 'c']), 1);
-    assert.deepEqual(repository.listGames().map(({ id, romCount }) => [id, romCount]), [[first.id, 3]]);
+    assert.deepEqual(
+      repository.listGames().map(({ id, romCount }) => [id, romCount]),
+      [[first.id, 3]]
+    );
     assert.equal(repository.removeGame(second.id), false);
     assert.equal(repository.setGame(null, ['a', 'b']), 2);
     assert.equal(repository.listGames()[0].romCount, 1);
@@ -180,7 +221,7 @@ test('deleting a group unsets membership without deleting metadata, artwork or f
   withLibrary((repository, executor) => {
     seed(executor);
     const group = repository.createGame('Game', ['a', 'b']);
-    executor.execute({ sql: "INSERT INTO rom_contents (id, file_id, bytes) VALUES (1, 1, 10)" });
+    executor.execute({ sql: 'INSERT INTO rom_contents (id, file_id, bytes) VALUES (1, 1, 10)' });
     executor.execute({ sql: "INSERT INTO rom_fingerprints VALUES (1, 'crc32', '01234567')" });
     executor.execute({ sql: "INSERT INTO dat_sets VALUES (1, 'Example')" });
     executor.execute({ sql: "INSERT INTO dat_games (id, dat_id, name) VALUES (1, 1, 'Mario')" });
@@ -208,7 +249,10 @@ test('a missing ROM rolls back group creation and multi-ROM reassignment complet
     assert.throws(() => repository.createGame('Invalid', ['a', 'missing']), /ROM not found/);
     assert.throws(() => repository.setGame(second.id, ['a', 'missing']), /ROM not found/);
     assert.throws(() => repository.setGame(null, ['b', 'missing']), /ROM not found/);
-    assert.deepEqual(repository.listGames().map((group) => ({ ...group })), before);
+    assert.deepEqual(
+      repository.listGames().map((group) => ({ ...group })),
+      before
+    );
     assert.equal(repository.findEntry('a')?.gameId, first.id);
     assert.equal(repository.findEntry('b')?.gameId, second.id);
     assert.throws(() => repository.setGame(9999, ['a']), /Game group not found/);
@@ -229,14 +273,21 @@ test('reject empty group selections, invalid group titles and malformed browsing
     assert.throws(() => repository.removeGame(1.5), /Invalid game group ID/);
     assert.deepEqual(repository.listGames(), []);
     for (const invalid of [
-      { systemId: '../nes' }, { search: 'a'.repeat(257) }, { search: 'a\0' }, { gameId: 0 }, { genre: '' }
+      { systemId: '../nes' },
+      { search: 'a'.repeat(257) },
+      { search: 'a\0' },
+      { gameId: 0 },
+      { genre: '' }
     ]) {
       assert.throws(() => repository.queryLibrary(query(invalid)), /Invalid collection library filter/);
     }
     for (const invalid of [{ limit: 0 }, { limit: 201 }, { offset: -1 }, { offset: 1.5 }]) {
       assert.throws(() => repository.queryLibrary(query(invalid)), /Invalid collection library page/);
     }
-    assert.throws(() => repository.queryLibrary(query({ sort: 'unknown' as CollectionLibraryQuery['sort'] })), /Invalid collection library sort/);
+    assert.throws(
+      () => repository.queryLibrary(query({ sort: 'unknown' as CollectionLibraryQuery['sort'] })),
+      /Invalid collection library sort/
+    );
   }));
 
 test('statistics count releases, unique groups and physical bytes across systems', () =>
@@ -244,11 +295,17 @@ test('statistics count releases, unique groups and physical bytes across systems
     seed(executor);
     repository.createGame('Cross-system', ['a', 'c']);
     const statistics = repository.statistics();
-    assert.deepEqual({ ...statistics.total }, { romCount: 4, groupedRomCount: 2, gameCount: 1, fileCount: 5, bytes: 44 });
-    assert.deepEqual(statistics.systems.map((system) => ({ ...system })), [
-      { systemId: 'nes', romCount: 3, groupedRomCount: 1, gameCount: 1, fileCount: 4, bytes: 24 },
-      { systemId: 'snes', romCount: 1, groupedRomCount: 1, gameCount: 1, fileCount: 1, bytes: 20 }
-    ]);
+    assert.deepEqual(
+      { ...statistics.total },
+      { romCount: 4, groupedRomCount: 2, gameCount: 1, fileCount: 5, bytes: 44 }
+    );
+    assert.deepEqual(
+      statistics.systems.map((system) => ({ ...system })),
+      [
+        { systemId: 'nes', romCount: 3, groupedRomCount: 1, gameCount: 1, fileCount: 4, bytes: 24 },
+        { systemId: 'snes', romCount: 1, groupedRomCount: 1, gameCount: 1, fileCount: 1, bytes: 20 }
+      ]
+    );
   }));
 
 test('an unfiltered browse calculates identification only for the visible page', () =>
@@ -259,9 +316,17 @@ test('an unfiltered browse calculates identification only for the visible page',
     const page = await service.queryLibrary(query({ offset: 1 }));
     assert.deepEqual(seen, ['a', 'b']);
     assert.equal(page.total, 4);
-    assert.deepEqual(page.items.map(({ id, identificationStatus, completeness }) => [id, identificationStatus, completeness?.status]), [
-      ['a', 'verified', 'complete'], ['b', 'verified', 'partial']
-    ]);
+    assert.deepEqual(
+      page.items.map(({ id, identificationStatus, completeness }) => [
+        id,
+        identificationStatus,
+        completeness?.status
+      ]),
+      [
+        ['a', 'verified', 'complete'],
+        ['b', 'verified', 'partial']
+      ]
+    );
   }));
 
 test('apply identification and completeness filters before pagination and return exact totals', () =>
@@ -269,12 +334,22 @@ test('apply identification and completeness filters before pagination and return
     seed(executor);
     const seen: string[] = [];
     const service = new CollectionLibraryService(repository, identificationReader(seen));
-    const page = await service.queryLibrary(query({
-      identification: 'verified', completeness: 'complete', sort: 'bytes', descending: true, offset: 1, limit: 1
-    }));
+    const page = await service.queryLibrary(
+      query({
+        identification: 'verified',
+        completeness: 'complete',
+        sort: 'bytes',
+        descending: true,
+        offset: 1,
+        limit: 1
+      })
+    );
     assert.deepEqual(seen, ['c', 'a', 'b', 'd']);
     assert.equal(page.total, 2);
-    assert.deepEqual(page.items.map(({ id }) => id), ['a']);
+    assert.deepEqual(
+      page.items.map(({ id }) => id),
+      ['a']
+    );
     const unknown = await service.queryLibrary(query({ completeness: 'unknown' }));
     assert.equal(unknown.total, 1);
     assert.equal(unknown.items[0].id, 'd');
@@ -288,7 +363,9 @@ test('only matching static candidates are evaluated when identification is filte
     seed(executor);
     const seen: string[] = [];
     const service = new CollectionLibraryService(repository, identificationReader(seen));
-    const page = await service.queryLibrary(query({ systemId: 'nes', region: 'JP', identification: 'verified' }));
+    const page = await service.queryLibrary(
+      query({ systemId: 'nes', region: 'JP', identification: 'verified' })
+    );
     assert.deepEqual(seen, ['b']);
     assert.equal(page.total, 1);
     assert.equal(page.items[0].id, 'b');
@@ -307,7 +384,9 @@ test('cancelled browsing never returns a partial page or changes library records
         return state;
       }
     });
-    await assert.rejects(service.queryLibrary(query({ identification: 'verified' }), controller.signal), { name: 'AbortError' });
+    await assert.rejects(service.queryLibrary(query({ identification: 'verified' }), controller.signal), {
+      name: 'AbortError'
+    });
     assert.equal(seen.length, 1);
     await assert.rejects(service.queryLibrary(query(), controller.signal), { name: 'AbortError' });
     assert.equal(seen.length, 1);
@@ -319,9 +398,18 @@ test('invalid calculated filters and pagination are rejected before evaluating R
     seed(executor);
     const seen: string[] = [];
     const service = new CollectionLibraryService(repository, identificationReader(seen));
-    await assert.rejects(service.queryLibrary(query({ identification: 'error' as CollectionBrowseQuery['identification'] })), /Invalid collection identification filter/);
-    await assert.rejects(service.queryLibrary(query({ completeness: 'extra' as CollectionBrowseQuery['completeness'] })), /Invalid collection identification filter/);
-    await assert.rejects(service.queryLibrary(query({ identification: 'verified', limit: 201 })), /Invalid collection library page/);
+    await assert.rejects(
+      service.queryLibrary(query({ identification: 'error' as CollectionBrowseQuery['identification'] })),
+      /Invalid collection identification filter/
+    );
+    await assert.rejects(
+      service.queryLibrary(query({ completeness: 'extra' as CollectionBrowseQuery['completeness'] })),
+      /Invalid collection identification filter/
+    );
+    await assert.rejects(
+      service.queryLibrary(query({ identification: 'verified', limit: 201 })),
+      /Invalid collection library page/
+    );
     assert.deepEqual(seen, []);
   }));
 
@@ -335,8 +423,12 @@ test('unknown completeness includes inconclusive comparisons and absent definiti
     });
     const page = await service.queryLibrary(query({ completeness: 'unknown', limit: 4 }));
     assert.equal(page.total, 4);
-    assert.deepEqual(page.items.map(({ completeness }) => completeness?.status ?? null), [
-      null, 'unknown', 'unknown', 'unknown'
-    ]);
-    assert.deepEqual(await service.queryLibrary(query({ identification: 'verified' })), { items: [], total: 0 });
+    assert.deepEqual(
+      page.items.map(({ completeness }) => completeness?.status ?? null),
+      [null, 'unknown', 'unknown', 'unknown']
+    );
+    assert.deepEqual(await service.queryLibrary(query({ identification: 'verified' })), {
+      items: [],
+      total: 0
+    });
   }));

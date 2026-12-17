@@ -54,13 +54,17 @@ export class CollectionContentInspector {
       : [await this.inspectDirect(identity, extension, signal)];
     await identity.assertUnchanged('Physical file changed during inspection.');
     throwIfCancelled(signal);
-    const status = contents.length && contents.every((content) => content.fingerprints.length)
-      ? 'inspected'
-      : 'unsupported';
+    const status =
+      contents.length && contents.every((content) => content.fingerprints.length)
+        ? 'inspected'
+        : 'unsupported';
     return { identity, inspection: { bytes, modifiedAt, status, contents } };
   }
 
-  public async availability(target: InspectionTarget, signal?: AbortSignal): Promise<InspectedFileAvailability> {
+  public async availability(
+    target: InspectionTarget,
+    signal?: AbortSignal
+  ): Promise<InspectedFileAvailability> {
     throwIfCancelled(signal);
     try {
       const identity = await this.observe(target);
@@ -74,8 +78,11 @@ export class CollectionContentInspector {
 
   private async observe(target: InspectionTarget): Promise<RegularFileIdentity> {
     if (
-      !path.isAbsolute(target.path) || !isFilenameSegment(target.filename) || !isFilenameSegment(target.entryName) ||
-      path.isAbsolute(target.relativePath) || !!path.win32.parse(target.relativePath).root ||
+      !path.isAbsolute(target.path) ||
+      !isFilenameSegment(target.filename) ||
+      !isFilenameSegment(target.entryName) ||
+      path.isAbsolute(target.relativePath) ||
+      !!path.win32.parse(target.relativePath).root ||
       target.relativePath.split(/[/\\]/).includes('..') ||
       target.relativePath !== path.normalize(target.relativePath)
     ) {
@@ -88,7 +95,11 @@ export class CollectionContentInspector {
     }
     const entry = path.join(root, target.entryName);
     const entryInfo = await statIfExists(entry);
-    if (entryInfo && ((!entryInfo.isDirectory() && !entryInfo.isFile()) || (entryInfo.isDirectory() && !childOf(entry, filename)))) {
+    if (
+      entryInfo &&
+      ((!entryInfo.isDirectory() && !entryInfo.isFile()) ||
+        (entryInfo.isDirectory() && !childOf(entry, filename)))
+    ) {
       throw new Error('Physical file is outside the ROM entry boundary.');
     }
     const directory = await resolveSafeDirectory(path.dirname(filename));
@@ -120,35 +131,44 @@ export class CollectionContentInspector {
     return { entryPath: null, bytes: hashes.size, fingerprints: streamFingerprints(hashes) };
   }
 
-  private async inspectArchive(identity: RegularFileIdentity, signal?: AbortSignal): Promise<InspectedContent[]> {
+  private async inspectArchive(
+    identity: RegularFileIdentity,
+    signal?: AbortSignal
+  ): Promise<InspectedContent[]> {
     const source = new ArchiveSource(this.archives, identity);
     const entries = await source.list(signal);
     assertArchiveEntryCount(entries.length, DEFAULT_MAX_ARCHIVE_ENTRIES);
     const paths = new Set<string>();
     let total = 0;
-    const members = entries.filter((entry) => !entry.directory).map((entry) => {
-      const entryPath = archiveEntryPath(entry.name);
-      if (paths.has(entryPath)) {
-        throw new Error(`Ambiguous archive member: ${entryPath}`);
-      }
-      paths.add(entryPath);
-      assertArchiveEntrySize(entry.size, MAX_ROM_BYTES, 'ROM entry exceeds size limit.');
-      total += entry.size;
-      if (total > MAX_ARCHIVE_TOTAL_BYTES) {
-        throw new Error('Archive inspection exceeds 16 GiB of uncompressed data.');
-      }
-      return { entry, entryPath };
-    });
+    const members = entries
+      .filter((entry) => !entry.directory)
+      .map((entry) => {
+        const entryPath = archiveEntryPath(entry.name);
+        if (paths.has(entryPath)) {
+          throw new Error(`Ambiguous archive member: ${entryPath}`);
+        }
+        paths.add(entryPath);
+        assertArchiveEntrySize(entry.size, MAX_ROM_BYTES, 'ROM entry exceeds size limit.');
+        total += entry.size;
+        if (total > MAX_ARCHIVE_TOTAL_BYTES) {
+          throw new Error('Archive inspection exceeds 16 GiB of uncompressed data.');
+        }
+        return { entry, entryPath };
+      });
     const contents: InspectedContent[] = [];
     for (const { entry, entryPath } of members) {
       throwIfCancelled(signal);
-      const fingerprints = await source.readEntry(entry, async (stream) => {
-        if (path.posix.extname(entryPath).toLowerCase() === '.chd') {
-          const fingerprint = await this.chd.readStream(stream, entry.size, signal);
-          return fingerprint ? [fingerprint] : [];
-        }
-        return streamFingerprints(await this.fingerprints.readStream(stream, entry.size, signal));
-      }, signal);
+      const fingerprints = await source.readEntry(
+        entry,
+        async (stream) => {
+          if (path.posix.extname(entryPath).toLowerCase() === '.chd') {
+            const fingerprint = await this.chd.readStream(stream, entry.size, signal);
+            return fingerprint ? [fingerprint] : [];
+          }
+          return streamFingerprints(await this.fingerprints.readStream(stream, entry.size, signal));
+        },
+        signal
+      );
       contents.push({ entryPath, bytes: entry.size, fingerprints });
     }
     return contents;

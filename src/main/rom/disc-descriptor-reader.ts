@@ -35,7 +35,10 @@ export class DiscDescriptorReader {
       throw new Error('Disc descriptor unavailable.');
     }
     const extension = path.extname(filename).toLowerCase();
-    const lines = content.toString('utf8').replace(/^\uFEFF/, '').split(/\r?\n/);
+    const lines = content
+      .toString('utf8')
+      .replace(/^\uFEFF/, '')
+      .split(/\r?\n/);
     if (this.isPlaylist(filename)) {
       return this.parsePlaylist(lines);
     }
@@ -44,7 +47,12 @@ export class DiscDescriptorReader {
 
   /** Resolve a reference without allowing absolute paths or escapes from the ROM boundary. */
   public resolveReference(root: string, descriptor: string, reference: string): string {
-    if (!reference || /[\0:]/.test(reference) || path.win32.isAbsolute(reference) || path.posix.isAbsolute(reference)) {
+    if (
+      !reference ||
+      /[\0:]/.test(reference) ||
+      path.win32.isAbsolute(reference) ||
+      path.posix.isAbsolute(reference)
+    ) {
       throw new Error(`Invalid descriptor reference in ${descriptor}: ${reference}`);
     }
     const target = path.resolve(path.dirname(descriptor), reference.replace(/[/\\]/g, path.sep));

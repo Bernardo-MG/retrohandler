@@ -1,4 +1,7 @@
-import type { CollectionEnrichmentProgress, CollectionEnrichmentResult } from '../../../contracts/collection-api';
+import type {
+  CollectionEnrichmentProgress,
+  CollectionEnrichmentResult
+} from '../../../contracts/collection-api';
 import { setImmediate } from 'node:timers/promises';
 import {
   METADATA_FIELDS,
@@ -25,7 +28,10 @@ export interface CollectionMetadataEnrichmentOptions {
 function lookupIdentity(metadata: CollectionMetadata, references: ReferenceCatalogues): CoverLookup {
   const taggedTitle = romTitleTags(metadata.title);
   const entry = romTitleTags(metadata.entryName.replace(/\.[^.]+$/, ''));
-  const region = metadata.regions.map((code) => references.regions.find((item) => item.code === code)?.name).filter(Boolean).join(', ');
+  const region = metadata.regions
+    .map((code) => references.regions.find((item) => item.code === code)?.name)
+    .filter(Boolean)
+    .join(', ');
   return {
     system: metadata.systemId,
     title: taggedTitle.title || metadata.title,
@@ -35,7 +41,12 @@ function lookupIdentity(metadata: CollectionMetadata, references: ReferenceCatal
 }
 
 function sameIdentity(left: CoverLookup, right: CoverLookup): boolean {
-  return left.system === right.system && left.title === right.title && left.region === right.region && left.revision === right.revision;
+  return (
+    left.system === right.system &&
+    left.title === right.title &&
+    left.region === right.region &&
+    left.revision === right.revision
+  );
 }
 
 function titleMatches(left: string, right: string): boolean {
@@ -49,15 +60,23 @@ export class CollectionMetadataEnrichment {
     private readonly artwork: CollectionArtworkService
   ) {}
 
-  public async run(systemId: string | null, options: CollectionMetadataEnrichmentOptions): Promise<CollectionEnrichmentResult> {
+  public async run(
+    systemId: string | null,
+    options: CollectionMetadataEnrichmentOptions
+  ): Promise<CollectionEnrichmentResult> {
     const result: CollectionEnrichmentResult = {
-      processed: 0, metadataUpdated: 0, artworksAdded: 0, unresolved: 0, errors: 0, cancelled: false
+      processed: 0,
+      metadataUpdated: 0,
+      artworksAdded: 0,
+      unresolved: 0,
+      errors: 0,
+      cancelled: false
     };
     try {
       throwIfCancelled(options.signal);
       const ids = this.repository.listRomIds(systemId);
       const references = this.repository.referenceCatalogues();
-      const types = [...new Set(options.artworkTypes ?? ['boxart'] as const)];
+      const types = [...new Set(options.artworkTypes ?? (['boxart'] as const))];
       for (const romId of ids) {
         throwIfCancelled(options.signal);
         let lastError: string | null = null;
@@ -66,7 +85,12 @@ export class CollectionMetadataEnrichment {
         if (initial) {
           if (options.metadata && this.hasMissingMetadata(initial)) {
             try {
-              const updated = await this.enrichMetadata(initial, options.metadata, references, options.signal);
+              const updated = await this.enrichMetadata(
+                initial,
+                options.metadata,
+                references,
+                options.signal
+              );
               if (updated) {
                 result.metadataUpdated++;
               } else {
@@ -80,7 +104,13 @@ export class CollectionMetadataEnrichment {
           if (options.artwork) {
             for (const type of types) {
               try {
-                const status = await this.enrichArtwork(romId, options.artwork, type, references, options.signal);
+                const status = await this.enrichArtwork(
+                  romId,
+                  options.artwork,
+                  type,
+                  references,
+                  options.signal
+                );
                 if (status === 'added') {
                   result.artworksAdded++;
                 } else if (status === 'unresolved') {
@@ -118,10 +148,17 @@ export class CollectionMetadataEnrichment {
   }
 
   private hasMissingMetadata(metadata: CollectionMetadata): boolean {
-    return METADATA_FIELDS.some((field) => metadata[field] === null || (Array.isArray(metadata[field]) && metadata[field].length === 0));
+    return METADATA_FIELDS.some(
+      (field) => metadata[field] === null || (Array.isArray(metadata[field]) && metadata[field].length === 0)
+    );
   }
 
-  private async enrichMetadata(initial: CollectionMetadata, provider: MetadataProvider, references: ReferenceCatalogues, signal?: AbortSignal): Promise<boolean> {
+  private async enrichMetadata(
+    initial: CollectionMetadata,
+    provider: MetadataProvider,
+    references: ReferenceCatalogues,
+    signal?: AbortSignal
+  ): Promise<boolean> {
     const identity = lookupIdentity(initial, references);
     throwIfCancelled(signal);
     const candidates = await provider.search({ query: identity.title, system: identity.system, exact: true });
@@ -132,14 +169,29 @@ export class CollectionMetadataEnrichment {
     const candidate = await provider.getMetadata(candidates[0].id);
     throwIfCancelled(signal);
     const current = this.repository.find(initial.romId);
-    if (!candidate || !titleMatches(candidate.title, candidates[0].title) || !current || !sameIdentity(identity, lookupIdentity(current, references))) {
+    if (
+      !candidate ||
+      !titleMatches(candidate.title, candidates[0].title) ||
+      !current ||
+      !sameIdentity(identity, lookupIdentity(current, references))
+    ) {
       return false;
     }
-    const updated = this.repository.update(current.romId, providerMetadataPatch(candidate, references), 'fill-missing');
+    const updated = this.repository.update(
+      current.romId,
+      providerMetadataPatch(candidate, references),
+      'fill-missing'
+    );
     return METADATA_FIELDS.some((field) => JSON.stringify(current[field]) !== JSON.stringify(updated[field]));
   }
 
-  private async enrichArtwork(romId: string, provider: ArtworkProvider, type: ArtworkType, references: ReferenceCatalogues, signal?: AbortSignal): Promise<'present' | 'added' | 'unresolved'> {
+  private async enrichArtwork(
+    romId: string,
+    provider: ArtworkProvider,
+    type: ArtworkType,
+    references: ReferenceCatalogues,
+    signal?: AbortSignal
+  ): Promise<'present' | 'added' | 'unresolved'> {
     throwIfCancelled(signal);
     const initial = this.repository.find(romId);
     if (!initial || !provider.artworkTypes?.includes(type)) {
@@ -154,6 +206,6 @@ export class CollectionMetadataEnrichment {
     if (!filename || !current || !sameIdentity(identity, lookupIdentity(current, references))) {
       return 'unresolved';
     }
-    return await this.artwork.assign(romId, type, filename, 'fill-missing', signal) ? 'added' : 'present';
+    return (await this.artwork.assign(romId, type, filename, 'fill-missing', signal)) ? 'added' : 'present';
   }
 }

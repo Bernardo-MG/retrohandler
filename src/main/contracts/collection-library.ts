@@ -1,5 +1,9 @@
 import type { CollectionIdentification } from '../../contracts/collection-identification';
-import type { CollectionLibraryQuery, CollectionLibraryRecord, CollectionLibraryPage } from '../../contracts/collection-library';
+import type {
+  CollectionLibraryQuery,
+  CollectionLibraryRecord,
+  CollectionLibraryPage
+} from '../../contracts/collection-library';
 
 export interface CollectionLibraryReader {
   queryLibrary(query: CollectionLibraryQuery): CollectionLibraryPage<CollectionLibraryRecord>;

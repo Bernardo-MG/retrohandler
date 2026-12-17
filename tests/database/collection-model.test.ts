@@ -4,7 +4,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { QueryExecutor, SqlQueryRegistry } from '../../src/main/components/sqlite';
 import { SqliteCollectionRepository } from '../../src/main/database/repositories/collection';
-import { LogicalRomScanner } from '../../src/main/scanner/logical-rom-scanner';
+import { LogicalRomScanner } from '../../src/main/scanner';
 import { CollectionScanService } from '../../src/main/services/library/collection-scan-service';
 import { sqliteTestAdapter } from '../helpers/sqlite-test-adapter';
 import { withTestDirectory } from '../helpers/test-directory';
@@ -35,13 +35,36 @@ test('collection schema contains the 21 v1 tables with valid foreign keys', asyn
     const tables = executor.findAll<{ name: string }>({
       sql: "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT GLOB 'sqlite_*' ORDER BY name"
     });
-    assert.deepEqual(tables.map(({ name }) => name), [
-      'companies', 'dat_entries', 'dat_fingerprints', 'dat_games', 'dat_sets', 'games',
-      'genres', 'languages', 'regions', 'rom_artworks', 'rom_contents', 'rom_dat_matches',
-      'rom_developers', 'rom_files', 'rom_fingerprints', 'rom_genres', 'rom_languages',
-      'rom_metadata', 'rom_publishers', 'rom_regions', 'roms'
-    ]);
-    assert.equal(executor.findRequired<{ user_version: number }>({ sql: 'PRAGMA user_version' }).user_version, 1);
+    assert.deepEqual(
+      tables.map(({ name }) => name),
+      [
+        'companies',
+        'dat_entries',
+        'dat_fingerprints',
+        'dat_games',
+        'dat_sets',
+        'games',
+        'genres',
+        'languages',
+        'regions',
+        'rom_artworks',
+        'rom_contents',
+        'rom_dat_matches',
+        'rom_developers',
+        'rom_files',
+        'rom_fingerprints',
+        'rom_genres',
+        'rom_languages',
+        'rom_metadata',
+        'rom_publishers',
+        'rom_regions',
+        'roms'
+      ]
+    );
+    assert.equal(
+      executor.findRequired<{ user_version: number }>({ sql: 'PRAGMA user_version' }).user_version,
+      1
+    );
     assert.deepEqual(executor.findAll({ sql: 'PRAGMA foreign_key_check' }), []);
   });
 });
@@ -56,13 +79,28 @@ test('register a folder release with relative file paths and preserve its identi
     await writeFile(executable, 'exe');
     await writeFile(level, 'level');
     await withCollection((repository, executor) => {
-      const discovery = { path: root, entryName: 'Doom', title: 'Doom', systemId: 'dos', files: [executable, level] };
+      const discovery = {
+        path: root,
+        entryName: 'Doom',
+        title: 'Doom',
+        systemId: 'dos',
+        files: [executable, level]
+      };
       const [rom] = repository.register([discovery]);
       assert.match(rom.id, /^[0-9a-f-]{36}$/);
-      assert.deepEqual(repository.filesForRom(rom.id).map((file) => [file.relativePath, file.filename]), [
-        ['Doom', 'DOOM.EXE'], [path.join('Doom', 'DATA'), 'LEVEL.DAT']
-      ]);
-      executor.execute({ sql: 'UPDATE roms SET title = ?, system_id = ? WHERE id = ?' }, 'My Doom', 'pc', rom.id);
+      assert.deepEqual(
+        repository.filesForRom(rom.id).map((file) => [file.relativePath, file.filename]),
+        [
+          ['Doom', 'DOOM.EXE'],
+          [path.join('Doom', 'DATA'), 'LEVEL.DAT']
+        ]
+      );
+      executor.execute(
+        { sql: 'UPDATE roms SET title = ?, system_id = ? WHERE id = ?' },
+        'My Doom',
+        'pc',
+        rom.id
+      );
       const [again] = repository.register([discovery]);
       assert.equal(again.id, rom.id);
       assert.equal(again.title, 'My Doom');
@@ -79,9 +117,18 @@ test('reject overlapping physical file ownership atomically', () =>
     await writeFile(file, 'data');
     await withCollection((repository, executor) => {
       const directory = { path: root, entryName: 'Game', title: 'Game', systemId: 'dos', files: [file] };
-      const standalone = { path: folder, entryName: 'game.bin', title: 'Game', systemId: 'psx', files: [file] };
+      const standalone = {
+        path: folder,
+        entryName: 'game.bin',
+        title: 'Game',
+        systemId: 'psx',
+        files: [file]
+      };
       assert.throws(() => repository.register([directory, standalone]), /already belongs/);
-      assert.equal(executor.findRequired<{ total: number }>({ sql: 'SELECT count(*) AS total FROM roms' }).total, 0);
+      assert.equal(
+        executor.findRequired<{ total: number }>({ sql: 'SELECT count(*) AS total FROM roms' }).total,
+        0
+      );
       const [rom] = repository.register([standalone]);
       assert.equal(repository.filesForRom(rom.id)[0].relativePath, '.');
     });
@@ -94,9 +141,13 @@ test('reject a physical file outside a directory release boundary', () =>
     const outside = path.join(root, 'outside.bin');
     await writeFile(outside, 'data');
     await withCollection((repository) => {
-      assert.throws(() => repository.register([
-        { path: root, entryName: 'Game', title: 'Game', systemId: 'dos', files: [outside] }
-      ]), /outside the ROM boundary/);
+      assert.throws(
+        () =>
+          repository.register([
+            { path: root, entryName: 'Game', title: 'Game', systemId: 'dos', files: [outside] }
+          ]),
+        /outside the ROM boundary/
+      );
     });
   }));
 
@@ -108,8 +159,14 @@ test('file changes invalidate contents and fingerprints and reset inspection sta
     await withCollection(async (repository, executor) => {
       const [rom] = repository.register([discovery]);
       const [physical] = repository.filesForRom(rom.id);
-      executor.execute({ sql: "UPDATE rom_files SET inspection_status = 'inspected' WHERE id = ?" }, physical.id);
-      executor.execute({ sql: 'INSERT INTO rom_contents (id, file_id, bytes) VALUES (1, ?, 3)' }, physical.id);
+      executor.execute(
+        { sql: "UPDATE rom_files SET inspection_status = 'inspected' WHERE id = ?" },
+        physical.id
+      );
+      executor.execute(
+        { sql: 'INSERT INTO rom_contents (id, file_id, bytes) VALUES (1, ?, 3)' },
+        physical.id
+      );
       executor.execute({ sql: "INSERT INTO rom_fingerprints VALUES (1, 'crc32', '01234567')" });
       await writeFile(file, 'new contents');
       repository.register([discovery]);
@@ -124,8 +181,12 @@ test('file changes invalidate contents and fingerprints and reset inspection sta
 
 test('removing a ROM removes its fingerprints and DAT matches but preserves the catalogue', async () => {
   await withCollection((_repository, executor) => {
-    executor.execute({ sql: "INSERT INTO roms (id, system_id, title, path, entry_name) VALUES ('r', 'nes', 'Game', '/roms', 'game.nes')" });
-    executor.execute({ sql: "INSERT INTO rom_files (id, rom_id, relative_path, filename, bytes) VALUES (1, 'r', '.', 'game.nes', 3)" });
+    executor.execute({
+      sql: "INSERT INTO roms (id, system_id, title, path, entry_name) VALUES ('r', 'nes', 'Game', '/roms', 'game.nes')"
+    });
+    executor.execute({
+      sql: "INSERT INTO rom_files (id, rom_id, relative_path, filename, bytes) VALUES (1, 'r', '.', 'game.nes', 3)"
+    });
     executor.execute({ sql: 'INSERT INTO rom_contents (id, file_id, bytes) VALUES (1, 1, 3)' });
     executor.execute({ sql: "INSERT INTO rom_fingerprints VALUES (1, 'crc32', '01234567')" });
     executor.execute({ sql: "INSERT INTO dat_sets VALUES (1, 'Example')" });
@@ -133,7 +194,10 @@ test('removing a ROM removes its fingerprints and DAT matches but preserves the 
     executor.execute({ sql: "INSERT INTO dat_entries VALUES (1, 1, 'game.nes')" });
     executor.execute({ sql: "INSERT INTO dat_fingerprints VALUES (1, 'crc32', '01234567')" });
     executor.execute({ sql: 'INSERT INTO rom_dat_matches VALUES (1, 1)' });
-    assert.throws(() => executor.execute({ sql: 'INSERT INTO rom_contents (file_id, bytes) VALUES (1, 3)' }), /UNIQUE/);
+    assert.throws(
+      () => executor.execute({ sql: 'INSERT INTO rom_contents (file_id, bytes) VALUES (1, 3)' }),
+      /UNIQUE/
+    );
     executor.execute({ sql: "DELETE FROM roms WHERE id = 'r'" });
     assert.deepEqual(executor.findAll({ sql: 'SELECT * FROM rom_fingerprints' }), []);
     assert.deepEqual(executor.findAll({ sql: 'SELECT * FROM rom_dat_matches' }), []);
@@ -141,7 +205,6 @@ test('removing a ROM removes its fingerprints and DAT matches but preserves the 
     assert.deepEqual(executor.findAll({ sql: 'PRAGMA foreign_key_check' }), []);
   });
 });
-
 
 test('scan a playlist with nested disc descriptors and register a single logical ROM', () =>
   withTestDirectory('collection-', async (root) => {
@@ -161,14 +224,21 @@ test('scan a playlist with nested disc descriptors and register a single logical
       const [rom] = result.roms;
       assert.equal(rom.title, 'Game (USA)');
       assert.equal(rom.entryName, 'Game (USA).m3u');
-      assert.deepEqual(repository.filesForRom(rom.id).map((file) => file.filename).sort(), [
-        'Disc2.chd', 'Game (USA).m3u', 'game.cue', 'track.bin'
-      ]);
+      assert.deepEqual(
+        repository
+          .filesForRom(rom.id)
+          .map((file) => file.filename)
+          .sort(),
+        ['Disc2.chd', 'Game (USA).m3u', 'game.cue', 'track.bin']
+      );
       await unlink(path.join(disc, 'track.bin'));
       const again = await service.scanFolder(root, 'psx');
       assert.equal(again.roms[0].id, rom.id);
       assert.equal(again.warnings.length, 1);
-      assert.equal(repository.fileDetails(rom.id).find((file) => file.filename === 'track.bin')?.availability, 'missing');
+      assert.equal(
+        repository.fileDetails(rom.id).find((file) => file.filename === 'track.bin')?.availability,
+        'missing'
+      );
     });
   }));
 
@@ -190,7 +260,10 @@ test('scan folder-based releases, discover additions, relocate and remove withou
       executor.execute({ sql: "UPDATE roms SET game_id = 1, title = 'Custom Doom' WHERE id = ?" }, rom.id);
       executor.execute({ sql: "INSERT INTO companies VALUES (1, 'Example')" });
       executor.execute({ sql: 'INSERT INTO rom_developers VALUES (?, 1)' }, rom.id);
-      executor.execute({ sql: 'INSERT INTO rom_contents (id, file_id, bytes) VALUES (1, ?, 3)' }, files[0].id);
+      executor.execute(
+        { sql: 'INSERT INTO rom_contents (id, file_id, bytes) VALUES (1, ?, 3)' },
+        files[0].id
+      );
       executor.execute({ sql: "INSERT INTO rom_fingerprints VALUES (1, 'crc32', '01234567')" });
       const destination = path.join(root, 'destination');
       await mkdir(destination);
@@ -201,9 +274,10 @@ test('scan folder-based releases, discover additions, relocate and remove withou
       assert.equal(moved.id, rom.id);
       assert.equal(moved.title, 'Custom Doom');
       assert.equal(moved.gameId, 1);
-      assert.deepEqual(repository.filesForRom(rom.id).map((file) => file.relativePath), [
-        'Renamed', path.join('Renamed', 'DATA')
-      ]);
+      assert.deepEqual(
+        repository.filesForRom(rom.id).map((file) => file.relativePath),
+        ['Renamed', path.join('Renamed', 'DATA')]
+      );
       assert.ok(repository.fileDetails(rom.id).every((file) => file.availability === 'available'));
       assert.deepEqual(executor.findAll({ sql: 'SELECT * FROM rom_fingerprints' }), []);
       assert.equal(repository.remove([rom.id, rom.id]), 1);
@@ -247,14 +321,16 @@ test('cancel a logical scan before committing its ROMs', () =>
     await withCollection(async (repository, executor) => {
       const controller = new AbortController();
       const service = new CollectionScanService(repository, new LogicalRomScanner());
-      await assert.rejects(service.scanFolder(root, 'nes', {
-        signal: controller.signal,
-        onProgress: () => controller.abort()
-      }), { name: 'AbortError' });
+      await assert.rejects(
+        service.scanFolder(root, 'nes', {
+          signal: controller.signal,
+          onProgress: () => controller.abort()
+        }),
+        { name: 'AbortError' }
+      );
       assert.deepEqual(executor.findAll({ sql: 'SELECT * FROM roms' }), []);
     });
   }));
-
 
 test('discover standalone cartridge files and archives as individual releases', () =>
   withTestDirectory('collection-', async (root) => {

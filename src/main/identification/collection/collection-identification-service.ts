@@ -61,11 +61,17 @@ export class CollectionIdentificationService {
     return this.inspectTarget(target, signal);
   }
 
-  public async inspectRom(romId: string, options: CollectionIdentificationOptions = {}): Promise<FileInspectionReceipt[]> {
+  public async inspectRom(
+    romId: string,
+    options: CollectionIdentificationOptions = {}
+  ): Promise<FileInspectionReceipt[]> {
     return this.inspectTargets(this.romTargets(romId), options);
   }
 
-  public async inspectSystem(systemId: string, options: CollectionIdentificationOptions = {}): Promise<FileInspectionReceipt[]> {
+  public async inspectSystem(
+    systemId: string,
+    options: CollectionIdentificationOptions = {}
+  ): Promise<FileInspectionReceipt[]> {
     return this.inspectTargets(this.repository.targetsForSystem(systemId), options);
   }
 
@@ -74,9 +80,15 @@ export class CollectionIdentificationService {
     const descriptors = await this.descriptors.read(files, signal);
     this.assertSnapshot(romId, files);
     throwIfCancelled(signal);
-    return this.evaluator.evaluate(this.repository.definitionsForRom(romId), {
-      files, contents: this.repository.contentsForRom(romId), matches: this.repository.matchesForRom(romId)
-    }, descriptors);
+    return this.evaluator.evaluate(
+      this.repository.definitionsForRom(romId),
+      {
+        files,
+        contents: this.repository.contentsForRom(romId),
+        matches: this.repository.matchesForRom(romId)
+      },
+      descriptors
+    );
   }
 
   /** A selected catalogue definition remains comparable even when no content matches it. */
@@ -89,11 +101,16 @@ export class CollectionIdentificationService {
       throw new Error('DAT game definition not found.');
     }
     return this.evaluator.compare(game, {
-      files, contents: this.repository.contentsForRom(romId), matches: this.repository.matchesForRom(romId)
+      files,
+      contents: this.repository.contentsForRom(romId),
+      matches: this.repository.matchesForRom(romId)
     });
   }
 
-  private async inspectTargets(targets: readonly InspectionTarget[], options: CollectionIdentificationOptions): Promise<FileInspectionReceipt[]> {
+  private async inspectTargets(
+    targets: readonly InspectionTarget[],
+    options: CollectionIdentificationOptions
+  ): Promise<FileInspectionReceipt[]> {
     throwIfCancelled(options.signal);
     const receipts: FileInspectionReceipt[] = [];
     for (const target of targets) {
@@ -105,7 +122,10 @@ export class CollectionIdentificationService {
     return receipts;
   }
 
-  private async inspectTarget(target: InspectionTarget, signal?: AbortSignal): Promise<FileInspectionReceipt> {
+  private async inspectTarget(
+    target: InspectionTarget,
+    signal?: AbortSignal
+  ): Promise<FileInspectionReceipt> {
     throwIfCancelled(signal);
     let observation: InspectionObservation;
     try {
@@ -120,7 +140,10 @@ export class CollectionIdentificationService {
         return { fileId: target.id, status: 'missing', message };
       }
       this.repository.saveInspection(target, {
-        status: 'error', bytes: target.bytes, modifiedAt: target.modifiedAt, contents: []
+        status: 'error',
+        bytes: target.bytes,
+        modifiedAt: target.modifiedAt,
+        contents: []
       });
       return { fileId: target.id, status: 'error', message };
     }
@@ -158,7 +181,10 @@ export class CollectionIdentificationService {
 
   private assertSnapshot(romId: string, files: readonly FileObservation[]): void {
     const current = this.repository.targetsForRom(romId);
-    if (current.length !== files.length || current.some((target, index) => !sameInspectionTarget(target, files[index].file))) {
+    if (
+      current.length !== files.length ||
+      current.some((target, index) => !sameInspectionTarget(target, files[index].file))
+    ) {
       throw new Error('ROM files changed during identification.');
     }
   }

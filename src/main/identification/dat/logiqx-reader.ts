@@ -76,7 +76,13 @@ export class LogiqxReader {
     parser.on('doctype', (declaration) => {
       // Standard Logiqx files declare an external DTD. Saxes does not resolve it.
       // Internal subsets, custom entities and other declarations remain disallowed.
-      if (declaration.includes('[') || declaration.includes(']') || !/^datafile\s+(?:SYSTEM\s+(?:"[^"<>]+"|'[^'<>]+')|PUBLIC\s+(?:"[^"<>]+"|'[^'<>]+')\s+(?:"[^"<>]+"|'[^'<>]+'))$/.test(declaration.trim())) {
+      if (
+        declaration.includes('[') ||
+        declaration.includes(']') ||
+        !/^datafile\s+(?:SYSTEM\s+(?:"[^"<>]+"|'[^'<>]+')|PUBLIC\s+(?:"[^"<>]+"|'[^'<>]+')\s+(?:"[^"<>]+"|'[^'<>]+'))$/.test(
+          declaration.trim()
+        )
+      ) {
         throw new Error('DTD internal subsets and entity declarations are unsupported.');
       }
     });

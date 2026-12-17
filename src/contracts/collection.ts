@@ -9,8 +9,7 @@ export interface CollectionRom {
   entryName: string;
 }
 
-export const INSPECTION_STATUSES = ['pending', 'inspected', 'unsupported', 'error'] as const;
-export type InspectionStatus = (typeof INSPECTION_STATUSES)[number];
+export type InspectionStatus = 'pending' | 'inspected' | 'unsupported' | 'error';
 
 export interface CollectionFile {
   id: number;

@@ -9,8 +9,7 @@ import { QueryExecutor, SqlQueryRegistry } from '../../src/main/components/sqlit
 import type { CollectionDat, ContentMatch } from '../../src/contracts/collection-identification';
 import { SqliteCollectionRepository } from '../../src/main/database/repositories/collection';
 import { SqliteCollectionIdentificationRepository } from '../../src/main/database/repositories/collection-identification';
-import { CollectionIdentificationService } from '../../src/main/identification/collection/collection-identification-service';
-import { CollectionContentInspector } from '../../src/main/identification/collection/content-inspector';
+import { CollectionIdentificationService, CollectionContentInspector } from '../../src/main/identification';
 import { assignContents } from '../../src/main/identification/collection/content-assignment';
 import { CollectionDatReader } from '../../src/main/identification/dat/collection-dat-reader';
 import { createArchiveFixture } from '../helpers/archive-fixtures';
@@ -23,16 +22,23 @@ const CRC = 'cbf43926';
 const OTHER_SHA = '0'.repeat(40);
 const reader = new CollectionDatReader();
 const sha1 = (data: string | Buffer) => createHash('sha1').update(data).digest('hex');
-const dat = (name: string, games: string) => `<datafile><header><name>${name}</name></header>${games}</datafile>`;
+const dat = (name: string, games: string) =>
+  `<datafile><header><name>${name}</name></header>${games}</datafile>`;
 const game = (name: string, entries: string) => `<game name="${name}">${entries}</game>`;
 const rom = (name: string, hash: string) => `<rom name="${name}" sha1="${hash}"/>`;
 
-async function withCollection<T>(run: (fixture: {
-  collection: SqliteCollectionRepository;
-  repository: SqliteCollectionIdentificationRepository;
-  service: CollectionIdentificationService;
-  executor: QueryExecutor;
-}) => Promise<T> | T, archives: ArchiveReader = new ZipArchiveReader({ maxArchiveBytes: 64 * 1024 * 1024, maxEntryBytes: 1024 * 1024 })): Promise<T> {
+async function withCollection<T>(
+  run: (fixture: {
+    collection: SqliteCollectionRepository;
+    repository: SqliteCollectionIdentificationRepository;
+    service: CollectionIdentificationService;
+    executor: QueryExecutor;
+  }) => Promise<T> | T,
+  archives: ArchiveReader = new ZipArchiveReader({
+    maxArchiveBytes: 64 * 1024 * 1024,
+    maxEntryBytes: 1024 * 1024
+  })
+): Promise<T> {
   const registry = new SqlQueryRegistry();
   const database = path.resolve(__dirname, '../../src/main/database');
   registry.load('collectionSchema', path.join(database, 'schema/collection.sql'));
@@ -55,8 +61,22 @@ async function withCollection<T>(run: (fixture: {
   }
 }
 
-function register(collection: SqliteCollectionRepository, root: string, entryName: string, files = [entryName], systemId = 'nes'): string {
-  return collection.register([{ path: root, entryName, title: 'User title', systemId, files: files.map((name) => path.join(root, name)) }])[0].id;
+function register(
+  collection: SqliteCollectionRepository,
+  root: string,
+  entryName: string,
+  files = [entryName],
+  systemId = 'nes'
+): string {
+  return collection.register([
+    {
+      path: root,
+      entryName,
+      title: 'User title',
+      systemId,
+      files: files.map((name) => path.join(root, name))
+    }
+  ])[0].id;
 }
 
 /** Combine single-entry fixtures into one actual ZIP without depending on the production reader. */
@@ -112,11 +132,20 @@ ${dat('Catalogue', `<machine name="Clone" cloneof="Parent"><disk name="disc" sha
     { filename: 'disc', fingerprints: [{ algorithm: 'chd_sha1', hash: SHA }] },
     { filename: 'unknown.bin', fingerprints: [] }
   ]);
-  assert.deepEqual(parsed.games[1].entries[0].fingerprints, [{ algorithm: 'crc32', hash: CRC }, { algorithm: 'sha1', hash: SHA }]);
+  assert.deepEqual(parsed.games[1].entries[0].fingerprints, [
+    { algorithm: 'crc32', hash: CRC },
+    { algorithm: 'sha1', hash: SHA }
+  ]);
   assert.deepEqual(parsed.games[1].entries[1].fingerprints, []);
-  assert.throws(() => reader.parse(`<!DOCTYPE datafile [<!ENTITY x "test">]>${dat('Bad', game('G', rom('a', SHA)))}`), /DTD/);
+  assert.throws(
+    () => reader.parse(`<!DOCTYPE datafile [<!ENTITY x "test">]>${dat('Bad', game('G', rom('a', SHA)))}`),
+    /DTD/
+  );
   assert.throws(() => reader.parse(dat('Bad', game('G', rom('a', 'bad')))), /fingerprint/);
-  assert.throws(() => reader.parse(dat('Bad', game('G', rom('a', SHA) + rom('a', SHA)))), /duplicate DAT entry/);
+  assert.throws(
+    () => reader.parse(dat('Bad', game('G', rom('a', SHA) + rom('a', SHA)))),
+    /duplicate DAT entry/
+  );
 });
 
 test('DAT catalogue replacement is explicit, parent relationships are local, and deletion removes only catalogue matches', () =>
@@ -125,8 +154,16 @@ test('DAT catalogue replacement is explicit, parent relationships are local, and
     await withCollection(async ({ collection, repository, service, executor }) => {
       const id = register(collection, root, 'a.nes');
       const source = path.join(root, 'input.dat');
-      await writeFile(source, dat('Catalogue', `<game name="Child" cloneof="Parent">${rom('a', SHA)}</game>${game('Parent', rom('b', OTHER_SHA))}`));
-      const receipt = await service.importDat(source, async () => { throw new Error('Fresh import must not prompt.'); });
+      await writeFile(
+        source,
+        dat(
+          'Catalogue',
+          `<game name="Child" cloneof="Parent">${rom('a', SHA)}</game>${game('Parent', rom('b', OTHER_SHA))}`
+        )
+      );
+      const receipt = await service.importDat(source, async () => {
+        throw new Error('Fresh import must not prompt.');
+      });
       assert.ok(receipt);
       assert.equal(receipt.games, 2);
       assert.equal(receipt.entries, 2);
@@ -135,9 +172,22 @@ test('DAT catalogue replacement is explicit, parent relationships are local, and
       assert.equal(child.name, 'Child');
       assert.equal(repository.findDefinition(child.parentId!)?.name, 'Parent');
       assert.equal(repository.matchesForRom(id).length, 1);
-      const invalid: CollectionDat = { name: 'Catalogue', games: [{ name: 'A', parent: 'B', entries: [{ filename: 'a', fingerprints: [{ algorithm: 'sha1', hash: SHA }] }] }, { name: 'B', parent: 'A', entries: [] }] };
+      const invalid: CollectionDat = {
+        name: 'Catalogue',
+        games: [
+          {
+            name: 'A',
+            parent: 'B',
+            entries: [{ filename: 'a', fingerprints: [{ algorithm: 'sha1', hash: SHA }] }]
+          },
+          { name: 'B', parent: 'A', entries: [] }
+        ]
+      };
       assert.throws(() => repository.importDat(invalid, true), /Circular DAT parent/);
-      assert.throws(() => repository.importDat({ ...invalid, games: [{ ...invalid.games[0], parent: 'Missing' }] }, true), /parent not found/);
+      assert.throws(
+        () => repository.importDat({ ...invalid, games: [{ ...invalid.games[0], parent: 'Missing' }] }, true),
+        /parent not found/
+      );
       await writeFile(source, dat('Catalogue', game('Other', rom('a', OTHER_SHA))));
       assert.equal(await service.importDat(source, async () => false), null);
       assert.equal(repository.matchesForRom(id).length, 1);
@@ -146,7 +196,10 @@ test('DAT catalogue replacement is explicit, parent relationships are local, and
       assert.equal(repository.matchesForRom(id).length, 0);
       assert.equal(repository.contentsForRom(id).length, 1);
       assert.equal(service.listDats()[0].games, 1);
-      const newMatch = repository.importDat(reader.parse(dat('Another', game('Alias', rom('a', SHA)))), false);
+      const newMatch = repository.importDat(
+        reader.parse(dat('Another', game('Alias', rom('a', SHA)))),
+        false
+      );
       assert.ok(newMatch);
       assert.equal(repository.matchesForRom(id).length, 1);
       assert.equal(service.removeDat(newMatch.id), true);
@@ -163,16 +216,41 @@ test('direct inspection caches normalized fingerprints and rejects every contrad
     await withCollection(async ({ collection, repository, service }) => {
       const id = register(collection, root, 'a.nes');
       assert.equal((await service.evaluateRom(id)).status, 'pending');
-      repository.importDat(reader.parse(dat('Exact', game('Release', `<rom name="a" crc="${CRC}" md5="${MD5}" sha1="${SHA}"/>`))), false);
-      repository.importDat(reader.parse(dat('Conflicting', game('Wrong', `<rom name="a" crc="${CRC}" sha1="${OTHER_SHA}"/>`))), false);
+      repository.importDat(
+        reader.parse(
+          dat('Exact', game('Release', `<rom name="a" crc="${CRC}" md5="${MD5}" sha1="${SHA}"/>`))
+        ),
+        false
+      );
+      repository.importDat(
+        reader.parse(dat('Conflicting', game('Wrong', `<rom name="a" crc="${CRC}" sha1="${OTHER_SHA}"/>`))),
+        false
+      );
       repository.importDat(reader.parse(dat('CRC', game('Weaker', `<rom name="a" crc="${CRC}"/>`))), false);
       assert.equal((await service.inspectSystem('nes'))[0].status, 'inspected');
       const fingerprints = repository.contentsForRom(id)[0].fingerprints;
-      assert.deepEqual(fingerprints, [{ algorithm: 'crc32', hash: CRC }, { algorithm: 'md5', hash: MD5 }, { algorithm: 'sha1', hash: SHA }]);
-      assert.deepEqual(repository.matchesForRom(id).map((match) => match.algorithm).sort(), ['crc32', 'sha1']);
+      assert.deepEqual(fingerprints, [
+        { algorithm: 'crc32', hash: CRC },
+        { algorithm: 'md5', hash: MD5 },
+        { algorithm: 'sha1', hash: SHA }
+      ]);
+      assert.deepEqual(
+        repository
+          .matchesForRom(id)
+          .map((match) => match.algorithm)
+          .sort(),
+        ['crc32', 'sha1']
+      );
       const result = await service.evaluateRom(id);
       assert.equal(result.status, 'verified');
-      assert.deepEqual(result.completeness, { status: 'complete', expected: 1, matched: 1, missing: 0, extra: 0, exact: true });
+      assert.deepEqual(result.completeness, {
+        status: 'complete',
+        expected: 1,
+        matched: 1,
+        missing: 0,
+        extra: 0,
+        exact: true
+      });
       assert.equal((await service.inspectRom(id))[0].status, 'cached');
       assert.equal(collection.findRom(id)?.title, 'User title');
     });
@@ -190,7 +268,10 @@ test('content-equivalent catalogue definitions remain distinct matches but confl
       assert.equal(aliases.status, 'verified');
       assert.equal(aliases.comparisons.length, 2);
       assert.equal(aliases.completeness?.exact, true);
-      repository.importDat(reader.parse(dat('C', game('Other release', rom('a', SHA) + rom('b', OTHER_SHA)))), false);
+      repository.importDat(
+        reader.parse(dat('C', game('Other release', rom('a', SHA) + rom('b', OTHER_SHA)))),
+        false
+      );
       const conflict = await service.evaluateRom(id);
       assert.equal(conflict.status, 'ambiguous');
       assert.equal(conflict.completeness, null);
@@ -200,15 +281,36 @@ test('content-equivalent catalogue definitions remain distinct matches but confl
 
 test('real ZIP inspection hashes each member and counts extra content independently', () =>
   withTestDirectory('collection-zip-', async (root) => {
-    await writeFile(path.join(root, 'game.zip'), multiZip([['disc/a.bin', 'one'], ['disc/b.bin', 'two'], ['readme.txt', 'extra'], ['disc/game.cue', 'FILE "a.bin" BINARY']]));
+    await writeFile(
+      path.join(root, 'game.zip'),
+      multiZip([
+        ['disc/a.bin', 'one'],
+        ['disc/b.bin', 'two'],
+        ['readme.txt', 'extra'],
+        ['disc/game.cue', 'FILE "a.bin" BINARY']
+      ])
+    );
     await withCollection(async ({ collection, repository, service }) => {
       const id = register(collection, root, 'game.zip');
-      repository.importDat(reader.parse(dat('Disc', game('Release', rom('a', sha1('one')) + rom('b', sha1('two'))))), false);
+      repository.importDat(
+        reader.parse(dat('Disc', game('Release', rom('a', sha1('one')) + rom('b', sha1('two'))))),
+        false
+      );
       assert.equal((await service.inspectRom(id))[0].status, 'inspected');
-      assert.deepEqual(repository.contentsForRom(id).map(({ entryPath }) => entryPath), ['disc/a.bin', 'disc/b.bin', 'readme.txt', 'disc/game.cue']);
+      assert.deepEqual(
+        repository.contentsForRom(id).map(({ entryPath }) => entryPath),
+        ['disc/a.bin', 'disc/b.bin', 'readme.txt', 'disc/game.cue']
+      );
       const result = await service.evaluateRom(id);
       assert.equal(result.status, 'verified');
-      assert.deepEqual(result.completeness, { status: 'complete', expected: 2, matched: 2, missing: 0, extra: 1, exact: false });
+      assert.deepEqual(result.completeness, {
+        status: 'complete',
+        expected: 2,
+        matched: 2,
+        missing: 0,
+        extra: 1,
+        exact: false
+      });
     });
   }));
 
@@ -217,14 +319,32 @@ test('one actual file cannot satisfy two identical DAT entries; a non-greedy ass
     await writeFile(path.join(root, 'a.nes'), '123456789');
     await withCollection(async ({ collection, repository, service }) => {
       const id = register(collection, root, 'a.nes');
-      repository.importDat(reader.parse(dat('Repeat', game('Release', rom('a', SHA) + rom('b', SHA)))), false);
+      repository.importDat(
+        reader.parse(dat('Repeat', game('Release', rom('a', SHA) + rom('b', SHA)))),
+        false
+      );
       await service.inspectRom(id);
       assert.equal(repository.matchesForRom(id).length, 2);
-      assert.deepEqual((await service.evaluateRom(id)).completeness, { status: 'partial', expected: 2, matched: 1, missing: 1, extra: 0, exact: false });
+      assert.deepEqual((await service.evaluateRom(id)).completeness, {
+        status: 'partial',
+        expected: 2,
+        matched: 1,
+        missing: 1,
+        extra: 0,
+        exact: false
+      });
     });
-    const edge = (contentId: number, datEntryId: number): ContentMatch => ({ gameId: 1, contentId, datEntryId, algorithm: 'sha1' });
+    const edge = (contentId: number, datEntryId: number): ContentMatch => ({
+      gameId: 1,
+      contentId,
+      datEntryId,
+      algorithm: 'sha1'
+    });
     const assigned = assignContents([edge(1, 1), edge(1, 2), edge(2, 1)]);
-    assert.deepEqual(assigned.map(({ contentId, datEntryId }) => [contentId, datEntryId]).sort(), [[1, 2], [2, 1]]);
+    assert.deepEqual(assigned.map(({ contentId, datEntryId }) => [contentId, datEntryId]).sort(), [
+      [1, 2],
+      [2, 1]
+    ]);
   }));
 
 test('hashless expected entries and incomplete inspection cannot establish missing content', () =>
@@ -233,7 +353,12 @@ test('hashless expected entries and incomplete inspection cannot establish missi
     await writeFile(path.join(root, 'b.bin'), 'other');
     await withCollection(async ({ collection, repository, service }) => {
       const id = register(collection, root, 'a.bin', ['a.bin', 'b.bin'], 'psx');
-      repository.importDat(reader.parse(dat('Unknown dump', game('Release', rom('a', SHA) + '<rom name="unknown" status="nodump"/>'))), false);
+      repository.importDat(
+        reader.parse(
+          dat('Unknown dump', game('Release', rom('a', SHA) + '<rom name="unknown" status="nodump"/>'))
+        ),
+        false
+      );
       const targets = repository.targetsForRom(id);
       await service.inspectFile(targets[0].id);
       const partial = await service.evaluateRom(id);
@@ -278,11 +403,16 @@ test('CHD v4 and archived v5 headers use a separate digest and cannot verify dis
     await withCollection(async ({ collection, repository, service }) => {
       const direct = register(collection, root, 'disc.chd', ['disc.chd'], 'psx');
       const archived = register(collection, root, 'disc.zip', ['disc.zip'], 'psx');
-      repository.importDat(reader.parse(dat('Disk', game('Disc', `<disk name="disc" sha1="${SHA}"/>`))), false);
+      repository.importDat(
+        reader.parse(dat('Disk', game('Disc', `<disk name="disc" sha1="${SHA}"/>`))),
+        false
+      );
       repository.importDat(reader.parse(dat('Raw', game('Raw ROM', rom('a', SHA)))), false);
       for (const id of [direct, archived]) {
         assert.equal((await service.inspectRom(id))[0].status, 'inspected');
-        assert.deepEqual(repository.contentsForRom(id)[0].fingerprints, [{ algorithm: 'chd_sha1', hash: SHA }]);
+        assert.deepEqual(repository.contentsForRom(id)[0].fingerprints, [
+          { algorithm: 'chd_sha1', hash: SHA }
+        ]);
         assert.equal(repository.matchesForRom(id).length, 1);
         const result = await service.evaluateRom(id);
         assert.equal(result.status, 'probable');
@@ -300,14 +430,31 @@ test('separate disc definitions do not establish playlist completeness; a cohere
     await writeFile(path.join(root, 'disc/one.bin'), 'one');
     await writeFile(path.join(root, 'disc/two.bin'), 'two');
     await withCollection(async ({ collection, repository, service }) => {
-      const id = register(collection, root, 'release.m3u', ['release.m3u', 'disc/one.cue', 'disc/one.bin', 'disc/two.bin'], 'psx');
-      repository.importDat(reader.parse(dat('Individual discs', game('Disc 1', rom('one', sha1('one'))) + game('Disc 2', rom('two', sha1('two'))))), false);
+      const id = register(
+        collection,
+        root,
+        'release.m3u',
+        ['release.m3u', 'disc/one.cue', 'disc/one.bin', 'disc/two.bin'],
+        'psx'
+      );
+      repository.importDat(
+        reader.parse(
+          dat(
+            'Individual discs',
+            game('Disc 1', rom('one', sha1('one'))) + game('Disc 2', rom('two', sha1('two')))
+          )
+        ),
+        false
+      );
       await service.inspectRom(id);
       const separate = await service.evaluateRom(id);
       assert.equal(separate.status, 'unknown');
       assert.equal(separate.completeness, null);
       assert.ok(separate.comparisons.every(({ completeness }) => completeness.status === 'complete'));
-      repository.importDat(reader.parse(dat('Full release', game('Release', rom('one', sha1('one')) + rom('two', sha1('two'))))), false);
+      repository.importDat(
+        reader.parse(dat('Full release', game('Release', rom('one', sha1('one')) + rom('two', sha1('two'))))),
+        false
+      );
       const coherent = await service.evaluateRom(id);
       assert.equal(coherent.status, 'verified');
       assert.equal(coherent.completeness?.exact, true);
@@ -321,7 +468,13 @@ test('separate disc definitions do not establish playlist completeness; a cohere
 test('malformed archive members fail without partially publishing contents, and cancellation does not commit', () =>
   withTestDirectory('collection-invalid-', async (root) => {
     const filename = path.join(root, 'bad.zip');
-    await writeFile(filename, multiZip([['a.bin', 'one'], ['../unsafe.bin', 'two']]));
+    await writeFile(
+      filename,
+      multiZip([
+        ['a.bin', 'one'],
+        ['../unsafe.bin', 'two']
+      ])
+    );
     await withCollection(async ({ collection, repository, service }) => {
       const id = register(collection, root, 'bad.zip');
       const result = (await service.inspectRom(id))[0];
@@ -352,7 +505,18 @@ test('a stale registered file snapshot cannot publish an inspection', () =>
       const id = register(collection, root, 'a.nes');
       const target = repository.targetsForRom(id)[0];
       executor.execute({ sql: 'UPDATE rom_files SET bytes = bytes + 1 WHERE id = ?' }, target.id);
-      assert.throws(() => repository.saveInspection(target, { bytes: target.bytes, modifiedAt: target.modifiedAt, status: 'inspected', contents: [{ entryPath: null, bytes: target.bytes, fingerprints: [{ algorithm: 'sha1', hash: SHA }] }] }), /changed during inspection/);
+      assert.throws(
+        () =>
+          repository.saveInspection(target, {
+            bytes: target.bytes,
+            modifiedAt: target.modifiedAt,
+            status: 'inspected',
+            contents: [
+              { entryPath: null, bytes: target.bytes, fingerprints: [{ algorithm: 'sha1', hash: SHA }] }
+            ]
+          }),
+        /changed during inspection/
+      );
       assert.equal(repository.contentsForRom(id).length, 0);
     });
   }));

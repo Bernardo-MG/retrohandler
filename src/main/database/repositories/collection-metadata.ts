@@ -7,7 +7,13 @@ import {
   type ReferenceValue
 } from '../../../contracts/collection-metadata';
 import type { CollectionMetadataRepository } from '../../contracts/collection-metadata';
-import { companyKey, companyName, isMaxPlayers, isReleaseDate, optionalMetadataText } from '../../contracts/metadata-values';
+import {
+  companyKey,
+  companyName,
+  isMaxPlayers,
+  isReleaseDate,
+  optionalMetadataText
+} from '../../contracts/metadata-values';
 import type { QueryExecutor } from '../../components/sqlite';
 
 const NAMESPACE = 'collection-metadata';
@@ -21,7 +27,10 @@ const COMPANIES = [
   { field: 'publishers', clear: 'clearPublishers', insert: 'addPublisher' }
 ] as const;
 
-type ScalarMetadata = Omit<CollectionMetadata, 'genres' | 'regions' | 'languages' | 'developers' | 'publishers'>;
+type ScalarMetadata = Omit<
+  CollectionMetadata,
+  'genres' | 'regions' | 'languages' | 'developers' | 'publishers'
+>;
 type Company = { id: number; name: string };
 
 /** Manage release metadata and reference associations in a single transaction. */
@@ -44,7 +53,9 @@ export class SqliteCollectionMetadataRepository implements CollectionMetadataRep
   }
 
   public listRomIds(systemId: string | null): string[] {
-    return this.executor.findAll<{ id: string }>(`${NAMESPACE}.listRomIds`, systemId, systemId).map(({ id }) => id);
+    return this.executor
+      .findAll<{ id: string }>(`${NAMESPACE}.listRomIds`, systemId, systemId)
+      .map(({ id }) => id);
   }
 
   public referenceCatalogues(): ReferenceCatalogues {
@@ -55,7 +66,11 @@ export class SqliteCollectionMetadataRepository implements CollectionMetadataRep
     };
   }
 
-  public update(romId: string, patch: MetadataPatch, mode: MetadataUpdateMode = 'replace'): CollectionMetadata {
+  public update(
+    romId: string,
+    patch: MetadataPatch,
+    mode: MetadataUpdateMode = 'replace'
+  ): CollectionMetadata {
     if (mode !== 'replace' && mode !== 'fill-missing') {
       throw new Error('Invalid metadata update mode.');
     }
@@ -85,7 +100,8 @@ export class SqliteCollectionMetadataRepository implements CollectionMetadataRep
   }
 
   private updateScalars(current: CollectionMetadata, patch: MetadataPatch, mode: MetadataUpdateMode): void {
-    const title = patch.title !== undefined && mode === 'replace' ? optionalMetadataText(patch.title) : current.title;
+    const title =
+      patch.title !== undefined && mode === 'replace' ? optionalMetadataText(patch.title) : current.title;
     if (!title) {
       throw new Error('ROM title must not be empty.');
     }
@@ -95,9 +111,10 @@ export class SqliteCollectionMetadataRepository implements CollectionMetadataRep
     if (releaseDate !== null && !isReleaseDate(releaseDate)) {
       throw new Error('Invalid release date.');
     }
-    const maxPlayers = patch.maxPlayers !== undefined && (mode === 'replace' || current.maxPlayers === null)
-      ? patch.maxPlayers
-      : current.maxPlayers;
+    const maxPlayers =
+      patch.maxPlayers !== undefined && (mode === 'replace' || current.maxPlayers === null)
+        ? patch.maxPlayers
+        : current.maxPlayers;
     if (maxPlayers !== null && !isMaxPlayers(maxPlayers)) {
       throw new Error('Maximum players must be a positive integer.');
     }
@@ -106,16 +123,30 @@ export class SqliteCollectionMetadataRepository implements CollectionMetadataRep
     }
     if (description === null && releaseDate === null && maxPlayers === null) {
       this.executor.execute(`${NAMESPACE}.deleteMetadata`, current.romId);
-    } else if (description !== current.description || releaseDate !== current.releaseDate || maxPlayers !== current.maxPlayers) {
+    } else if (
+      description !== current.description ||
+      releaseDate !== current.releaseDate ||
+      maxPlayers !== current.maxPlayers
+    ) {
       this.executor.execute(`${NAMESPACE}.saveMetadata`, current.romId, description, releaseDate, maxPlayers);
     }
   }
 
-  private textValue(current: string | null, input: string | null | undefined, mode: MetadataUpdateMode): string | null {
-    return input !== undefined && (mode === 'replace' || current === null) ? optionalMetadataText(input) : current;
+  private textValue(
+    current: string | null,
+    input: string | null | undefined,
+    mode: MetadataUpdateMode
+  ): string | null {
+    return input !== undefined && (mode === 'replace' || current === null)
+      ? optionalMetadataText(input)
+      : current;
   }
 
-  private replaceReferences(romId: string, reference: (typeof REFERENCES)[number], values: readonly string[]): void {
+  private replaceReferences(
+    romId: string,
+    reference: (typeof REFERENCES)[number],
+    values: readonly string[]
+  ): void {
     if (!Array.isArray(values)) {
       throw new Error(`Invalid ${reference.field}.`);
     }
@@ -133,11 +164,17 @@ export class SqliteCollectionMetadataRepository implements CollectionMetadataRep
   }
 
   private updateCompanies(current: CollectionMetadata, patch: MetadataPatch, mode: MetadataUpdateMode): void {
-    const selected = COMPANIES.filter(({ field }) => patch[field] !== undefined && (mode === 'replace' || current[field].length === 0));
+    const selected = COMPANIES.filter(
+      ({ field }) => patch[field] !== undefined && (mode === 'replace' || current[field].length === 0)
+    );
     if (!selected.length) {
       return;
     }
-    const known = new Map(this.executor.findAll<Company>(`${NAMESPACE}.listCompanies`).map((company) => [companyKey(company.name), company.id]));
+    const known = new Map(
+      this.executor
+        .findAll<Company>(`${NAMESPACE}.listCompanies`)
+        .map((company) => [companyKey(company.name), company.id])
+    );
     for (const association of selected) {
       const values = patch[association.field];
       if (!Array.isArray(values)) {
@@ -165,7 +202,9 @@ export class SqliteCollectionMetadataRepository implements CollectionMetadataRep
   }
 
   private references(query: string): ReferenceValue[] {
-    return this.executor.findAll<ReferenceValue>(`${NAMESPACE}.${query}`).map(({ code, name }) => ({ code, name }));
+    return this.executor
+      .findAll<ReferenceValue>(`${NAMESPACE}.${query}`)
+      .map(({ code, name }) => ({ code, name }));
   }
 
   private codes(query: string, romId: string): string[] {

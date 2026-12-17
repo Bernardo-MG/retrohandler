@@ -2,10 +2,14 @@ import type { ContentMatch, FingerprintAlgorithm } from '../../../contracts/coll
 
 export function fingerprintStrength(algorithm: FingerprintAlgorithm): number {
   switch (algorithm) {
-    case 'sha1': return 4;
-    case 'md5': return 3;
-    case 'chd_sha1': return 2;
-    case 'crc32': return 1;
+    case 'sha1':
+      return 4;
+    case 'md5':
+      return 3;
+    case 'chd_sha1':
+      return 2;
+    case 'crc32':
+      return 1;
   }
 }
 
@@ -18,7 +22,10 @@ export function assignContents(matches: readonly ContentMatch[]): ContentMatch[]
     edges.set(match.datEntryId, candidates);
   }
   for (const candidates of edges.values()) {
-    candidates.sort((a, b) => fingerprintStrength(b.algorithm) - fingerprintStrength(a.algorithm) || a.contentId - b.contentId);
+    candidates.sort(
+      (a, b) =>
+        fingerprintStrength(b.algorithm) - fingerprintStrength(a.algorithm) || a.contentId - b.contentId
+    );
   }
   const entries = new Map<number, ContentMatch>();
   const contents = new Map<number, ContentMatch>();

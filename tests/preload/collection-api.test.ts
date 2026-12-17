@@ -17,7 +17,10 @@ class Transport extends EventEmitter implements IpcTransport {
 }
 
 const requests = {
-  queryCollection: [{ search: '', systemId: null, sort: 'title', descending: false, limit: 20, offset: 0 }, 'query'],
+  queryCollection: [
+    { search: '', systemId: null, sort: 'title', descending: false, limit: 20, offset: 0 },
+    'query'
+  ],
   cancelCollectionQuery: ['query'],
   getCollectionStatistics: [],
   getCollectionFiles: ['rom'],
@@ -50,7 +53,10 @@ const requests = {
   searchCollectionArtwork: ['provider', { system: 'nes', query: 'Game', type: 'logo' }],
   assignCollectionArtwork: ['rom', 'boxart', 'image.png'],
   removeCollectionArtwork: ['rom', 'boxart'],
-  enrichCollectionMetadata: [{ systemId: null, artworkProviderId: 'provider', artworkTypes: ['logo'] }, 'enrich'],
+  enrichCollectionMetadata: [
+    { systemId: null, artworkProviderId: 'provider', artworkTypes: ['logo'] },
+    'enrich'
+  ],
   cancelCollectionEnrichment: ['enrich']
 } satisfies { [K in Exclude<keyof CollectionApi, `on${string}`>]: Parameters<CollectionApi[K]> };
 
@@ -62,7 +68,13 @@ test('collection bridge forwards every collection request without exposing legac
     assert.equal(await Reflect.apply(api[key], api, args), transport.response);
     assert.deepEqual(transport.requests.at(-1), { channel: channels[key], args });
   }
-  for (const method of ['listRomSources', 'scanIndexedFolder', 'queryLibrary', 'metadataSave', 'bulkAssignSystem']) {
+  for (const method of [
+    'listRomSources',
+    'scanIndexedFolder',
+    'queryLibrary',
+    'metadataSave',
+    'bulkAssignSystem'
+  ]) {
     assert.equal(Object.hasOwn(api, method), false);
   }
   assert.equal(await api.listExporters(), transport.response);
@@ -73,7 +85,11 @@ test('collection bridge forwards every collection request without exposing legac
 test('collection progress exposes only the payload and independent unsubscribe functions', () => {
   const transport = new Transport();
   const api = createCollectionDesktopApi(transport);
-  for (const method of ['onCollectionScanProgress', 'onCollectionInspectionProgress', 'onCollectionEnrichmentProgress'] as const) {
+  for (const method of [
+    'onCollectionScanProgress',
+    'onCollectionInspectionProgress',
+    'onCollectionEnrichmentProgress'
+  ] as const) {
     const received: unknown[][] = [];
     const unsubscribe = Reflect.apply(api[method], api, [(...args: unknown[]) => received.push(args)]);
     const payload = { jobId: 'job', progress: { processed: 1 } };

@@ -1,4 +1,12 @@
-import type { CollectionDat, DatCatalogueReceipt, InspectionTarget, FileInspection, StoredContent, StoredDatGame, ContentMatch } from '../../contracts/collection-identification';
+import type {
+  CollectionDat,
+  DatCatalogueReceipt,
+  InspectionTarget,
+  FileInspection,
+  StoredContent,
+  StoredDatGame,
+  ContentMatch
+} from '../../contracts/collection-identification';
 
 export interface CollectionIdentificationRepository {
   importDat(dat: CollectionDat, replaceExisting: boolean): DatCatalogueReceipt | null;

@@ -10,7 +10,10 @@ import type {
   CollectionLibraryPage,
   CollectionLibraryRecord
 } from '../../../contracts/collection-library';
-import type { CollectionIdentificationReader, CollectionLibraryReader } from '../../contracts/collection-library';
+import type {
+  CollectionIdentificationReader,
+  CollectionLibraryReader
+} from '../../contracts/collection-library';
 import { throwIfCancelled } from '../../utils/cancellation';
 
 /** Calculate identification from current observations rather than storing a second status. */

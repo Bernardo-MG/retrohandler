@@ -39,7 +39,12 @@ export class SqliteCollectionLibraryRepository implements CollectionLibraryReade
     });
     return this.executor.transaction(() => ({
       total: this.executor.findRequired<{ total: number }>({ sql: count }, ...params).total,
-      items: this.executor.findAll<CollectionLibraryRecord>({ sql: page }, ...params, query.limit, query.offset)
+      items: this.executor.findAll<CollectionLibraryRecord>(
+        { sql: page },
+        ...params,
+        query.limit,
+        query.offset
+      )
     }));
   }
 
@@ -245,12 +250,16 @@ export class SqliteCollectionLibraryRepository implements CollectionLibraryReade
         query.gameId !== null &&
         !isIntegerInRange(query.gameId, 1, Number.MAX_SAFE_INTEGER)) ||
       [query.genre, query.region, query.language].some(
-        (code) => code !== undefined && code !== null && (!isText(code, 64) || !code.trim() || code.includes('\0'))
+        (code) =>
+          code !== undefined && code !== null && (!isText(code, 64) || !code.trim() || code.includes('\0'))
       )
     ) {
       throw new Error('Invalid collection library filter.');
     }
-    if (!isIntegerInRange(query.offset, 0, Number.MAX_SAFE_INTEGER) || !isIntegerInRange(query.limit, 1, 200)) {
+    if (
+      !isIntegerInRange(query.offset, 0, Number.MAX_SAFE_INTEGER) ||
+      !isIntegerInRange(query.limit, 1, 200)
+    ) {
       throw new Error('Invalid collection library page.');
     }
     if (
