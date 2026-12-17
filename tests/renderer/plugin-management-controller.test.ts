@@ -33,7 +33,8 @@ function snapshot(id: string, mappings?: PluginMappings): MappingConfigurationSn
 function api(overrides: Partial<PluginsApi> = {}): PluginsApi {
   return {
     listMetadataProviders: async () => metadataProviders,
-    listArtworkProviders: async () => artworkProviders,
+    listCollectionArtworkProviders: async () =>
+      artworkProviders.map((provider) => ({ ...provider, artworkTypes: ['boxart'] })),
     listExporters: async () => exporters,
     listPluginConfigurations: async () => configurations,
     getPluginConfiguration: async (id) => snapshot(id),
@@ -194,7 +195,7 @@ test('discovery handles missing plugins, lookup errors and aborted requests', as
   const empty = new PluginManagementController(
     api({
       listMetadataProviders: async () => [],
-      listArtworkProviders: async () => [],
+      listCollectionArtworkProviders: async () => [],
       listExporters: async () => [],
       listPluginConfigurations: async () => []
     })

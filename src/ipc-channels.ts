@@ -20,18 +20,6 @@ export const channels = {
   savePluginConfiguration: 'plugins:save-configuration',
   resetPluginConfiguration: 'plugins:reset-configuration',
 
-  listRomSources: 'library:rom-sources',
-  queryLibrary: 'library:query',
-  listSystems: 'library:systems',
-
-  removeRomSource: 'library:remove',
-  bulkAssignSystem: 'library:bulk-system',
-
-  chooseRomFolder: 'roms:choose-folder',
-  scanIndexedFolder: 'roms:scan-indexed',
-  cancelScan: 'roms:cancel',
-  onScanProgress: 'roms:progress',
-
   searchMetadata: 'metadata:search',
   applyMetadataCandidate: 'metadata:apply',
   listMetadataCatalogueProviders: 'metadata:catalogue-providers',
@@ -95,14 +83,27 @@ export const channels = {
   enrichCollectionMetadata: 'collection:enrich',
   cancelCollectionEnrichment: 'collection:enrich-cancel',
   onCollectionEnrichmentProgress: 'collection:enrich-progress'
-} as const satisfies Record<keyof DesktopTransportApi, string>;
+} as const satisfies Record<
+  Exclude<
+    keyof DesktopTransportApi,
+    | 'listRomSources'
+    | 'queryLibrary'
+    | 'listSystems'
+    | 'removeRomSource'
+    | 'bulkAssignSystem'
+    | 'chooseRomFolder'
+    | 'scanIndexedFolder'
+    | 'cancelScan'
+    | 'onScanProgress'
+  >,
+  string
+>;
 
 export type ProgressMethod =
   | 'onEnrichmentProgress'
   | 'onMetadataCatalogueProgress'
   | 'onIdentificationProgress'
-  | 'onScanProgress'
   | 'onCollectionScanProgress'
   | 'onCollectionInspectionProgress'
   | 'onCollectionEnrichmentProgress';
-export type RequestMethod = Exclude<keyof DesktopTransportApi, ProgressMethod>;
+export type RequestMethod = Exclude<keyof typeof channels, ProgressMethod>;
