@@ -1,6 +1,3 @@
-/** Local placeholder source; no provider metadata has been retrieved yet. */
-export const PROVISIONAL_METADATA_SOURCE = 'provisional';
-
 /** Descriptive fields shared by local metadata and provider results. */
 export interface MetadataFields {
   title: string;
@@ -11,7 +8,7 @@ export interface MetadataFields {
   genre: string;
 }
 
-/** Metadata is optional, explicitly selected, and independent from DAT identification. */
+/** Legacy export metadata projection. */
 export interface GameMetadataInput extends MetadataFields {
   provider: string;
   providerId: string | null;

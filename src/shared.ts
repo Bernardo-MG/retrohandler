@@ -1,5 +1,5 @@
 import type { GameMetadata } from './contracts/metadata';
-import type { IdentificationStatus, LibraryFilter, LibrarySort, RomTarget } from './contracts/library';
+import type { IdentificationStatus, LibrarySort } from './contracts/library';
 import type { ExportPreferences, MetadataPreferences } from './contracts/settings';
 
 export interface SystemDefinition {
@@ -26,14 +26,6 @@ export type Rom = {
   filename: string;
   bytes: number;
 };
-export type ScanResult = {
-  source: string;
-  systemId: string;
-  games: Rom[];
-  ignored: number;
-  scannedAt: string;
-  warnings?: ScanWarning[];
-};
 export interface ScanWarning {
   relativePath: string;
   message: string;
@@ -46,62 +38,6 @@ export interface ScanProgress {
   warnings: number;
   currentPath: string;
 }
-export interface ScanUpdate {
-  jobId: string;
-  progress: ScanProgress;
-}
-export interface IdentificationProgress {
-  processed: number;
-  total: number;
-  verified: number;
-  probable: number;
-  ambiguous: number;
-  unknown: number;
-  unsupported: number;
-  errors: number;
-  currentPath: string;
-}
-export interface IdentificationUpdate {
-  jobId: string;
-  progress: IdentificationProgress;
-}
-export interface IdentificationResult {
-  romId: string;
-  status: IdentificationStatus;
-  title: string | null;
-  datName: string | null;
-  fingerprint: {
-    crc32: string;
-    md5: string;
-    sha1: string;
-    size: number;
-    modifiedMs: number;
-  } | null;
-}
-export interface DatImportReceipt {
-  name: string;
-  count: number;
-}
-export interface IdentificationReceipt {
-  processed: number;
-  verified: number;
-  probable: number;
-  ambiguous: number;
-  unknown: number;
-  unsupported: number;
-  errors: number;
-}
-/** Bulk edits operate on explicit games or the whole filtered result, not the current page. */
-export type BulkSystemSelection =
-  | {
-      scope: 'selected';
-      targets: RomTarget[];
-    }
-  | {
-      scope: 'filtered';
-      filter: LibraryFilter;
-    };
-
 /** Preferences are stored independently of library data. */
 export interface LibraryPreferences {
   search: string;
@@ -161,12 +97,6 @@ export interface RomSourceInfo {
   ignored: number;
   warningCount: number;
 }
-export interface LibraryQuery extends LibraryFilter {
-  sort: LibrarySort;
-  descending: boolean;
-  offset: number;
-  limit: number;
-}
 export interface LibraryEntry extends Rom {
   source: string;
   sourceSystemId: string;
@@ -175,17 +105,7 @@ export interface LibraryEntry extends Rom {
   datName?: string | null;
   metadata?: GameMetadata | null;
 }
-export interface LibraryPage {
-  items: LibraryEntry[];
-  total: number;
-}
 export interface SystemCount {
   systemId: string;
   count: number;
-}
-export interface ScanReceipt {
-  source: string;
-  systemId: string;
-  gameCount: number;
-  warningCount: number;
 }
