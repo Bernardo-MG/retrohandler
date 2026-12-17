@@ -22,16 +22,6 @@ import {
   type DatabaseHandle,
   type Statement
 } from '../../src/main/components/sqlite';
-import {
-  openDatabase,
-  SqliteRomSourceRepository,
-  SqliteRomRepository,
-  SqliteMetadataRepository,
-  SqliteIdentificationRepository
-} from '../../src/main/database';
-import type { GameMetadataInput } from '../../src/contracts/metadata';
-import type { LibraryQuery, ScanResult } from '../../src/shared';
-
 const importControl = { signal: new AbortController().signal, reportProgress: () => {} };
 
 function adapt(db: DatabaseSync, onPrepare: (sql: string) => void = () => {}): DatabaseHandle {
@@ -142,114 +132,6 @@ test('executor returns transaction results and rolls back batch and single state
     );
     assert.throws(() => executor.executeBatch('example.template'), /requires explicit fragments/);
   }));
-
-test('domain repositories share committed data and artwork references reflect removals immediately', () => {
-  const database = openDatabase(':memory:', () => adapt(new DatabaseSync(':memory:')));
-  try {
-    const romSources = new SqliteRomSourceRepository(database.executor);
-    const roms = new SqliteRomRepository(database.executor);
-    const metadataRepository = new SqliteMetadataRepository(database.executor);
-    const identification = new SqliteIdentificationRepository(database.executor);
-    const source = '/roms';
-    const scan: ScanResult = {
-      source,
-      systemId: 'nes',
-      scannedAt: '2026-11-25T00:00:00Z',
-      ignored: 0,
-      games: ['one', 'two'].map((name) => ({
-        id: name,
-        name,
-        systemId: 'nes',
-        folder: source,
-        filename: `${name}.nes`,
-        bytes: 1
-      }))
-    };
-    const query: LibraryQuery = {
-      search: '',
-      systemId: null,
-      sort: 'name',
-      descending: false,
-      offset: 0,
-      limit: 10
-    };
-    const artworkId = `${'a'.repeat(64)}.png`;
-    const metadata: GameMetadataInput = {
-      title: 'Curated game',
-      description: 'Description',
-      released: '',
-      developer: '',
-      publisher: '',
-      genre: '',
-      provider: 'manual',
-      providerId: null,
-      providerSlug: null,
-      artworkId
-    };
-    romSources.saveScan(scan);
-    assert.equal(romSources.listRomSources()[0].gameCount, 2);
-    assert.equal(roms.queryLibrary(query).total, 2);
-    assert.equal(identification.entriesForIdentification('nes').length, 2);
-    assert.equal(
-      roms.queryLibrary(query).items.find((entry) => entry.filename === 'one.nes')?.metadata,
-      null
-    );
-    assert.deepEqual(metadataRepository.getReferencedArtworkIds(), new Set());
-    metadataRepository.saveMetadata('one', metadata);
-    metadataRepository.saveMetadata('two', metadata);
-    assert.equal(
-      roms.queryLibrary(query).items.find((entry) => entry.filename === 'one.nes')?.metadata?.artworkId,
-      artworkId
-    );
-    assert.deepEqual(metadataRepository.getReferencedArtworkIds(), new Set([artworkId]));
-    metadataRepository.bulkAssignSystem({ scope: 'filtered', filter: query }, 'snes');
-    assert.equal(roms.queryLibrary({ ...query, systemId: 'snes' }).total, 2);
-    romSources.removeRomSource(source);
-    assert.deepEqual(metadataRepository.getReferencedArtworkIds(), new Set());
-    assert.equal(roms.queryLibrary(query).total, 0);
-  } finally {
-    database.close();
-  }
-});
-
-test('identification consistently attributes equivalent strongest matches to the same DAT', () => {
-  const database = openDatabase(':memory:', () => adapt(new DatabaseSync(':memory:')));
-  try {
-    const identification = new SqliteIdentificationRepository(database.executor);
-    const hashes = {
-      sha1: 'a'.repeat(40),
-      md5: 'b'.repeat(32),
-      crc32: 'c'.repeat(8),
-      size: 3,
-      modifiedMs: 0
-    };
-    const entry = {
-      game: 'Game',
-      file: 'game.nes',
-      size: hashes.size,
-      sha1: hashes.sha1,
-      md5: hashes.md5,
-      crc32: hashes.crc32
-    };
-    for (const name of ['Z DAT', 'A DAT']) {
-      identification.importDat({ name, entries: [entry] }, false);
-    }
-    identification.importDat({ name: '0 weaker DAT', entries: [{ ...entry, sha1: null }] }, false);
-    const expected = { status: 'verified', title: 'Game', datName: 'A DAT' };
-    assert.deepEqual(identification.matchFingerprint(hashes), expected);
-    assert.equal(
-      identification.importDat({ name: 'A DAT', entries: [{ ...entry, game: 'Conflicting' }] }, false),
-      null
-    );
-    assert.deepEqual(identification.matchFingerprint(hashes), expected);
-    identification.importDat({ name: 'A DAT', entries: [{ ...entry, game: 'Conflicting' }] }, true);
-    assert.equal(identification.matchFingerprint(hashes).status, 'ambiguous');
-    identification.importDat({ name: 'A DAT', entries: [entry] }, true);
-    assert.deepEqual(identification.matchFingerprint(hashes), expected);
-  } finally {
-    database.close();
-  }
-});
 
 test('LaunchBox ranks all prefix matches before limiting results and uses the title index', async () => {
   const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-catalogue-'));
@@ -512,42 +394,17 @@ test('obsolete WAL catalogues can be rebuilt without opening them or touching th
   }
 });
 
-test('repositories resolve system IDs and rank metadata using their own current catalogue', async () => {
-  const native = new DatabaseSync(':memory:');
+test('LaunchBox ranks metadata using its own current system catalogue', async () => {
   const defaults = createDefaultSystemCatalogue();
   let current = defaults;
-  const database = openDatabase(':memory:', () => adapt(native));
   const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-catalogue-'));
   try {
     const systems = () => current;
-    const romSources = new SqliteRomSourceRepository(database.executor);
-    const metadata = new SqliteMetadataRepository(database.executor);
     const mappings = () => ({ custom: ['Mapped platform'] });
     const file = path.join(root, 'launchbox.sqlite');
     const adapter = (filename: string, readOnly: boolean) => adapt(new DatabaseSync(filename, { readOnly }));
     const launchBox = new LaunchBoxDatabase(file, adapter, systems, mappings);
     const isolated = new LaunchBoxDatabase(file, adapter, () => defaults, mappings);
-    const source = '/roms';
-    const scan: ScanResult = {
-      source,
-      systemId: 'custom',
-      scannedAt: '2026-11-25T00:00:00Z',
-      ignored: 0,
-      games: [
-        {
-          id: 'game',
-          name: 'Game',
-          systemId: 'custom',
-          folder: source,
-          filename: 'Game.custom',
-          bytes: 1
-        }
-      ]
-    };
-    const selection = { scope: 'selected' as const, targets: [{ romId: 'game' }] };
-    const storedSystem = () => native.prepare('SELECT system_id FROM rom_sources').get()?.system_id;
-    const storedOverride = () =>
-      native.prepare('SELECT system_override_id FROM rom_metadata').get()?.system_override_id;
     const game = {
       id: 1,
       title: 'Game',
@@ -568,14 +425,9 @@ test('repositories resolve system IDs and rank metadata using their own current 
     current = new SystemCatalogue({
       systems: [{ id: 'custom', name: 'Custom system', manufacturer: null, extensions: ['.custom'] }]
     });
-    romSources.saveScan(scan);
-    metadata.bulkAssignSystem(selection, 'custom');
-    assert.equal(storedSystem(), 'custom');
-    assert.equal(storedOverride(), 'custom');
     assert.equal(launchBox.search('Game', 'Custom system')[0].id, 2);
     assert.equal(isolated.search('Game', 'Custom system')[0].id, 1);
   } finally {
-    database.close();
     rmSync(root, { recursive: true, force: true });
   }
 });

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { test } from 'node:test';
-import { openCollectionDatabase, openDatabase, SqliteCollectionLibraryRepository } from '../../src/main/database';
+import { openCollectionDatabase, SqliteCollectionLibraryRepository } from '../../src/main/database';
 import { sqliteTestAdapter } from '../helpers/sqlite-test-adapter';
 import { withTestDirectory } from '../helpers/test-directory';
 
@@ -11,12 +11,30 @@ test('open and reopen the initial collection schema with all reference catalogue
     const database = openCollectionDatabase(filename, sqliteTestAdapter);
     try {
       const executor = database.executor;
-      assert.equal(executor.findRequired<{ user_version: number }>({ sql: 'PRAGMA user_version' }).user_version, 1);
-      assert.equal(executor.findRequired<{ count: number }>({ sql: "SELECT count(*) AS count FROM sqlite_master WHERE type = 'table' AND name NOT GLOB 'sqlite_*'" }).count, 21);
+      assert.equal(
+        executor.findRequired<{ user_version: number }>({ sql: 'PRAGMA user_version' }).user_version,
+        1
+      );
+      assert.equal(
+        executor.findRequired<{ count: number }>({
+          sql: "SELECT count(*) AS count FROM sqlite_master WHERE type = 'table' AND name NOT GLOB 'sqlite_*'"
+        }).count,
+        21
+      );
       for (const table of ['genres', 'regions', 'languages']) {
-        assert.ok(executor.findRequired<{ count: number }>({ sql: `SELECT count(*) AS count FROM ${table}` }).count > 0);
+        assert.ok(
+          executor.findRequired<{ count: number }>({ sql: `SELECT count(*) AS count FROM ${table}` }).count >
+            0
+        );
       }
-      executor.execute({ sql: 'INSERT INTO roms (id, system_id, title, path, entry_name) VALUES (?, ?, ?, ?, ?)' }, 'r', 'nes', 'Game', root, 'game.nes');
+      executor.execute(
+        { sql: 'INSERT INTO roms (id, system_id, title, path, entry_name) VALUES (?, ?, ?, ?, ?)' },
+        'r',
+        'nes',
+        'Game',
+        root,
+        'game.nes'
+      );
       assert.deepEqual(executor.findAll({ sql: 'PRAGMA foreign_key_check' }), []);
     } finally {
       database.close();
@@ -33,16 +51,21 @@ test('open and reopen the initial collection schema with all reference catalogue
 test('a previous version-1 library is rejected without migrating or dropping its records', () =>
   withTestDirectory('collection-schema-', (root) => {
     const filename = path.join(root, 'previous.sqlite');
-    const previous = openDatabase(filename, sqliteTestAdapter);
+    const previous = sqliteTestAdapter(filename);
+    previous.exec(
+      "CREATE TABLE rom_sources (root_path TEXT); INSERT INTO rom_sources VALUES ('/games'); PRAGMA user_version = 1"
+    );
+    previous.close();
+    assert.throws(
+      () => openCollectionDatabase(filename, sqliteTestAdapter),
+      /does not match the collection model/
+    );
+    const reopened = sqliteTestAdapter(filename);
     try {
-      previous.executor.execute({ sql: 'INSERT INTO rom_sources (root_path, system_id, scanned_at, ignored) VALUES (?, ?, ?, ?)' }, root, 'nes', '2026-01-01', 0);
-    } finally {
-      previous.close();
-    }
-    assert.throws(() => openCollectionDatabase(filename, sqliteTestAdapter), /does not match the collection model/);
-    const reopened = openDatabase(filename, sqliteTestAdapter);
-    try {
-      assert.equal(reopened.executor.findRequired<{ count: number }>({ sql: 'SELECT count(*) AS count FROM rom_sources' }).count, 1);
+      assert.equal(
+        (reopened.prepare('SELECT root_path FROM rom_sources').get() as { root_path: string }).root_path,
+        '/games'
+      );
     } finally {
       reopened.close();
     }
@@ -59,7 +82,10 @@ test('unknown version, incomplete version-1 schema and unversioned nonempty data
       const handle = sqliteTestAdapter(filename);
       handle.exec(sql);
       handle.close();
-      assert.throws(() => openCollectionDatabase(filename, sqliteTestAdapter), /database version|collection model/);
+      assert.throws(
+        () => openCollectionDatabase(filename, sqliteTestAdapter),
+        /database version|collection model/
+      );
     }
   }));
 
@@ -75,6 +101,9 @@ test('unexpected tables and views in a collection database are rejected', () =>
       const handle = sqliteTestAdapter(filename);
       handle.exec(sql);
       handle.close();
-      assert.throws(() => openCollectionDatabase(filename, sqliteTestAdapter), /does not match the collection model/);
+      assert.throws(
+        () => openCollectionDatabase(filename, sqliteTestAdapter),
+        /does not match the collection model/
+      );
     }
   }));
