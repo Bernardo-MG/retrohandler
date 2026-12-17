@@ -1,11 +1,11 @@
-import { app, BrowserWindow, nativeTheme } from 'electron';
-import { ARTWORK_PROTOCOL_OPTIONS, createDesktop } from './composition';
+import { app, BrowserWindow, nativeTheme, dialog } from 'electron';
+import { ARTWORK_PROTOCOL_OPTIONS, createCollectionDesktop } from './composition';
 import { WindowManager } from './window/window-manager';
 import { preparePackageSmoke } from './verification/package-smoke';
 import { registerImageScheme } from './protocols/image-protocol';
 
 function startDesktop(): void {
-  const core = createDesktop(app.getPath('userData'));
+  const core = createCollectionDesktop(app.getPath('userData'));
   try {
     nativeTheme.themeSource = core.settings.snapshot().settings.appearance.theme;
     const windows = new WindowManager(core.settings);
@@ -55,6 +55,7 @@ function quitAfterLastWindow(): void {
 
 function failStartup(error: unknown): void {
   console.error(error);
+  dialog.showErrorBox('RetroHandler startup failed', String(error));
   app.exit(1);
 }
 

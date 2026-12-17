@@ -129,10 +129,10 @@ test('feature discovery requests only the relevant capability lists', () => {
       'metadata/useMetadata.ts',
       ['listMetadataProviders', 'listArtworkProviders', 'listMetadataCatalogueProviders']
     ],
-    ['settings/useSettings.ts', ['listMetadataProviders', 'listArtworkProviders']]
+    ['settings/useSettings.ts', ['listMetadataProviders', 'listCollectionArtworkProviders']]
   ] as const;
   const discovery =
-    /\b(?:listExporters|listMetadataProviders|listArtworkProviders|listMetadataCatalogueProviders|listPluginConfigurations|listPlugins)\b/g;
+    /\b(?:listExporters|listMetadataProviders|listArtworkProviders|listCollectionArtworkProviders|listMetadataCatalogueProviders|listPluginConfigurations|listPlugins)\b/g;
   for (const [file, expected] of features) {
     const source = readFileSync(path.join(root, 'renderer/features', file), 'utf8');
     assert.deepEqual([...new Set(source.match(discovery) ?? [])].sort(), [...expected].sort(), file);

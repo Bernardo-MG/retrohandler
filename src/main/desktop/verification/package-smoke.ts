@@ -2,11 +2,11 @@ import { app } from 'electron';
 import path from 'node:path';
 import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
-import { createDesktop } from '../composition';
+import { createCollectionDesktop } from '../composition';
 import { verifyPackagedRenderer } from './renderer-verifier';
 
 async function runPackageSmoke(root: string): Promise<void> {
-  const core = createDesktop(root);
+  const core = createCollectionDesktop(root);
   try {
     await verifyPackagedRenderer();
   } finally {

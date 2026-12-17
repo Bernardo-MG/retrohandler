@@ -4,3 +4,7 @@ import type { DesktopApi } from '../../desktop-api';
 export function desktopApi(): DesktopApi {
   return window.retrohandler;
 }
+
+export function collectionApi(): import('../../desktop-api').CollectionDesktopApi {
+  return window.retrohandler as unknown as import('../../desktop-api').CollectionDesktopApi;
+}

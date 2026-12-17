@@ -1,4 +1,4 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import { createDesktopApi } from './desktop-api';
+import { createCollectionDesktopApi } from './desktop-api';
 
-contextBridge.exposeInMainWorld('retrohandler', createDesktopApi(ipcRenderer));
+contextBridge.exposeInMainWorld('retrohandler', createCollectionDesktopApi(ipcRenderer));
