@@ -1,4 +1,3 @@
-export { FileSystemLibraryService } from './library-service';
 export { LibraryOperations } from './library-operations';
 export { CollectionLibraryService } from './collection-library-service';
 export { CollectionScanService } from './collection-scan-service';
