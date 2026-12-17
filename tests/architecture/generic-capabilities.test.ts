@@ -52,10 +52,10 @@ test('export presentation and artwork styling do not name concrete integrations'
     ...readdirSync(exportRoot)
       .filter((file) => file.endsWith('.tsx'))
       .map((file) => path.join(exportRoot, file)),
-    path.join(renderer, 'app', 'AppView.tsx'),
+    path.join(renderer, 'app', 'CollectionApp.tsx'),
     path.join(renderer, 'styles', 'library.css'),
     path.join(renderer, 'styles', 'preferences.css'),
-    path.join(renderer, 'features', 'metadata', 'MetadataPanel.tsx')
+    path.join(renderer, 'app', 'CollectionProviderPanel.tsx')
   ];
   const violations = files.filter(
     (file) =>
@@ -74,9 +74,9 @@ test('metadata catalogue operations use explicit transport without concrete inte
     'preload/api/metadata-api.ts',
     'preload/api/plugins-api.ts',
     'renderer/features/metadata/MetadataController.ts',
-    'renderer/features/metadata/MetadataPanel.tsx',
+    'renderer/app/CollectionProviderPanel.tsx',
     'renderer/features/metadata/metadata-model.ts',
-    'renderer/features/metadata/useMetadata.ts'
+    'renderer/app/useCollectionApp.ts'
   ];
   const violations = files.filter((file) =>
     /launchbox|libretro|retropie/i.test(readFileSync(path.join(root, file), 'utf8'))
@@ -92,18 +92,10 @@ test('metadata catalogue operations use explicit transport without concrete inte
   assert.equal(channels.onMetadataCatalogueProgress, 'metadata:catalogue-progress');
 });
 
-test('metadata presentation exposes catalogue operations rather than generic plugin action dispatch', () => {
-  const files = ['MetadataPanel.tsx', 'useMetadata.ts'];
-  for (const file of files) {
-    const source = readFileSync(path.join(root, 'renderer', 'features', 'metadata', file), 'utf8');
-    assert.doesNotMatch(
-      source,
-      /\b(?:runPluginAction|cancelPluginAction|actionRunning|actionProgress|actionMessage)\b/
-    );
-    for (const operation of ['refreshCatalogue', 'cancelCatalogueUpdate']) {
-      assert.ok(source.includes(operation), `${file}: missing ${operation}`);
-    }
-  }
+test('collection metadata presentation uses explicit provider operations', () => {
+  const source = readFileSync(path.join(root, 'renderer/app/CollectionProviderPanel.tsx'), 'utf8');
+  assert.doesNotMatch(source, /\b(?:runPluginAction|cancelPluginAction)\b/);
+  assert.match(source, /useCollectionProvider/);
 });
 
 test('capability discovery and configuration access do not use aggregate plugin management', () => {
@@ -125,10 +117,6 @@ test('feature discovery requests only the relevant capability lists', () => {
   const features = [
     ['export/useExport.ts', ['listExporters']],
     ['metadata/EnrichmentController.ts', ['listMetadataProviders', 'listArtworkProviders']],
-    [
-      'metadata/useMetadata.ts',
-      ['listMetadataProviders', 'listArtworkProviders', 'listMetadataCatalogueProviders']
-    ],
     ['settings/useSettings.ts', ['listMetadataProviders', 'listCollectionArtworkProviders']]
   ] as const;
   const discovery =

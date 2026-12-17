@@ -1,81 +1,39 @@
-import { useEffect, useState } from 'react';
-import { collectionApi } from '../api/desktop-api';
 import { ARTWORK_TYPES, METADATA_FIELDS } from '../../contracts/collection-metadata';
-import type { ArtworkType, CollectionMetadata, MetadataField } from '../../contracts/collection-metadata';
-import type { CollectionArtworkProvider, CollectionEnrichmentRequest } from '../../contracts/collection-api';
-import type { MetadataCandidate } from '../../contracts/plugins/metadata';
-import type { RegistryIdentity } from '../../contracts/registry-identity';
+import { useCollectionProvider, type CollectionProviderProps } from './useCollectionProvider';
 
-interface Props {
-  detail: CollectionMetadata | null;
-  systemId: string | null;
-  busy: boolean;
-  onApply: (provider: string, candidate: string, fields: readonly MetadataField[]) => void;
-  onEnrich: (request: CollectionEnrichmentRequest) => void;
-}
-
-export function CollectionProviderPanel({ detail, systemId, busy, onApply, onEnrich }: Props) {
-  const api = collectionApi();
-  const [providers, setProviders] = useState<RegistryIdentity[]>([]);
-  const [artworkProviders, setArtworkProviders] = useState<CollectionArtworkProvider[]>([]);
-  const [provider, setProvider] = useState('');
-  const [artworkProvider, setArtworkProvider] = useState('');
-  const [types, setTypes] = useState<ArtworkType[]>([]);
-  const [fields, setFields] = useState<MetadataField[]>([]);
-  const [query, setQuery] = useState(detail?.title ?? '');
-  const [results, setResults] = useState<MetadataCandidate[]>([]);
-  const [candidate, setCandidate] = useState('');
-  const [error, setError] = useState('');
-  const [searching, setSearching] = useState(false);
-  useEffect(() => {
-    let mounted = true;
-    void Promise.all([api.listMetadataProviders(), api.listCollectionArtworkProviders()])
-      .then(([metadata, artwork]) => {
-        if (mounted) {
-          setProviders(metadata);
-          setArtworkProviders(artwork);
-        }
-      })
-      .catch((reason) => {
-        if (mounted) {
-          setError(String(reason));
-        }
-      });
-    return () => {
-      mounted = false;
-    };
-  }, [api]);
-  const supported = artworkProviders.find((p) => p.id === artworkProvider)?.artworkTypes ?? [];
-  async function search() {
-    if (!detail || !provider || !query.trim()) {
-      return;
-    }
-    setSearching(true);
-    setError('');
-    setResults([]);
-    setCandidate('');
-    try {
-      setResults(await api.searchMetadata(provider, query.trim(), detail.systemId));
-    } catch (reason) {
-      setError(String(reason));
-    } finally {
-      setSearching(false);
-    }
-  }
+export function CollectionProviderPanel(props: CollectionProviderProps) {
+  const { detail, systemId } = props;
+  const {
+    providers,
+    artworkProviders,
+    provider,
+    artworkProvider,
+    types,
+    setTypes,
+    fields,
+    setFields,
+    query,
+    results,
+    candidate,
+    setCandidate,
+    error,
+    searching,
+    supported,
+    search,
+    changeProvider,
+    changeQuery,
+    changeArtworkProvider,
+    enrich,
+    apply,
+    busy
+  } = useCollectionProvider(props);
   return (
     <fieldset disabled={busy || searching}>
       <legend>Provider metadata and enrichment</legend>
       {error && <p role="alert">{error}</p>}
       <label>
         Metadata provider{' '}
-        <select
-          value={provider}
-          onChange={(e) => {
-            setProvider(e.target.value);
-            setResults([]);
-            setCandidate('');
-          }}
-        >
+        <select value={provider} onChange={(e) => changeProvider(e.target.value)}>
           <option value="">None</option>
           {providers.map((p) => (
             <option key={p.id} value={p.id}>
@@ -87,15 +45,7 @@ export function CollectionProviderPanel({ detail, systemId, busy, onApply, onEnr
       {detail && (
         <div>
           <label>
-            Search title{' '}
-            <input
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setResults([]);
-                setCandidate('');
-              }}
-            />
+            Search title <input value={query} onChange={(e) => changeQuery(e.target.value)} />
           </label>
           <button disabled={!provider || !query.trim()} onClick={() => void search()}>
             Search metadata
@@ -124,23 +74,14 @@ export function CollectionProviderPanel({ detail, systemId, busy, onApply, onEnr
               {field}
             </label>
           ))}
-          <button
-            disabled={!candidate || !fields.length}
-            onClick={() => onApply(provider, candidate, fields)}
-          >
+          <button disabled={!candidate || !fields.length} onClick={apply}>
             Apply selected fields
           </button>
         </div>
       )}
       <label>
         Artwork provider{' '}
-        <select
-          value={artworkProvider}
-          onChange={(e) => {
-            setArtworkProvider(e.target.value);
-            setTypes([]);
-          }}
-        >
+        <select value={artworkProvider} onChange={(e) => changeArtworkProvider(e.target.value)}>
           <option value="">None</option>
           {artworkProviders.map((p) => (
             <option key={p.id} value={p.id}>
@@ -163,17 +104,7 @@ export function CollectionProviderPanel({ detail, systemId, busy, onApply, onEnr
       ))}
       <button
         disabled={(!provider && !types.length) || (!!artworkProvider && !types.length)}
-        onClick={() => {
-          if (window.confirm(`Enrich ${systemId ?? 'all systems'}?`)) {
-            onEnrich({
-              systemId,
-              ...(provider ? { metadataProviderId: provider } : {}),
-              ...(artworkProvider && types.length
-                ? { artworkProviderId: artworkProvider, artworkTypes: types }
-                : {})
-            });
-          }
-        }}
+        onClick={enrich}
       >
         Enrich {systemId ?? 'all systems'}
       </button>

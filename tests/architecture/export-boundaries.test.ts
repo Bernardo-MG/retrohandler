@@ -79,11 +79,11 @@ test('export input preparation belongs to the service, not the exporter', () => 
     exporter,
     /ExportInputPreparer|ExportLibrary|PlatformResolver|collectReferences|selectGames/
   );
-  assert.match(composition, /new ExportInputPreparer\(roms, romSources\)/);
+  assert.match(composition, /new ExportInputPreparer\(exportLibrary, exportLibrary\)/);
   assert.match(composition, /new RetroPie\(artwork, catalogue,/);
   assert.match(
     composition,
-    /new ExportService\(new ExportInputPreparer\(roms, romSources\), retroPie, retroPie\)/
+    /new ExportService\(new ExportInputPreparer\(exportLibrary, exportLibrary\), retroPie, retroPie\)/
   );
 });
 

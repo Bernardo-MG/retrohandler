@@ -17,6 +17,7 @@ const sharedModules = new Set([
   path.resolve(root, '../contracts/enrichment'),
   path.resolve(root, '../contracts/library'),
   path.resolve(root, '../contracts/collection'),
+  path.resolve(root, '../contracts/collection-api'),
   path.resolve(root, '../contracts/collection-library'),
   path.resolve(root, '../contracts/collection-metadata'),
   path.resolve(root, '../contracts/collection-identification'),
