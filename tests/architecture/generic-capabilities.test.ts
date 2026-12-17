@@ -73,9 +73,8 @@ test('metadata catalogue operations use explicit transport without concrete inte
     'main/ipc/plugins-ipc.ts',
     'preload/api/metadata-api.ts',
     'preload/api/plugins-api.ts',
-    'renderer/features/metadata/MetadataController.ts',
     'renderer/app/CollectionProviderPanel.tsx',
-    'renderer/features/metadata/metadata-model.ts',
+    'renderer/app/useCollectionProvider.ts',
     'renderer/app/useCollectionApp.ts'
   ];
   const violations = files.filter((file) =>
@@ -116,7 +115,7 @@ test('the desktop composition root does not define plugin mapping schemas or val
 test('feature discovery requests only the relevant capability lists', () => {
   const features = [
     ['export/useExport.ts', ['listExporters']],
-    ['metadata/EnrichmentController.ts', ['listMetadataProviders', 'listArtworkProviders']],
+    ['../app/useCollectionProvider.ts', ['listMetadataProviders', 'listCollectionArtworkProviders']],
     ['settings/useSettings.ts', ['listMetadataProviders', 'listCollectionArtworkProviders']]
   ] as const;
   const discovery =

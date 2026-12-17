@@ -5,11 +5,11 @@ import type {
   ExporterApi
 } from '../../../contracts/plugins/export';
 import type { ExportPreferences } from '../../../contracts/settings';
-import type { LibraryApi } from '../../../desktop-api';
+import type { SystemCount } from '../../../shared';
 import { ControllerState } from '../../controllers/controller-state';
 import { normalizedOverrides } from './export-model';
 
-type ExportApi = ExporterApi & Pick<LibraryApi, 'listSystems'>;
+type ExportApi = ExporterApi & { listSystems(): Promise<SystemCount[]> };
 interface ExportState extends ExportPreferences {
   exporterId: string;
   systems: string[];
