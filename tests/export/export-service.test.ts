@@ -4,26 +4,18 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { protectedRoots } from '../helpers/protected-roots';
 import type { ExportOptions } from '../../src/contracts/plugins/export';
-import type { LibraryEntry } from '../../src/shared';
+import type { CollectionExportEntry } from '../../src/main/contracts/collection-export';
+import { exportEntry } from '../helpers/export-entry';
 import { FolderExportError, type Exporter } from '../../src/main/plugins/capabilities';
 import { ExportInputPreparer, ExportService } from '../../src/main/plugins/export';
 import { RetroPieValidator } from '../../src/main/plugins/implementations/retropie/retropie-validator';
 import { withTestDirectory } from '../helpers/test-directory';
 
-function entry(source: string, id: string, filename: string, systemId = 'nes'): LibraryEntry {
-  return {
-    id,
-    source,
-    folder: source,
-    filename,
-    name: filename,
-    systemId,
-    sourceSystemId: systemId,
-    bytes: 1
-  };
+function entry(source: string, id: string, filename: string, systemId = 'nes'): CollectionExportEntry {
+  return exportEntry(source, filename, id, systemId);
 }
 
-function service(entries: readonly LibraryEntry[], run: Exporter['export']): ExportService {
+function service(entries: readonly CollectionExportEntry[], run: Exporter['export']): ExportService {
   const input = new ExportInputPreparer(
     {
       selectExportEntries: (systemId) =>
@@ -96,19 +88,7 @@ test('export service resolves every collision before invoking a single-folder ex
 test('a layout conflict in a later folder prevents any export invocation', async () =>
   fixture(async (source, options) => {
     const later = entry(source, 'later', 'images', 'snes');
-    later.metadata = {
-      romId: later.id,
-      title: '',
-      description: '',
-      released: '',
-      developer: '',
-      publisher: '',
-      genre: '',
-      provider: 'manual',
-      providerId: null,
-      providerSlug: null,
-      artworkId: `${'a'.repeat(64)}.png`
-    };
+    later.artworks = [{ type: 'boxart', filename: `${'a'.repeat(64)}.png` }];
     const workflow = service([entry(source, 'first', 'First.zip'), later], async () => {
       assert.fail('Invalid plan must not reach an exporter');
     });
@@ -215,7 +195,6 @@ test('export groups use destination folders without changing library system IDs'
       calls.push(folder);
       assert.deepEqual(entries, [game]);
       assert.equal(entries[0].systemId, 'dos');
-      assert.equal(entries[0].sourceSystemId, 'dos');
       return { copied: 1 };
     });
     const review = await workflow.prepare({ ...options, systemId: 'dos' });

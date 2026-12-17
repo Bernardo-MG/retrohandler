@@ -67,7 +67,7 @@ function workflow(entries: CollectionExportEntry[]) {
     selectExportEntries: () => entries,
     protectedRoots: () => entries.map((rom) => rom.path)
   };
-  return new ExportService<CollectionExportEntry>(
+  return new ExportService(
     new ExportInputPreparer(library, library),
     { id: 'test', name: 'Test', export: async () => assert.fail('Unexpected export execution') },
     validator
@@ -84,37 +84,65 @@ test('export selection reads each logical release once with its own normalized m
       executor.execute('collection.insertFile', 'a', '.', 'Game.m3u', 8, 1);
       executor.execute('collection.insertFile', 'a', 'Disc 1', 'Track.bin', 64, 1);
       executor.execute('collection.insertFile', 'b', '.', 'Game.zip', 12, 1);
-      executor.execute({ sql: 'INSERT INTO rom_contents (file_id, entry_path, bytes) VALUES (3, ?, 4)' }, 'one.sfc');
-      executor.execute({ sql: 'INSERT INTO rom_contents (file_id, entry_path, bytes) VALUES (3, ?, 4)' }, 'two.sfc');
+      executor.execute(
+        { sql: 'INSERT INTO rom_contents (file_id, entry_path, bytes) VALUES (3, ?, 4)' },
+        'one.sfc'
+      );
+      executor.execute(
+        { sql: 'INSERT INTO rom_contents (file_id, entry_path, bytes) VALUES (3, ?, 4)' },
+        'two.sfc'
+      );
       executor.execute({ sql: "INSERT INTO games (id, title) VALUES (1, 'Group title')" });
       executor.execute({ sql: 'UPDATE roms SET game_id = 1' });
       const metadata = new SqliteCollectionMetadataRepository(executor);
       metadata.update('a', {
-        description: 'Release description', releaseDate: '1997-03', maxPlayers: 2,
-        genres: ['rpg', 'action'], developers: ['Studio A', 'Studio B'], publishers: ['Studio A']
+        description: 'Release description',
+        releaseDate: '1997-03',
+        maxPlayers: 2,
+        genres: ['rpg', 'action'],
+        developers: ['Studio A', 'Studio B'],
+        publishers: ['Studio A']
       });
       const artwork = new SqliteCollectionArtworkRepository(executor);
       artwork.assign('a', 'boxart', COVER);
       artwork.assign('a', 'logo', LOGO);
       const selection = repository.selectExportEntries(null);
-      assert.deepEqual(selection.map(({ id }) => id), ['a', 'b']);
+      assert.deepEqual(
+        selection.map(({ id }) => id),
+        ['a', 'b']
+      );
       assert.deepEqual(selection[0], {
         ...entry(first, 'a', 'Game.m3u'),
-        title: 'Disc release', gameId: 1,
-        files: [{ relativePath: '.', filename: 'Game.m3u' }, { relativePath: 'Disc 1', filename: 'Track.bin' }],
+        title: 'Disc release',
+        gameId: 1,
+        files: [
+          { relativePath: '.', filename: 'Game.m3u' },
+          { relativePath: 'Disc 1', filename: 'Track.bin' }
+        ],
         metadata: {
-          description: 'Release description', releaseDate: '1997-03', maxPlayers: 2,
-          genreNames: ['Action', 'Role-playing'], developers: ['Studio A', 'Studio B'], publishers: ['Studio A']
+          description: 'Release description',
+          releaseDate: '1997-03',
+          maxPlayers: 2,
+          genreNames: ['Action', 'Role-playing'],
+          developers: ['Studio A', 'Studio B'],
+          publishers: ['Studio A']
         },
-        artworks: [{ type: 'boxart', filename: COVER }, { type: 'logo', filename: LOGO }]
+        artworks: [
+          { type: 'boxart', filename: COVER },
+          { type: 'logo', filename: LOGO }
+        ]
       });
       assert.deepEqual(selection[1].metadata, entry(second, 'b', 'Game.zip').metadata);
       assert.deepEqual(selection[1].artworks, []);
       assert.deepEqual(selection[1].files, [{ relativePath: '.', filename: 'Game.zip' }]);
-      assert.deepEqual(repository.selectExportEntries('snes').map(({ id }) => id), ['b']);
+      assert.deepEqual(
+        repository.selectExportEntries('snes').map(({ id }) => id),
+        ['b']
+      );
       assert.deepEqual(repository.protectedRoots(), [first, second]);
       assert.throws(() => repository.selectExportEntries('../snes'), /Invalid export system/);
-    })));
+    })
+  ));
 
 test('export selection includes releases beyond the visible library page', () =>
   withTestDirectory('rh-collection-export-', (root) =>
@@ -127,7 +155,8 @@ test('export selection includes releases beyond the visible library page', () =>
         }
       });
       assert.equal(repository.selectExportEntries('nes').length, 205);
-    })));
+    })
+  ));
 
 test('destination protection includes offline and unselected ROM roots, including roots registered later', () =>
   withTestDirectory('rh-collection-export-', async (root) =>
@@ -139,25 +168,40 @@ test('destination protection includes offline and unselected ROM roots, includin
       executor.execute('collection.insertRom', 'b', 'snes', 'Game B', unselected, 'B.sfc');
       const preparer = new ExportInputPreparer(repository, repository);
       const destination = path.join(root, 'export');
-      await assert.rejects(preparer.prepare(options(path.join(unselected, 'out'), { systemId: 'nes' })), /overlaps/);
+      await assert.rejects(
+        preparer.prepare(options(path.join(unselected, 'out'), { systemId: 'nes' })),
+        /overlaps/
+      );
       await assert.rejects(preparer.prepare(options(root, { systemId: 'nes' })), /overlaps/);
       const prepared = await preparer.prepare(options(destination, { systemId: 'nes' }));
-      assert.deepEqual(prepared.entries.map(({ id }) => id), ['a']);
+      assert.deepEqual(
+        prepared.entries.map(({ id }) => id),
+        ['a']
+      );
       executor.execute('collection.insertRom', 'c', 'gb', 'Game C', destination, 'C.gb');
       await assert.rejects(prepared.destination.validateProtection(), /overlaps/);
       await assert.rejects(stat(destination), { code: 'ENOENT' });
-    })));
+    })
+  ));
 
 test('logical entry collisions across systems require an explicit release selection', () =>
   withTestDirectory('rh-collection-export-', async (root) => {
     const first = entry(path.join(root, 'one'), 'a', 'Game.zip', 'nes');
     const second = entry(path.join(root, 'two'), 'b', 'GAME.ZIP', 'snes');
     const service = workflow([first, second]);
-    const review = await service.prepare(options(path.join(root, 'export'), { overrides: { nes: 'shared', snes: 'shared' } }));
-    assert.deepEqual(review.validation.collisions, [{
-      path: 'roms/shared/game.zip',
-      candidates: [first, second].map((rom) => ({ id: rom.id, source: rom.path, path: path.join(rom.path, rom.entryName) }))
-    }]);
+    const review = await service.prepare(
+      options(path.join(root, 'export'), { overrides: { nes: 'shared', snes: 'shared' } })
+    );
+    assert.deepEqual(review.validation.collisions, [
+      {
+        path: 'roms/shared/game.zip',
+        candidates: [first, second].map((rom) => ({
+          id: rom.id,
+          source: rom.path,
+          path: path.join(rom.path, rom.entryName)
+        }))
+      }
+    ]);
     assert.throws(() => service.plan(review, {}), /Resolve all filename collisions/);
     assert.throws(() => service.plan(review, { 'roms/shared/game.zip': 'other' }), /Invalid ROM selection/);
     const plan = service.plan(review, { 'roms/shared/game.zip': 'b' });
@@ -175,7 +219,10 @@ test('selected multi-file releases cannot claim the same companion file in a sha
     const destination = path.join(root, 'export');
     const review = await service.prepare(options(destination));
     assert.equal(review.validation.exportableRoms, 2);
-    assert.throws(() => service.plan(review, {}), /Duplicate export destination: roms\/psx\/Tracks\/DISC.BIN/);
+    assert.throws(
+      () => service.plan(review, {}),
+      /Duplicate export destination: roms\/psx\/Tracks\/DISC.BIN/
+    );
     await assert.rejects(stat(destination), { code: 'ENOENT' });
   }));
 
@@ -191,9 +238,15 @@ test('directory releases reserve their subtree while distinct companions can sha
     assert.doesNotThrow(() => validator.validateFolderExport(folderExport));
     const folder = entry(root, 'directory', 'Tracks');
     folder.files = [{ relativePath: 'Tracks', filename: 'data.bin' }];
-    assert.throws(() => validator.validateFolderExport({ ...folderExport, entries: [first, folder] }), /Duplicate export destination/);
+    assert.throws(
+      () => validator.validateFolderExport({ ...folderExport, entries: [first, folder] }),
+      /Duplicate export destination/
+    );
     const file = entry(root, 'file', 'Tracks');
-    assert.throws(() => validator.validateFolderExport({ ...folderExport, entries: [file, first] }), /Duplicate export destination/);
+    assert.throws(
+      () => validator.validateFolderExport({ ...folderExport, entries: [file, first] }),
+      /Duplicate export destination/
+    );
   }));
 
 test('companion paths may not collide with gamelist or the selected artwork namespace', () =>
@@ -207,7 +260,10 @@ test('companion paths may not collide with gamelist or the selected artwork name
     rom.files = [rom.files[0], { relativePath: 'images', filename: 'track.bin' }];
     rom.artworks = [{ type: 'logo', filename: LOGO }];
     assert.doesNotThrow(() => validator.validateFolderExport(folderExport));
-    assert.throws(() => validator.validateFolderExport({ ...folderExport, includeArtwork: true }), /Duplicate export destination/);
+    assert.throws(
+      () => validator.validateFolderExport({ ...folderExport, includeArtwork: true }),
+      /Duplicate export destination/
+    );
   }));
 
 test('invalid physical inventories are reported and not silently reduced to an entry filename', () =>
@@ -216,7 +272,8 @@ test('invalid physical inventories are reported and not silently reduced to an e
     const valid = entry(root, 'valid', 'Game.zip');
     const invalid = entry(root, 'invalid', 'Bad.m3u');
     for (const files of [
-      [], [{ relativePath: '..', filename: 'track.bin' }],
+      [],
+      [{ relativePath: '..', filename: 'track.bin' }],
       [{ relativePath: '.', filename: 'not-the-entry.bin' }],
       [{ relativePath: 'Bad.m3u', filename: 'NUL' }]
     ]) {

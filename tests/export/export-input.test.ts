@@ -5,24 +5,16 @@ import { test } from 'node:test';
 import { protectedRoots } from '../helpers/protected-roots';
 import { withTestDirectory } from '../helpers/test-directory';
 import type { ExportOptions } from '../../src/contracts/plugins/export';
-import type { LibraryEntry } from '../../src/shared';
+import type { CollectionExportEntry } from '../../src/main/contracts/collection-export';
+import { exportEntry } from '../helpers/export-entry';
 import { ExportInputPreparer, type ExportLibrary } from '../../src/main/plugins/export';
 
 function optionsFor(destination: string): ExportOptions {
   return { systemId: null, destination, includeArtwork: false, overrides: {} };
 }
 
-function game(source: string): LibraryEntry {
-  return {
-    id: source,
-    source,
-    name: 'Game',
-    systemId: 'nes',
-    sourceSystemId: 'nes',
-    folder: source,
-    filename: 'Game.zip',
-    bytes: 4
-  };
+function game(source: string): CollectionExportEntry {
+  return exportEntry(source, 'Game.zip', source, 'nes', 'Game');
 }
 
 test('export input protects every indexed directory in one selection', async () =>
@@ -52,7 +44,7 @@ test('one input preparer reads current library contents for every preparation', 
     const source = path.join(root, 'source');
     await mkdir(source);
     const entry = game(source);
-    let entries: LibraryEntry[] = [];
+    let entries: CollectionExportEntry[] = [];
     const preparer = new ExportInputPreparer(
       {
         selectExportEntries: async () => [...entries]
@@ -86,7 +78,7 @@ test('selected systems include all their directories and protect even unselected
     const request = { ...optionsFor(path.join(root, 'export')), systemId: 'nes' };
     const prepared = await preparer.prepare(request);
     assert.deepEqual(
-      prepared.entries.map((entry) => entry.source),
+      prepared.entries.map((entry) => entry.path),
       [first, second]
     );
     await assert.rejects(
@@ -101,7 +93,7 @@ test('export input rejects an oversized selection from any library implementatio
   withTestDirectory('rh-export-input-', async (root) => {
     const source = path.join(root, 'source');
     const library: ExportLibrary = {
-      selectExportEntries: () => Array<LibraryEntry>(250_001).fill(game(source))
+      selectExportEntries: () => Array<CollectionExportEntry>(250_001).fill(game(source))
     };
     await assert.rejects(
       new ExportInputPreparer(library, protectedRoots()).prepare(optionsFor(path.join(root, 'export'))),

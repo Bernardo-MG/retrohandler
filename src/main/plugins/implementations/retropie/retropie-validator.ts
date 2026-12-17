@@ -7,30 +7,28 @@ import type { ExportValidator, FolderExport } from '../../capabilities';
 import { isRetroPieFolder, retroPieConfiguration } from './retropie-configuration';
 import { createDefaultSystemCatalogue, type SystemCatalogue } from '../../../systems';
 import { retroPiePaths } from './retropie-paths';
-import { RetroPieReference, type RetroPieInput } from './retropie-reference';
+import { RetroPieReference } from './retropie-reference';
+import type { CollectionExportEntry } from '../../../contracts/collection-export';
 import { RetroPieArtwork } from './retropie-artwork';
 import { RetroPieFolderInventory } from './retropie-folder-inventory';
 
-export class RetroPieValidator implements ExportValidator<RetroPieInput> {
+export class RetroPieValidator implements ExportValidator {
   constructor(
     private readonly systems: () => SystemCatalogue = createDefaultSystemCatalogue,
     private readonly mappings: () => Readonly<Partial<Record<string, string>>> = () =>
       retroPieConfiguration.defaults
   ) {}
 
-  public validate<T extends RetroPieInput>(
-    entries: readonly T[],
-    overrides: Readonly<Record<string, string>>
-  ) {
+  public validate(entries: readonly CollectionExportEntry[], overrides: Readonly<Record<string, string>>) {
     for (const folder of Object.values(overrides)) {
       this.validateFolder(folder);
     }
     const catalogue = this.systems();
     const configured = { ...this.mappings() };
     const selected = { ...overrides };
-    const references = new Map<string, { folder: string; entries: T[] }>();
+    const references = new Map<string, { folder: string; entries: CollectionExportEntry[] }>();
     const warnings: string[] = [];
-    const paths = new Map<T, RetroPieReference>();
+    const paths = new Map<CollectionExportEntry, RetroPieReference>();
     for (const entry of entries) {
       const folder = this.resolveFolder(entry.systemId, selected, catalogue, configured);
       if (!folder) {
@@ -101,12 +99,14 @@ export class RetroPieValidator implements ExportValidator<RetroPieInput> {
   }
 
   /** Check physical companion paths and reserved outputs after collision resolution. */
-  public validateFolderExport({ folder, entries, includeArtwork }: FolderExport<RetroPieInput>): void {
+  public validateFolderExport({ folder, entries, includeArtwork }: FolderExport): void {
     this.validateFolder(folder);
-    const hasArtwork = includeArtwork && entries.some((entry) => {
-      const artwork = new RetroPieArtwork(entry);
-      return artwork.imageCandidates.some(isImageId) || isImageId(artwork.marquee);
-    });
+    const hasArtwork =
+      includeArtwork &&
+      entries.some((entry) => {
+        const artwork = new RetroPieArtwork(entry);
+        return artwork.imageCandidates.some(isImageId) || isImageId(artwork.marquee);
+      });
     const inventory = new RetroPieFolderInventory(folder, hasArtwork);
     inventory.validate(entries.map((entry) => new RetroPieReference(entry)));
   }

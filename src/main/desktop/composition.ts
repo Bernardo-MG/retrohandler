@@ -33,7 +33,7 @@ import { Registry } from '../components/registry';
 import type { ArtworkProvider, MetadataCatalogueManager, MetadataProvider } from '../plugins/capabilities';
 import { LaunchBox } from '../plugins/implementations/launchbox';
 import { Libretro } from '../plugins/implementations/libretro';
-import { ExportInputPreparer, ExportService, type CollectionExportEntry } from '../plugins/export';
+import { ExportInputPreparer, ExportService } from '../plugins/export';
 import { registerExportIpc } from '../ipc/export-ipc';
 import { RetroPie } from '../plugins/implementations/retropie';
 import { createBuiltinConfigurations } from './builtin-configurations';
@@ -160,7 +160,7 @@ export function createCollectionDesktop(root: string) {
     const metadataService = new CollectionMetadataService(metadata);
     const enrichment = new CollectionMetadataEnrichment(metadata, artworkService);
     const exportLibrary = new SqliteCollectionExportRepository(database.executor);
-    const exportServices = new Registry<ExportService<CollectionExportEntry>>();
+    const exportServices = new Registry<ExportService>();
     exportServices.register(
       new ExportService(new ExportInputPreparer(exportLibrary, exportLibrary), retroPie, retroPie)
     );

@@ -14,7 +14,7 @@ import {
 import { retroPieConfiguration } from './retropie-configuration';
 import { RetroPieValidator } from './retropie-validator';
 import { createDefaultSystemCatalogue, type SystemCatalogue } from '../../../systems';
-import type { RetroPieInput } from './retropie-reference';
+import type { CollectionExportEntry } from '../../../contracts/collection-export';
 import { RetroPieArtwork } from './retropie-artwork';
 
 const MAX_XML_BYTES = 32 * 1024 * 1024;
@@ -22,7 +22,7 @@ const MAX_FOLDER_BYTES = 256 * 1024 * 1024;
 const UTF8_DECODER = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
 /** Validate and export RetroPie metadata; ROMs are references only. */
-export class RetroPie implements Exporter<RetroPieInput>, ExportValidator<RetroPieInput> {
+export class RetroPie implements Exporter, ExportValidator {
   public readonly id = retroPieConfiguration.id;
   public readonly name = retroPieConfiguration.name;
 
@@ -36,14 +36,11 @@ export class RetroPie implements Exporter<RetroPieInput>, ExportValidator<RetroP
     this.validator = new RetroPieValidator(systems, mappings);
   }
 
-  public validate<T extends RetroPieInput>(
-    entries: readonly T[],
-    overrides: Readonly<Record<string, string>>
-  ) {
+  public validate(entries: readonly CollectionExportEntry[], overrides: Readonly<Record<string, string>>) {
     return this.validator.validate(entries, overrides);
   }
 
-  public validateFolderExport(folderExport: FolderExport<RetroPieInput>): void {
+  public validateFolderExport(folderExport: FolderExport): void {
     this.validator.validateFolderExport(folderExport);
   }
 
@@ -52,7 +49,7 @@ export class RetroPie implements Exporter<RetroPieInput>, ExportValidator<RetroP
     folder,
     entries,
     includeArtwork
-  }: FolderExport<RetroPieInput>): Promise<ExportReceipt> {
+  }: FolderExport): Promise<ExportReceipt> {
     const batch = new FileBatch(destination, MAX_FOLDER_BYTES);
     const warnings: string[] = [];
     const staged = new Map<string, boolean>();

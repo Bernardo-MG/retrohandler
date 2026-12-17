@@ -1,4 +1,3 @@
-import type { GameMetadata } from './contracts/metadata';
 import type { IdentificationStatus, LibrarySort } from './contracts/library';
 import type { ExportPreferences, MetadataPreferences } from './contracts/settings';
 
@@ -18,14 +17,6 @@ export interface SystemConfigurationSnapshot {
   warning: string | null;
 }
 
-export type Rom = {
-  id: string;
-  name: string;
-  systemId: string;
-  folder: string;
-  filename: string;
-  bytes: number;
-};
 export interface ScanWarning {
   relativePath: string;
   message: string;
@@ -88,14 +79,6 @@ export interface CacheCleanupReceipt {
   failedFiles: number;
 }
 
-export interface LibraryEntry extends Rom {
-  source: string;
-  sourceSystemId: string;
-  identificationStatus?: IdentificationStatus;
-  identifiedTitle?: string | null;
-  datName?: string | null;
-  metadata?: GameMetadata | null;
-}
 export interface SystemCount {
   systemId: string;
   count: number;

@@ -7,19 +7,3 @@ export interface MetadataFields {
   publisher: string;
   genre: string;
 }
-
-/** Legacy export metadata projection. */
-export interface GameMetadataInput extends MetadataFields {
-  provider: string;
-  providerId: string | null;
-  providerSlug: string | null;
-  /** Omit to preserve existing artwork; null clears it. */
-  artworkId?: string | null;
-  /** Stable catalogue system ID; null uses the source system. */
-  systemOverride?: string | null;
-}
-
-export interface GameMetadata extends GameMetadataInput {
-  artworkId: string | null;
-  romId: string;
-}

@@ -5,7 +5,8 @@ import { test } from 'node:test';
 import { protectedRoots } from '../helpers/protected-roots';
 import { withTestDirectory } from '../helpers/test-directory';
 import { exportConfiguration, retroPieExportService } from '../helpers/export-configuration';
-import type { LibraryEntry } from '../../src/shared';
+import type { CollectionExportEntry } from '../../src/main/contracts/collection-export';
+import { exportEntry } from '../helpers/export-entry';
 import type { ExportOptions } from '../../src/contracts/plugins/export';
 import { ExportInputPreparer, type ExportLibrary } from '../../src/main/plugins/export';
 import { RetroPieValidator } from '../../src/main/plugins/implementations/retropie/retropie-validator';
@@ -18,20 +19,12 @@ const optionsFor = (destination: string): ExportOptions => ({
   includeArtwork: false,
   overrides: {}
 });
-const libraryFor = (entries: LibraryEntry[]): ExportLibrary => ({
+const libraryFor = (entries: CollectionExportEntry[]): ExportLibrary => ({
   selectExportEntries: async (systemId) =>
     entries.filter((entry) => systemId === null || entry.systemId === systemId)
 });
-const game = (source: string, relativePath: string): LibraryEntry => ({
-  id: relativePath,
-  source,
-  folder: path.dirname(path.resolve(source, relativePath)),
-  filename: path.basename(relativePath),
-  name: relativePath,
-  systemId: 'nes',
-  sourceSystemId: 'nes',
-  bytes: 4
-});
+const game = (source: string, relativePath: string): CollectionExportEntry =>
+  exportEntry(path.dirname(path.resolve(source, relativePath)), path.basename(relativePath), relativePath);
 
 async function fixture(
   run: (root: string, source: string, destination: string) => Promise<void>

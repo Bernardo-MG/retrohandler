@@ -2,14 +2,13 @@ import { randomUUID } from 'node:crypto';
 import type { Dialog, IpcMain, WebContents } from 'electron';
 import { channels } from '../../ipc-channels';
 import type { RegistryView } from '../components/registry';
-import type { LibraryEntry } from '../../shared';
-import type { CollectionExportEntry, ExportService, ExportSelection } from '../plugins/export';
+import type { ExportService, ExportSelection } from '../plugins/export';
 import { parseCollisionSelections, parseExportOptions } from './export-validation';
 import { parseRegistryId } from './validation';
 import type { LibraryOperations } from '../services/library';
 
-export function registerExportIpc<T extends LibraryEntry | CollectionExportEntry>(
-  exportServices: RegistryView<ExportService<T>>,
+export function registerExportIpc(
+  exportServices: RegistryView<ExportService>,
   ipcMain: Pick<IpcMain, 'handle'>,
   dialog: Pick<Dialog, 'showOpenDialog'>,
   operations: LibraryOperations
@@ -18,8 +17,8 @@ export function registerExportIpc<T extends LibraryEntry | CollectionExportEntry
   let pending: {
     id: string;
     sender: WebContents;
-    preparation: ExportSelection<T>;
-    service: ExportService<T>;
+    preparation: ExportSelection;
+    service: ExportService;
     onDestroyed: () => void;
   } | null = null;
   let exporting = false;
