@@ -6,6 +6,7 @@ import {
 } from '../../contracts/collection-identification';
 import { ExportPanel } from '../features/export/ExportPanel';
 import { SettingsPanel } from '../features/settings/SettingsPanel';
+import { CollectionProviderPanel } from './CollectionProviderPanel';
 import { useCollectionApp } from './useCollectionApp';
 
 export function CollectionApp({ initial }: { initial: SettingsSnapshot }) {
@@ -23,7 +24,7 @@ export function CollectionApp({ initial }: { initial: SettingsSnapshot }) {
         {m.notice && <p role="status">{m.notice}</p>}
         {busy && (
           <p role="status">
-            Working… <button onClick={m.cancel}>Cancel job</button>
+            {m.progress || 'Working…'} {m.canCancel && <button onClick={m.cancel}>Cancel job</button>}
           </p>
         )}
         <fieldset disabled={busy || m.panel !== null}>
@@ -332,6 +333,16 @@ export function CollectionApp({ initial }: { initial: SettingsSnapshot }) {
               </button>
             ))}
           </fieldset>
+        )}
+        {m.panel === null && (
+          <CollectionProviderPanel
+            key={detail?.romId ?? 'library'}
+            detail={detail}
+            systemId={query.systemId}
+            busy={busy}
+            onApply={m.applyMetadata}
+            onEnrich={m.enrich}
+          />
         )}
         {m.panel === 'settings' && (
           <SettingsPanel settings={m.settings} onClose={() => m.setPanel(null)} onSaved={m.saveSettings} />
