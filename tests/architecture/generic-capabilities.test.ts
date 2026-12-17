@@ -103,7 +103,7 @@ test('capability discovery and configuration access do not use aggregate plugin 
   assert.equal(channels.listPluginConfigurations, 'plugins:list-configurations');
   assert.equal(channels.listExporters, 'plugins:list-exporters');
   assert.equal(channels.listMetadataProviders, 'plugins:list-metadata-providers');
-  assert.equal(channels.listArtworkProviders, 'plugins:list-artwork-providers');
+  assert.equal(channels.listCollectionArtworkProviders, 'collection:artwork-providers');
   const source = readFileSync(path.join(root, 'contracts/plugins/configuration.ts'), 'utf8');
   assert.doesNotMatch(source, /\b(?:PluginInfo|PluginCapability|listPlugins)\b/);
 });

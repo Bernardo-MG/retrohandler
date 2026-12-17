@@ -95,4 +95,3 @@ export interface CollectionDesktopApi
     ExporterApi {}
 
 export type { CollectionApi } from './contracts/collection-api';
-export type DesktopTransportApi = DesktopApi & CollectionDesktopApi;

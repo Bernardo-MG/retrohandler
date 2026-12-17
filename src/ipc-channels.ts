@@ -1,4 +1,4 @@
-import type { DesktopTransportApi } from './desktop-api';
+import type { CollectionDesktopApi } from './desktop-api';
 
 /** IPC names are a shared transport contract; the renderer never receives this object. */
 export const channels = {
@@ -15,21 +15,16 @@ export const channels = {
   listPluginConfigurations: 'plugins:list-configurations',
   listExporters: 'plugins:list-exporters',
   listMetadataProviders: 'plugins:list-metadata-providers',
-  listArtworkProviders: 'plugins:list-artwork-providers',
   getPluginConfiguration: 'plugins:get-configuration',
   savePluginConfiguration: 'plugins:save-configuration',
   resetPluginConfiguration: 'plugins:reset-configuration',
 
   searchMetadata: 'metadata:search',
-  applyMetadataCandidate: 'metadata:apply',
   listMetadataCatalogueProviders: 'metadata:catalogue-providers',
   getMetadataCatalogueStatus: 'metadata:catalogue-status',
   refreshMetadataCatalogue: 'metadata:catalogue-refresh',
   cancelMetadataCatalogueUpdate: 'metadata:catalogue-cancel',
   onMetadataCatalogueProgress: 'metadata:catalogue-progress',
-  findArtwork: 'artwork:find',
-  searchCovers: 'artwork:search-covers',
-  metadataSave: 'metadata:save',
 
   chooseExportFolder: 'export:choose',
   prepareExport: 'export:prepare',
@@ -74,28 +69,7 @@ export const channels = {
   enrichCollectionMetadata: 'collection:enrich',
   cancelCollectionEnrichment: 'collection:enrich-cancel',
   onCollectionEnrichmentProgress: 'collection:enrich-progress'
-} as const satisfies Record<
-  Exclude<
-    keyof DesktopTransportApi,
-    | 'listRomSources'
-    | 'queryLibrary'
-    | 'listSystems'
-    | 'removeRomSource'
-    | 'bulkAssignSystem'
-    | 'chooseRomFolder'
-    | 'scanIndexedFolder'
-    | 'cancelScan'
-    | 'onScanProgress'
-    | 'enrichCollection'
-    | 'cancelEnrichment'
-    | 'onEnrichmentProgress'
-    | 'importDat'
-    | 'identifySystem'
-    | 'cancelIdentification'
-    | 'onIdentificationProgress'
-  >,
-  string
->;
+} as const satisfies Record<keyof CollectionDesktopApi, string>;
 
 export type ProgressMethod =
   | 'onMetadataCatalogueProgress'
