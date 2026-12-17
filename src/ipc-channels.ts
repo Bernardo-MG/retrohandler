@@ -1,4 +1,4 @@
-import type { DesktopApi } from './desktop-api';
+import type { DesktopTransportApi } from './desktop-api';
 
 /** IPC names are a shared transport contract; the renderer never receives this object. */
 export const channels = {
@@ -55,12 +55,54 @@ export const channels = {
   chooseExportFolder: 'export:choose',
   prepareExport: 'export:prepare',
   runExport: 'export:run',
-  discardExport: 'export:discard'
-} as const satisfies Record<keyof DesktopApi, string>;
+  discardExport: 'export:discard',
+
+  queryCollection: 'collection:query',
+  cancelCollectionQuery: 'collection:query-cancel',
+  getCollectionStatistics: 'collection:statistics',
+  getCollectionFiles: 'collection:files',
+  chooseCollectionFolder: 'collection:choose-folder',
+  scanCollection: 'collection:scan',
+  cancelCollectionScan: 'collection:scan-cancel',
+  onCollectionScanProgress: 'collection:scan-progress',
+  relocateCollectionRom: 'collection:relocate',
+  removeCollectionRoms: 'collection:remove-roms',
+  setCollectionSystem: 'collection:system-assign',
+  listGameGroups: 'collection:groups',
+  createGameGroup: 'collection:group-create',
+  renameGameGroup: 'collection:group-rename',
+  setGameGroup: 'collection:group-assign',
+  removeGameGroup: 'collection:group-remove',
+  listCollectionDats: 'collection:dats',
+  importCollectionDat: 'collection:dat-import',
+  removeCollectionDat: 'collection:dat-remove',
+  inspectCollectionRom: 'collection:inspect-rom',
+  inspectCollectionSystem: 'collection:inspect-system',
+  cancelCollectionInspection: 'collection:inspect-cancel',
+  onCollectionInspectionProgress: 'collection:inspect-progress',
+  getCollectionIdentification: 'collection:identification',
+  compareCollectionRom: 'collection:compare',
+  getCollectionMetadata: 'collection:metadata',
+  getReferenceCatalogues: 'collection:references',
+  updateCollectionMetadata: 'collection:metadata-update',
+  applyCollectionMetadata: 'collection:metadata-apply',
+  listCollectionArtworks: 'collection:artworks',
+  listCollectionArtworkProviders: 'collection:artwork-providers',
+  findCollectionArtwork: 'collection:artwork-find',
+  searchCollectionArtwork: 'collection:artwork-search',
+  assignCollectionArtwork: 'collection:artwork-assign',
+  removeCollectionArtwork: 'collection:artwork-remove',
+  enrichCollectionMetadata: 'collection:enrich',
+  cancelCollectionEnrichment: 'collection:enrich-cancel',
+  onCollectionEnrichmentProgress: 'collection:enrich-progress'
+} as const satisfies Record<keyof DesktopTransportApi, string>;
 
 export type ProgressMethod =
   | 'onEnrichmentProgress'
   | 'onMetadataCatalogueProgress'
   | 'onIdentificationProgress'
-  | 'onScanProgress';
-export type RequestMethod = Exclude<keyof DesktopApi, ProgressMethod>;
+  | 'onScanProgress'
+  | 'onCollectionScanProgress'
+  | 'onCollectionInspectionProgress'
+  | 'onCollectionEnrichmentProgress';
+export type RequestMethod = Exclude<keyof DesktopTransportApi, ProgressMethod>;

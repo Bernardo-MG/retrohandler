@@ -1,3 +1,4 @@
+import type { CollectionApi } from './contracts/collection-api';
 import type { EnrichmentApi } from './contracts/enrichment';
 import type {
   AppSettings,
@@ -81,3 +82,17 @@ export interface DesktopApi
     MetadataApi,
     PluginConfigurationApi,
     ExporterApi {}
+
+/** The bridge used at collection cutover; shared configuration and plugin APIs are unchanged. */
+export interface CollectionDesktopApi
+  extends CollectionApi,
+    SystemsApi,
+    SettingsApi,
+    MetadataProviderApi,
+    MetadataCatalogueApi,
+    Pick<MetadataApi, 'searchMetadata'>,
+    PluginConfigurationApi,
+    ExporterApi {}
+
+export type { CollectionApi } from './contracts/collection-api';
+export type DesktopTransportApi = DesktopApi & CollectionDesktopApi;

@@ -1,4 +1,4 @@
-import type { InspectionTarget } from '../../contracts/collection-identification';
+import type { InspectionTarget } from '../../../contracts/collection-identification';
 
 /** An inspection is valid only for the same registered physical file snapshot. */
 export function sameInspectionTarget(left: InspectionTarget, right: InspectionTarget): boolean {

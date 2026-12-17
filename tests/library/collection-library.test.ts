@@ -2,12 +2,9 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { test } from 'node:test';
 import { QueryExecutor, SqlQueryRegistry } from '../../src/main/components/sqlite';
-import type { CollectionIdentification, CompletenessStatus } from '../../src/main/contracts/collection-identification';
-import type {
-  CollectionBrowseQuery,
-  CollectionIdentificationReader,
-  CollectionLibraryQuery
-} from '../../src/main/contracts/collection-library';
+import type { CollectionIdentification, CompletenessStatus } from '../../src/contracts/collection-identification';
+import type { CollectionBrowseQuery, CollectionLibraryQuery } from '../../src/contracts/collection-library';
+import type { CollectionIdentificationReader } from '../../src/main/contracts/collection-library';
 import { SqliteCollectionLibraryRepository } from '../../src/main/database/repositories/collection-library';
 import { CollectionLibraryService } from '../../src/main/services/library/collection-library-service';
 import { sqliteTestAdapter } from '../helpers/sqlite-test-adapter';

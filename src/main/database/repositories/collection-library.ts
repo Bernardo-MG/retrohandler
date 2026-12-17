@@ -6,12 +6,12 @@ import type {
   CollectionCounts,
   CollectionLibraryPage,
   CollectionLibraryQuery,
-  CollectionLibraryReader,
   CollectionLibraryRecord,
   CollectionLibraryStatistics,
   CollectionSystemCounts,
   GameGroup
-} from '../../contracts/collection-library';
+} from '../../../contracts/collection-library';
+import type { CollectionLibraryReader } from '../../contracts/collection-library';
 import { optionalMetadataText } from '../../contracts/metadata-values';
 
 const NAMESPACE = 'collection-library';
@@ -122,6 +122,22 @@ export class SqliteCollectionLibraryRepository implements CollectionLibraryReade
         this.requireGame(gameId);
       }
       this.assign(gameId, ids);
+      return ids.length;
+    });
+  }
+
+  /** System changes affect the logical release, not its physical inventory or fingerprints. */
+  public assignSystem(systemId: string, romIds: readonly string[]): number {
+    if (!isSystemId(systemId)) {
+      throw new Error('Invalid system ID.');
+    }
+    const ids = this.romIds(romIds);
+    return this.executor.transaction(() => {
+      for (const id of ids) {
+        if (!this.executor.execute(`${NAMESPACE}.assignSystem`, systemId, id)) {
+          throw new Error(`ROM not found in the collection: ${id}`);
+        }
+      }
       return ids.length;
     });
   }

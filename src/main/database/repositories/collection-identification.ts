@@ -1,7 +1,6 @@
 import type { QueryExecutor } from '../../components/sqlite';
 import type {
   CollectionDat,
-  CollectionIdentificationRepository,
   ContentMatch,
   DatCatalogueReceipt,
   FileInspection,
@@ -10,7 +9,8 @@ import type {
   InspectionTarget,
   StoredContent,
   StoredDatGame
-} from '../../contracts/collection-identification';
+} from '../../../contracts/collection-identification';
+import type { CollectionIdentificationRepository } from '../../contracts/collection-identification';
 import { archiveEntryPath } from '../../identification/collection/content-path';
 import { normalizeDat } from '../../identification/collection/dat-definition';
 import { normalizeFingerprints } from '../../identification/collection/fingerprints';

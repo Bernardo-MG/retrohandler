@@ -5,7 +5,7 @@ import type {
   DatGameDefinition,
   Fingerprint,
   FingerprintAlgorithm
-} from '../../contracts/collection-identification';
+} from '../../../contracts/collection-identification';
 import { normalizeDat } from '../collection/dat-definition';
 import { LogiqxReader, type DatVisitor } from './logiqx-reader';
 

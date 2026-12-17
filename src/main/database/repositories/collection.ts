@@ -9,11 +9,11 @@ import type { QueryExecutor } from '../../components/sqlite';
 import type {
   CollectionFile,
   CollectionFileDetails,
-  CollectionRegistration,
   CollectionRom,
   DiscoveredRom,
   FileAvailability
-} from '../../contracts/collection';
+} from '../../../contracts/collection';
+import type { CollectionRegistration } from '../../contracts/collection';
 
 type ObservedFile = Pick<CollectionFile, 'relativePath' | 'filename' | 'bytes'> & {
   modifiedAt: number;

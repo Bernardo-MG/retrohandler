@@ -1,3 +1,4 @@
+import type { CollectionEnrichmentProgress, CollectionEnrichmentResult } from '../../../contracts/collection-api';
 import { setImmediate } from 'node:timers/promises';
 import {
   METADATA_FIELDS,
@@ -13,21 +14,12 @@ import { throwIfCancelled } from '../../utils/cancellation';
 import type { CollectionArtworkService } from './collection-artwork-service';
 import { providerMetadataPatch } from './provider-metadata';
 
-export interface CollectionEnrichmentResult {
-  processed: number;
-  metadataUpdated: number;
-  artworksAdded: number;
-  unresolved: number;
-  errors: number;
-  cancelled: boolean;
-}
-
 export interface CollectionMetadataEnrichmentOptions {
   metadata?: MetadataProvider;
   artwork?: ArtworkProvider;
   artworkTypes?: readonly ArtworkType[];
   signal?: AbortSignal;
-  onProgress?: (progress: CollectionEnrichmentResult & { total: number; romId: string; lastError: string | null }) => void;
+  onProgress?: (progress: CollectionEnrichmentProgress) => void;
 }
 
 function lookupIdentity(metadata: CollectionMetadata, references: ReferenceCatalogues): CoverLookup {

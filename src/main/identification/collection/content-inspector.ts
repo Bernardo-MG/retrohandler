@@ -17,7 +17,7 @@ import type {
   InspectedContent,
   InspectedFileAvailability,
   InspectionTarget
-} from '../../contracts/collection-identification';
+} from '../../../contracts/collection-identification';
 import { throwIfCancelled } from '../../utils/cancellation';
 import { MAX_ROM_BYTES } from '../rom/archive-rom-selection';
 import { ChdFingerprintReader } from './chd-fingerprint';

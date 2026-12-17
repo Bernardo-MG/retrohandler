@@ -104,6 +104,19 @@ function parseCoverSearch(system: unknown, query: unknown, region: unknown): Cov
   return { system, query, region };
 }
 
+/** Metadata search is independent of the selected persistence model. */
+export function registerMetadataProviderIpc(
+  metadataProviders: RegistryView<MetadataProvider>,
+  ipcMain: Pick<IpcMain, 'handle'>
+): void {
+  ipcMain.handle(channels.listMetadataProviders, () => metadataProviders.identities());
+  ipcMain.handle(channels.searchMetadata, (_event, providerId: unknown, query: unknown, system: unknown) => {
+    const id = parseRegistryId(providerId);
+    const request = parseMetadataSearch(query, system);
+    return metadataProviders.require(id, `Unknown metadata provider: ${id}.`).search(request);
+  });
+}
+
 export function registerMetadataIpc(
   { metadataProviders, repository, artwork }: MetadataIpcDependencies,
   ipcMain: Pick<IpcMain, 'handle'>,
@@ -114,13 +127,8 @@ export function registerMetadataIpc(
     return artwork.require(id, `Unknown artwork provider: ${id}.`);
   }
 
-  ipcMain.handle(channels.listMetadataProviders, () => metadataProviders.identities());
+  registerMetadataProviderIpc(metadataProviders, ipcMain);
   ipcMain.handle(channels.listArtworkProviders, () => artwork.identities());
-  ipcMain.handle(channels.searchMetadata, (_event, providerId: unknown, query: unknown, system: unknown) => {
-    const id = parseRegistryId(providerId);
-    const request = parseMetadataSearch(query, system);
-    return metadataProviders.require(id, `Unknown metadata provider: ${id}.`).search(request);
-  });
   ipcMain.handle(
     channels.applyMetadataCandidate,
     async (_event, rawProviderId: unknown, input: unknown, rawId: unknown) => {

@@ -106,3 +106,6 @@ UPDATE roms SET game_id = ? WHERE id = ?;
 
 -- name: removeGame
 DELETE FROM games WHERE id = ?;
+
+-- name: assignSystem
+UPDATE roms SET system_id = ? WHERE id = ?;

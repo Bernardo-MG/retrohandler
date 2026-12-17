@@ -1,12 +1,12 @@
 import type {
   CollectionIdentification,
-  CollectionIdentificationRepository,
   DatCatalogueReceipt,
   DatComparison,
   FileInspectionReceipt,
   FileObservation,
   InspectionTarget
-} from '../../contracts/collection-identification';
+} from '../../../contracts/collection-identification';
+import type { CollectionIdentificationRepository } from '../../contracts/collection-identification';
 import { throwIfCancelled } from '../../utils/cancellation';
 import { CollectionDatReader } from '../dat/collection-dat-reader';
 import { CollectionCompletenessEvaluator } from './completeness';

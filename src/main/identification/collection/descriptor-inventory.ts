@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { assertUnredirectedPath } from '../../components/filesystem/paths';
 import { RegularFileIdentity } from '../../components/filesystem/regular-file-identity';
-import type { FileObservation } from '../../contracts/collection-identification';
+import type { FileObservation } from '../../../contracts/collection-identification';
 import { DiscDescriptorReader } from '../../rom/disc-descriptor-reader';
 import { throwIfCancelled } from '../../utils/cancellation';
 

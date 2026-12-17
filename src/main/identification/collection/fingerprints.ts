@@ -1,5 +1,5 @@
 import type { StreamFingerprint } from '../../components/hashing/content-fingerprint';
-import type { Fingerprint, FingerprintAlgorithm } from '../../contracts/collection-identification';
+import type { Fingerprint, FingerprintAlgorithm } from '../../../contracts/collection-identification';
 
 const LENGTHS: Readonly<Record<FingerprintAlgorithm, number>> = {
   crc32: 8,

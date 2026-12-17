@@ -3,15 +3,14 @@ import {
   COLLECTION_IDENTIFICATION_STATUSES,
   COMPLETENESS_STATUSES,
   type CollectionIdentification
-} from '../../contracts/collection-identification';
+} from '../../../contracts/collection-identification';
 import type {
   CollectionBrowseQuery,
-  CollectionIdentificationReader,
   CollectionLibraryEntry,
   CollectionLibraryPage,
-  CollectionLibraryReader,
   CollectionLibraryRecord
-} from '../../contracts/collection-library';
+} from '../../../contracts/collection-library';
+import type { CollectionIdentificationReader, CollectionLibraryReader } from '../../contracts/collection-library';
 import { throwIfCancelled } from '../../utils/cancellation';
 
 /** Calculate identification from current observations rather than storing a second status. */

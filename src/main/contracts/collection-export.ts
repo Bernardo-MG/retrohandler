@@ -1,5 +1,5 @@
 import type { CollectionMetadataFields, RomArtwork } from '../../contracts/collection-metadata';
-import type { CollectionFile, CollectionRom } from './collection';
+import type { CollectionFile, CollectionRom } from '../../contracts/collection';
 
 /** A catalogue snapshot for metadata export. File paths are relative to the ROM's path. */
 export interface CollectionExportEntry extends CollectionRom {

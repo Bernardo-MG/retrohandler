@@ -6,7 +6,7 @@ import { Readable } from 'node:stream';
 import { test } from 'node:test';
 import { ZipArchiveReader, type ArchiveReader } from '../../src/main/components/archives';
 import { QueryExecutor, SqlQueryRegistry } from '../../src/main/components/sqlite';
-import type { CollectionDat, ContentMatch } from '../../src/main/contracts/collection-identification';
+import type { CollectionDat, ContentMatch } from '../../src/contracts/collection-identification';
 import { SqliteCollectionRepository } from '../../src/main/database/repositories/collection';
 import { SqliteCollectionIdentificationRepository } from '../../src/main/database/repositories/collection-identification';
 import { CollectionIdentificationService } from '../../src/main/identification/collection/collection-identification-service';

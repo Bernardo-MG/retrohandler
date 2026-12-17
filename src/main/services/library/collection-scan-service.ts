@@ -1,8 +1,7 @@
-import type { CollectionRegistration, CollectionRom } from '../../contracts/collection';
-import type { LogicalRomScanner, LogicalScanResult, ScanOptions } from '../../scanner';
+import type { CollectionScanReceipt } from '../../../contracts/collection-api';
+import type { CollectionRegistration } from '../../contracts/collection';
+import type { LogicalRomScanner, ScanOptions } from '../../scanner';
 import { throwIfCancelled } from '../../utils/cancellation';
-
-export type CollectionScanReceipt = Omit<LogicalScanResult, 'roms'> & { roms: CollectionRom[] };
 
 /** Commit a completed logical scan, never a cancelled or failed discovery. */
 export class CollectionScanService {
