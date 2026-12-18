@@ -109,6 +109,30 @@ test('register a folder release with relative file paths and preserve its identi
     });
   }));
 
+test('register only valid normalized ROM titles and reject invalid batches atomically', () =>
+  withTestDirectory('collection-', async (root) => {
+    const file = path.join(root, 'game.nes');
+    await writeFile(file, 'data');
+    await withCollection((repository, executor) => {
+      const discovery = {
+        path: root,
+        entryName: 'game.nes',
+        title: '  Game  ',
+        systemId: 'nes',
+        files: [file]
+      };
+      for (const title of ['   ', 'Game\0Title']) {
+        assert.throws(() => repository.register([discovery, { ...discovery, title }]), /Invalid/);
+        assert.equal(
+          executor.findRequired<{ total: number }>({ sql: 'SELECT count(*) AS total FROM roms' }).total,
+          0
+        );
+      }
+      const [rom] = repository.register([discovery]);
+      assert.equal(rom.title, 'Game');
+    });
+  }));
+
 test('reject overlapping physical file ownership atomically', () =>
   withTestDirectory('collection-', async (root) => {
     const folder = path.join(root, 'Game');

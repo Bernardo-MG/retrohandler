@@ -14,6 +14,7 @@ import type {
   FileAvailability
 } from '../../../contracts/collection';
 import type { CollectionRegistration } from '../../contracts/collection';
+import { optionalMetadataText } from '../../contracts/metadata-values';
 
 type ObservedFile = Pick<CollectionFile, 'relativePath' | 'filename' | 'bytes'> & {
   modifiedAt: number;
@@ -247,9 +248,10 @@ export class SqliteCollectionRepository implements CollectionRegistration {
   }
 
   private observe(discovery: DiscoveredRom): ObservedRom {
+    const title = optionalMetadataText(discovery.title);
     if (
       !isSystemId(discovery.systemId) ||
-      !discovery.title.trim() ||
+      !title ||
       !path.isAbsolute(discovery.path) ||
       !isFilenameSegment(discovery.entryName) ||
       !discovery.files.length
@@ -291,6 +293,6 @@ export class SqliteCollectionRepository implements CollectionRegistration {
     if (entryInfo.isFile() && !files.has(this.locationKey(entry))) {
       throw new Error('ROM entry is missing from its physical file inventory.');
     }
-    return { ...discovery, title: discovery.title.trim(), path: root, files: [...files.values()] };
+    return { ...discovery, title, path: root, files: [...files.values()] };
   }
 }
