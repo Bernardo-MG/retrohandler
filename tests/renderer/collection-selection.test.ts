@@ -41,3 +41,33 @@ test('removing releases without an open detail preserves the empty state', () =>
   const state = CollectionSelection.emptyDetail();
   assert.equal(CollectionSelection.afterRemoval(state, ['other']), state);
 });
+
+test('changing the artwork search title clears candidates while preserving other details', () => {
+  const state = openRelease();
+  const updated = CollectionSelection.withMetadata(state, { ...state.detail!, title: 'New title' });
+  assert.deepEqual(updated.candidates, []);
+  assert.equal(updated.artworks, state.artworks);
+  assert.equal(updated.detail?.title, 'New title');
+});
+
+test('editing unrelated metadata preserves artwork candidates', () => {
+  const state = openRelease();
+  const updated = CollectionSelection.withMetadata(state, { ...state.detail!, description: 'Description' });
+  assert.equal(updated.candidates, state.candidates);
+});
+
+test('artwork search results only apply to the matching release, system and title', () => {
+  const state = openRelease();
+  const searched = state.detail!;
+  const candidates = [{ type: 'logo' as const, filename: 'new.png', title: 'Game' }];
+  assert.equal(CollectionSelection.withCandidates(state, searched, candidates).candidates, candidates);
+  for (const detail of [
+    { ...searched, romId: 'other' },
+    { ...searched, systemId: 'snes' },
+    { ...searched, title: 'Other title' }
+  ]) {
+    assert.equal(CollectionSelection.withCandidates(state, detail, candidates), state);
+  }
+  const closed = CollectionSelection.emptyDetail();
+  assert.equal(CollectionSelection.withCandidates(closed, searched, candidates), closed);
+});

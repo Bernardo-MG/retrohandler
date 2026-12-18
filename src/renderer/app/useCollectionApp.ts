@@ -40,7 +40,9 @@ export function useCollectionApp(initial: SettingsSnapshot) {
   const [detailState, setDetailState] = useState(CollectionSelection.emptyDetail);
   const { detail, files, identity, artworks, candidates } = detailState;
   function setDetail(value: CollectionMetadata | null) {
-    setDetailState((old) => (value ? { ...old, detail: value } : CollectionSelection.emptyDetail()));
+    setDetailState((old) =>
+      value ? CollectionSelection.withMetadata(old, value) : CollectionSelection.emptyDetail()
+    );
   }
   const [references, setReferences] = useState<ReferenceCatalogues | null>(null);
   const [error, setError] = useState(initial.warning ?? '');
@@ -310,11 +312,18 @@ export function useCollectionApp(initial: SettingsSnapshot) {
             system: detail.systemId,
             query: detail.title
           });
-          setDetailState((old) => (old.detail?.romId === detail.romId ? { ...old, candidates: found } : old));
+          setDetailState((old) => CollectionSelection.withCandidates(old, detail, found));
         }
       }),
     assignArtwork: (candidate: ArtworkCandidate) =>
-      void updateDetail(() => api.assignCollectionArtwork(detail!.romId, candidate.type, candidate.filename)),
+      void updateDetail(async () => {
+        if (
+          detail &&
+          candidates.some((c) => c.type === candidate.type && c.filename === candidate.filename)
+        ) {
+          await api.assignCollectionArtwork(detail.romId, candidate.type, candidate.filename);
+        }
+      }),
     removeArtwork: (type: ArtworkType) =>
       void updateDetail(() => api.removeCollectionArtwork(detail!.romId, type))
   };
