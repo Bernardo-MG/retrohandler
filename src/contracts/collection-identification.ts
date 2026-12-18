@@ -1,4 +1,4 @@
-import type { CollectionFile, InspectionStatus } from './collection';
+import type { CollectionFile, FileAvailability, InspectionStatus } from './collection';
 
 export type FingerprintAlgorithm = 'crc32' | 'md5' | 'sha1' | 'chd_sha1';
 
@@ -76,11 +76,9 @@ export interface ContentMatch {
   algorithm: FingerprintAlgorithm;
 }
 
-export type InspectedFileAvailability = 'available' | 'missing' | 'changed' | 'unavailable';
-
 export interface FileObservation {
   file: InspectionTarget;
-  availability: InspectedFileAvailability;
+  availability: FileAvailability;
 }
 
 export const COLLECTION_IDENTIFICATION_STATUSES = [

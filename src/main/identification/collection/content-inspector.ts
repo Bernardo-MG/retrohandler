@@ -15,9 +15,9 @@ import { FingerprintReader } from '../../components/hashing/fingerprint-reader';
 import type {
   FileInspection,
   InspectedContent,
-  InspectedFileAvailability,
   InspectionTarget
 } from '../../../contracts/collection-identification';
+import type { FileAvailability } from '../../../contracts/collection';
 import { throwIfCancelled } from '../../utils/cancellation';
 import { MAX_ROM_BYTES } from './limits';
 import { ChdFingerprintReader } from './chd-fingerprint';
@@ -64,7 +64,7 @@ export class CollectionContentInspector {
   public async availability(
     target: InspectionTarget,
     signal?: AbortSignal
-  ): Promise<InspectedFileAvailability> {
+  ): Promise<FileAvailability> {
     throwIfCancelled(signal);
     try {
       const identity = await this.observe(target);

@@ -382,14 +382,17 @@ test('missing physical files retain historical identity, while changed files inv
       await service.inspectRom(id);
       const gameId = repository.definitionsForRom(id)[0].id;
       await unlink(filename);
+      assert.equal(collection.fileDetails(id)[0].availability, 'missing');
       const missing = await service.evaluateRom(id);
       assert.equal(missing.status, 'verified');
       assert.equal(missing.completeness?.status, 'missing');
       assert.equal((await service.inspectRom(id))[0].status, 'missing');
       assert.equal(repository.contentsForRom(id).length, 1);
       await writeFile(filename, 'different content');
+      assert.equal(collection.fileDetails(id)[0].availability, 'changed');
       assert.equal((await service.evaluateRom(id)).status, 'pending');
       assert.equal((await service.inspectRom(id))[0].status, 'inspected');
+      assert.equal(collection.fileDetails(id)[0].availability, 'available');
       assert.equal(repository.matchesForRom(id).length, 0);
       assert.equal((await service.evaluateRom(id)).status, 'unknown');
       assert.equal((await service.compareRom(id, gameId)).completeness.status, 'missing');

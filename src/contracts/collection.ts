@@ -31,7 +31,7 @@ export interface DiscoveredRom {
 }
 
 /** Availability is checked against the filesystem, never stored as catalogue data. */
-export type FileAvailability = 'available' | 'missing' | 'unavailable';
+export type FileAvailability = 'available' | 'missing' | 'changed' | 'unavailable';
 
 export interface CollectionFileDetails extends CollectionFile {
   availability: FileAvailability;

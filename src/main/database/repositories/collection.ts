@@ -231,9 +231,10 @@ export class SqliteCollectionRepository implements CollectionRegistration {
       if (!info) {
         return 'missing';
       }
-      return info.isFile() && this.locationKey(realpathSync.native(filename)) === this.locationKey(filename)
-        ? 'available'
-        : 'unavailable';
+      if (!info.isFile() || this.locationKey(realpathSync.native(filename)) !== this.locationKey(filename)) {
+        return 'unavailable';
+      }
+      return info.size === file.bytes && info.mtimeMs === file.modifiedAt ? 'available' : 'changed';
     } catch {
       return 'unavailable';
     }
