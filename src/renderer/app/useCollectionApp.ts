@@ -5,15 +5,10 @@ import type {
   CollectionLibraryEntry,
   GameGroup
 } from '../../contracts/collection-library';
-import type { CollectionFileDetails } from '../../contracts/collection';
-import type {
-  CollectionIdentification,
-  DatCatalogueReceipt
-} from '../../contracts/collection-identification';
+import type { DatCatalogueReceipt } from '../../contracts/collection-identification';
 import type {
   CollectionMetadata,
   ReferenceCatalogues,
-  RomArtwork,
   ArtworkType,
   ArtworkCandidate
 } from '../../contracts/collection-metadata';
@@ -21,6 +16,7 @@ import type { CollectionEnrichmentRequest } from '../../contracts/collection-api
 import type { MetadataField } from '../../contracts/collection-metadata';
 import { collectionApi } from '../api/desktop-api';
 import { watchTheme } from './theme';
+import { CollectionSelection } from './collection-selection';
 
 export function useCollectionApp(initial: SettingsSnapshot) {
   const api = collectionApi();
@@ -40,12 +36,12 @@ export function useCollectionApp(initial: SettingsSnapshot) {
   const [dats, setDats] = useState<DatCatalogueReceipt[]>([]);
   const [groupTitle, setGroupTitle] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
-  const [detail, setDetail] = useState<CollectionMetadata | null>(null);
-  const [files, setFiles] = useState<CollectionFileDetails[]>([]);
-  const [identity, setIdentity] = useState<CollectionIdentification | null>(null);
-  const [artworks, setArtworks] = useState<RomArtwork[]>([]);
+  const [detailState, setDetailState] = useState(CollectionSelection.emptyDetail);
+  const { detail, files, identity, artworks, candidates } = detailState;
+  function setDetail(value: CollectionMetadata | null) {
+    setDetailState((old) => (value ? { ...old, detail: value } : CollectionSelection.emptyDetail()));
+  }
   const [references, setReferences] = useState<ReferenceCatalogues | null>(null);
-  const [candidates, setCandidates] = useState<ArtworkCandidate[]>([]);
   const [error, setError] = useState(initial.warning ?? '');
   const [notice, setNotice] = useState('');
   const [progress, setProgress] = useState('');
@@ -135,11 +131,16 @@ export function useCollectionApp(initial: SettingsSnapshot) {
       api.getCollectionIdentification(id),
       api.listCollectionArtworks(id)
     ]);
-    setDetail(metadata);
-    setFiles(physical);
-    setIdentity(identification);
-    setArtworks(images);
-    setCandidates([]);
+    setDetailState({
+      detail: metadata,
+      files: physical,
+      identity: identification,
+      artworks: images,
+      candidates: []
+    });
+  }
+  function closeDetail() {
+    setDetailState(CollectionSelection.emptyDetail());
   }
   function mutate(action: () => Promise<unknown>) {
     return run(async () => {
@@ -246,7 +247,12 @@ export function useCollectionApp(initial: SettingsSnapshot) {
       }),
     importDat: () => void mutate(() => api.importCollectionDat()),
     removeDat: (id: number) => void mutate(() => api.removeCollectionDat(id)),
-    remove: () => void mutate(() => api.removeCollectionRoms(selected)),
+    remove: () =>
+      void mutate(async () => {
+        await api.removeCollectionRoms(selected);
+        setDetailState((old) => CollectionSelection.afterRemoval(old, selected));
+      }),
+    closeDetail,
     assignSystem: (id: string) => void mutate(() => api.setCollectionSystem(id, selected)),
     createGroup: (title: string) => void mutate(() => api.createGameGroup(title, selected)),
     assignGroup: (id: number | null) => void mutate(() => api.setGameGroup(id, selected)),
@@ -285,13 +291,12 @@ export function useCollectionApp(initial: SettingsSnapshot) {
           if (!provider) {
             throw new Error('No provider supports this artwork type.');
           }
-          setCandidates(
-            await api.searchCollectionArtwork(provider.id, {
-              type,
-              system: detail.systemId,
-              query: detail.title
-            })
-          );
+          const found = await api.searchCollectionArtwork(provider.id, {
+            type,
+            system: detail.systemId,
+            query: detail.title
+          });
+          setDetailState((old) => (old.detail?.romId === detail.romId ? { ...old, candidates: found } : old));
         }
       }),
     assignArtwork: (candidate: ArtworkCandidate) =>

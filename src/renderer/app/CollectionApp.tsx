@@ -223,7 +223,7 @@ export function CollectionApp({ initial }: { initial: SettingsSnapshot }) {
         {detail && (
           <fieldset disabled={busy}>
             <legend>Release details</legend>
-            <button onClick={() => m.setDetail(null)}>Close</button>
+            <button onClick={m.closeDetail}>Close</button>
             <p>
               {detail.entryName} · {detail.systemId}
             </p>
