@@ -336,7 +336,7 @@ export function CollectionApp({ initial }: { initial: SettingsSnapshot }) {
         )}
         {m.panel === null && (
           <CollectionProviderPanel
-            key={detail?.romId ?? 'library'}
+            key={JSON.stringify([detail?.romId ?? null, detail?.systemId ?? null])}
             detail={detail}
             systemId={query.systemId}
             busy={busy}

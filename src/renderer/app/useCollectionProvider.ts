@@ -3,6 +3,7 @@ import { collectionApi } from '../api/desktop-api';
 import type { ArtworkType, CollectionMetadata, MetadataField } from '../../contracts/collection-metadata';
 import type { CollectionArtworkProvider, CollectionEnrichmentRequest } from '../../contracts/collection-api';
 import type { MetadataCandidate } from '../../contracts/plugins/metadata';
+import { ProviderSearch } from './provider-search';
 import type { RegistryIdentity } from '../../contracts/registry-identity';
 
 export interface CollectionProviderProps {
@@ -32,6 +33,8 @@ export function useCollectionProvider({
   const [candidate, setCandidate] = useState('');
   const [error, setError] = useState('');
   const [searching, setSearching] = useState(false);
+  const [lifecycle] = useState(() => new ProviderSearch());
+  useEffect(() => () => lifecycle.invalidate(), [lifecycle]);
   useEffect(() => {
     let mounted = true;
     void Promise.all([api.listMetadataProviders(), api.listCollectionArtworkProviders()])
@@ -55,27 +58,40 @@ export function useCollectionProvider({
     if (!detail || !provider || !query.trim()) {
       return;
     }
+    const revision = lifecycle.begin();
     setSearching(true);
     setError('');
     setResults([]);
     setCandidate('');
     try {
-      setResults(await api.searchMetadata(provider, query.trim(), detail.systemId));
+      const found = await api.searchMetadata(provider, query.trim(), detail.systemId);
+      if (lifecycle.matches(revision)) {
+        setResults(found);
+      }
     } catch (reason) {
-      setError(String(reason));
+      if (lifecycle.matches(revision)) {
+        setError(String(reason));
+      }
     } finally {
-      setSearching(false);
+      if (lifecycle.matches(revision)) {
+        setSearching(false);
+      }
     }
+  }
+  function resetSearch() {
+    lifecycle.invalidate();
+    setSearching(false);
+    setResults([]);
+    setCandidate('');
+    setError('');
   }
   function changeProvider(value: string) {
     setProvider(value);
-    setResults([]);
-    setCandidate('');
+    resetSearch();
   }
   function changeQuery(value: string) {
     setQuery(value);
-    setResults([]);
-    setCandidate('');
+    resetSearch();
   }
   function changeArtworkProvider(value: string) {
     setArtworkProvider(value);
@@ -113,7 +129,18 @@ export function useCollectionProvider({
     changeQuery,
     changeArtworkProvider,
     enrich,
-    apply: () => onApply(provider, candidate, fields),
+    apply: () => {
+      if (
+        detail &&
+        provider &&
+        !busy &&
+        !searching &&
+        fields.length &&
+        results.some((result) => result.id === candidate)
+      ) {
+        onApply(provider, candidate, fields);
+      }
+    },
     busy
   };
 }
