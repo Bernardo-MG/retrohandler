@@ -16,6 +16,7 @@ import type { CollectionEnrichmentRequest } from '../../contracts/collection-api
 import type { MetadataField } from '../../contracts/collection-metadata';
 import { collectionApi } from '../api/desktop-api';
 import { watchTheme } from './theme';
+import { CollectionJob } from './collection-job';
 import { CollectionSelection } from './collection-selection';
 
 export function useCollectionApp(initial: SettingsSnapshot) {
@@ -46,25 +47,36 @@ export function useCollectionApp(initial: SettingsSnapshot) {
   const [notice, setNotice] = useState('');
   const [progress, setProgress] = useState('');
   const [canCancel, setCanCancel] = useState(false);
-  const jobId = useRef<string | null>(null);
+  const [job] = useState(() => new CollectionJob());
   const [busy, setBusy] = useState(false);
   const [panel, setPanel] = useState<'settings' | 'export' | null>(null);
   const active = useRef(false);
-  const cancellation = useRef<(() => Promise<boolean>) | null>(null);
+  const executeJob = useCallback(
+    async <T>(id: string, cancel: () => Promise<boolean>, action: () => Promise<T>) => {
+      setCanCancel(true);
+      try {
+        return await job.execute(id, cancel, action);
+      } finally {
+        setCanCancel(false);
+        setProgress('');
+      }
+    },
+    [job]
+  );
   useEffect(() => {
     const subscriptions = [
       api.onCollectionScanProgress(({ jobId: id, progress: p }) => {
-        if (jobId.current === id) {
+        if (job.matches(id)) {
           setProgress(`${p.filesVisited} files visited; ${p.gamesFound} releases; ${p.warnings} warnings`);
         }
       }),
       api.onCollectionInspectionProgress(({ jobId: id, progress: p }) => {
-        if (jobId.current === id) {
+        if (job.matches(id)) {
           setProgress(`Inspected ${p.processed} / ${p.total} files`);
         }
       }),
       api.onCollectionEnrichmentProgress(({ jobId: id, progress: p }) => {
-        if (jobId.current === id) {
+        if (job.matches(id)) {
           setProgress(
             `${p.processed} / ${p.total} releases; ${p.metadataUpdated} metadata updates; ${p.artworksAdded} artworks; ${p.errors} errors`
           );
@@ -72,16 +84,16 @@ export function useCollectionApp(initial: SettingsSnapshot) {
       })
     ];
     return () => subscriptions.forEach((unsubscribe) => unsubscribe());
-  }, [api]);
+  }, [api, job]);
   useEffect(() => watchTheme(settings.appearance.theme), [settings.appearance.theme]);
   const refresh = useCallback(
     async (next: CollectionBrowseQuery) => {
       const id = crypto.randomUUID();
-      cancellation.current = () => api.cancelCollectionQuery(id);
-      setCanCancel(true);
-      const page = await api.queryCollection(next, id);
-      cancellation.current = null;
-      setCanCancel(false);
+      const page = await executeJob(
+        id,
+        () => api.cancelCollectionQuery(id),
+        () => api.queryCollection(next, id)
+      );
       setRows(page.items);
       setTotal(page.total);
       setQuery(next);
@@ -97,7 +109,7 @@ export function useCollectionApp(initial: SettingsSnapshot) {
       setDats(catalogues);
       setReferences(refs);
     },
-    [api]
+    [api, executeJob]
   );
   const run = useCallback(async (action: () => Promise<void>) => {
     if (active.current) {
@@ -112,8 +124,6 @@ export function useCollectionApp(initial: SettingsSnapshot) {
     } catch (reason) {
       setError(String(reason));
     } finally {
-      cancellation.current = null;
-      jobId.current = null;
       setCanCancel(false);
       setProgress('');
       active.current = false;
@@ -197,17 +207,18 @@ export function useCollectionApp(initial: SettingsSnapshot) {
     toggle: (id: string) =>
       setSelected((old) => (old.includes(id) ? old.filter((x) => x !== id) : [...old, id])),
     cancel: () => {
-      void cancellation.current?.().catch((reason) => setError(String(reason)));
+      void job.cancel().catch((reason) => setError(String(reason)));
     },
     scan: (system: string) =>
       void run(async () => {
         const folder = await api.chooseCollectionFolder();
         if (folder) {
           const id = crypto.randomUUID();
-          jobId.current = id;
-          setCanCancel(true);
-          cancellation.current = () => api.cancelCollectionScan(id);
-          const receipt = await api.scanCollection(folder, system, id);
+          const receipt = await executeJob(
+            id,
+            () => api.cancelCollectionScan(id),
+            () => api.scanCollection(folder, system, id)
+          );
           setNotice(`${receipt.roms.length} releases registered; ${receipt.warnings.length} warnings.`);
           await refresh({ ...query, systemId: system, offset: 0 });
         }
@@ -215,28 +226,31 @@ export function useCollectionApp(initial: SettingsSnapshot) {
     inspect: (id: string) =>
       void updateDetail(async () => {
         const job = crypto.randomUUID();
-        jobId.current = job;
-        setCanCancel(true);
-        cancellation.current = () => api.cancelCollectionInspection(job);
-        await api.inspectCollectionRom(id, job);
+        await executeJob(
+          job,
+          () => api.cancelCollectionInspection(job),
+          () => api.inspectCollectionRom(id, job)
+        );
       }),
     inspectSystem: (system: string) =>
       void mutate(async () => {
         const job = crypto.randomUUID();
-        jobId.current = job;
-        setCanCancel(true);
-        cancellation.current = () => api.cancelCollectionInspection(job);
-        await api.inspectCollectionSystem(system, job);
+        await executeJob(
+          job,
+          () => api.cancelCollectionInspection(job),
+          () => api.inspectCollectionSystem(system, job)
+        );
       }),
     applyMetadata: (provider: string, candidate: string, fields: readonly MetadataField[]) =>
       void updateDetail(() => api.applyCollectionMetadata(provider, detail!.romId, candidate, fields)),
     enrich: (request: CollectionEnrichmentRequest) =>
       void run(async () => {
         const id = crypto.randomUUID();
-        jobId.current = id;
-        setCanCancel(true);
-        cancellation.current = () => api.cancelCollectionEnrichment(id);
-        const result = await api.enrichCollectionMetadata(request, id);
+        const result = await executeJob(
+          id,
+          () => api.cancelCollectionEnrichment(id),
+          () => api.enrichCollectionMetadata(request, id)
+        );
         setNotice(
           `${result.cancelled ? 'Cancelled' : 'Finished'}: ${result.processed} releases; ${result.metadataUpdated} metadata updates; ${result.artworksAdded} artworks; ${result.unresolved} unresolved; ${result.errors} errors.`
         );
