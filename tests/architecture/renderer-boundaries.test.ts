@@ -136,8 +136,15 @@ test('controllers and models do not import view components or CSS', () => {
 
 test('framework-independent controllers cannot reach React, Electron, DOM globals or the preload adapter', () => {
   const files = sourceFiles(root);
-  const controllers = files.filter((file) => /(?:[A-Z][A-Za-z]*Controller|controller-state)\.ts$/.test(file));
-  assert.ok(controllers.length >= 1, 'feature controllers must be independently testable');
+  const workflows = ['collection-job', 'collection-selection', 'provider-search'].map((name) =>
+    path.join(root, 'app', `${name}.ts`)
+  );
+  for (const workflow of workflows) {
+    assert.ok(files.includes(workflow), `Missing independent workflow: ${workflow}`);
+  }
+  const controllers = files.filter(
+    (file) => /(?:[A-Z][A-Za-z]*Controller|controller-state)\.ts$/.test(file) || workflows.includes(file)
+  );
   const violations: string[] = [];
   const visited = new Set<string>();
   function inspect(file: string): void {
