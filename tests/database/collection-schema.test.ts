@@ -107,3 +107,31 @@ test('unexpected tables and views in a collection database are rejected', () =>
       );
     }
   }));
+
+test('a collection with invalid foreign keys is rejected without modifying its records', () =>
+  withTestDirectory('collection-schema-', (root) => {
+    const filename = path.join(root, 'collection.sqlite');
+    const database = openCollectionDatabase(filename, sqliteTestAdapter);
+    database.close();
+    const handle = sqliteTestAdapter(filename);
+    try {
+      handle.pragma('foreign_keys = OFF');
+      handle.exec("INSERT INTO rom_metadata (rom_id, description) VALUES ('missing', 'Preserve me')");
+    } finally {
+      handle.close();
+    }
+    assert.throws(
+      () => openCollectionDatabase(filename, sqliteTestAdapter),
+      /contains invalid relationships/
+    );
+    const reopened = sqliteTestAdapter(filename);
+    try {
+      assert.equal(
+        (reopened.prepare('SELECT description FROM rom_metadata').get() as { description: string })
+          .description,
+        'Preserve me'
+      );
+    } finally {
+      reopened.close();
+    }
+  }));

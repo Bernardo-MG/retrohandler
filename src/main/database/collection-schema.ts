@@ -51,5 +51,10 @@ export function initializeCollectionSchema(executor: QueryExecutor): void {
         'Database does not match the collection model. Back it up and move it aside before starting.'
       );
     }
+    if (executor.findOne('schema.findForeignKeyViolation') !== null) {
+      throw new Error(
+        'Collection database contains invalid relationships. Back it up and move it aside before starting.'
+      );
+    }
   });
 }
