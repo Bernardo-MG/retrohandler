@@ -366,3 +366,44 @@ test('reject relocation onto another registered release and keep both original r
       assert.equal(repository.findRom(b.id)?.entryName, b.entryName);
     });
   }));
+
+test('reject relocation when a secondary file belongs to another ROM without changing records or files', () =>
+  withTestDirectory('collection-', async (root) => {
+    const source = path.join(root, 'source');
+    const target = path.join(root, 'target');
+    await mkdir(source);
+    await mkdir(target);
+    for (const directory of [source, target]) {
+      await writeFile(path.join(directory, 'game.cue'), 'cue');
+      await writeFile(path.join(directory, 'track.bin'), 'track');
+    }
+    await withCollection((repository) => {
+      const [rom, owner] = repository.register([
+        {
+          path: source,
+          entryName: 'game.cue',
+          title: 'Game',
+          systemId: 'psx',
+          files: [path.join(source, 'game.cue'), path.join(source, 'track.bin')]
+        },
+        {
+          path: target,
+          entryName: 'track.bin',
+          title: 'Track',
+          systemId: 'psx',
+          files: [path.join(target, 'track.bin')]
+        }
+      ]);
+      const originalFiles = repository.filesForRom(rom.id);
+      const ownerFiles = repository.filesForRom(owner.id);
+      assert.throws(() => repository.relocate(rom.id, target, 'game.cue'), /already registered/);
+      assert.deepEqual(repository.findRom(rom.id), rom);
+      assert.deepEqual(repository.findRom(owner.id), owner);
+      assert.deepEqual(repository.filesForRom(rom.id), originalFiles);
+      assert.deepEqual(repository.filesForRom(owner.id), ownerFiles);
+    });
+    for (const directory of [source, target]) {
+      assert.equal(await readFile(path.join(directory, 'game.cue'), 'utf8'), 'cue');
+      assert.equal(await readFile(path.join(directory, 'track.bin'), 'utf8'), 'track');
+    }
+  }));
