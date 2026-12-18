@@ -1,6 +1,6 @@
 import { app } from 'electron';
 import path from 'node:path';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import { createCollectionDesktop } from '../composition';
 import { verifyPackagedRenderer } from './renderer-verifier';
@@ -8,7 +8,13 @@ import { verifyPackagedRenderer } from './renderer-verifier';
 async function runPackageSmoke(root: string): Promise<void> {
   const core = createCollectionDesktop(root);
   try {
-    await verifyPackagedRenderer();
+    const fixture = path.join(root, 'acceptance-roms');
+    mkdirSync(fixture);
+    writeFileSync(path.join(fixture, 'Acceptance.nes'), Buffer.from([1, 2, 3, 4]));
+    await verifyPackagedRenderer(fixture);
+    if (!readFileSync(path.join(fixture, 'Acceptance.nes')).equals(Buffer.from([1, 2, 3, 4]))) {
+      throw new Error('Packaged collection lifecycle modified the original ROM.');
+    }
   } finally {
     await core.ipc.stop();
     core.database.close();

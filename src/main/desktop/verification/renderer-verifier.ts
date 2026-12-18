@@ -3,7 +3,7 @@ import { secureWebPreferences } from '../window/window-security';
 import { loadPackagedRenderer } from '../window/renderer-loader';
 
 /** Verify the packaged preload and renderer without opening a normal window. */
-export async function verifyPackagedRenderer(): Promise<void> {
+export async function verifyPackagedRenderer(fixture: string): Promise<void> {
   const win = new BrowserWindow({
     show: false,
     webPreferences: secureWebPreferences()
@@ -51,6 +51,28 @@ export async function verifyPackagedRenderer(): Promise<void> {
     )`);
     if (!emptyCollection) {
       throw new Error('Packaged collection query or reference catalogue returned invalid data.');
+    }
+    const lifecycle = await win.webContents.executeJavaScript(`(async () => {
+      const api = window.retrohandler;
+      const query = () => api.queryCollection({
+        search: '', systemId: null, sort: 'title', descending: false, offset: 0, limit: 50
+      }, crypto.randomUUID());
+      const scan = await api.scanCollection(${JSON.stringify(fixture)}, 'nes', crypto.randomUUID());
+      if (scan.roms.length !== 1) return false;
+      const id = scan.roms[0].id;
+      const files = await api.getCollectionFiles(id);
+      if (files.length !== 1 || files[0].availability !== 'available' || files[0].bytes !== 4) return false;
+      const page = await query();
+      if (page.total !== 1 || page.items[0]?.id !== id) return false;
+      await api.updateCollectionMetadata(id, { title: 'Acceptance updated' });
+      if ((await api.getCollectionMetadata(id))?.title !== 'Acceptance updated') return false;
+      const group = await api.createGameGroup('Acceptance group', [id]);
+      if (group.romCount !== 1 || (await query()).items[0]?.gameId !== group.id) return false;
+      if (await api.removeCollectionRoms([id]) !== 1) return false;
+      return (await query()).total === 0 && (await api.listGameGroups()).length === 0;
+    })()`);
+    if (!lifecycle) {
+      throw new Error('Packaged collection lifecycle returned invalid data.');
     }
   } finally {
     win.destroy();
