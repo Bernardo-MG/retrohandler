@@ -1,5 +1,1 @@
-import type { CollectionRom, DiscoveredRom } from '../../contracts/collection';
-
-export interface CollectionRegistration {
-  register(discoveries: readonly DiscoveredRom[]): CollectionRom[];
-}
+export type { CollectionRegistration } from '../../domain/repositories';

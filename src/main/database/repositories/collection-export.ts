@@ -1,9 +1,9 @@
 import { MAX_EXPORT_ENTRIES } from '../../../contracts/plugins/export';
 import { isSystemId } from '../../../contracts/system-id';
-import type { RomArtwork } from '../../../contracts/collection-metadata';
+import type { RomArtwork } from '../../../domain/metadata';
 import type { QueryExecutor } from '../../components/sqlite';
 import type { CollectionExportEntry, CollectionExportLibrary } from '../../contracts/collection-export';
-import type { CollectionRom } from '../../../contracts/collection';
+import type { CollectionRom } from '../../../domain/collection';
 
 type ExportRow = CollectionRom &
   Pick<CollectionExportEntry['metadata'], 'description' | 'releaseDate' | 'maxPlayers'>;

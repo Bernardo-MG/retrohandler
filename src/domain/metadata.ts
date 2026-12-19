@@ -25,3 +25,32 @@ export interface RomArtwork {
 export const ARTWORK_TYPES = ['boxart', 'screenshot', 'title_screen', 'logo', 'fanart', 'mix'] as const;
 
 export type ArtworkType = (typeof ARTWORK_TYPES)[number];
+
+export const METADATA_FIELDS = [
+  'title',
+  'version',
+  'description',
+  'releaseDate',
+  'maxPlayers',
+  'genres',
+  'regions',
+  'languages',
+  'developers',
+  'publishers'
+] as const satisfies readonly (keyof CollectionMetadataFields)[];
+
+export type MetadataField = (typeof METADATA_FIELDS)[number];
+export type MetadataPatch = Partial<CollectionMetadataFields>;
+export type MetadataUpdateMode = 'replace' | 'fill-missing';
+
+export interface CollectionMetadata extends CollectionMetadataFields {
+  romId: string;
+  systemId: string;
+  entryName: string;
+}
+
+export interface ReferenceCatalogues {
+  genres: readonly ReferenceValue[];
+  regions: readonly ReferenceValue[];
+  languages: readonly ReferenceValue[];
+}

@@ -1,14 +1,7 @@
 import type { CollectionFile, FileAvailability } from '../domain/collection';
 export type { CollectionRom, InspectionStatus, CollectionFile, FileAvailability } from '../domain/collection';
 
-/** A scanner supplies an entry and the absolute paths of its associated files. */
-export interface DiscoveredRom {
-  systemId: string;
-  title: string;
-  path: string;
-  entryName: string;
-  files: readonly string[];
-}
+export type { DiscoveredRom } from '../domain/collection';
 
 export interface CollectionFileDetails extends CollectionFile {
   availability: FileAvailability;

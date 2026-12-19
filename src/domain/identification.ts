@@ -1,4 +1,4 @@
-import type { CollectionFile, FileAvailability } from './collection';
+import type { CollectionFile, FileAvailability, InspectionStatus } from './collection';
 
 export type FingerprintAlgorithm = 'crc32' | 'md5' | 'sha1' | 'chd_sha1';
 
@@ -106,3 +106,17 @@ export type CollectionIdentificationStatus = (typeof COLLECTION_IDENTIFICATION_S
 export const COMPLETENESS_STATUSES = ['unknown', 'complete', 'partial', 'missing'] as const;
 
 export type CompletenessStatus = (typeof COMPLETENESS_STATUSES)[number];
+
+export interface DatCatalogueReceipt {
+  id: number;
+  name: string;
+  games: number;
+  entries: number;
+}
+
+export interface FileInspection {
+  bytes: number;
+  modifiedAt: number | null;
+  status: Exclude<InspectionStatus, 'pending'>;
+  contents: readonly InspectedContent[];
+}

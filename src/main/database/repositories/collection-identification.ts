@@ -9,12 +9,12 @@ import type {
   InspectionTarget,
   StoredContent,
   StoredDatGame
-} from '../../../contracts/collection-identification';
-import type { CollectionIdentificationRepository } from '../../contracts/collection-identification';
+} from '../../../domain/identification';
+import type { CollectionIdentificationRepository } from '../../../domain/repositories';
 import { archiveEntryPath } from '../../../domain/content-path';
 import { normalizeDat } from '../../../domain/dat-definition';
 import { normalizeFingerprints } from '../../../domain/fingerprints';
-import { sameInspectionTarget } from '../../identification/collection/inspection-target';
+import { sameInspectionTarget } from '../../../domain/inspection-target';
 
 interface DigestRow {
   algorithm: FingerprintAlgorithm | null;

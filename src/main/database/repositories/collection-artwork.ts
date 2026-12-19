@@ -3,8 +3,8 @@ import {
   type ArtworkType,
   type MetadataUpdateMode,
   type RomArtwork
-} from '../../../contracts/collection-metadata';
-import type { CollectionArtworkRepository } from '../../contracts/collection-metadata';
+} from '../../../domain/metadata';
+import type { CollectionArtworkRepository } from '../../../domain/repositories';
 import { isImageId } from '../../components/images';
 import type { QueryExecutor } from '../../components/sqlite';
 

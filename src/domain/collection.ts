@@ -28,3 +28,12 @@ export interface CollectionFile {
 
 /** Availability is checked against the filesystem, never stored as catalogue data. */
 export type FileAvailability = 'available' | 'missing' | 'changed' | 'unavailable';
+
+/** A scanner supplies an entry and the absolute paths of its associated files. */
+export interface DiscoveredRom {
+  systemId: string;
+  title: string;
+  path: string;
+  entryName: string;
+  files: readonly string[];
+}

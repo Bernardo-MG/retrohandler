@@ -1,5 +1,3 @@
-import type { InspectionStatus } from './collection';
-import type { InspectedContent } from '../domain/identification';
 export type {
   FingerprintAlgorithm,
   Fingerprint,
@@ -21,19 +19,7 @@ export type {
 } from '../domain/identification';
 export { COLLECTION_IDENTIFICATION_STATUSES, COMPLETENESS_STATUSES } from '../domain/identification';
 
-export interface DatCatalogueReceipt {
-  id: number;
-  name: string;
-  games: number;
-  entries: number;
-}
-
-export interface FileInspection {
-  bytes: number;
-  modifiedAt: number | null;
-  status: Exclude<InspectionStatus, 'pending'>;
-  contents: readonly InspectedContent[];
-}
+export type { DatCatalogueReceipt, FileInspection } from '../domain/identification';
 
 export interface FileInspectionReceipt {
   fileId: number;

@@ -5,8 +5,8 @@ import {
   type MetadataUpdateMode,
   type ReferenceCatalogues,
   type ReferenceValue
-} from '../../../contracts/collection-metadata';
-import type { CollectionMetadataRepository } from '../../contracts/collection-metadata';
+} from '../../../domain/metadata';
+import type { CollectionMetadataRepository } from '../../../domain/repositories';
 import {
   companyKey,
   companyName,

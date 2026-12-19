@@ -8,12 +8,12 @@ import { childOf, resolveSafeDirectorySync } from '../../components/filesystem/p
 import type { QueryExecutor } from '../../components/sqlite';
 import type {
   CollectionFile,
-  CollectionFileDetails,
   CollectionRom,
   DiscoveredRom,
   FileAvailability
-} from '../../../contracts/collection';
-import type { CollectionRegistration } from '../../contracts/collection';
+} from '../../../domain/collection';
+import type { CollectionFileDetails } from '../../../contracts/collection';
+import type { CollectionRegistration } from '../../../domain/repositories';
 import { optionalMetadataText } from '../../../domain/metadata-values';
 
 type ObservedFile = Pick<CollectionFile, 'relativePath' | 'filename' | 'bytes'> & {

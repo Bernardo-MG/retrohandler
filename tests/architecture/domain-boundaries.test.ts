@@ -19,3 +19,11 @@ test('domain models and rules have no dependencies outside the domain', () => {
   );
   assert.deepEqual(violations, []);
 });
+
+test('collection persistence adapters implement domain repository ports directly', () => {
+  const repositories = path.resolve(root, '../main/database/repositories');
+  for (const name of ['collection', 'collection-artwork', 'collection-metadata', 'collection-identification']) {
+    const file = path.join(repositories, `${name}.ts`);
+    assert.ok(imports(file).includes('../../../domain/repositories'), name);
+  }
+});
