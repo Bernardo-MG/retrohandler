@@ -1,27 +1,25 @@
-import type { CollectionFile, FileAvailability, InspectionStatus } from './collection';
-
-export type FingerprintAlgorithm = 'crc32' | 'md5' | 'sha1' | 'chd_sha1';
-
-export interface Fingerprint {
-  algorithm: FingerprintAlgorithm;
-  hash: string;
-}
-
-export interface DatEntryDefinition {
-  filename: string;
-  fingerprints: readonly Fingerprint[];
-}
-
-export interface DatGameDefinition {
-  name: string;
-  parent: string | null;
-  entries: readonly DatEntryDefinition[];
-}
-
-export interface CollectionDat {
-  name: string;
-  games: readonly DatGameDefinition[];
-}
+import type { InspectionStatus } from './collection';
+import type { InspectedContent } from '../domain/identification';
+export type {
+  FingerprintAlgorithm,
+  Fingerprint,
+  DatEntryDefinition,
+  DatGameDefinition,
+  CollectionDat,
+  InspectedContent,
+  StoredContent,
+  StoredDatEntry,
+  StoredDatGame,
+  ContentMatch,
+  Completeness,
+  DatComparison,
+  CollectionIdentification,
+  FileObservation,
+  InspectionTarget,
+  CollectionIdentificationStatus,
+  CompletenessStatus
+} from '../domain/identification';
+export { COLLECTION_IDENTIFICATION_STATUSES, COMPLETENESS_STATUSES } from '../domain/identification';
 
 export interface DatCatalogueReceipt {
   id: number;
@@ -30,93 +28,11 @@ export interface DatCatalogueReceipt {
   entries: number;
 }
 
-/** A snapshot of the registered file and its containing ROM. */
-export interface InspectionTarget extends CollectionFile {
-  path: string;
-  entryName: string;
-}
-
-export interface InspectedContent {
-  entryPath: string | null;
-  bytes: number;
-  fingerprints: readonly Fingerprint[];
-}
-
 export interface FileInspection {
   bytes: number;
   modifiedAt: number | null;
   status: Exclude<InspectionStatus, 'pending'>;
   contents: readonly InspectedContent[];
-}
-
-export interface StoredContent extends InspectedContent {
-  id: number;
-  fileId: number;
-  filename: string;
-}
-
-export interface StoredDatEntry extends DatEntryDefinition {
-  id: number;
-}
-
-export interface StoredDatGame {
-  id: number;
-  datId: number;
-  datName: string;
-  name: string;
-  parentId: number | null;
-  entries: StoredDatEntry[];
-}
-
-/** Evidence is derived from the two sets of fingerprints, not persisted in the match table. */
-export interface ContentMatch {
-  contentId: number;
-  datEntryId: number;
-  gameId: number;
-  algorithm: FingerprintAlgorithm;
-}
-
-export interface FileObservation {
-  file: InspectionTarget;
-  availability: FileAvailability;
-}
-
-export const COLLECTION_IDENTIFICATION_STATUSES = [
-  'pending',
-  'unknown',
-  'probable',
-  'verified',
-  'ambiguous'
-] as const;
-export type CollectionIdentificationStatus = (typeof COLLECTION_IDENTIFICATION_STATUSES)[number];
-
-export const COMPLETENESS_STATUSES = ['unknown', 'complete', 'partial', 'missing'] as const;
-export type CompletenessStatus = (typeof COMPLETENESS_STATUSES)[number];
-
-export interface Completeness {
-  status: CompletenessStatus;
-  expected: number;
-  matched: number;
-  /** Null when absence cannot be established from the available evidence. */
-  missing: number | null;
-  extra: number | null;
-  exact: boolean;
-}
-
-export interface DatComparison {
-  gameId: number;
-  datId: number;
-  datName: string;
-  name: string;
-  confidence: 'unknown' | 'probable' | 'verified';
-  completeness: Completeness;
-}
-
-export interface CollectionIdentification {
-  status: CollectionIdentificationStatus;
-  /** Null when no coherent catalogue definition describes the ROM. */
-  completeness: Completeness | null;
-  comparisons: DatComparison[];
 }
 
 export interface FileInspectionReceipt {

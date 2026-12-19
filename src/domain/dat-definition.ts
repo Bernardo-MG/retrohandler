@@ -1,4 +1,4 @@
-import type { CollectionDat } from '../../../contracts/collection-identification';
+import type { CollectionDat } from './identification';
 import { normalizeFingerprints } from './fingerprints';
 
 /** Validate an import as a whole before replacing any existing catalogue. */

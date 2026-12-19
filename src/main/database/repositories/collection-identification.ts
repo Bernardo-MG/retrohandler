@@ -11,9 +11,9 @@ import type {
   StoredDatGame
 } from '../../../contracts/collection-identification';
 import type { CollectionIdentificationRepository } from '../../contracts/collection-identification';
-import { archiveEntryPath } from '../../identification/collection/content-path';
-import { normalizeDat } from '../../identification/collection/dat-definition';
-import { normalizeFingerprints } from '../../identification/collection/fingerprints';
+import { archiveEntryPath } from '../../../domain/content-path';
+import { normalizeDat } from '../../../domain/dat-definition';
+import { normalizeFingerprints } from '../../../domain/fingerprints';
 import { sameInspectionTarget } from '../../identification/collection/inspection-target';
 
 interface DigestRow {

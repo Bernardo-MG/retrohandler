@@ -1,3 +1,4 @@
+import type { CollectionGame } from '../domain/collection';
 import type { CollectionRom } from './collection';
 import type {
   CollectionIdentificationStatus,
@@ -5,9 +6,7 @@ import type {
   CompletenessStatus
 } from './collection-identification';
 
-export interface GameGroup {
-  id: number;
-  title: string;
+export interface GameGroup extends CollectionGame {
   romCount: number;
 }
 

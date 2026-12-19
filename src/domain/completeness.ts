@@ -7,7 +7,7 @@ import type {
   FingerprintAlgorithm,
   StoredContent,
   StoredDatGame
-} from '../../../contracts/collection-identification';
+} from './identification';
 import { assignContents, fingerprintStrength } from './content-assignment';
 import type { DescriptorInventory } from './descriptor-inventory';
 import { isStrongFingerprint } from './fingerprints';

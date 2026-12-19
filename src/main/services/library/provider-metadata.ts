@@ -5,7 +5,7 @@ import {
   type ReferenceCatalogues
 } from '../../../contracts/collection-metadata';
 import type { ProviderMetadata } from '../../../contracts/plugins/metadata';
-import { companyKey, companyName, isMaxPlayers, isReleaseDate } from '../../contracts/metadata-values';
+import { companyKey, companyName, isMaxPlayers, isReleaseDate } from '../../../domain/metadata-values';
 
 function text(value: unknown): string | undefined {
   return typeof value === 'string' && !value.includes('\0') ? value.trim() || undefined : undefined;

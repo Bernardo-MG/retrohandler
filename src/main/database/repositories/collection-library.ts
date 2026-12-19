@@ -12,7 +12,7 @@ import type {
   GameGroup
 } from '../../../contracts/collection-library';
 import type { CollectionLibraryReader } from '../../contracts/collection-library';
-import { optionalMetadataText } from '../../contracts/metadata-values';
+import { optionalMetadataText } from '../../../domain/metadata-values';
 
 const NAMESPACE = 'collection-library';
 const SORTS = {

@@ -1,0 +1,30 @@
+export interface CollectionGame {
+  id: number;
+  title: string;
+}
+
+/** A logical release, independent of its physical files and optional game grouping. */
+export interface CollectionRom {
+  id: string;
+  gameId: number | null;
+  systemId: string;
+  title: string;
+  version: string | null;
+  path: string;
+  entryName: string;
+}
+
+export type InspectionStatus = 'pending' | 'inspected' | 'unsupported' | 'error';
+
+export interface CollectionFile {
+  id: number;
+  romId: string;
+  relativePath: string;
+  filename: string;
+  bytes: number;
+  modifiedAt: number | null;
+  inspectionStatus: InspectionStatus;
+}
+
+/** Availability is checked against the filesystem, never stored as catalogue data. */
+export type FileAvailability = 'available' | 'missing' | 'changed' | 'unavailable';

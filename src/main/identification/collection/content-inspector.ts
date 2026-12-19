@@ -21,7 +21,7 @@ import type { FileAvailability } from '../../../contracts/collection';
 import { throwIfCancelled } from '../../utils/cancellation';
 import { MAX_ROM_BYTES } from './limits';
 import { ChdFingerprintReader } from './chd-fingerprint';
-import { archiveEntryPath } from './content-path';
+import { archiveEntryPath } from '../../../domain/content-path';
 import { streamFingerprints } from './fingerprints';
 
 const MAX_ARCHIVE_TOTAL_BYTES = 16 * 1024 * 1024 * 1024;

@@ -1,25 +1,5 @@
-/** A logical release, independent of its physical files and optional game grouping. */
-export interface CollectionRom {
-  id: string;
-  gameId: number | null;
-  systemId: string;
-  title: string;
-  version: string | null;
-  path: string;
-  entryName: string;
-}
-
-export type InspectionStatus = 'pending' | 'inspected' | 'unsupported' | 'error';
-
-export interface CollectionFile {
-  id: number;
-  romId: string;
-  relativePath: string;
-  filename: string;
-  bytes: number;
-  modifiedAt: number | null;
-  inspectionStatus: InspectionStatus;
-}
+import type { CollectionFile, FileAvailability } from '../domain/collection';
+export type { CollectionRom, InspectionStatus, CollectionFile, FileAvailability } from '../domain/collection';
 
 /** A scanner supplies an entry and the absolute paths of its associated files. */
 export interface DiscoveredRom {
@@ -29,9 +9,6 @@ export interface DiscoveredRom {
   entryName: string;
   files: readonly string[];
 }
-
-/** Availability is checked against the filesystem, never stored as catalogue data. */
-export type FileAvailability = 'available' | 'missing' | 'changed' | 'unavailable';
 
 export interface CollectionFileDetails extends CollectionFile {
   availability: FileAvailability;

@@ -6,7 +6,7 @@ import type {
   Fingerprint,
   FingerprintAlgorithm
 } from '../../../contracts/collection-identification';
-import { normalizeDat } from '../collection/dat-definition';
+import { normalizeDat } from '../../../domain/dat-definition';
 import { LogiqxReader, type DatVisitor } from './logiqx-reader';
 
 interface MutableCatalogue {

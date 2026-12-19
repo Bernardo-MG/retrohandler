@@ -13,7 +13,7 @@ import {
   isMaxPlayers,
   isReleaseDate,
   optionalMetadataText
-} from '../../contracts/metadata-values';
+} from '../../../domain/metadata-values';
 import type { QueryExecutor } from '../../components/sqlite';
 
 const NAMESPACE = 'collection-metadata';

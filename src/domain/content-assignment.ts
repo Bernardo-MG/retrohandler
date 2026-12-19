@@ -1,4 +1,4 @@
-import type { ContentMatch, FingerprintAlgorithm } from '../../../contracts/collection-identification';
+import type { ContentMatch, FingerprintAlgorithm } from './identification';
 
 export function fingerprintStrength(algorithm: FingerprintAlgorithm): number {
   switch (algorithm) {

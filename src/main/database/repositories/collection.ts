@@ -14,7 +14,7 @@ import type {
   FileAvailability
 } from '../../../contracts/collection';
 import type { CollectionRegistration } from '../../contracts/collection';
-import { optionalMetadataText } from '../../contracts/metadata-values';
+import { optionalMetadataText } from '../../../domain/metadata-values';
 
 type ObservedFile = Pick<CollectionFile, 'relativePath' | 'filename' | 'bytes'> & {
   modifiedAt: number;

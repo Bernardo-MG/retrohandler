@@ -9,7 +9,7 @@ import type {
 import type { CollectionIdentificationRepository } from '../../contracts/collection-identification';
 import { throwIfCancelled } from '../../utils/cancellation';
 import { CollectionDatReader } from '../dat/collection-dat-reader';
-import { CollectionCompletenessEvaluator } from './completeness';
+import { CollectionCompletenessEvaluator } from '../../../domain/completeness';
 import type { CollectionContentInspector, InspectionObservation } from './content-inspector';
 import { DescriptorInventoryReader } from './descriptor-inventory';
 import { sameInspectionTarget } from './inspection-target';

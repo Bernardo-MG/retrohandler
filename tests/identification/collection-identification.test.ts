@@ -10,7 +10,7 @@ import type { CollectionDat, ContentMatch } from '../../src/contracts/collection
 import { SqliteCollectionRepository } from '../../src/main/database/repositories/collection';
 import { SqliteCollectionIdentificationRepository } from '../../src/main/database/repositories/collection-identification';
 import { CollectionIdentificationService, CollectionContentInspector } from '../../src/main/identification';
-import { assignContents } from '../../src/main/identification/collection/content-assignment';
+import { assignContents } from '../../src/domain/content-assignment';
 import { CollectionDatReader } from '../../src/main/identification/dat/collection-dat-reader';
 import { createArchiveFixture } from '../helpers/archive-fixtures';
 import { sqliteTestAdapter } from '../helpers/sqlite-test-adapter';
