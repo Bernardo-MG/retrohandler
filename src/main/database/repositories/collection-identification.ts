@@ -1,14 +1,20 @@
 import type { QueryExecutor } from '../../components/sqlite';
-import type { CollectionDat, DatCatalogueReceipt } from '../../../domain/model/dat-catalogue';
+import {
+  type CollectionDat,
+  type DatCatalogueReceipt,
+  normalizeDat
+} from '../../../domain/model/dat-catalogue';
 import type { ContentMatch } from '../../../domain/model/dat-match';
-import type { FileInspection, InspectionTarget } from '../../../domain/model/rom-file';
+import {
+  type FileInspection,
+  type InspectionTarget,
+  validateInspection,
+  sameInspectionTarget
+} from '../../../domain/model/rom-file';
 import type { Fingerprint, FingerprintAlgorithm } from '../../../domain/model/fingerprint';
 import type { StoredContent } from '../../../domain/model/rom-content';
 import type { StoredDatGame } from '../../../domain/model/dat-game';
 import type { CollectionIdentificationRepository } from '../../../domain/repositories/identification';
-import { validateInspection } from '../../../domain/services/file-inspection';
-import { normalizeDat } from '../../../domain/services/dat-definition';
-import { sameInspectionTarget } from '../../../domain/services/inspection-target';
 
 interface DigestRow {
   algorithm: FingerprintAlgorithm | null;

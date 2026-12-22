@@ -90,3 +90,13 @@ test('transport contracts expose domain data without importing domain services o
   );
   assert.deepEqual(violations, []);
 });
+
+test('domain models do not depend on services or repository ports', () => {
+  const models = path.join(root, 'model');
+  const violations = sourceFiles(models).flatMap((file) =>
+    imports(file)
+      .filter((reference) => !inside(models, path.resolve(path.dirname(file), reference)))
+      .map((reference) => `${path.relative(root, file)}: ${reference}`)
+  );
+  assert.deepEqual(violations, []);
+});

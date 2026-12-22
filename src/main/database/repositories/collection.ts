@@ -10,7 +10,7 @@ import type { RomFile, FileAvailability } from '../../../domain/model/rom-file';
 import type { Rom, DiscoveredRom } from '../../../domain/model/rom';
 import type { CollectionFileDetails } from '../../../contracts/collection';
 import type { CollectionRegistration } from '../../../domain/repositories/registration';
-import { optionalMetadataText } from '../../../domain/services/metadata-values';
+import { optionalMetadataText } from '../../../domain/model/rom-metadata';
 
 type ObservedFile = Pick<RomFile, 'relativePath' | 'filename' | 'bytes'> & {
   modifiedAt: number;

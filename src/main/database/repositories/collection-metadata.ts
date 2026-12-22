@@ -3,15 +3,10 @@ import type {
   MetadataPatch,
   MetadataUpdateMode
 } from '../../../domain/model/rom-metadata';
-import type { Company } from '../../../domain/model/company';
+import { type Company, companyKey, companyName } from '../../../domain/model/company';
 import type { ReferenceCatalogues, ReferenceValue } from '../../../domain/model/reference-value';
 import type { CollectionMetadataRepository } from '../../../domain/repositories/metadata';
-import {
-  companyKey,
-  companyName,
-  resolveMetadataScalars,
-  validateMetadataUpdate
-} from '../../../domain/services/metadata-values';
+import { resolveMetadataScalars, validateMetadataUpdate } from '../../../domain/services/metadata-values';
 import type { QueryExecutor } from '../../components/sqlite';
 
 const NAMESPACE = 'collection-metadata';

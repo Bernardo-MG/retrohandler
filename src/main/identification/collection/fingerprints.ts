@@ -1,6 +1,5 @@
 import type { StreamFingerprint } from '../../components/hashing/content-fingerprint';
-import type { Fingerprint } from '../../../domain/model/fingerprint';
-import { normalizeFingerprints } from '../../../domain/services/fingerprints';
+import { type Fingerprint, normalizeFingerprints } from '../../../domain/model/fingerprint';
 
 export function streamFingerprints(value: StreamFingerprint): Fingerprint[] {
   return normalizeFingerprints([

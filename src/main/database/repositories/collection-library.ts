@@ -12,7 +12,7 @@ import type {
   GameGroup
 } from '../../../contracts/collection-library';
 import type { CollectionLibraryReader } from '../../contracts/collection-library';
-import { gameTitle } from '../../../domain/services/game-group';
+import { gameTitle } from '../../../domain/model/game';
 
 const NAMESPACE = 'collection-library';
 const SORTS = {

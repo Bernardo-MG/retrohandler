@@ -1,6 +1,10 @@
 import type { Identification, DatComparison } from '../../../domain/model/identification';
 import type { DatCatalogueReceipt } from '../../../domain/model/dat-catalogue';
-import type { FileObservation, InspectionTarget } from '../../../domain/model/rom-file';
+import {
+  type FileObservation,
+  type InspectionTarget,
+  sameInspectionTarget
+} from '../../../domain/model/rom-file';
 import type { FileInspectionReceipt } from '../../../contracts/collection-identification';
 import type { CollectionIdentificationRepository } from '../../../domain/repositories/identification';
 import { throwIfCancelled } from '../../utils/cancellation';
@@ -8,7 +12,6 @@ import { CollectionDatReader } from '../dat/collection-dat-reader';
 import { CollectionCompletenessEvaluator } from '../../../domain/services/completeness';
 import type { CollectionContentInspector, InspectionObservation } from './content-inspector';
 import { DescriptorInventoryReader } from './descriptor-inventory';
-import { sameInspectionTarget } from '../../../domain/services/inspection-target';
 
 export interface CollectionIdentificationOptions {
   signal?: AbortSignal;
