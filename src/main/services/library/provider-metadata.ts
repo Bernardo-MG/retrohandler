@@ -2,12 +2,11 @@ import {
   METADATA_FIELDS,
   type MetadataField,
   type MetadataPatch,
-  isMaxPlayers,
-  isReleaseDate
+  RomMetadata
 } from '../../../domain/model/rom-metadata';
 import { type ReferenceCatalogues } from '../../../domain/model/reference-value';
 import type { ProviderMetadata } from '../../../contracts/plugins/metadata';
-import { companyKey, companyName } from '../../../domain/model/company';
+import { Company } from '../../../domain/model/company';
 
 function text(value: unknown): string | undefined {
   return typeof value === 'string' && !value.includes('\0') ? value.trim() || undefined : undefined;
@@ -18,8 +17,7 @@ function companies(values: readonly string[] | undefined): string[] {
   for (const value of values ?? []) {
     const name = text(value);
     if (name) {
-      const normalized = companyName(name);
-      const key = companyKey(normalized);
+      const { name: normalized, key } = new Company(null, name);
       if (!names.has(key)) {
         names.set(key, normalized);
       }
@@ -47,8 +45,8 @@ export function providerMetadataPatch(
     title: text(candidate.title),
     version: text(candidate.version),
     description: text(candidate.description),
-    releaseDate: date && isReleaseDate(date) ? date : undefined,
-    maxPlayers: isMaxPlayers(candidate.maxPlayers) ? candidate.maxPlayers : undefined,
+    releaseDate: date && RomMetadata.isReleaseDate(date) ? date : undefined,
+    maxPlayers: RomMetadata.isMaxPlayers(candidate.maxPlayers) ? candidate.maxPlayers : undefined,
     genres: codes(candidate.genres, references.genres),
     regions: codes(candidate.regions, references.regions),
     languages: codes(candidate.languages, references.languages),

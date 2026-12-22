@@ -4,9 +4,9 @@ import {
   type MetadataPatch,
   type MetadataUpdateMode,
   optionalMetadataText,
-  isReleaseDate,
-  isMaxPlayers
+  RomMetadata
 } from '../model/rom-metadata';
+import { Rom } from '../model/rom';
 
 export function validateMetadataUpdate(patch: MetadataPatch, mode: MetadataUpdateMode): void {
   if (mode !== 'replace' && mode !== 'fill-missing') {
@@ -18,29 +18,24 @@ export function validateMetadataUpdate(patch: MetadataPatch, mode: MetadataUpdat
 }
 
 export function resolveMetadataScalars(
+  rom: Rom,
   current: CollectionMetadataFields,
   patch: MetadataPatch,
   mode: MetadataUpdateMode
 ): Pick<CollectionMetadataFields, 'title' | 'version' | 'description' | 'releaseDate' | 'maxPlayers'> {
   const title =
     patch.title !== undefined && mode === 'replace' ? optionalMetadataText(patch.title) : current.title;
-  if (!title) {
-    throw new Error('ROM title must not be empty.');
-  }
   const version = textValue(current.version, patch.version, mode);
   const description = textValue(current.description, patch.description, mode);
   const releaseDate = textValue(current.releaseDate, patch.releaseDate, mode);
-  if (releaseDate !== null && !isReleaseDate(releaseDate)) {
-    throw new Error('Invalid release date.');
-  }
   const maxPlayers =
     patch.maxPlayers !== undefined && (mode === 'replace' || current.maxPlayers === null)
       ? patch.maxPlayers
       : current.maxPlayers;
-  if (maxPlayers !== null && !isMaxPlayers(maxPlayers)) {
-    throw new Error('Maximum players must be a positive integer.');
-  }
-  return { title, version, description, releaseDate, maxPlayers };
+  const metadata = new RomMetadata({ description, releaseDate, maxPlayers });
+  rom.updateTitleAndVersion(title ?? '', version);
+  const updated = rom.toData();
+  return { title: updated.title, version: updated.version, ...metadata.toData() };
 }
 
 function textValue(

@@ -7,6 +7,10 @@ import type {
 } from '../../src/domain/model/rom-metadata';
 import { resolveMetadataScalars, validateMetadataUpdate } from '../../src/domain/services/metadata-values';
 
+import { Rom } from '../../src/domain/model/rom';
+import { Company } from '../../src/domain/model/company';
+import { RomMetadata } from '../../src/domain/model/rom-metadata';
+
 const current: CollectionMetadataFields = {
   title: 'Original',
   version: null,
@@ -20,9 +24,22 @@ const current: CollectionMetadataFields = {
   publishers: []
 };
 
+function rom(): Rom {
+  return new Rom({
+    id: 'a',
+    gameId: null,
+    systemId: 'nes',
+    title: current.title,
+    version: current.version,
+    path: '/roms',
+    entryName: 'game.nes'
+  });
+}
+
 test('fill-missing preserves existing values and normalizes new metadata', () => {
   assert.deepEqual(
     resolveMetadataScalars(
+      rom(),
       current,
       { title: 'Other', description: 'Other', version: ' 1.0 ', releaseDate: '2000-02-29', maxPlayers: 2 },
       'fill-missing'
@@ -32,13 +49,16 @@ test('fill-missing preserves existing values and normalizes new metadata', () =>
 });
 
 test('replacement supports clearing optional values but rejects invalid scalars', () => {
-  assert.equal(resolveMetadataScalars(current, { description: ' ' }, 'replace').description, null);
-  assert.throws(() => resolveMetadataScalars(current, { title: ' ' }, 'replace'), /ROM title/);
+  assert.equal(resolveMetadataScalars(rom(), current, { description: ' ' }, 'replace').description, null);
+  assert.throws(() => resolveMetadataScalars(rom(), current, { title: ' ' }, 'replace'), /ROM title/);
   assert.throws(
-    () => resolveMetadataScalars(current, { releaseDate: '1900-02-29' }, 'replace'),
+    () => resolveMetadataScalars(rom(), current, { releaseDate: '1900-02-29' }, 'replace'),
     /release date/
   );
-  assert.throws(() => resolveMetadataScalars(current, { maxPlayers: 0 }, 'replace'), /positive integer/);
+  assert.throws(
+    () => resolveMetadataScalars(rom(), current, { maxPlayers: 0 }, 'replace'),
+    /positive integer/
+  );
 });
 
 test('metadata updates reject unknown fields and modes', () => {
@@ -51,4 +71,29 @@ test('metadata updates reject unknown fields and modes', () => {
     () => validateMetadataUpdate({}, 'other' as MetadataUpdateMode),
     /Invalid metadata update mode/
   );
+});
+
+test('ROM state changes are atomic and snapshots cannot mutate the model', () => {
+  const release = rom();
+  assert.throws(() => release.updateTitleAndVersion('New', 'bad\0version'), /Invalid metadata/);
+  assert.equal(release.toData().title, 'Original');
+  release.updateTitleAndVersion(' New ', ' 2 ');
+  const snapshot = release.toData();
+  snapshot.title = '';
+  assert.equal(release.toData().title, 'New');
+  assert.equal(release.toData().version, '2');
+});
+
+test('company construction preserves normalized display names and comparison keys', () => {
+  const company = new Company(null, '  ＡＣＭＥ  Games ');
+  assert.equal(company.name, 'ACME Games');
+  assert.equal(company.key, new Company(1, 'acme games').key);
+  assert.throws(() => new Company(null, ' '), /Company name/);
+});
+
+test('metadata construction rejects invalid values and preserves date precision', () => {
+  const metadata = new RomMetadata({ description: ' ', releaseDate: '2000-02', maxPlayers: 2 });
+  assert.deepEqual(metadata.toData(), { description: null, releaseDate: '2000-02', maxPlayers: 2 });
+  assert.throws(() => new RomMetadata({ ...metadata.toData(), releaseDate: '1900-02-29' }), /release date/);
+  assert.throws(() => new RomMetadata({ ...metadata.toData(), maxPlayers: 0 }), /positive integer/);
 });

@@ -12,7 +12,7 @@ import type {
   GameGroup
 } from '../../../contracts/collection-library';
 import type { CollectionLibraryReader } from '../../contracts/collection-library';
-import { gameTitle } from '../../../domain/model/game';
+import { Game } from '../../../domain/model/game';
 
 const NAMESPACE = 'collection-library';
 const SORTS = {
@@ -96,7 +96,7 @@ export class SqliteCollectionLibraryRepository implements CollectionLibraryReade
   }
 
   public createGame(title: string, romIds: readonly string[]): GameGroup {
-    const name = gameTitle(title);
+    const name = new Game(null, title).title;
     const ids = this.romIds(romIds);
     return this.executor.transaction(() => {
       const { id } = this.executor.findRequired<{ id: number }>(`${NAMESPACE}.insertGame`, name);
@@ -107,9 +107,11 @@ export class SqliteCollectionLibraryRepository implements CollectionLibraryReade
 
   public renameGame(id: number, title: string): GameGroup {
     this.validateGameId(id);
-    const name = gameTitle(title);
     return this.executor.transaction(() => {
-      if (!this.executor.execute(`${NAMESPACE}.renameGame`, name, id)) {
+      const current = this.requireGame(id);
+      const game = new Game(current.id, current.title);
+      game.rename(title);
+      if (!this.executor.execute(`${NAMESPACE}.renameGame`, game.title, id)) {
         throw new Error('Game group not found.');
       }
       return this.requireGame(id);

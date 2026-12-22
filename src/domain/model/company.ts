@@ -1,19 +1,21 @@
-import { optionalMetadataText } from './rom-metadata';
+export class Company {
+  public readonly name: string;
 
-export interface Company {
-  id: number;
-  name: string;
-}
-
-/** Compare normalized Unicode spellings, keeping the display name of the first occurrence. */
-export function companyName(value: string): string {
-  const name = optionalMetadataText(value)?.normalize('NFKC').replace(/\s+/gu, ' ').trim();
-  if (!name) {
-    throw new Error('Company name must not be empty.');
+  constructor(
+    public readonly id: number | null,
+    value: string
+  ) {
+    if (typeof value !== 'string' || value.includes('\0')) {
+      throw new Error('Invalid metadata text.');
+    }
+    const name = value.normalize('NFKC').replace(/\s+/gu, ' ').trim();
+    if (!name) {
+      throw new Error('Company name must not be empty.');
+    }
+    this.name = name;
   }
-  return name;
-}
 
-export function companyKey(name: string): string {
-  return companyName(name).toLowerCase().normalize('NFKC');
+  public get key(): string {
+    return this.name.toLowerCase().normalize('NFKC');
+  }
 }

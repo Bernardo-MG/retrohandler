@@ -1,8 +1,9 @@
-import type { Game } from '../domain/model/game';
 import type { Rom } from './collection';
 import type { IdentificationStatus, Completeness, CompletenessStatus } from './collection-identification';
 
-export interface GameGroup extends Game {
+export interface GameGroup {
+  id: number;
+  title: string;
   romCount: number;
 }
 

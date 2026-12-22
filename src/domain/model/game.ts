@@ -1,13 +1,29 @@
-import { optionalMetadataText } from './rom-metadata';
-export interface Game {
-  id: number;
-  title: string;
-}
+export class Game {
+  private _title: string;
 
-export function gameTitle(title: string): string {
-  const name = optionalMetadataText(title);
-  if (!name) {
-    throw new Error('Game title must not be empty.');
+  constructor(
+    public readonly id: number | null,
+    title: string
+  ) {
+    this._title = Game.validTitle(title);
   }
-  return name;
+
+  public get title(): string {
+    return this._title;
+  }
+
+  public rename(title: string): void {
+    this._title = Game.validTitle(title);
+  }
+
+  private static validTitle(title: string): string {
+    if (typeof title !== 'string' || title.includes('\0')) {
+      throw new Error('Invalid metadata text.');
+    }
+    const name = title.trim();
+    if (!name) {
+      throw new Error('Game title must not be empty.');
+    }
+    return name;
+  }
 }

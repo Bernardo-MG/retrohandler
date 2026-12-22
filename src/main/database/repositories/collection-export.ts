@@ -3,9 +3,10 @@ import { isSystemId } from '../../../contracts/system-id';
 import type { RomArtwork } from '../../../domain/model/rom-artwork';
 import type { QueryExecutor } from '../../components/sqlite';
 import type { CollectionExportEntry, CollectionExportLibrary } from '../../contracts/collection-export';
-import type { Rom } from '../../../domain/model/rom';
+import type { RomData } from '../../../domain/model/rom';
 
-type ExportRow = Rom & Pick<CollectionExportEntry['metadata'], 'description' | 'releaseDate' | 'maxPlayers'>;
+type ExportRow = RomData &
+  Pick<CollectionExportEntry['metadata'], 'description' | 'releaseDate' | 'maxPlayers'>;
 
 /** Read one coherent selection from the normalized catalogue, without inspecting ROM files. */
 export class SqliteCollectionExportRepository implements CollectionExportLibrary {

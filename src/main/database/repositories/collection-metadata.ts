@@ -3,7 +3,8 @@ import type {
   MetadataPatch,
   MetadataUpdateMode
 } from '../../../domain/model/rom-metadata';
-import { type Company, companyKey, companyName } from '../../../domain/model/company';
+import { Rom, type RomData } from '../../../domain/model/rom';
+import { Company } from '../../../domain/model/company';
 import type { ReferenceCatalogues, ReferenceValue } from '../../../domain/model/reference-value';
 import type { CollectionMetadataRepository } from '../../../domain/repositories/metadata';
 import { resolveMetadataScalars, validateMetadataUpdate } from '../../../domain/services/metadata-values';
@@ -88,6 +89,7 @@ export class SqliteCollectionMetadataRepository implements CollectionMetadataRep
 
   private updateScalars(current: CollectionMetadata, patch: MetadataPatch, mode: MetadataUpdateMode): void {
     const { title, version, description, releaseDate, maxPlayers } = resolveMetadataScalars(
+      new Rom(this.executor.findRequired<RomData>('collection.findRom', current.romId)),
       current,
       patch,
       mode
@@ -136,8 +138,8 @@ export class SqliteCollectionMetadataRepository implements CollectionMetadataRep
     }
     const known = new Map(
       this.executor
-        .findAll<Company>(`${NAMESPACE}.listCompanies`)
-        .map((company) => [companyKey(company.name), company.id])
+        .findAll<{ id: number; name: string }>(`${NAMESPACE}.listCompanies`)
+        .map((company) => [new Company(company.id, company.name).key, company.id])
     );
     for (const association of selected) {
       const values = patch[association.field];
@@ -154,8 +156,7 @@ export class SqliteCollectionMetadataRepository implements CollectionMetadataRep
   }
 
   private companyId(value: string, known: Map<string, number>): number {
-    const name = companyName(value);
-    const key = companyKey(name);
+    const { name, key } = new Company(null, value);
     const existing = known.get(key);
     if (existing !== undefined) {
       return existing;
@@ -176,6 +177,8 @@ export class SqliteCollectionMetadataRepository implements CollectionMetadataRep
   }
 
   private names(query: string, romId: string): string[] {
-    return this.executor.findAll<Company>(`${NAMESPACE}.${query}`, romId).map(({ name }) => name);
+    return this.executor
+      .findAll<{ id: number; name: string }>(`${NAMESPACE}.${query}`, romId)
+      .map(({ name }) => name);
   }
 }

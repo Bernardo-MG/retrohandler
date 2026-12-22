@@ -7,10 +7,9 @@ import { statIfExistsSync } from '../../components/filesystem/file-reader';
 import { childOf, resolveSafeDirectorySync } from '../../components/filesystem/paths';
 import type { QueryExecutor } from '../../components/sqlite';
 import type { RomFile, FileAvailability } from '../../../domain/model/rom-file';
-import type { Rom, DiscoveredRom } from '../../../domain/model/rom';
+import { Rom, type RomData, type DiscoveredRom } from '../../../domain/model/rom';
 import type { CollectionFileDetails } from '../../../contracts/collection';
 import type { CollectionRegistration } from '../../../domain/repositories/registration';
-import { optionalMetadataText } from '../../../domain/model/rom-metadata';
 
 type ObservedFile = Pick<RomFile, 'relativePath' | 'filename' | 'bytes'> & {
   modifiedAt: number;
@@ -22,10 +21,10 @@ type ObservedRom = Omit<DiscoveredRom, 'files'> & { files: ObservedFile[] };
 export class SqliteCollectionRepository implements CollectionRegistration {
   constructor(private readonly executor: QueryExecutor) {}
 
-  public register(discoveries: readonly DiscoveredRom[]): Rom[] {
+  public register(discoveries: readonly DiscoveredRom[]): RomData[] {
     return this.executor.transaction(() => {
       const { locations, files } = this.inventory();
-      const registered = new Map<string, Rom>();
+      const registered = new Map<string, RomData>();
       for (const discovery of discoveries) {
         const observed = this.observe(discovery);
         const key = this.locationKey(path.join(observed.path, observed.entryName));
@@ -74,8 +73,9 @@ export class SqliteCollectionRepository implements CollectionRegistration {
     });
   }
 
-  public findRom(id: string): Rom | null {
-    return this.executor.findOne<Rom>('collection.findRom', id);
+  public findRom(id: string): RomData | null {
+    const row = this.executor.findOne<RomData>('collection.findRom', id);
+    return row ? new Rom(row).toData() : null;
   }
 
   public filesForRom(id: string): RomFile[] {
@@ -91,7 +91,7 @@ export class SqliteCollectionRepository implements CollectionRegistration {
   }
 
   /** Relocate records to files the user has already moved; never move files ourselves. */
-  public relocate(id: string, directory: string, entryName: string): Rom {
+  public relocate(id: string, directory: string, entryName: string): RomData {
     if (!path.isAbsolute(directory) || !isFilenameSegment(entryName)) {
       throw new Error('Invalid ROM relocation target.');
     }
@@ -178,7 +178,7 @@ export class SqliteCollectionRepository implements CollectionRegistration {
     });
   }
 
-  private requireRom(id: string): Rom {
+  private requireRom(id: string): RomData {
     const rom = this.findRom(id);
     if (!rom) {
       throw new Error('ROM not found in the collection.');
@@ -186,8 +186,8 @@ export class SqliteCollectionRepository implements CollectionRegistration {
     return rom;
   }
 
-  private inventory(): { locations: Map<string, Rom>; files: Map<string, RomFile> } {
-    const roms = this.executor.findAll<Rom>('collection.listRoms');
+  private inventory(): { locations: Map<string, RomData>; files: Map<string, RomFile> } {
+    const roms = this.executor.findAll<RomData>('collection.listRoms');
     const byId = new Map(roms.map((rom) => [rom.id, rom]));
     const locations = new Map(roms.map((rom) => [this.locationKey(path.join(rom.path, rom.entryName)), rom]));
     const files = new Map<string, RomFile>();
@@ -210,11 +210,11 @@ export class SqliteCollectionRepository implements CollectionRegistration {
     return process.platform === 'win32' ? normalized.toLowerCase() : normalized;
   }
 
-  private fileKey(rom: Rom, file: RomFile): string {
+  private fileKey(rom: RomData, file: RomFile): string {
     return this.locationKey(path.join(rom.path, file.relativePath, file.filename));
   }
 
-  private availability(rom: Rom, file: RomFile): FileAvailability {
+  private availability(rom: RomData, file: RomFile): FileAvailability {
     try {
       const filename = path.resolve(rom.path, file.relativePath, file.filename);
       if (!isFilenameSegment(file.filename) || !childOf(rom.path, filename)) {
@@ -237,17 +237,16 @@ export class SqliteCollectionRepository implements CollectionRegistration {
     }
   }
 
-  private insertRom(rom: ObservedRom): Rom {
+  private insertRom(rom: ObservedRom): RomData {
     const id = randomUUID();
     this.executor.execute('collection.insertRom', id, rom.systemId, rom.title, rom.path, rom.entryName);
-    return this.executor.findRequired<Rom>('collection.findRom', id);
+    return new Rom(this.executor.findRequired<RomData>('collection.findRom', id)).toData();
   }
 
   private observe(discovery: DiscoveredRom): ObservedRom {
-    const title = optionalMetadataText(discovery.title);
+    const title = Rom.validTitle(discovery.title);
     if (
       !isSystemId(discovery.systemId) ||
-      !title ||
       !path.isAbsolute(discovery.path) ||
       !isFilenameSegment(discovery.entryName) ||
       !discovery.files.length
