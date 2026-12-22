@@ -67,12 +67,12 @@ SELECT id, name FROM companies ORDER BY id;
 INSERT INTO companies (name) VALUES (?) RETURNING id;
 
 -- name: romDevelopers
-SELECT c.name FROM companies c
+SELECT c.id, c.name FROM companies c
 JOIN rom_developers a ON a.company_id = c.id
 WHERE a.rom_id = ? ORDER BY c.name COLLATE NOCASE, c.id;
 
 -- name: romPublishers
-SELECT c.name FROM companies c
+SELECT c.id, c.name FROM companies c
 JOIN rom_publishers a ON a.company_id = c.id
 WHERE a.rom_id = ? ORDER BY c.name COLLATE NOCASE, c.id;
 

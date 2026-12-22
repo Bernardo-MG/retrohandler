@@ -29,23 +29,31 @@ export interface InspectedContent {
   fingerprints: readonly Fingerprint[];
 }
 
-export interface StoredContent extends InspectedContent {
+export interface RomContent extends InspectedContent {
   id: number;
   fileId: number;
+}
+
+/** Content with the physical filename needed for descriptor comparison. */
+export interface StoredContent extends RomContent {
   filename: string;
 }
 
-export interface StoredDatEntry extends DatEntryDefinition {
+export interface DatEntry extends DatEntryDefinition {
   id: number;
 }
 
-export interface StoredDatGame {
+export interface DatGame {
   id: number;
   datId: number;
-  datName: string;
   name: string;
   parentId: number | null;
-  entries: StoredDatEntry[];
+  entries: DatEntry[];
+}
+
+/** DAT game enriched with the catalogue display name. */
+export interface StoredDatGame extends DatGame {
+  datName: string;
 }
 
 /** Relationship between actual content and an expected DAT entry. */
@@ -111,9 +119,12 @@ export const COMPLETENESS_STATUSES = ['unknown', 'complete', 'partial', 'missing
 
 export type CompletenessStatus = (typeof COMPLETENESS_STATUSES)[number];
 
-export interface DatCatalogueReceipt {
+export interface DatCatalogue {
   id: number;
   name: string;
+}
+
+export interface DatCatalogueReceipt extends DatCatalogue {
   games: number;
   entries: number;
 }

@@ -1,10 +1,14 @@
-/** Collection values are independent of provider identifiers and filesystem locations. */
-export interface CollectionMetadataFields {
-  title: string;
-  version: string | null;
+import type { CollectionRom } from './collection';
+
+/** Descriptive metadata independent of ROM identity and reference associations. */
+export interface RomMetadata {
   description: string | null;
   releaseDate: string | null;
   maxPlayers: number | null;
+}
+
+/** Editable metadata projection, including ROM properties and reference codes/names. */
+export interface CollectionMetadataFields extends RomMetadata, Pick<CollectionRom, 'title' | 'version'> {
   genres: readonly string[];
   regions: readonly string[];
   languages: readonly string[];

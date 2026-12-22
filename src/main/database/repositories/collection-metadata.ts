@@ -212,6 +212,6 @@ export class SqliteCollectionMetadataRepository implements CollectionMetadataRep
   }
 
   private names(query: string, romId: string): string[] {
-    return this.executor.findAll<{ name: string }>(`${NAMESPACE}.${query}`, romId).map(({ name }) => name);
+    return this.executor.findAll<Company>(`${NAMESPACE}.${query}`, romId).map(({ name }) => name);
   }
 }
