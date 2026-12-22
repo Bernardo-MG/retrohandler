@@ -1,19 +1,17 @@
-import {
-  METADATA_FIELDS,
-  type CollectionMetadata,
-  type Company,
-  type MetadataPatch,
-  type MetadataUpdateMode,
-  type ReferenceCatalogues,
-  type ReferenceValue
+import type {
+  CollectionMetadata,
+  Company,
+  MetadataPatch,
+  MetadataUpdateMode,
+  ReferenceCatalogues,
+  ReferenceValue
 } from '../../../domain/metadata';
 import type { CollectionMetadataRepository } from '../../../domain/repositories';
 import {
   companyKey,
   companyName,
-  isMaxPlayers,
-  isReleaseDate,
-  optionalMetadataText
+  resolveMetadataScalars,
+  validateMetadataUpdate
 } from '../../../domain/metadata-values';
 import type { QueryExecutor } from '../../components/sqlite';
 
@@ -71,12 +69,7 @@ export class SqliteCollectionMetadataRepository implements CollectionMetadataRep
     patch: MetadataPatch,
     mode: MetadataUpdateMode = 'replace'
   ): CollectionMetadata {
-    if (mode !== 'replace' && mode !== 'fill-missing') {
-      throw new Error('Invalid metadata update mode.');
-    }
-    if (Object.keys(patch).some((field) => !METADATA_FIELDS.some((allowed) => allowed === field))) {
-      throw new Error('Unknown metadata field.');
-    }
+    validateMetadataUpdate(patch, mode);
     return this.executor.transaction(() => {
       const current = this.requireMetadata(romId);
       this.updateScalars(current, patch, mode);
@@ -100,24 +93,11 @@ export class SqliteCollectionMetadataRepository implements CollectionMetadataRep
   }
 
   private updateScalars(current: CollectionMetadata, patch: MetadataPatch, mode: MetadataUpdateMode): void {
-    const title =
-      patch.title !== undefined && mode === 'replace' ? optionalMetadataText(patch.title) : current.title;
-    if (!title) {
-      throw new Error('ROM title must not be empty.');
-    }
-    const version = this.textValue(current.version, patch.version, mode);
-    const description = this.textValue(current.description, patch.description, mode);
-    const releaseDate = this.textValue(current.releaseDate, patch.releaseDate, mode);
-    if (releaseDate !== null && !isReleaseDate(releaseDate)) {
-      throw new Error('Invalid release date.');
-    }
-    const maxPlayers =
-      patch.maxPlayers !== undefined && (mode === 'replace' || current.maxPlayers === null)
-        ? patch.maxPlayers
-        : current.maxPlayers;
-    if (maxPlayers !== null && !isMaxPlayers(maxPlayers)) {
-      throw new Error('Maximum players must be a positive integer.');
-    }
+    const { title, version, description, releaseDate, maxPlayers } = resolveMetadataScalars(
+      current,
+      patch,
+      mode
+    );
     if (title !== current.title || version !== current.version) {
       this.executor.execute(`${NAMESPACE}.updateRom`, title, version, current.romId);
     }
@@ -130,16 +110,6 @@ export class SqliteCollectionMetadataRepository implements CollectionMetadataRep
     ) {
       this.executor.execute(`${NAMESPACE}.saveMetadata`, current.romId, description, releaseDate, maxPlayers);
     }
-  }
-
-  private textValue(
-    current: string | null,
-    input: string | null | undefined,
-    mode: MetadataUpdateMode
-  ): string | null {
-    return input !== undefined && (mode === 'replace' || current === null)
-      ? optionalMetadataText(input)
-      : current;
   }
 
   private replaceReferences(
