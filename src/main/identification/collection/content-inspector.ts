@@ -57,10 +57,7 @@ export class CollectionContentInspector {
     return { identity, inspection: { bytes, modifiedAt, status, contents } };
   }
 
-  public async availability(
-    target: InspectionTarget,
-    signal?: AbortSignal
-  ): Promise<FileAvailability> {
+  public async availability(target: InspectionTarget, signal?: AbortSignal): Promise<FileAvailability> {
     throwIfCancelled(signal);
     try {
       const identity = await this.observe(target);
