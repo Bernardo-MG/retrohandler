@@ -1,10 +1,30 @@
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { imports, inside, sourceFiles } from '../helpers/source-inspection';
 
 const root = path.resolve(__dirname, '../../../src/domain');
+
+test('domain contains only model, repositories and services packages with TypeScript sources', () => {
+  const entries = readdirSync(root, { withFileTypes: true });
+  assert.deepEqual(entries.map((entry) => entry.name).sort(), ['model', 'repositories', 'services']);
+  assert.ok(entries.every((entry) => entry.isDirectory()));
+  assert.deepEqual(sourceFiles(root, /\.[cm]?jsx?$/), []);
+});
+
+test('domain imports resolve to existing source modules', () => {
+  const files = [...sourceFiles(path.dirname(root)), ...sourceFiles(path.resolve(root, '../../tests'))];
+  const violations = files.flatMap((file) =>
+    imports(file)
+      .filter((reference) => reference.startsWith('.'))
+      .map((reference) => path.resolve(path.dirname(file), reference))
+      .filter((target) => inside(root, target))
+      .filter((target) => !existsSync(target) && !existsSync(`${target}.ts`))
+      .map((target) => `${file}: ${target}`)
+  );
+  assert.deepEqual(violations, []);
+});
 
 test('domain models and rules have no dependencies outside the domain', () => {
   const files = sourceFiles(root);
