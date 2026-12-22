@@ -12,7 +12,7 @@ import type {
   GameGroup
 } from '../../../contracts/collection-library';
 import type { CollectionLibraryReader } from '../../contracts/collection-library';
-import { optionalMetadataText } from '../../../domain/metadata-values';
+import { gameTitle } from '../../../domain/game-group';
 
 const NAMESPACE = 'collection-library';
 const SORTS = {
@@ -96,7 +96,7 @@ export class SqliteCollectionLibraryRepository implements CollectionLibraryReade
   }
 
   public createGame(title: string, romIds: readonly string[]): GameGroup {
-    const name = this.gameTitle(title);
+    const name = gameTitle(title);
     const ids = this.romIds(romIds);
     return this.executor.transaction(() => {
       const { id } = this.executor.findRequired<{ id: number }>(`${NAMESPACE}.insertGame`, name);
@@ -107,7 +107,7 @@ export class SqliteCollectionLibraryRepository implements CollectionLibraryReade
 
   public renameGame(id: number, title: string): GameGroup {
     this.validateGameId(id);
-    const name = this.gameTitle(title);
+    const name = gameTitle(title);
     return this.executor.transaction(() => {
       if (!this.executor.execute(`${NAMESPACE}.renameGame`, name, id)) {
         throw new Error('Game group not found.');
@@ -168,14 +168,6 @@ export class SqliteCollectionLibraryRepository implements CollectionLibraryReade
       throw new Error('Game group not found.');
     }
     return game;
-  }
-
-  private gameTitle(title: string): string {
-    const name = optionalMetadataText(title);
-    if (!name) {
-      throw new Error('Game title must not be empty.');
-    }
-    return name;
   }
 
   private romIds(romIds: readonly string[]): string[] {

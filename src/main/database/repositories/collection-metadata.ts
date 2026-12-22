@@ -1,6 +1,7 @@
 import {
   METADATA_FIELDS,
   type CollectionMetadata,
+  type Company,
   type MetadataPatch,
   type MetadataUpdateMode,
   type ReferenceCatalogues,
@@ -31,7 +32,6 @@ type ScalarMetadata = Omit<
   CollectionMetadata,
   'genres' | 'regions' | 'languages' | 'developers' | 'publishers'
 >;
-type Company = { id: number; name: string };
 
 /** Manage release metadata and reference associations in a single transaction. */
 export class SqliteCollectionMetadataRepository implements CollectionMetadataRepository {

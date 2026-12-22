@@ -12,6 +12,11 @@ export interface CollectionMetadataFields {
   publishers: readonly string[];
 }
 
+export interface Company {
+  id: number;
+  name: string;
+}
+
 export interface ReferenceValue {
   code: string;
   name: string;
