@@ -1,4 +1,4 @@
-import type { CollectionIdentification } from '../../contracts/collection-identification';
+import type { CollectionIdentification } from '../../domain/identification';
 import type {
   CollectionLibraryQuery,
   CollectionLibraryRecord,

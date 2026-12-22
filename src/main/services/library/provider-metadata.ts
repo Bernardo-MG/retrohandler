@@ -3,7 +3,7 @@ import {
   type MetadataField,
   type MetadataPatch,
   type ReferenceCatalogues
-} from '../../../contracts/collection-metadata';
+} from '../../../domain/metadata';
 import type { ProviderMetadata } from '../../../contracts/plugins/metadata';
 import { companyKey, companyName, isMaxPlayers, isReleaseDate } from '../../../domain/metadata-values';
 

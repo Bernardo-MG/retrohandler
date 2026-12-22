@@ -12,12 +12,8 @@ import { isFilenameSegment } from '../../components/filesystem/filename';
 import { assertUnredirectedPath, childOf, resolveSafeDirectory } from '../../components/filesystem/paths';
 import { RegularFileIdentity } from '../../components/filesystem/regular-file-identity';
 import { FingerprintReader } from '../../components/hashing/fingerprint-reader';
-import type {
-  FileInspection,
-  InspectedContent,
-  InspectionTarget
-} from '../../../contracts/collection-identification';
-import type { FileAvailability } from '../../../contracts/collection';
+import type { FileInspection, InspectedContent, InspectionTarget } from '../../../domain/identification';
+import type { FileAvailability } from '../../../domain/collection';
 import { throwIfCancelled } from '../../utils/cancellation';
 import { MAX_ROM_BYTES } from './limits';
 import { ChdFingerprintReader } from './chd-fingerprint';

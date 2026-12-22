@@ -4,7 +4,7 @@ import { addAbortSignal, type Readable } from 'node:stream';
 import { readAtMost } from '../../components/filesystem/binary-reader';
 import { RegularFileIdentity } from '../../components/filesystem/regular-file-identity';
 import { StreamSizeVerifier } from '../../components/streams/stream-size-verifier';
-import type { Fingerprint } from '../../../contracts/collection-identification';
+import type { Fingerprint } from '../../../domain/identification';
 import { throwIfCancelled } from '../../utils/cancellation';
 
 const MAX_HEADER_BYTES = 124;

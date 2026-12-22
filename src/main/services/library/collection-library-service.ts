@@ -3,7 +3,7 @@ import {
   COLLECTION_IDENTIFICATION_STATUSES,
   COMPLETENESS_STATUSES,
   type CollectionIdentification
-} from '../../../contracts/collection-identification';
+} from '../../../domain/identification';
 import type {
   CollectionBrowseQuery,
   CollectionLibraryEntry,

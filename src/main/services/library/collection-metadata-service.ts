@@ -3,9 +3,9 @@ import {
   type CollectionMetadata,
   type MetadataField,
   type MetadataUpdateMode
-} from '../../../contracts/collection-metadata';
+} from '../../../domain/metadata';
 import type { ProviderMetadata } from '../../../contracts/plugins/metadata';
-import type { CollectionMetadataRepository } from '../../contracts/collection-metadata';
+import type { CollectionMetadataRepository } from '../../../domain/repositories';
 import type { MetadataProvider } from '../../plugins/capabilities';
 import { isProviderRecordId } from '../../components/validation/provider-record-id';
 import { throwIfCancelled } from '../../utils/cancellation';

@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { ScanProgress, ScanWarning, SystemDefinition } from '../../shared';
-import type { DiscoveredRom } from '../../contracts/collection';
+import type { DiscoveredRom } from '../../domain/collection';
 import { isArchiveExtension } from '../components/archives';
 import { DirectoryWalker } from '../components/filesystem/directory-walker';
 import { assertUnredirectedPath, childOf } from '../components/filesystem/paths';

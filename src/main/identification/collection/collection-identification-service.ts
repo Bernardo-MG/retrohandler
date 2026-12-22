@@ -2,11 +2,11 @@ import type {
   CollectionIdentification,
   DatCatalogueReceipt,
   DatComparison,
-  FileInspectionReceipt,
   FileObservation,
   InspectionTarget
-} from '../../../contracts/collection-identification';
-import type { CollectionIdentificationRepository } from '../../contracts/collection-identification';
+} from '../../../domain/identification';
+import type { FileInspectionReceipt } from '../../../contracts/collection-identification';
+import type { CollectionIdentificationRepository } from '../../../domain/repositories';
 import { throwIfCancelled } from '../../utils/cancellation';
 import { CollectionDatReader } from '../dat/collection-dat-reader';
 import { CollectionCompletenessEvaluator } from '../../../domain/completeness';

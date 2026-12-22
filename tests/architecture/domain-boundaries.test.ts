@@ -27,3 +27,16 @@ test('collection persistence adapters implement domain repository ports directly
     assert.ok(imports(file).includes('../../../domain/repositories'), name);
   }
 });
+
+test('application services use domain repository ports without backend contract aliases', () => {
+  const main = path.resolve(root, '../main');
+  const obsolete = ['collection', 'collection-metadata', 'collection-identification'].map((name) =>
+    path.join(main, 'contracts', name)
+  );
+  const violations = sourceFiles(main).flatMap((file) =>
+    imports(file)
+      .filter((reference) => obsolete.includes(path.resolve(path.dirname(file), reference)))
+      .map((reference) => `${path.relative(main, file)}: ${reference}`)
+  );
+  assert.deepEqual(violations, []);
+});

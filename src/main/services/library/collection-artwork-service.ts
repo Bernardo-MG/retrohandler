@@ -1,14 +1,14 @@
 import {
   ARTWORK_TYPES,
-  type ArtworkCandidate,
   type ArtworkType,
   type MetadataUpdateMode,
   type RomArtwork
-} from '../../../contracts/collection-metadata';
+} from '../../../domain/metadata';
+import type { ArtworkCandidate } from '../../../contracts/collection-metadata';
 import type { CoverLookup, CoverSearch } from '../../../contracts/plugins/artwork';
 import type { ImageCache } from '../../components/images';
 import { isImageId } from '../../components/images';
-import type { CollectionArtworkRepository } from '../../contracts/collection-metadata';
+import type { CollectionArtworkRepository } from '../../../domain/repositories';
 import type { ArtworkProvider } from '../../plugins/capabilities';
 import { throwIfCancelled } from '../../utils/cancellation';
 
