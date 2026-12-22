@@ -1,7 +1,7 @@
 import type { ScanProgress, ScanWarning } from '../shared';
-import type { CollectionRom, CollectionFileDetails } from './collection';
+import type { Rom, CollectionFileDetails } from './collection';
 import type {
-  CollectionIdentification,
+  Identification,
   DatCatalogueReceipt,
   DatComparison,
   FileInspectionReceipt
@@ -28,7 +28,7 @@ import type { RegistryIdentity } from './registry-identity';
 export interface CollectionScanReceipt {
   root: string;
   systemId: string;
-  roms: CollectionRom[];
+  roms: Rom[];
   ignored: number;
   warnings: ScanWarning[];
 }
@@ -78,7 +78,7 @@ export interface CollectionApi {
   scanCollection(folder: string, systemId: string, jobId: string): Promise<CollectionScanReceipt>;
   cancelCollectionScan(jobId: string): Promise<boolean>;
   onCollectionScanProgress(listener: (update: { jobId: string; progress: ScanProgress }) => void): () => void;
-  relocateCollectionRom(romId: string, directory: string, entryName: string): Promise<CollectionRom>;
+  relocateCollectionRom(romId: string, directory: string, entryName: string): Promise<Rom>;
   removeCollectionRoms(romIds: readonly string[]): Promise<number>;
   setCollectionSystem(systemId: string, romIds: readonly string[]): Promise<number>;
   listGameGroups(): Promise<GameGroup[]>;
@@ -95,7 +95,7 @@ export interface CollectionApi {
   onCollectionInspectionProgress(
     listener: (update: { jobId: string; progress: CollectionInspectionProgress }) => void
   ): () => void;
-  getCollectionIdentification(romId: string): Promise<CollectionIdentification>;
+  getCollectionIdentification(romId: string): Promise<Identification>;
   compareCollectionRom(romId: string, datGameId: number): Promise<DatComparison>;
   getCollectionMetadata(romId: string): Promise<CollectionMetadata | null>;
   getReferenceCatalogues(): Promise<ReferenceCatalogues>;

@@ -8,9 +8,9 @@ const root = path.resolve(__dirname, '../../../src/domain');
 
 test('domain models and rules have no dependencies outside the domain', () => {
   const files = sourceFiles(root);
-  assert.ok(files.includes(path.join(root, 'collection.ts')));
-  assert.ok(files.includes(path.join(root, 'metadata.ts')));
-  assert.ok(files.includes(path.join(root, 'identification.ts')));
+  assert.ok(files.includes(path.join(root, 'model', 'rom.ts')));
+  assert.ok(files.includes(path.join(root, 'model', 'rom-metadata.ts')));
+  assert.ok(files.includes(path.join(root, 'model', 'identification.ts')));
   const violations = files.flatMap((file) =>
     imports(file)
       .filter(
@@ -31,7 +31,10 @@ test('collection persistence adapters implement domain repository ports directly
     'collection-identification'
   ]) {
     const file = path.join(repositories, `${name}.ts`);
-    assert.ok(imports(file).includes('../../../domain/repositories'), name);
+    assert.ok(
+      imports(file).some((reference) => reference.startsWith('../../../domain/repositories/')),
+      name
+    );
   }
 });
 
@@ -55,13 +58,13 @@ test('application services use domain repository ports without backend contract 
 
 test('transport contracts expose domain data without importing domain services or repository ports', () => {
   const contracts = path.resolve(root, '../contracts');
-  const models = ['collection', 'metadata', 'identification'].map((name) => path.join(root, name));
+  const models = path.join(root, 'model');
   const violations = sourceFiles(contracts).flatMap((file) =>
     imports(file)
       .filter((reference) => {
         if (!reference.startsWith('.')) return false;
         const target = path.resolve(path.dirname(file), reference).replace(/\.[cm]?[jt]s$/, '');
-        return inside(root, target) && !models.includes(target);
+        return inside(root, target) && !inside(models, target);
       })
       .map((reference) => `${path.relative(contracts, file)}: ${reference}`)
   );

@@ -1,5 +1,5 @@
 import type { CollectionScanReceipt } from '../../../contracts/collection-api';
-import type { CollectionRegistration } from '../../../domain/repositories';
+import type { CollectionRegistration } from '../../../domain/repositories/registration';
 import type { LogicalRomScanner, ScanOptions } from '../../scanner';
 import { throwIfCancelled } from '../../utils/cancellation';
 

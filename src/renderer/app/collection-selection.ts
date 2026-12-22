@@ -1,11 +1,11 @@
 import type { CollectionMetadata, RomArtwork, ArtworkCandidate } from '../../contracts/collection-metadata';
 import type { CollectionFileDetails } from '../../contracts/collection';
-import type { CollectionIdentification } from '../../contracts/collection-identification';
+import type { Identification } from '../../contracts/collection-identification';
 
 export interface CollectionDetailState {
   detail: CollectionMetadata | null;
   files: CollectionFileDetails[];
-  identity: CollectionIdentification | null;
+  identity: Identification | null;
   artworks: RomArtwork[];
   candidates: ArtworkCandidate[];
 }

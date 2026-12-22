@@ -1,12 +1,8 @@
-export type {
-  Completeness,
-  DatComparison,
-  CollectionIdentification,
-  CollectionIdentificationStatus,
-  CompletenessStatus,
-  DatCatalogueReceipt
-} from '../domain/identification';
-export { COLLECTION_IDENTIFICATION_STATUSES, COMPLETENESS_STATUSES } from '../domain/identification';
+export type { Completeness, CompletenessStatus } from '../domain/model/completeness';
+export type { DatComparison, Identification, IdentificationStatus } from '../domain/model/identification';
+export type { DatCatalogueReceipt } from '../domain/model/dat-catalogue';
+export { COLLECTION_IDENTIFICATION_STATUSES } from '../domain/model/identification';
+export { COMPLETENESS_STATUSES } from '../domain/model/completeness';
 
 export interface FileInspectionReceipt {
   fileId: number;

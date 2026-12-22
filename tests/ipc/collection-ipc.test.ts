@@ -5,7 +5,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import type { IpcMainInvokeEvent } from 'electron';
 import type { CollectionBrowseQuery } from '../../src/contracts/collection-library';
-import type { CollectionIdentification } from '../../src/contracts/collection-identification';
+import type { Identification } from '../../src/contracts/collection-identification';
 import type { CollectionExportEntry } from '../../src/main/plugins/export';
 import { channels } from '../../src/ipc-channels';
 import {
@@ -56,7 +56,7 @@ const query: CollectionBrowseQuery = {
   limit: 20,
   offset: 0
 };
-const pending: CollectionIdentification = { status: 'pending', comparisons: [], completeness: null };
+const pending: Identification = { status: 'pending', comparisons: [], completeness: null };
 
 type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown;
 

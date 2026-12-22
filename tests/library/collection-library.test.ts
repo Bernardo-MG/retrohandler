@@ -2,10 +2,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { test } from 'node:test';
 import { QueryExecutor, SqlQueryRegistry } from '../../src/main/components/sqlite';
-import type {
-  CollectionIdentification,
-  CompletenessStatus
-} from '../../src/contracts/collection-identification';
+import type { Identification, CompletenessStatus } from '../../src/contracts/collection-identification';
 import type { CollectionBrowseQuery, CollectionLibraryQuery } from '../../src/contracts/collection-library';
 import type { CollectionIdentificationReader } from '../../src/main/contracts/collection-library';
 import { SqliteCollectionLibraryRepository } from '../../src/main/database/repositories/collection-library';
@@ -59,9 +56,9 @@ function query(overrides: Partial<CollectionBrowseQuery> = {}): CollectionBrowse
 }
 
 function result(
-  status: CollectionIdentification['status'],
+  status: Identification['status'],
   completeness: CompletenessStatus | null = null
-): CollectionIdentification {
+): Identification {
   return {
     status,
     completeness:
@@ -80,7 +77,7 @@ function result(
 }
 
 function identificationReader(seen: string[]): CollectionIdentificationReader {
-  const states = new Map<string, CollectionIdentification>([
+  const states = new Map<string, Identification>([
     ['a', result('verified', 'complete')],
     ['b', result('verified', 'partial')],
     ['c', result('verified', 'complete')],

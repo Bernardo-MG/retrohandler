@@ -1,10 +1,6 @@
-import {
-  ARTWORK_TYPES,
-  type ArtworkType,
-  type MetadataUpdateMode,
-  type RomArtwork
-} from '../../../domain/metadata';
-import type { CollectionArtworkRepository } from '../../../domain/repositories';
+import { ARTWORK_TYPES, type ArtworkType, type RomArtwork } from '../../../domain/model/rom-artwork';
+import { type MetadataUpdateMode } from '../../../domain/model/rom-metadata';
+import type { CollectionArtworkRepository } from '../../../domain/repositories/artwork';
 import { isImageId } from '../../components/images';
 import type { QueryExecutor } from '../../components/sqlite';
 

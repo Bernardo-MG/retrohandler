@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { validateInspection } from '../../src/domain/file-inspection';
-import { gameTitle } from '../../src/domain/game-group';
-import type { FileInspection } from '../../src/domain/identification';
+import { validateInspection } from '../../src/domain/services/file-inspection';
+import { gameTitle } from '../../src/domain/services/game-group';
+import type { FileInspection } from '../../src/domain/model/rom-file';
 
 const inspection: FileInspection = {
   bytes: 4,

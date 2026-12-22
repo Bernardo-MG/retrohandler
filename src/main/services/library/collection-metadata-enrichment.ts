@@ -3,15 +3,12 @@ import type {
   CollectionEnrichmentResult
 } from '../../../contracts/collection-api';
 import { setImmediate } from 'node:timers/promises';
-import {
-  METADATA_FIELDS,
-  type ArtworkType,
-  type CollectionMetadata,
-  type ReferenceCatalogues
-} from '../../../domain/metadata';
+import { METADATA_FIELDS, type CollectionMetadata } from '../../../domain/model/rom-metadata';
+import { type ArtworkType } from '../../../domain/model/rom-artwork';
+import { type ReferenceCatalogues } from '../../../domain/model/reference-value';
 import type { CoverLookup } from '../../../contracts/plugins/artwork';
 import { romTitleTags } from '../../../rom/rom-search-identity';
-import type { CollectionMetadataRepository } from '../../../domain/repositories';
+import type { CollectionMetadataRepository } from '../../../domain/repositories/metadata';
 import type { ArtworkProvider, MetadataProvider } from '../../plugins/capabilities';
 import { throwIfCancelled } from '../../utils/cancellation';
 import type { CollectionArtworkService } from './collection-artwork-service';

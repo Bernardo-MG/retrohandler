@@ -1,18 +1,14 @@
-import type {
-  CollectionIdentification,
-  DatCatalogueReceipt,
-  DatComparison,
-  FileObservation,
-  InspectionTarget
-} from '../../../domain/identification';
+import type { Identification, DatComparison } from '../../../domain/model/identification';
+import type { DatCatalogueReceipt } from '../../../domain/model/dat-catalogue';
+import type { FileObservation, InspectionTarget } from '../../../domain/model/rom-file';
 import type { FileInspectionReceipt } from '../../../contracts/collection-identification';
-import type { CollectionIdentificationRepository } from '../../../domain/repositories';
+import type { CollectionIdentificationRepository } from '../../../domain/repositories/identification';
 import { throwIfCancelled } from '../../utils/cancellation';
 import { CollectionDatReader } from '../dat/collection-dat-reader';
-import { CollectionCompletenessEvaluator } from '../../../domain/completeness';
+import { CollectionCompletenessEvaluator } from '../../../domain/services/completeness';
 import type { CollectionContentInspector, InspectionObservation } from './content-inspector';
 import { DescriptorInventoryReader } from './descriptor-inventory';
-import { sameInspectionTarget } from '../../../domain/inspection-target';
+import { sameInspectionTarget } from '../../../domain/services/inspection-target';
 
 export interface CollectionIdentificationOptions {
   signal?: AbortSignal;
@@ -75,7 +71,7 @@ export class CollectionIdentificationService {
     return this.inspectTargets(this.repository.targetsForSystem(systemId), options);
   }
 
-  public async evaluateRom(romId: string, signal?: AbortSignal): Promise<CollectionIdentification> {
+  public async evaluateRom(romId: string, signal?: AbortSignal): Promise<Identification> {
     const files = await this.observeRom(romId, signal);
     const descriptors = await this.descriptors.read(files, signal);
     this.assertSnapshot(romId, files);

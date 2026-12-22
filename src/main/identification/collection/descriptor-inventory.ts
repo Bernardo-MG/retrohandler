@@ -1,8 +1,8 @@
-import type { DescriptorInventory } from '../../../domain/descriptor-inventory';
+import type { DescriptorInventory } from '../../../domain/services/descriptor-inventory';
 import path from 'node:path';
 import { assertUnredirectedPath } from '../../components/filesystem/paths';
 import { RegularFileIdentity } from '../../components/filesystem/regular-file-identity';
-import type { FileObservation } from '../../../domain/identification';
+import type { FileObservation } from '../../../domain/model/rom-file';
 import { DiscDescriptorReader } from '../../rom/disc-descriptor-reader';
 import { throwIfCancelled } from '../../utils/cancellation';
 

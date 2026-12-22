@@ -6,17 +6,13 @@ import { isFilenameSegment } from '../../components/filesystem/filename';
 import { statIfExistsSync } from '../../components/filesystem/file-reader';
 import { childOf, resolveSafeDirectorySync } from '../../components/filesystem/paths';
 import type { QueryExecutor } from '../../components/sqlite';
-import type {
-  CollectionFile,
-  CollectionRom,
-  DiscoveredRom,
-  FileAvailability
-} from '../../../domain/collection';
+import type { RomFile, FileAvailability } from '../../../domain/model/rom-file';
+import type { Rom, DiscoveredRom } from '../../../domain/model/rom';
 import type { CollectionFileDetails } from '../../../contracts/collection';
-import type { CollectionRegistration } from '../../../domain/repositories';
-import { optionalMetadataText } from '../../../domain/metadata-values';
+import type { CollectionRegistration } from '../../../domain/repositories/registration';
+import { optionalMetadataText } from '../../../domain/services/metadata-values';
 
-type ObservedFile = Pick<CollectionFile, 'relativePath' | 'filename' | 'bytes'> & {
+type ObservedFile = Pick<RomFile, 'relativePath' | 'filename' | 'bytes'> & {
   modifiedAt: number;
 };
 
@@ -26,10 +22,10 @@ type ObservedRom = Omit<DiscoveredRom, 'files'> & { files: ObservedFile[] };
 export class SqliteCollectionRepository implements CollectionRegistration {
   constructor(private readonly executor: QueryExecutor) {}
 
-  public register(discoveries: readonly DiscoveredRom[]): CollectionRom[] {
+  public register(discoveries: readonly DiscoveredRom[]): Rom[] {
     return this.executor.transaction(() => {
       const { locations, files } = this.inventory();
-      const registered = new Map<string, CollectionRom>();
+      const registered = new Map<string, Rom>();
       for (const discovery of discoveries) {
         const observed = this.observe(discovery);
         const key = this.locationKey(path.join(observed.path, observed.entryName));
@@ -54,7 +50,7 @@ export class SqliteCollectionRepository implements CollectionRegistration {
               file.modifiedAt
             );
             // Read back the database-generated ID for any repeated discovery in this batch.
-            const inserted = this.executor.findRequired<CollectionFile>(
+            const inserted = this.executor.findRequired<RomFile>(
               'collection.findFile',
               rom.id,
               file.relativePath,
@@ -78,12 +74,12 @@ export class SqliteCollectionRepository implements CollectionRegistration {
     });
   }
 
-  public findRom(id: string): CollectionRom | null {
-    return this.executor.findOne<CollectionRom>('collection.findRom', id);
+  public findRom(id: string): Rom | null {
+    return this.executor.findOne<Rom>('collection.findRom', id);
   }
 
-  public filesForRom(id: string): CollectionFile[] {
-    return this.executor.findAll<CollectionFile>('collection.filesForRom', id);
+  public filesForRom(id: string): RomFile[] {
+    return this.executor.findAll<RomFile>('collection.filesForRom', id);
   }
 
   public fileDetails(id: string): CollectionFileDetails[] {
@@ -95,7 +91,7 @@ export class SqliteCollectionRepository implements CollectionRegistration {
   }
 
   /** Relocate records to files the user has already moved; never move files ourselves. */
-  public relocate(id: string, directory: string, entryName: string): CollectionRom {
+  public relocate(id: string, directory: string, entryName: string): Rom {
     if (!path.isAbsolute(directory) || !isFilenameSegment(entryName)) {
       throw new Error('Invalid ROM relocation target.');
     }
@@ -182,7 +178,7 @@ export class SqliteCollectionRepository implements CollectionRegistration {
     });
   }
 
-  private requireRom(id: string): CollectionRom {
+  private requireRom(id: string): Rom {
     const rom = this.findRom(id);
     if (!rom) {
       throw new Error('ROM not found in the collection.');
@@ -190,12 +186,12 @@ export class SqliteCollectionRepository implements CollectionRegistration {
     return rom;
   }
 
-  private inventory(): { locations: Map<string, CollectionRom>; files: Map<string, CollectionFile> } {
-    const roms = this.executor.findAll<CollectionRom>('collection.listRoms');
+  private inventory(): { locations: Map<string, Rom>; files: Map<string, RomFile> } {
+    const roms = this.executor.findAll<Rom>('collection.listRoms');
     const byId = new Map(roms.map((rom) => [rom.id, rom]));
     const locations = new Map(roms.map((rom) => [this.locationKey(path.join(rom.path, rom.entryName)), rom]));
-    const files = new Map<string, CollectionFile>();
-    for (const file of this.executor.findAll<CollectionFile>('collection.listFiles')) {
+    const files = new Map<string, RomFile>();
+    for (const file of this.executor.findAll<RomFile>('collection.listFiles')) {
       const rom = byId.get(file.romId);
       if (!rom) {
         throw new Error('Physical file has no registered ROM.');
@@ -214,11 +210,11 @@ export class SqliteCollectionRepository implements CollectionRegistration {
     return process.platform === 'win32' ? normalized.toLowerCase() : normalized;
   }
 
-  private fileKey(rom: CollectionRom, file: CollectionFile): string {
+  private fileKey(rom: Rom, file: RomFile): string {
     return this.locationKey(path.join(rom.path, file.relativePath, file.filename));
   }
 
-  private availability(rom: CollectionRom, file: CollectionFile): FileAvailability {
+  private availability(rom: Rom, file: RomFile): FileAvailability {
     try {
       const filename = path.resolve(rom.path, file.relativePath, file.filename);
       if (!isFilenameSegment(file.filename) || !childOf(rom.path, filename)) {
@@ -241,10 +237,10 @@ export class SqliteCollectionRepository implements CollectionRegistration {
     }
   }
 
-  private insertRom(rom: ObservedRom): CollectionRom {
+  private insertRom(rom: ObservedRom): Rom {
     const id = randomUUID();
     this.executor.execute('collection.insertRom', id, rom.systemId, rom.title, rom.path, rom.entryName);
-    return this.executor.findRequired<CollectionRom>('collection.findRom', id);
+    return this.executor.findRequired<Rom>('collection.findRom', id);
   }
 
   private observe(discovery: DiscoveredRom): ObservedRom {

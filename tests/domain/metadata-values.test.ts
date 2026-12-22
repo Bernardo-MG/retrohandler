@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { CollectionMetadataFields, MetadataPatch, MetadataUpdateMode } from '../../src/domain/metadata';
-import { resolveMetadataScalars, validateMetadataUpdate } from '../../src/domain/metadata-values';
+import type {
+  CollectionMetadataFields,
+  MetadataPatch,
+  MetadataUpdateMode
+} from '../../src/domain/model/rom-metadata';
+import { resolveMetadataScalars, validateMetadataUpdate } from '../../src/domain/services/metadata-values';
 
 const current: CollectionMetadataFields = {
   title: 'Original',

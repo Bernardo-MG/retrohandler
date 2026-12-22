@@ -1,4 +1,4 @@
-import type { CollectionIdentification } from '../../domain/identification';
+import type { Identification } from '../../domain/model/identification';
 import type {
   CollectionLibraryQuery,
   CollectionLibraryRecord,
@@ -13,5 +13,5 @@ export interface CollectionLibraryReader {
 }
 
 export interface CollectionIdentificationReader {
-  evaluateRom(romId: string, signal?: AbortSignal): Promise<CollectionIdentification>;
+  evaluateRom(romId: string, signal?: AbortSignal): Promise<Identification>;
 }

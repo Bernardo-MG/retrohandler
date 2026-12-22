@@ -12,12 +12,13 @@ import { isFilenameSegment } from '../../components/filesystem/filename';
 import { assertUnredirectedPath, childOf, resolveSafeDirectory } from '../../components/filesystem/paths';
 import { RegularFileIdentity } from '../../components/filesystem/regular-file-identity';
 import { FingerprintReader } from '../../components/hashing/fingerprint-reader';
-import type { FileInspection, InspectedContent, InspectionTarget } from '../../../domain/identification';
-import type { FileAvailability } from '../../../domain/collection';
+import type { FileInspection, InspectionTarget } from '../../../domain/model/rom-file';
+import type { InspectedContent } from '../../../domain/model/rom-content';
+import type { FileAvailability } from '../../../domain/model/rom-file';
 import { throwIfCancelled } from '../../utils/cancellation';
 import { MAX_ROM_BYTES } from './limits';
 import { ChdFingerprintReader } from './chd-fingerprint';
-import { archiveEntryPath } from '../../../domain/content-path';
+import { archiveEntryPath } from '../../../domain/services/content-path';
 import { streamFingerprints } from './fingerprints';
 
 const MAX_ARCHIVE_TOTAL_BYTES = 16 * 1024 * 1024 * 1024;

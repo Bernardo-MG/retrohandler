@@ -3,9 +3,9 @@ import {
   type CollectionMetadata,
   type MetadataField,
   type MetadataUpdateMode
-} from '../../../domain/metadata';
+} from '../../../domain/model/rom-metadata';
 import type { ProviderMetadata } from '../../../contracts/plugins/metadata';
-import type { CollectionMetadataRepository } from '../../../domain/repositories';
+import type { CollectionMetadataRepository } from '../../../domain/repositories/metadata';
 import type { MetadataProvider } from '../../plugins/capabilities';
 import { isProviderRecordId } from '../../components/validation/provider-record-id';
 import { throwIfCancelled } from '../../utils/cancellation';

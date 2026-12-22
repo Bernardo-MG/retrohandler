@@ -1,12 +1,9 @@
 import path from 'node:path';
-import type {
-  CollectionDat,
-  DatEntryDefinition,
-  DatGameDefinition,
-  Fingerprint,
-  FingerprintAlgorithm
-} from '../../../domain/identification';
-import { normalizeDat } from '../../../domain/dat-definition';
+import type { CollectionDat } from '../../../domain/model/dat-catalogue';
+import type { DatEntryDefinition } from '../../../domain/model/dat-entry';
+import type { DatGameDefinition } from '../../../domain/model/dat-game';
+import type { Fingerprint, FingerprintAlgorithm } from '../../../domain/model/fingerprint';
+import { normalizeDat } from '../../../domain/services/dat-definition';
 import { LogiqxReader, type DatVisitor } from './logiqx-reader';
 
 interface MutableCatalogue {

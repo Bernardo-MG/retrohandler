@@ -1,9 +1,9 @@
 import { isOneOf } from '../../../contracts/validation';
 import {
   COLLECTION_IDENTIFICATION_STATUSES,
-  COMPLETENESS_STATUSES,
-  type CollectionIdentification
-} from '../../../domain/identification';
+  type Identification
+} from '../../../domain/model/identification';
+import { COMPLETENESS_STATUSES } from '../../../domain/model/completeness';
 import type {
   CollectionBrowseQuery,
   CollectionLibraryEntry,
@@ -67,14 +67,14 @@ export class CollectionLibraryService {
     return { items, total };
   }
 
-  private async evaluate(romId: string, signal?: AbortSignal): Promise<CollectionIdentification> {
+  private async evaluate(romId: string, signal?: AbortSignal): Promise<Identification> {
     throwIfCancelled(signal);
     const result = await this.identification.evaluateRom(romId, signal);
     throwIfCancelled(signal);
     return result;
   }
 
-  private entry(record: CollectionLibraryRecord, result: CollectionIdentification): CollectionLibraryEntry {
+  private entry(record: CollectionLibraryRecord, result: Identification): CollectionLibraryEntry {
     return { ...record, identificationStatus: result.status, completeness: result.completeness };
   }
 }

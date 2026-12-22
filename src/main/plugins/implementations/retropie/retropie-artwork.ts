@@ -1,4 +1,4 @@
-import type { ArtworkType } from '../../../../domain/metadata';
+import type { ArtworkType } from '../../../../domain/model/rom-artwork';
 import type { CollectionExportEntry } from '../../../contracts/collection-export';
 
 /** Map the supported artwork roles to EmulationStation fields without inventing image types. */

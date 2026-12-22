@@ -1,6 +1,6 @@
 import type { Dialog, IpcMain } from 'electron';
 import { channels } from '../../ipc-channels';
-import type { CollectionFileDetails, CollectionRom } from '../../contracts/collection';
+import type { CollectionFileDetails, Rom } from '../../contracts/collection';
 import type { CollectionLibraryStatistics, GameGroup } from '../../contracts/collection-library';
 import { isFilenameSegment } from '../components/filesystem/filename';
 import type { CollectionLibraryService, CollectionScanService, LibraryOperations } from '../services/library';
@@ -21,7 +21,7 @@ interface CollectionLibraryIpcDependencies {
   scanner: Pick<CollectionScanService, 'scanFolder'>;
   roms: {
     fileDetails(romId: string): CollectionFileDetails[];
-    relocate(romId: string, directory: string, entryName: string): CollectionRom;
+    relocate(romId: string, directory: string, entryName: string): Rom;
     remove(romIds: readonly string[]): number;
   };
   groups: {

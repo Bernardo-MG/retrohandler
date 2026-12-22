@@ -1,11 +1,12 @@
-import {
-  METADATA_FIELDS,
-  type MetadataField,
-  type MetadataPatch,
-  type ReferenceCatalogues
-} from '../../../domain/metadata';
+import { METADATA_FIELDS, type MetadataField, type MetadataPatch } from '../../../domain/model/rom-metadata';
+import { type ReferenceCatalogues } from '../../../domain/model/reference-value';
 import type { ProviderMetadata } from '../../../contracts/plugins/metadata';
-import { companyKey, companyName, isMaxPlayers, isReleaseDate } from '../../../domain/metadata-values';
+import {
+  companyKey,
+  companyName,
+  isMaxPlayers,
+  isReleaseDate
+} from '../../../domain/services/metadata-values';
 
 function text(value: unknown): string | undefined {
   return typeof value === 'string' && !value.includes('\0') ? value.trim() || undefined : undefined;

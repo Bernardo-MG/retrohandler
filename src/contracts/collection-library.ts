@@ -1,12 +1,8 @@
-import type { CollectionGame } from '../domain/collection';
-import type { CollectionRom } from './collection';
-import type {
-  CollectionIdentificationStatus,
-  Completeness,
-  CompletenessStatus
-} from './collection-identification';
+import type { Game } from '../domain/model/game';
+import type { Rom } from './collection';
+import type { IdentificationStatus, Completeness, CompletenessStatus } from './collection-identification';
 
-export interface GameGroup extends CollectionGame {
+export interface GameGroup extends Game {
   romCount: number;
 }
 
@@ -25,12 +21,12 @@ export interface CollectionLibraryQuery {
 }
 
 export interface CollectionBrowseQuery extends CollectionLibraryQuery {
-  identification?: CollectionIdentificationStatus | null;
+  identification?: IdentificationStatus | null;
   completeness?: CompletenessStatus | null;
 }
 
 /** One row per logical ROM, regardless of its physical file or archive content count. */
-export interface CollectionLibraryRecord extends CollectionRom {
+export interface CollectionLibraryRecord extends Rom {
   gameTitle: string | null;
   fileCount: number;
   bytes: number;
@@ -39,7 +35,7 @@ export interface CollectionLibraryRecord extends CollectionRom {
 }
 
 export interface CollectionLibraryEntry extends CollectionLibraryRecord {
-  identificationStatus: CollectionIdentificationStatus;
+  identificationStatus: IdentificationStatus;
   completeness: Completeness | null;
 }
 

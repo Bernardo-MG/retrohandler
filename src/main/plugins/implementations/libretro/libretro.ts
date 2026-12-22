@@ -2,7 +2,7 @@ import { ImageValidationError, type ImageCache } from '../../../components/image
 import { HttpClient } from '../../../components/http/http-client';
 import { RomFormats } from '../../../rom/rom-formats';
 import { createDefaultSystemCatalogue, SystemCatalogue } from '../../../systems';
-import type { ArtworkType } from '../../../../domain/metadata';
+import type { ArtworkType } from '../../../../domain/model/rom-artwork';
 import type { CoverChoice, CoverLookup, CoverSearch } from '../../../../contracts/plugins/artwork';
 import type { ArtworkProvider } from '../../capabilities';
 import { LibretroCatalogue, type LibretroArtworkDirectory } from './libretro-catalogue';

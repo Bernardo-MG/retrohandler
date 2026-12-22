@@ -1,6 +1,7 @@
-import type { CollectionFile, FileAvailability } from '../domain/collection';
-export type { CollectionRom, InspectionStatus, CollectionFile, FileAvailability } from '../domain/collection';
+import type { RomFile, FileAvailability } from '../domain/model/rom-file';
+export type { Rom } from '../domain/model/rom';
+export type { InspectionStatus, RomFile, FileAvailability } from '../domain/model/rom-file';
 
-export interface CollectionFileDetails extends CollectionFile {
+export interface CollectionFileDetails extends RomFile {
   availability: FileAvailability;
 }
