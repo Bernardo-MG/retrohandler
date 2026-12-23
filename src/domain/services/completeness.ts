@@ -5,7 +5,7 @@ import type { FileObservation } from '../model/rom-file';
 import { type FingerprintAlgorithm, isStrongFingerprint } from '../model/fingerprint';
 import type { StoredContent } from '../model/rom-content';
 import type { StoredDatGame } from '../model/dat-game';
-import { assignContents, fingerprintStrength } from './content-assignment';
+import { bestAssignment, fingerprintStrength } from './content-assignment';
 import type { DescriptorInventory } from './descriptor-inventory';
 
 interface ComparisonContext {
@@ -138,8 +138,8 @@ export class CollectionCompletenessEvaluator {
     const evidence = (context.matchesByGame.get(game.id) ?? []).filter((edge) =>
       entryIds.has(edge.datEntryId)
     );
-    const historicalAssignment = this.bestAssignment(evidence);
-    const assignment = this.bestAssignment(evidence.filter((edge) => currentIds.has(edge.contentId)));
+    const historicalAssignment = bestAssignment(evidence);
+    const assignment = bestAssignment(evidence.filter((edge) => currentIds.has(edge.contentId)));
     const assigned = this.ids(assignment);
     const matchedEntries = new Set(assignment.map((edge) => edge.datEntryId));
     const expected = game.entries.length;
@@ -267,18 +267,6 @@ export class CollectionCompletenessEvaluator {
 
   private equalSets<T>(a: ReadonlySet<T>, b: ReadonlySet<T>): boolean {
     return a.size === b.size && [...a].every((item) => b.has(item));
-  }
-
-  /** Prefer assignments not dependent on an unverified CHD header if equally complete. */
-  private bestAssignment(edges: readonly ContentMatch[]): ContentMatch[] {
-    const assigned = assignContents(edges);
-    if (assigned.some((edge) => edge.algorithm === 'chd_sha1')) {
-      const checked = assignContents(edges.filter((edge) => edge.algorithm !== 'chd_sha1'));
-      if (checked.length === assigned.length) {
-        return checked;
-      }
-    }
-    return assigned;
   }
 
   private fingerprintSignature(game: StoredDatGame): string | null {

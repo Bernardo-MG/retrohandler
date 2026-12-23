@@ -5,7 +5,11 @@ import type {
   MetadataPatch,
   MetadataUpdateMode
 } from '../../src/domain/model/rom-metadata';
-import { resolveMetadataScalars, validateMetadataUpdate } from '../../src/domain/services/metadata-values';
+import {
+  resolveMetadataScalars,
+  shouldUpdateMetadata,
+  validateMetadataUpdate
+} from '../../src/domain/services/metadata-values';
 
 import { Rom } from '../../src/domain/model/rom';
 import { Company } from '../../src/domain/model/company';
@@ -96,4 +100,13 @@ test('metadata construction rejects invalid values and preserves date precision'
   assert.deepEqual(metadata.toData(), { description: null, releaseDate: '2000-02', maxPlayers: 2 });
   assert.throws(() => new RomMetadata({ ...metadata.toData(), releaseDate: '1900-02-29' }), /release date/);
   assert.throws(() => new RomMetadata({ ...metadata.toData(), maxPlayers: 0 }), /positive integer/);
+});
+
+test('metadata policy distinguishes omission, explicit clearing and missing associations', () => {
+  assert.equal(shouldUpdateMetadata(undefined, true, 'replace'), false);
+  assert.equal(shouldUpdateMetadata(undefined, true, 'fill-missing'), false);
+  assert.equal(shouldUpdateMetadata(null, false, 'replace'), true);
+  assert.equal(shouldUpdateMetadata([], false, 'replace'), true);
+  assert.equal(shouldUpdateMetadata(['action'], false, 'fill-missing'), false);
+  assert.equal(shouldUpdateMetadata(['action'], true, 'fill-missing'), true);
 });

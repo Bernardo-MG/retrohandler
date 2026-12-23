@@ -17,6 +17,15 @@ export function validateMetadataUpdate(patch: MetadataPatch, mode: MetadataUpdat
   }
 }
 
+/** Select an explicitly supplied value according to the metadata update policy. */
+export function shouldUpdateMetadata(
+  input: unknown,
+  missing: boolean,
+  mode: MetadataUpdateMode
+): boolean {
+  return input !== undefined && (mode === 'replace' || missing);
+}
+
 export function resolveMetadataScalars(
   rom: Rom,
   current: CollectionMetadataFields,
@@ -24,12 +33,14 @@ export function resolveMetadataScalars(
   mode: MetadataUpdateMode
 ): Pick<CollectionMetadataFields, 'title' | 'version' | 'description' | 'releaseDate' | 'maxPlayers'> {
   const title =
-    patch.title !== undefined && mode === 'replace' ? optionalMetadataText(patch.title) : current.title;
+    patch.title !== undefined && shouldUpdateMetadata(patch.title, false, mode)
+      ? optionalMetadataText(patch.title)
+      : current.title;
   const version = textValue(current.version, patch.version, mode);
   const description = textValue(current.description, patch.description, mode);
   const releaseDate = textValue(current.releaseDate, patch.releaseDate, mode);
   const maxPlayers =
-    patch.maxPlayers !== undefined && (mode === 'replace' || current.maxPlayers === null)
+    patch.maxPlayers !== undefined && shouldUpdateMetadata(patch.maxPlayers, current.maxPlayers === null, mode)
       ? patch.maxPlayers
       : current.maxPlayers;
   const metadata = new RomMetadata({ description, releaseDate, maxPlayers });
@@ -43,7 +54,7 @@ function textValue(
   input: string | null | undefined,
   mode: MetadataUpdateMode
 ): string | null {
-  return input !== undefined && (mode === 'replace' || current === null)
+  return input !== undefined && shouldUpdateMetadata(input, current === null, mode)
     ? optionalMetadataText(input)
     : current;
 }

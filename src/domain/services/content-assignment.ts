@@ -66,3 +66,15 @@ export function assignContents(matches: readonly ContentMatch[]): ContentMatch[]
   }
   return [...entries.values()];
 }
+
+/** Prefer assignments not dependent on an unverified CHD header if equally complete. */
+export function bestAssignment(edges: readonly ContentMatch[]): ContentMatch[] {
+  const assigned = assignContents(edges);
+  if (assigned.some((edge) => edge.algorithm === 'chd_sha1')) {
+    const checked = assignContents(edges.filter((edge) => edge.algorithm !== 'chd_sha1'));
+    if (checked.length === assigned.length) {
+      return checked;
+    }
+  }
+  return assigned;
+}
