@@ -1,6 +1,6 @@
 import { isOneOf } from '../../../contracts/validation';
 import {
-  COLLECTION_IDENTIFICATION_STATUSES,
+  IDENTIFICATION_STATUSES,
   type Identification
 } from '../../../domain/model/identification';
 import { COMPLETENESS_STATUSES } from '../../../domain/model/completeness';
@@ -29,7 +29,7 @@ export class CollectionLibraryService {
   ): Promise<CollectionLibraryPage<CollectionLibraryEntry>> {
     const { identification, completeness, ...selection } = query;
     if (
-      (identification != null && !isOneOf(identification, COLLECTION_IDENTIFICATION_STATUSES)) ||
+      (identification != null && !isOneOf(identification, IDENTIFICATION_STATUSES)) ||
       (completeness != null && !isOneOf(completeness, COMPLETENESS_STATUSES))
     ) {
       throw new Error('Invalid collection identification filter.');

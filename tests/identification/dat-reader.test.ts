@@ -3,9 +3,9 @@ import { test } from 'node:test';
 import { mkdtemp, open, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { CollectionDatReader } from '../../src/main/identification/dat/collection-dat-reader';
+import { DatCatalogueReader } from '../../src/main/identification/dat/dat-catalogue-reader';
 
-const datReader = new CollectionDatReader();
+const datReader = new DatCatalogueReader();
 const rom = (size = '12', name = 'real.nes') => `<rom name="${name}" size="${size}" crc="12345678"/>`;
 const dat = (body: string) => `<datafile><game name="Game">${body}</game></datafile>`;
 

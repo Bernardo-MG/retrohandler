@@ -1,6 +1,6 @@
 import path from 'node:path';
 import {
-  type CollectionDat,
+  type DatCatalogueDefinition,
   type DatEntryDefinition,
   type DatGameDefinition,
   normalizeDat
@@ -14,10 +14,10 @@ interface MutableCatalogue {
 }
 
 /** Preserve each explicit game, its parent and all expected entries, even if a dump is unknown. */
-export class CollectionDatReader {
+export class DatCatalogueReader {
   constructor(private readonly reader = new LogiqxReader()) {}
 
-  public async read(filename: string, signal?: AbortSignal): Promise<CollectionDat> {
+  public async read(filename: string, signal?: AbortSignal): Promise<DatCatalogueDefinition> {
     const catalogue: MutableCatalogue = {
       name: path.basename(filename).trim().slice(0, 250) || 'Imported DAT',
       games: []
@@ -26,7 +26,7 @@ export class CollectionDatReader {
     return normalizeDat(catalogue);
   }
 
-  public parse(xml: string): CollectionDat {
+  public parse(xml: string): DatCatalogueDefinition {
     const catalogue: MutableCatalogue = { name: 'Imported DAT', games: [] };
     this.reader.parse(xml, this.visitor(catalogue));
     return normalizeDat(catalogue);

@@ -10,7 +10,7 @@ import type { CollectionExportEntry } from '../../src/main/plugins/export';
 import { channels } from '../../src/ipc-channels';
 import {
   openCollectionDatabase,
-  SqliteCollectionArtworkRepository,
+  SqliteRomArtworkRepository,
   SqliteCollectionExportRepository,
   SqliteCollectionIdentificationRepository,
   SqliteCollectionLibraryRepository,
@@ -129,7 +129,7 @@ async function collectionFixture(
   const roms = new SqliteCollectionRepository(database.executor);
   const groups = new SqliteCollectionLibraryRepository(database.executor);
   const metadata = new SqliteCollectionMetadataRepository(database.executor);
-  const artworkReferences = new SqliteCollectionArtworkRepository(database.executor);
+  const artworkReferences = new SqliteRomArtworkRepository(database.executor);
   const dats = new SqliteCollectionIdentificationRepository(database.executor);
   const cache = createTestImageCache(path.join(root, 'artwork'));
   const imageId = await cache.store(PNG);

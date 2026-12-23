@@ -1,10 +1,10 @@
 import { RomArtwork, type ArtworkType, type RomArtworkData } from '../../../domain/model/rom-artwork';
 import { type MetadataUpdateMode } from '../../../domain/model/rom-metadata';
-import type { CollectionArtworkRepository } from '../../../domain/repositories/artwork';
+import type { RomArtworkRepository } from '../../../domain/repositories/artwork';
 import type { QueryExecutor } from '../../components/sqlite';
 
 /** Artwork is associated with a ROM independently of its descriptive metadata. */
-export class SqliteCollectionArtworkRepository implements CollectionArtworkRepository {
+export class SqliteRomArtworkRepository implements RomArtworkRepository {
   constructor(private readonly executor: QueryExecutor) {}
 
   public list(romId: string): RomArtworkData[] {

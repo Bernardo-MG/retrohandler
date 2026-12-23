@@ -6,13 +6,13 @@ import { Readable } from 'node:stream';
 import { test } from 'node:test';
 import { ZipArchiveReader, type ArchiveReader } from '../../src/main/components/archives';
 import { QueryExecutor, SqlQueryRegistry } from '../../src/main/components/sqlite';
-import type { CollectionDat } from '../../src/domain/services/dat-definition';
+import type { DatCatalogueDefinition } from '../../src/domain/services/dat-definition';
 import type { ContentMatch } from '../../src/domain/model/dat-match';
 import { SqliteCollectionRepository } from '../../src/main/database/repositories/collection';
 import { SqliteCollectionIdentificationRepository } from '../../src/main/database/repositories/collection-identification';
 import { CollectionIdentificationService, CollectionContentInspector } from '../../src/main/identification';
 import { assignContents } from '../../src/domain/services/content-assignment';
-import { CollectionDatReader } from '../../src/main/identification/dat/collection-dat-reader';
+import { DatCatalogueReader } from '../../src/main/identification/dat/dat-catalogue-reader';
 import { createArchiveFixture } from '../helpers/archive-fixtures';
 import { sqliteTestAdapter } from '../helpers/sqlite-test-adapter';
 import { withTestDirectory } from '../helpers/test-directory';
@@ -21,7 +21,7 @@ const SHA = 'f7c3bc1d808e04732adf679965ccc34ca7ae3441';
 const MD5 = '25f9e794323b453885f5181f1b624d0b';
 const CRC = 'cbf43926';
 const OTHER_SHA = '0'.repeat(40);
-const reader = new CollectionDatReader();
+const reader = new DatCatalogueReader();
 const sha1 = (data: string | Buffer) => createHash('sha1').update(data).digest('hex');
 const dat = (name: string, games: string) =>
   `<datafile><header><name>${name}</name></header>${games}</datafile>`;
@@ -173,7 +173,7 @@ test('DAT catalogue replacement is explicit, parent relationships are local, and
       assert.equal(child.name, 'Child');
       assert.equal(repository.findDefinition(child.parentId!)?.name, 'Parent');
       assert.equal(repository.matchesForRom(id).length, 1);
-      const invalid: CollectionDat = {
+      const invalid: DatCatalogueDefinition = {
         name: 'Catalogue',
         games: [
           {

@@ -124,3 +124,13 @@ test('collection contracts distinguish domain behavior from shared data', () => 
     /interface ReferenceCatalogues\b/
   );
 });
+
+test('domain vocabulary does not introduce a collection concept or persistence-specific comparison inputs', () => {
+  const violations = sourceFiles(root).flatMap((file) => {
+    const source = readFileSync(file, 'utf8');
+    return /\b(?:Collection[A-Z]\w*|COLLECTION_\w+|StoredContent|StoredDatGame)\b/.test(source)
+      ? [path.relative(root, file)]
+      : [];
+  });
+  assert.deepEqual(violations, []);
+});

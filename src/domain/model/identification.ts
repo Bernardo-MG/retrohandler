@@ -16,12 +16,6 @@ export interface Identification {
   comparisons: DatComparison[];
 }
 
-export const COLLECTION_IDENTIFICATION_STATUSES = [
-  'pending',
-  'unknown',
-  'probable',
-  'verified',
-  'ambiguous'
-] as const;
+export const IDENTIFICATION_STATUSES = ['pending', 'unknown', 'probable', 'verified', 'ambiguous'] as const;
 
-export type IdentificationStatus = (typeof COLLECTION_IDENTIFICATION_STATUSES)[number];
+export type IdentificationStatus = (typeof IDENTIFICATION_STATUSES)[number];

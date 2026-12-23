@@ -14,13 +14,13 @@ export interface DatGameDefinition {
   entries: readonly DatEntryDefinition[];
 }
 
-export interface CollectionDat {
+export interface DatCatalogueDefinition {
   name: string;
   games: readonly DatGameDefinition[];
 }
 
 /** Read projection enriched with the catalogue display name. */
-export interface StoredDatGame {
+export interface DatGameComparisonInput {
   id: number;
   datId: number;
   name: string;
@@ -30,7 +30,7 @@ export interface StoredDatGame {
 }
 
 /** Validate an import as a whole before replacing any existing catalogue. */
-export function normalizeDat(dat: CollectionDat): CollectionDat {
+export function normalizeDat(dat: DatCatalogueDefinition): DatCatalogueDefinition {
   const catalogue = new DatCatalogue(null, dat.name);
   const parents = new Map<string, string | null>();
   let hasFingerprints = false;

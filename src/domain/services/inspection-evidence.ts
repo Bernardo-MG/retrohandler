@@ -13,7 +13,7 @@ export interface InspectionTarget extends RomFileData {
 }
 
 /** Content with the physical filename needed for descriptor comparison. */
-export interface StoredContent extends RomContentData {
+export interface RomContentComparisonInput extends RomContentData {
   filename: string;
 }
 

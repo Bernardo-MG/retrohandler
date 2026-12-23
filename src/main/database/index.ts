@@ -7,7 +7,7 @@ export { SqliteCollectionExportRepository } from './repositories/collection-expo
 export { SqliteCollectionRepository } from './repositories/collection';
 export { SqliteCollectionLibraryRepository } from './repositories/collection-library';
 export { SqliteCollectionMetadataRepository } from './repositories/collection-metadata';
-export { SqliteCollectionArtworkRepository } from './repositories/collection-artwork';
+export { SqliteRomArtworkRepository } from './repositories/collection-artwork';
 
 export function openCollectionDatabase(
   filePath: string,

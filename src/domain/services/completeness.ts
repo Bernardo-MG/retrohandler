@@ -1,20 +1,20 @@
 import type { Identification, DatComparison } from '../model/identification';
 import type { Completeness } from '../model/completeness';
 import type { ContentMatch } from '../model/dat-match';
-import type { FileObservation, StoredContent } from './inspection-evidence';
+import type { FileObservation, RomContentComparisonInput } from './inspection-evidence';
 import { type FingerprintAlgorithm, isStrongFingerprint } from '../model/fingerprint';
-import type { StoredDatGame } from './dat-definition';
+import type { DatGameComparisonInput } from './dat-definition';
 import { bestAssignment, fingerprintStrength } from './content-assignment';
 import type { DescriptorInventory } from './descriptor-inventory';
 
 interface ComparisonContext {
   files: readonly FileObservation[];
-  contents: readonly StoredContent[];
+  contents: readonly RomContentComparisonInput[];
   matches: readonly ContentMatch[];
 }
 
 interface PreparedContext {
-  available: StoredContent[];
+  available: RomContentComparisonInput[];
   currentIds: Set<number>;
   algorithms: Set<FingerprintAlgorithm>;
   uncertain: boolean;
@@ -22,7 +22,7 @@ interface PreparedContext {
 }
 
 interface Candidate {
-  game: StoredDatGame;
+  game: DatGameComparisonInput;
   result: DatComparison;
   evidence: ContentMatch[];
   historicalAssignment: ContentMatch[];
@@ -31,13 +31,13 @@ interface Candidate {
 }
 
 /** Evaluate each explicit DAT definition independently. No parent/clone or disc union is inferred. */
-export class CollectionCompletenessEvaluator {
-  public compare(game: StoredDatGame, context: ComparisonContext): DatComparison {
+export class CompletenessEvaluator {
+  public compare(game: DatGameComparisonInput, context: ComparisonContext): DatComparison {
     return this.candidate(game, this.prepare(context)).result;
   }
 
   public evaluate(
-    games: readonly StoredDatGame[],
+    games: readonly DatGameComparisonInput[],
     context: ComparisonContext,
     descriptors: DescriptorInventory
   ): Identification {
@@ -131,7 +131,7 @@ export class CollectionCompletenessEvaluator {
     return { available, currentIds, algorithms, uncertain, matchesByGame };
   }
 
-  private candidate(game: StoredDatGame, context: PreparedContext): Candidate {
+  private candidate(game: DatGameComparisonInput, context: PreparedContext): Candidate {
     const { available, currentIds, algorithms, uncertain } = context;
     const entryIds = new Set(game.entries.map((entry) => entry.id));
     const evidence = (context.matchesByGame.get(game.id) ?? []).filter((edge) =>
@@ -256,7 +256,7 @@ export class CollectionCompletenessEvaluator {
     return /\.(?:cue|gdi|m3u8?)$/i.test(filename);
   }
 
-  private contentName(content: StoredContent): string {
+  private contentName(content: RomContentComparisonInput): string {
     return content.entryPath ?? content.filename;
   }
 
@@ -268,7 +268,7 @@ export class CollectionCompletenessEvaluator {
     return a.size === b.size && [...a].every((item) => b.has(item));
   }
 
-  private fingerprintSignature(game: StoredDatGame): string | null {
+  private fingerprintSignature(game: DatGameComparisonInput): string | null {
     if (!game.entries.length || game.entries.some((entry) => !entry.fingerprints.length)) {
       return null;
     }

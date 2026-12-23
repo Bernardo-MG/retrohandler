@@ -1,7 +1,7 @@
 import type { SettingsSnapshot } from '../../shared';
 import { ARTWORK_TYPES } from '../../contracts/collection-metadata';
 import {
-  COLLECTION_IDENTIFICATION_STATUSES,
+  IDENTIFICATION_STATUSES,
   COMPLETENESS_STATUSES
 } from '../../contracts/collection-identification';
 import { ExportPanel } from '../features/export/ExportPanel';
@@ -62,12 +62,12 @@ export function CollectionApp({ initial }: { initial: SettingsSnapshot }) {
               onChange={(e) =>
                 m.setQuery({
                   ...query,
-                  identification: COLLECTION_IDENTIFICATION_STATUSES.find((s) => s === e.target.value) ?? null
+                  identification: IDENTIFICATION_STATUSES.find((s) => s === e.target.value) ?? null
                 })
               }
             >
               <option value="">Any</option>
-              {COLLECTION_IDENTIFICATION_STATUSES.map((s) => (
+              {IDENTIFICATION_STATUSES.map((s) => (
                 <option key={s}>{s}</option>
               ))}
             </select>

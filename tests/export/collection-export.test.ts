@@ -6,7 +6,7 @@ import type { ExportOptions } from '../../src/contracts/plugins/export';
 import { FileDestination } from '../../src/main/components/file-operations/file-destination';
 import { QueryExecutor, SqlQueryRegistry } from '../../src/main/components/sqlite';
 import type { CollectionExportEntry } from '../../src/main/contracts/collection-export';
-import { SqliteCollectionArtworkRepository } from '../../src/main/database/repositories/collection-artwork';
+import { SqliteRomArtworkRepository } from '../../src/main/database/repositories/collection-artwork';
 import { SqliteCollectionExportRepository } from '../../src/main/database/repositories/collection-export';
 import { SqliteCollectionMetadataRepository } from '../../src/main/database/repositories/collection-metadata';
 import { ExportInputPreparer, ExportService } from '../../src/main/plugins/export';
@@ -103,7 +103,7 @@ test('export selection reads each logical release once with its own normalized m
         developers: ['Studio A', 'Studio B'],
         publishers: ['Studio A']
       });
-      const artwork = new SqliteCollectionArtworkRepository(executor);
+      const artwork = new SqliteRomArtworkRepository(executor);
       artwork.assign('a', 'boxart', COVER);
       artwork.assign('a', 'logo', LOGO);
       const selection = repository.selectExportEntries(null);

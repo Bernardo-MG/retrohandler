@@ -8,8 +8,8 @@ import {
 import type { FileInspectionReceipt } from '../../../contracts/collection-identification';
 import type { CollectionIdentificationRepository } from '../../contracts/collection-identification';
 import { throwIfCancelled } from '../../utils/cancellation';
-import { CollectionDatReader } from '../dat/collection-dat-reader';
-import { CollectionCompletenessEvaluator } from '../../../domain/services/completeness';
+import { DatCatalogueReader } from '../dat/dat-catalogue-reader';
+import { CompletenessEvaluator } from '../../../domain/services/completeness';
 import type { CollectionContentInspector, InspectionObservation } from './content-inspector';
 import { DescriptorInventoryReader } from './descriptor-inventory';
 
@@ -23,8 +23,8 @@ export class CollectionIdentificationService {
   constructor(
     private readonly repository: CollectionIdentificationRepository,
     private readonly inspector: CollectionContentInspector,
-    private readonly datReader = new CollectionDatReader(),
-    private readonly evaluator = new CollectionCompletenessEvaluator(),
+    private readonly datReader = new DatCatalogueReader(),
+    private readonly evaluator = new CompletenessEvaluator(),
     private readonly descriptors = new DescriptorInventoryReader()
   ) {}
 

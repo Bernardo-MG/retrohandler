@@ -1,7 +1,7 @@
 import type { QueryExecutor } from '../../components/sqlite';
 import {
-  type CollectionDat,
-  type StoredDatGame,
+  type DatCatalogueDefinition,
+  type DatGameComparisonInput,
   normalizeDat
 } from '../../../domain/services/dat-definition';
 import type { DatCatalogueReceipt } from '../../../contracts/collection-identification';
@@ -9,7 +9,7 @@ import type { ContentMatch } from '../../../domain/model/dat-match';
 import { RomFile, type FileInspection } from '../../../domain/model/rom-file';
 import {
   type InspectionTarget,
-  type StoredContent,
+  type RomContentComparisonInput,
   sameInspectionTarget
 } from '../../../domain/services/inspection-evidence';
 import type { FingerprintData, FingerprintAlgorithm } from '../../../domain/model/fingerprint';
@@ -23,9 +23,9 @@ interface DigestRow {
   hash: string | null;
 }
 
-type ContentRow = Omit<StoredContent, 'fingerprints'> & DigestRow;
+type ContentRow = Omit<RomContentComparisonInput, 'fingerprints'> & DigestRow;
 
-type DefinitionRow = Omit<StoredDatGame, 'id' | 'entries'> &
+type DefinitionRow = Omit<DatGameComparisonInput, 'id' | 'entries'> &
   DigestRow & {
     gameId: number;
     entryId: number | null;
@@ -36,7 +36,7 @@ type DefinitionRow = Omit<StoredDatGame, 'id' | 'entries'> &
 export class SqliteCollectionIdentificationRepository implements CollectionIdentificationRepository {
   constructor(private readonly executor: QueryExecutor) {}
 
-  public importDat(input: CollectionDat, replaceExisting: boolean): DatCatalogueReceipt | null {
+  public importDat(input: DatCatalogueDefinition, replaceExisting: boolean): DatCatalogueReceipt | null {
     const dat = normalizeDat(input);
     return this.executor.transaction(() => {
       const previous = this.executor.findOne<{ id: number }>(
@@ -126,10 +126,10 @@ export class SqliteCollectionIdentificationRepository implements CollectionIdent
     });
   }
 
-  public contentsForRom(romId: string): StoredContent[] {
+  public contentsForRom(romId: string): RomContentComparisonInput[] {
     const contents = new Map<
       number,
-      Omit<StoredContent, 'fingerprints'> & { fingerprints: FingerprintData[] }
+      Omit<RomContentComparisonInput, 'fingerprints'> & { fingerprints: FingerprintData[] }
     >();
     for (const row of this.executor.findAll<ContentRow>('collection-identification.contentsForRom', romId)) {
       let content = contents.get(row.id);
@@ -152,11 +152,11 @@ export class SqliteCollectionIdentificationRepository implements CollectionIdent
     return this.executor.findAll<ContentMatch>('collection-identification.matchesForRom', romId);
   }
 
-  public definitionsForRom(romId: string): StoredDatGame[] {
+  public definitionsForRom(romId: string): DatGameComparisonInput[] {
     return this.definitions('matchedDefinitionsScope', romId);
   }
 
-  public findDefinition(id: number): StoredDatGame | null {
+  public findDefinition(id: number): DatGameComparisonInput | null {
     return this.definitions('definitionScope', id)[0] ?? null;
   }
 
@@ -174,11 +174,11 @@ export class SqliteCollectionIdentificationRepository implements CollectionIdent
   private definitions(
     scope: 'matchedDefinitionsScope' | 'definitionScope',
     value: string | number
-  ): StoredDatGame[] {
+  ): DatGameComparisonInput[] {
     const sql = this.executor.queries.render('collection-identification.definitions', {
       scope: this.executor.queries.sql(`collection-identification.${scope}`)
     });
-    const games = new Map<number, StoredDatGame>();
+    const games = new Map<number, DatGameComparisonInput>();
     const entries = new Map<number, { id: number; filename: string; fingerprints: FingerprintData[] }>();
     for (const row of this.executor.findAll<DefinitionRow>({ sql }, value)) {
       let game = games.get(row.gameId);

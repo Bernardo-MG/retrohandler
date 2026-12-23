@@ -3,7 +3,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { QueryExecutor, SqlQueryRegistry } from '../../src/main/components/sqlite';
 import { SqliteCollectionMetadataRepository } from '../../src/main/database/repositories/collection-metadata';
-import { SqliteCollectionArtworkRepository } from '../../src/main/database/repositories/collection-artwork';
+import { SqliteRomArtworkRepository } from '../../src/main/database/repositories/collection-artwork';
 import { SqliteCollectionRepository } from '../../src/main/database/repositories/collection';
 import { CollectionMetadataService } from '../../src/main/services/library/collection-metadata-service';
 import { CollectionArtworkService } from '../../src/main/services/library/collection-artwork-service';
@@ -28,7 +28,7 @@ async function withCollection<T>(
   run: (fixture: {
     executor: QueryExecutor;
     metadata: SqliteCollectionMetadataRepository;
-    artwork: SqliteCollectionArtworkRepository;
+    artwork: SqliteRomArtworkRepository;
     collection: SqliteCollectionRepository;
   }) => T | Promise<T>
 ): Promise<T> {
@@ -61,7 +61,7 @@ async function withCollection<T>(
     return await run({
       executor,
       metadata: new SqliteCollectionMetadataRepository(executor),
-      artwork: new SqliteCollectionArtworkRepository(executor),
+      artwork: new SqliteRomArtworkRepository(executor),
       collection: new SqliteCollectionRepository(executor)
     });
   } finally {

@@ -9,14 +9,14 @@ import type { ArtworkCandidate } from '../../../contracts/collection-metadata';
 import type { CoverLookup, CoverSearch } from '../../../contracts/plugins/artwork';
 import type { ImageCache } from '../../components/images';
 import { isImageId } from '../../components/images';
-import type { CollectionArtworkRepository } from '../../../domain/repositories/artwork';
+import type { RomArtworkRepository } from '../../../domain/repositories/artwork';
 import type { ArtworkProvider } from '../../plugins/capabilities';
 import { throwIfCancelled } from '../../utils/cancellation';
 
 /** Assign only validated content addresses; the cache owns the image files. */
 export class CollectionArtworkService {
   constructor(
-    private readonly repository: CollectionArtworkRepository,
+    private readonly repository: RomArtworkRepository,
     private readonly cache: Pick<ImageCache, 'read'>
   ) {}
 

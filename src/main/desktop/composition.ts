@@ -20,7 +20,7 @@ import {
   SqliteCollectionLibraryRepository,
   SqliteCollectionIdentificationRepository,
   SqliteCollectionMetadataRepository,
-  SqliteCollectionArtworkRepository,
+  SqliteRomArtworkRepository,
   SqliteCollectionExportRepository
 } from '../database';
 import { registerMetadataProviderIpc } from '../ipc/metadata-ipc';
@@ -149,7 +149,7 @@ export function createCollectionDesktop(root: string) {
     const roms = new SqliteCollectionRepository(database.executor);
     const groups = new SqliteCollectionLibraryRepository(database.executor);
     const metadata = new SqliteCollectionMetadataRepository(database.executor);
-    const artworkReferences = new SqliteCollectionArtworkRepository(database.executor);
+    const artworkReferences = new SqliteRomArtworkRepository(database.executor);
     const identification = new CollectionIdentificationService(
       new SqliteCollectionIdentificationRepository(database.executor),
       new CollectionContentInspector(createArchiveReader())
