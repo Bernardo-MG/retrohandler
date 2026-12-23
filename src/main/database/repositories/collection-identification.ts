@@ -8,11 +8,11 @@ import type { ContentMatch } from '../../../domain/model/dat-match';
 import {
   type FileInspection,
   type InspectionTarget,
-  validateInspection,
+  RomFile,
   sameInspectionTarget
 } from '../../../domain/model/rom-file';
-import type { Fingerprint, FingerprintAlgorithm } from '../../../domain/model/fingerprint';
-import type { StoredContent } from '../../../domain/model/rom-content';
+import type { FingerprintData, FingerprintAlgorithm } from '../../../domain/model/fingerprint';
+import { RomContent, type StoredContent } from '../../../domain/model/rom-content';
 import type { StoredDatGame } from '../../../domain/model/dat-game';
 import type { CollectionIdentificationRepository } from '../../../domain/repositories/identification';
 
@@ -98,7 +98,9 @@ export class SqliteCollectionIdentificationRepository implements CollectionIdent
   }
 
   public saveInspection(target: InspectionTarget, input: FileInspection): void {
-    const inspection = validateInspection(input);
+    const file = new RomFile(target);
+    const inspection = file.inspect(input);
+    const updated = file.toData();
     this.executor.transaction(() => {
       const current = this.findTarget(target.id);
       if (!current || !sameInspectionTarget(current, target)) {
@@ -113,9 +115,9 @@ export class SqliteCollectionIdentificationRepository implements CollectionIdent
       }
       this.executor.execute(
         'collection-identification.updateInspection',
-        inspection.bytes,
-        inspection.modifiedAt,
-        inspection.status,
+        updated.bytes,
+        updated.modifiedAt,
+        updated.inspectionStatus,
         target.id
       );
       this.refreshMatches('matchFileScope', target.id);
@@ -123,7 +125,7 @@ export class SqliteCollectionIdentificationRepository implements CollectionIdent
   }
 
   public contentsForRom(romId: string): StoredContent[] {
-    const contents = new Map<number, Omit<StoredContent, 'fingerprints'> & { fingerprints: Fingerprint[] }>();
+    const contents = new Map<number, Omit<StoredContent, 'fingerprints'> & { fingerprints: FingerprintData[] }>();
     for (const row of this.executor.findAll<ContentRow>('collection-identification.contentsForRom', romId)) {
       let content = contents.get(row.id);
       if (!content) {
@@ -135,7 +137,10 @@ export class SqliteCollectionIdentificationRepository implements CollectionIdent
         content.fingerprints.push({ algorithm: row.algorithm, hash: row.hash });
       }
     }
-    return [...contents.values()];
+    return [...contents.values()].map(({ filename, ...data }) => ({
+      ...new RomContent(data).toData(),
+      filename
+    }));
   }
 
   public matchesForRom(romId: string): ContentMatch[] {
@@ -169,7 +174,7 @@ export class SqliteCollectionIdentificationRepository implements CollectionIdent
       scope: this.executor.queries.sql(`collection-identification.${scope}`)
     });
     const games = new Map<number, StoredDatGame>();
-    const entries = new Map<number, { id: number; filename: string; fingerprints: Fingerprint[] }>();
+    const entries = new Map<number, { id: number; filename: string; fingerprints: FingerprintData[] }>();
     for (const row of this.executor.findAll<DefinitionRow>({ sql }, value)) {
       let game = games.get(row.gameId);
       if (!game) {

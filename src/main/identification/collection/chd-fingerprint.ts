@@ -4,14 +4,14 @@ import { addAbortSignal, type Readable } from 'node:stream';
 import { readAtMost } from '../../components/filesystem/binary-reader';
 import { RegularFileIdentity } from '../../components/filesystem/regular-file-identity';
 import { StreamSizeVerifier } from '../../components/streams/stream-size-verifier';
-import type { Fingerprint } from '../../../domain/model/fingerprint';
+import type { FingerprintData } from '../../../domain/model/fingerprint';
 import { throwIfCancelled } from '../../utils/cancellation';
 
 const MAX_HEADER_BYTES = 124;
 
 /** Read only the declared combined data/metadata SHA-1 of CHD v4 and v5. */
 export class ChdFingerprintReader {
-  public async readFile(identity: RegularFileIdentity, signal?: AbortSignal): Promise<Fingerprint | null> {
+  public async readFile(identity: RegularFileIdentity, signal?: AbortSignal): Promise<FingerprintData | null> {
     throwIfCancelled(signal);
     const handle = await open(identity.filename, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
     try {
@@ -36,7 +36,7 @@ export class ChdFingerprintReader {
     stream: Readable,
     bytes: number,
     signal?: AbortSignal
-  ): Promise<Fingerprint | null> {
+  ): Promise<FingerprintData | null> {
     throwIfCancelled(signal);
     if (signal) {
       addAbortSignal(signal, stream);
@@ -61,7 +61,7 @@ export class ChdFingerprintReader {
     return this.parse(header.subarray(0, received), bytes);
   }
 
-  private parse(header: Buffer, bytes: number): Fingerprint | null {
+  private parse(header: Buffer, bytes: number): FingerprintData | null {
     if (header.length < 16 || header.toString('ascii', 0, 8) !== 'MComprHD') {
       throw new Error('Invalid CHD header.');
     }

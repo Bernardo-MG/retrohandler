@@ -6,12 +6,12 @@ import { isFilenameSegment } from '../../components/filesystem/filename';
 import { statIfExistsSync } from '../../components/filesystem/file-reader';
 import { childOf, resolveSafeDirectorySync } from '../../components/filesystem/paths';
 import type { QueryExecutor } from '../../components/sqlite';
-import type { RomFile, FileAvailability } from '../../../domain/model/rom-file';
+import { RomFile, type RomFileData, type FileAvailability } from '../../../domain/model/rom-file';
 import { Rom, type RomData, type DiscoveredRom } from '../../../domain/model/rom';
 import type { CollectionFileDetails } from '../../../contracts/collection';
 import type { CollectionRegistration } from '../../../domain/repositories/registration';
 
-type ObservedFile = Pick<RomFile, 'relativePath' | 'filename' | 'bytes'> & {
+type ObservedFile = Pick<RomFileData, 'relativePath' | 'filename' | 'bytes'> & {
   modifiedAt: number;
 };
 
@@ -49,22 +49,21 @@ export class SqliteCollectionRepository implements CollectionRegistration {
               file.modifiedAt
             );
             // Read back the database-generated ID for any repeated discovery in this batch.
-            const inserted = this.executor.findRequired<RomFile>(
+            const inserted = this.executor.findRequired<RomFileData>(
               'collection.findFile',
               rom.id,
               file.relativePath,
               file.filename
             );
             files.set(filename, inserted);
-          } else if (existing.bytes !== file.bytes || existing.modifiedAt !== file.modifiedAt) {
-            this.executor.execute('collection.deleteContents', existing.id);
-            this.executor.execute('collection.updateFile', file.bytes, file.modifiedAt, existing.id);
-            files.set(filename, {
-              ...existing,
-              bytes: file.bytes,
-              modifiedAt: file.modifiedAt,
-              inspectionStatus: 'pending'
-            });
+          } else {
+            const model = new RomFile(existing);
+            if (model.observe(file.bytes, file.modifiedAt)) {
+              const updated = model.toData();
+              this.executor.execute('collection.deleteContents', existing.id);
+              this.executor.execute('collection.updateFile', updated.bytes, updated.modifiedAt, existing.id);
+              files.set(filename, updated);
+            }
           }
         }
         registered.set(rom.id, rom);
@@ -78,8 +77,10 @@ export class SqliteCollectionRepository implements CollectionRegistration {
     return row ? new Rom(row).toData() : null;
   }
 
-  public filesForRom(id: string): RomFile[] {
-    return this.executor.findAll<RomFile>('collection.filesForRom', id);
+  public filesForRom(id: string): RomFileData[] {
+    return this.executor
+      .findAll<RomFileData>('collection.filesForRom', id)
+      .map((row) => new RomFile(row).toData());
   }
 
   public fileDetails(id: string): CollectionFileDetails[] {
@@ -186,12 +187,12 @@ export class SqliteCollectionRepository implements CollectionRegistration {
     return rom;
   }
 
-  private inventory(): { locations: Map<string, RomData>; files: Map<string, RomFile> } {
+  private inventory(): { locations: Map<string, RomData>; files: Map<string, RomFileData> } {
     const roms = this.executor.findAll<RomData>('collection.listRoms');
     const byId = new Map(roms.map((rom) => [rom.id, rom]));
     const locations = new Map(roms.map((rom) => [this.locationKey(path.join(rom.path, rom.entryName)), rom]));
-    const files = new Map<string, RomFile>();
-    for (const file of this.executor.findAll<RomFile>('collection.listFiles')) {
+    const files = new Map<string, RomFileData>();
+    for (const file of this.executor.findAll<RomFileData>('collection.listFiles')) {
       const rom = byId.get(file.romId);
       if (!rom) {
         throw new Error('Physical file has no registered ROM.');
@@ -210,11 +211,11 @@ export class SqliteCollectionRepository implements CollectionRegistration {
     return process.platform === 'win32' ? normalized.toLowerCase() : normalized;
   }
 
-  private fileKey(rom: RomData, file: RomFile): string {
+  private fileKey(rom: RomData, file: RomFileData): string {
     return this.locationKey(path.join(rom.path, file.relativePath, file.filename));
   }
 
-  private availability(rom: RomData, file: RomFile): FileAvailability {
+  private availability(rom: RomData, file: RomFileData): FileAvailability {
     try {
       const filename = path.resolve(rom.path, file.relativePath, file.filename);
       if (!isFilenameSegment(file.filename) || !childOf(rom.path, filename)) {

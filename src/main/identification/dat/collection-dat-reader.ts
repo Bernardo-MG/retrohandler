@@ -2,7 +2,7 @@ import path from 'node:path';
 import { type CollectionDat, normalizeDat } from '../../../domain/model/dat-catalogue';
 import type { DatEntryDefinition } from '../../../domain/model/dat-entry';
 import type { DatGameDefinition } from '../../../domain/model/dat-game';
-import type { Fingerprint, FingerprintAlgorithm } from '../../../domain/model/fingerprint';
+import type { FingerprintData, FingerprintAlgorithm } from '../../../domain/model/fingerprint';
 import { LogiqxReader, type DatVisitor } from './logiqx-reader';
 
 interface MutableCatalogue {
@@ -38,7 +38,7 @@ export class CollectionDatReader {
         const entries: DatEntryDefinition[] = [];
         catalogue.games.push({ name: attributes.name ?? '', parent: attributes.cloneof || null, entries });
         return (kind, fields) => {
-          const fingerprints: Fingerprint[] = [];
+          const fingerprints: FingerprintData[] = [];
           if (fields.status?.toLowerCase() !== 'nodump') {
             const algorithms: readonly [FingerprintAlgorithm, string][] =
               kind === 'disk'

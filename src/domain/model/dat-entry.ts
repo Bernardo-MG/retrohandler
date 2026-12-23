@@ -1,8 +1,8 @@
-import type { Fingerprint } from './fingerprint';
+import type { FingerprintData } from './fingerprint';
 
 export interface DatEntryDefinition {
   filename: string;
-  fingerprints: readonly Fingerprint[];
+  fingerprints: readonly FingerprintData[];
 }
 
 export interface DatEntry extends DatEntryDefinition {
