@@ -9,11 +9,7 @@ import { Rom, type RomData } from '../model/rom';
 type MetadataScalars = RomMetadataData & Pick<RomData, 'title' | 'version'>;
 
 /** Select an explicitly supplied value according to the metadata update policy. */
-export function shouldUpdateMetadata(
-  input: unknown,
-  missing: boolean,
-  mode: MetadataUpdateMode
-): boolean {
+export function shouldUpdateMetadata(input: unknown, missing: boolean, mode: MetadataUpdateMode): boolean {
   return input !== undefined && (mode === 'replace' || missing);
 }
 
@@ -31,7 +27,8 @@ export function resolveMetadataScalars(
   const description = textValue(current.description, patch.description, mode);
   const releaseDate = textValue(current.releaseDate, patch.releaseDate, mode);
   const maxPlayers =
-    patch.maxPlayers !== undefined && shouldUpdateMetadata(patch.maxPlayers, current.maxPlayers === null, mode)
+    patch.maxPlayers !== undefined &&
+    shouldUpdateMetadata(patch.maxPlayers, current.maxPlayers === null, mode)
       ? patch.maxPlayers
       : current.maxPlayers;
   const metadata = new RomMetadata({ description, releaseDate, maxPlayers });

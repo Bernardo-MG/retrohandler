@@ -127,7 +127,10 @@ export class SqliteCollectionIdentificationRepository implements CollectionIdent
   }
 
   public contentsForRom(romId: string): StoredContent[] {
-    const contents = new Map<number, Omit<StoredContent, 'fingerprints'> & { fingerprints: FingerprintData[] }>();
+    const contents = new Map<
+      number,
+      Omit<StoredContent, 'fingerprints'> & { fingerprints: FingerprintData[] }
+    >();
     for (const row of this.executor.findAll<ContentRow>('collection-identification.contentsForRom', romId)) {
       let content = contents.get(row.id);
       if (!content) {
@@ -204,7 +207,10 @@ export class SqliteCollectionIdentificationRepository implements CollectionIdent
     }
     return [...games.values()].map((game) => {
       const validated = new DatGame(
-        game.id, game.datId, game.name, game.parentId,
+        game.id,
+        game.datId,
+        game.name,
+        game.parentId,
         game.entries.map((entry) => new DatEntry(entry.id, entry.filename, entry.fingerprints))
       );
       return {

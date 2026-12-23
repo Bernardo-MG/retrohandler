@@ -1,4 +1,8 @@
-import type { CollectionMetadata, RomArtworkData, ArtworkCandidate } from '../../contracts/collection-metadata';
+import type {
+  CollectionMetadata,
+  RomArtworkData,
+  ArtworkCandidate
+} from '../../contracts/collection-metadata';
 import type { CollectionFileDetails } from '../../contracts/collection';
 import type { Identification } from '../../contracts/collection-identification';
 

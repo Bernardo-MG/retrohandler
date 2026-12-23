@@ -58,6 +58,7 @@ export class RomFile {
       !Number.isSafeInteger(data.bytes) ||
       data.bytes < 0 ||
       (data.modifiedAt !== null && !Number.isFinite(data.modifiedAt)) ||
+      (data.inspectionStatus === 'inspected' && data.modifiedAt === null) ||
       !['pending', 'inspected', 'unsupported', 'error'].includes(data.inspectionStatus)
     ) {
       throw new Error('Invalid registered physical file.');
@@ -81,11 +82,7 @@ export class RomFile {
     modifiedAt: number | null,
     locationChanged: boolean
   ): boolean {
-    if (
-      !locationChanged &&
-      relativePath === this.state.relativePath &&
-      filename === this.state.filename
-    ) {
+    if (!locationChanged && relativePath === this.state.relativePath && filename === this.state.filename) {
       return this.observe(bytes, modifiedAt);
     }
     this.state = new RomFile({

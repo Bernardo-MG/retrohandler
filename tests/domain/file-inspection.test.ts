@@ -35,7 +35,6 @@ test('game group titles are normalized and must not be empty', () => {
   assert.equal(game.title, 'New');
 });
 
-
 test('registered file changes invalidate inspection and invalid inspections preserve state', () => {
   const file = new RomFile({
     id: 1,
@@ -68,7 +67,6 @@ test('content owns normalized fingerprints without sharing mutable snapshots', (
   assert.throws(() => new RomContent({ ...data, fingerprints: [digest, digest] }));
 });
 
-
 test('relocation invalidates inspection even when physical properties are unchanged', () => {
   const file = new RomFile({
     id: 1,
@@ -90,4 +88,20 @@ test('relocation invalidates inspection even when physical properties are unchan
   assert.equal(file.toData().relativePath, 'disc');
   assert.equal(file.toData().filename, 'new.bin');
   assert.equal(file.toData().inspectionStatus, 'pending');
+});
+
+test('persisted successful inspection requires a physical modification timestamp', () => {
+  assert.throws(
+    () =>
+      new RomFile({
+        id: 1,
+        romId: 'rom',
+        relativePath: '.',
+        filename: 'game.bin',
+        bytes: 4,
+        modifiedAt: null,
+        inspectionStatus: 'inspected'
+      }),
+    /Invalid registered physical file/
+  );
 });

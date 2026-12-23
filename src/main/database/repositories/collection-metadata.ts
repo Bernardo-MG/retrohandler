@@ -7,11 +7,11 @@ import type {
 import { Rom, type RomData } from '../../../domain/model/rom';
 import { Company } from '../../../domain/model/company';
 import { referenceCodes, type ReferenceValue } from '../../../domain/model/reference-value';
-import { validateMetadataUpdate, type CollectionMetadataRepository } from '../../contracts/collection-metadata';
 import {
-  resolveMetadataScalars,
-  shouldUpdateMetadata
-} from '../../../domain/services/metadata-values';
+  validateMetadataUpdate,
+  type CollectionMetadataRepository
+} from '../../contracts/collection-metadata';
+import { resolveMetadataScalars, shouldUpdateMetadata } from '../../../domain/services/metadata-values';
 import type { QueryExecutor } from '../../components/sqlite';
 
 const NAMESPACE = 'collection-metadata';
@@ -74,7 +74,10 @@ export class SqliteCollectionMetadataRepository implements CollectionMetadataRep
       this.updateScalars(current, patch, mode);
       for (const reference of REFERENCES) {
         const values = patch[reference.field];
-        if (values !== undefined && shouldUpdateMetadata(values, current[reference.field].length === 0, mode)) {
+        if (
+          values !== undefined &&
+          shouldUpdateMetadata(values, current[reference.field].length === 0, mode)
+        ) {
           this.replaceReferences(romId, reference, values);
         }
       }
@@ -125,8 +128,8 @@ export class SqliteCollectionMetadataRepository implements CollectionMetadataRep
   }
 
   private updateCompanies(current: CollectionMetadata, patch: MetadataPatch, mode: MetadataUpdateMode): void {
-    const selected = COMPANIES.filter(
-      ({ field }) => shouldUpdateMetadata(patch[field], current[field].length === 0, mode)
+    const selected = COMPANIES.filter(({ field }) =>
+      shouldUpdateMetadata(patch[field], current[field].length === 0, mode)
     );
     if (!selected.length) {
       return;

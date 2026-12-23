@@ -5,10 +5,7 @@ import type {
   MetadataPatch,
   MetadataUpdateMode
 } from '../../src/contracts/collection-metadata';
-import {
-  resolveMetadataScalars,
-  shouldUpdateMetadata
-} from '../../src/domain/services/metadata-values';
+import { resolveMetadataScalars, shouldUpdateMetadata } from '../../src/domain/services/metadata-values';
 
 import { validateMetadataUpdate } from '../../src/main/contracts/collection-metadata';
 import { Rom } from '../../src/domain/model/rom';

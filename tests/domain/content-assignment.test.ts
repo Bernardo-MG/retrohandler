@@ -9,6 +9,12 @@ test('assignment prefers recomputed evidence without sacrificing matched entries
     { gameId: 1, contentId: 2, datEntryId: 1, algorithm: 'crc32' },
     { gameId: 1, contentId: 3, datEntryId: 2, algorithm: 'sha1' }
   ];
-  assert.deepEqual(bestAssignment(edges).map(({ contentId }) => contentId), [2, 3]);
-  assert.deepEqual(bestAssignment([edges[0], edges[2]]).map(({ contentId }) => contentId), [1, 3]);
+  assert.deepEqual(
+    bestAssignment(edges).map(({ contentId }) => contentId),
+    [2, 3]
+  );
+  assert.deepEqual(
+    bestAssignment([edges[0], edges[2]]).map(({ contentId }) => contentId),
+    [1, 3]
+  );
 });

@@ -11,7 +11,10 @@ const MAX_HEADER_BYTES = 124;
 
 /** Read only the declared combined data/metadata SHA-1 of CHD v4 and v5. */
 export class ChdFingerprintReader {
-  public async readFile(identity: RegularFileIdentity, signal?: AbortSignal): Promise<FingerprintData | null> {
+  public async readFile(
+    identity: RegularFileIdentity,
+    signal?: AbortSignal
+  ): Promise<FingerprintData | null> {
     throwIfCancelled(signal);
     const handle = await open(identity.filename, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
     try {

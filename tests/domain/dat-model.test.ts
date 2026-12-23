@@ -22,10 +22,17 @@ test('DAT games reject duplicate entries and catalogues reject invalid names', (
 
 test('DAT imports reject circular parent relationships', () => {
   assert.throws(
-    () => normalizeDat({
-      name: 'Catalogue',
-      games: [{ name: 'Game', parent: 'Game', entries: [{ filename: 'game.rom', fingerprints: [{ algorithm: 'crc32', hash: 'abcdef12' }] }] }]
-    }),
+    () =>
+      normalizeDat({
+        name: 'Catalogue',
+        games: [
+          {
+            name: 'Game',
+            parent: 'Game',
+            entries: [{ filename: 'game.rom', fingerprints: [{ algorithm: 'crc32', hash: 'abcdef12' }] }]
+          }
+        ]
+      }),
     /Circular/
   );
 });

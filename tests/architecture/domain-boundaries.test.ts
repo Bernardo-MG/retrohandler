@@ -55,9 +55,7 @@ test('collection persistence adapters implement domain repository ports directly
 
 test('application services use domain repository ports without backend contract aliases', () => {
   const main = path.resolve(root, '../main');
-  const obsolete = ['collection'].map((name) =>
-    path.join(main, 'contracts', name)
-  );
+  const obsolete = ['collection'].map((name) => path.join(main, 'contracts', name));
   for (const file of obsolete) {
     assert.equal(existsSync(`${file}.ts`), false, file);
   }

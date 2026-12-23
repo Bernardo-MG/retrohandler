@@ -1,4 +1,9 @@
-import { ARTWORK_TYPES, RomArtwork, type ArtworkType, type RomArtworkData } from '../../../domain/model/rom-artwork';
+import {
+  ARTWORK_TYPES,
+  RomArtwork,
+  type ArtworkType,
+  type RomArtworkData
+} from '../../../domain/model/rom-artwork';
 import { type MetadataUpdateMode } from '../../../domain/model/rom-metadata';
 import type { ArtworkCandidate } from '../../../contracts/collection-metadata';
 import type { CoverLookup, CoverSearch } from '../../../contracts/plugins/artwork';
