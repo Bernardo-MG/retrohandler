@@ -1,4 +1,4 @@
-import type { CollectionMetadataFields } from '../../domain/model/rom-metadata';
+import type { CollectionMetadataFields } from '../../contracts/collection-metadata';
 import type { RomArtwork } from '../../domain/model/rom-artwork';
 import type { RomFileData } from '../../domain/model/rom-file';
 import type { RomData } from '../../domain/model/rom';

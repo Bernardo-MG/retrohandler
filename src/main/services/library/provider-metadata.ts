@@ -1,9 +1,9 @@
 import {
   METADATA_FIELDS,
   type MetadataField,
-  type MetadataPatch,
-  RomMetadata
-} from '../../../domain/model/rom-metadata';
+  type MetadataPatch
+} from '../../../contracts/collection-metadata';
+import { RomMetadata } from '../../../domain/model/rom-metadata';
 import { type ReferenceCatalogues } from '../../../domain/model/reference-value';
 import type { ProviderMetadata } from '../../../contracts/plugins/metadata';
 import { Company } from '../../../domain/model/company';

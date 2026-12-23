@@ -4,13 +4,13 @@ import type {
   CollectionMetadataFields,
   MetadataPatch,
   MetadataUpdateMode
-} from '../../src/domain/model/rom-metadata';
+} from '../../src/contracts/collection-metadata';
 import {
   resolveMetadataScalars,
-  shouldUpdateMetadata,
-  validateMetadataUpdate
+  shouldUpdateMetadata
 } from '../../src/domain/services/metadata-values';
 
+import { validateMetadataUpdate } from '../../src/main/contracts/collection-metadata';
 import { Rom } from '../../src/domain/model/rom';
 import { Company } from '../../src/domain/model/company';
 import { RomMetadata } from '../../src/domain/model/rom-metadata';

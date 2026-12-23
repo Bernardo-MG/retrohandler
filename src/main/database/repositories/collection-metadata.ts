@@ -2,15 +2,14 @@ import type {
   CollectionMetadata,
   MetadataPatch,
   MetadataUpdateMode
-} from '../../../domain/model/rom-metadata';
+} from '../../../contracts/collection-metadata';
 import { Rom, type RomData } from '../../../domain/model/rom';
 import { Company } from '../../../domain/model/company';
 import { referenceCodes, type ReferenceCatalogues, type ReferenceValue } from '../../../domain/model/reference-value';
-import type { CollectionMetadataRepository } from '../../../domain/repositories/metadata';
+import { validateMetadataUpdate, type CollectionMetadataRepository } from '../../contracts/collection-metadata';
 import {
   resolveMetadataScalars,
-  shouldUpdateMetadata,
-  validateMetadataUpdate
+  shouldUpdateMetadata
 } from '../../../domain/services/metadata-values';
 import type { QueryExecutor } from '../../components/sqlite';
 

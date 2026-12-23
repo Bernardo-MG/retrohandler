@@ -1,5 +1,3 @@
-import type { RomData } from './rom';
-
 /** Descriptive metadata independent of ROM identity and reference associations. */
 export interface RomMetadataData {
   description: string | null;
@@ -57,39 +55,7 @@ export class RomMetadata {
   }
 }
 
-/** Editable metadata projection, including ROM properties and reference codes/names. */
-export interface CollectionMetadataFields extends RomMetadataData, Pick<RomData, 'title' | 'version'> {
-  genres: readonly string[];
-  regions: readonly string[];
-  languages: readonly string[];
-  developers: readonly string[];
-  publishers: readonly string[];
-}
-
-export const METADATA_FIELDS = [
-  'title',
-  'version',
-  'description',
-  'releaseDate',
-  'maxPlayers',
-  'genres',
-  'regions',
-  'languages',
-  'developers',
-  'publishers'
-] as const satisfies readonly (keyof CollectionMetadataFields)[];
-
-export type MetadataField = (typeof METADATA_FIELDS)[number];
-
-export type MetadataPatch = Partial<CollectionMetadataFields>;
-
 export type MetadataUpdateMode = 'replace' | 'fill-missing';
-
-export interface CollectionMetadata extends CollectionMetadataFields {
-  romId: string;
-  systemId: string;
-  entryName: string;
-}
 
 /** Null is the only persisted representation of unknown optional text. */
 export function optionalMetadataText(value: string | null): string | null {

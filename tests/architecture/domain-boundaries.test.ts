@@ -47,7 +47,6 @@ test('collection persistence adapters implement domain repository ports directly
   for (const name of [
     'collection',
     'collection-artwork',
-    'collection-metadata',
     'collection-identification'
   ]) {
     const file = path.join(repositories, `${name}.ts`);
@@ -60,7 +59,7 @@ test('collection persistence adapters implement domain repository ports directly
 
 test('application services use domain repository ports without backend contract aliases', () => {
   const main = path.resolve(root, '../main');
-  const obsolete = ['collection', 'collection-metadata', 'collection-identification'].map((name) =>
+  const obsolete = ['collection', 'collection-identification'].map((name) =>
     path.join(main, 'contracts', name)
   );
   for (const file of obsolete) {
@@ -99,4 +98,10 @@ test('domain models do not depend on services or repository ports', () => {
       .map((reference) => `${path.relative(root, file)}: ${reference}`)
   );
   assert.deepEqual(violations, []);
+});
+
+test('metadata editing is an application port, not a canonical domain model', () => {
+  const adapter = path.resolve(root, '../main/database/repositories/collection-metadata.ts');
+  assert.ok(imports(adapter).includes('../../contracts/collection-metadata'));
+  assert.equal(existsSync(path.join(root, 'repositories', 'metadata.ts')), false);
 });

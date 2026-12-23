@@ -1,21 +1,12 @@
 import {
-  METADATA_FIELDS,
-  type CollectionMetadataFields,
-  type MetadataPatch,
+  type RomMetadataData,
   type MetadataUpdateMode,
   optionalMetadataText,
   RomMetadata
 } from '../model/rom-metadata';
-import { Rom } from '../model/rom';
+import { Rom, type RomData } from '../model/rom';
 
-export function validateMetadataUpdate(patch: MetadataPatch, mode: MetadataUpdateMode): void {
-  if (mode !== 'replace' && mode !== 'fill-missing') {
-    throw new Error('Invalid metadata update mode.');
-  }
-  if (Object.keys(patch).some((field) => !METADATA_FIELDS.some((allowed) => allowed === field))) {
-    throw new Error('Unknown metadata field.');
-  }
-}
+type MetadataScalars = RomMetadataData & Pick<RomData, 'title' | 'version'>;
 
 /** Select an explicitly supplied value according to the metadata update policy. */
 export function shouldUpdateMetadata(
@@ -28,10 +19,10 @@ export function shouldUpdateMetadata(
 
 export function resolveMetadataScalars(
   rom: Rom,
-  current: CollectionMetadataFields,
-  patch: MetadataPatch,
+  current: MetadataScalars,
+  patch: Partial<MetadataScalars>,
   mode: MetadataUpdateMode
-): Pick<CollectionMetadataFields, 'title' | 'version' | 'description' | 'releaseDate' | 'maxPlayers'> {
+): MetadataScalars {
   const title =
     patch.title !== undefined && shouldUpdateMetadata(patch.title, false, mode)
       ? optionalMetadataText(patch.title)
