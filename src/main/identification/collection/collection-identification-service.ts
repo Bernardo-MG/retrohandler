@@ -4,7 +4,7 @@ import {
   type FileObservation,
   type InspectionTarget,
   sameInspectionTarget
-} from '../../../domain/model/rom-file';
+} from '../../../domain/services/inspection-evidence';
 import type { FileInspectionReceipt } from '../../../contracts/collection-identification';
 import type { CollectionIdentificationRepository } from '../../contracts/collection-identification';
 import { throwIfCancelled } from '../../utils/cancellation';

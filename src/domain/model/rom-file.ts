@@ -15,17 +15,6 @@ export interface RomFileData {
 /** Availability is checked against the filesystem, never stored as catalogue data. */
 export type FileAvailability = 'available' | 'missing' | 'changed' | 'unavailable';
 
-export interface FileObservation {
-  file: InspectionTarget;
-  availability: FileAvailability;
-}
-
-/** A snapshot of the registered file and its containing ROM. */
-export interface InspectionTarget extends RomFileData {
-  path: string;
-  entryName: string;
-}
-
 export interface FileInspection {
   bytes: number;
   modifiedAt: number | null;
@@ -58,21 +47,6 @@ export function validateInspection(inspection: FileInspection): FileInspection {
     return { entryPath, bytes, fingerprints };
   });
   return { ...inspection, contents };
-}
-
-/** An inspection is valid only for the same registered physical file snapshot. */
-export function sameInspectionTarget(left: InspectionTarget, right: InspectionTarget): boolean {
-  return (
-    left.id === right.id &&
-    left.romId === right.romId &&
-    left.path === right.path &&
-    left.entryName === right.entryName &&
-    left.relativePath === right.relativePath &&
-    left.filename === right.filename &&
-    left.bytes === right.bytes &&
-    left.modifiedAt === right.modifiedAt &&
-    left.inspectionStatus === right.inspectionStatus
-  );
 }
 
 /** Registered file state; a new physical version invalidates its inspection. */

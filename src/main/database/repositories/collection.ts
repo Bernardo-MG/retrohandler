@@ -7,9 +7,9 @@ import { statIfExistsSync } from '../../components/filesystem/file-reader';
 import { childOf, resolveSafeDirectorySync } from '../../components/filesystem/paths';
 import type { QueryExecutor } from '../../components/sqlite';
 import { RomFile, type RomFileData, type FileAvailability } from '../../../domain/model/rom-file';
-import { Rom, type RomData, type DiscoveredRom } from '../../../domain/model/rom';
+import { Rom, type RomData } from '../../../domain/model/rom';
 import type { CollectionFileDetails } from '../../../contracts/collection';
-import type { CollectionRegistration } from '../../../domain/repositories/registration';
+import type { CollectionRegistration, DiscoveredRom } from '../../contracts/collection-registration';
 
 type ObservedFile = Pick<RomFileData, 'relativePath' | 'filename' | 'bytes'> & {
   modifiedAt: number;

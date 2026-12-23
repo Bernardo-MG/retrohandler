@@ -1,9 +1,8 @@
 import type { Identification, DatComparison } from '../model/identification';
 import type { Completeness } from '../model/completeness';
 import type { ContentMatch } from '../model/dat-match';
-import type { FileObservation } from '../model/rom-file';
+import type { FileObservation, StoredContent } from './inspection-evidence';
 import { type FingerprintAlgorithm, isStrongFingerprint } from '../model/fingerprint';
-import type { StoredContent } from '../model/rom-content';
 import type { StoredDatGame } from './dat-definition';
 import { bestAssignment, fingerprintStrength } from './content-assignment';
 import type { DescriptorInventory } from './descriptor-inventory';

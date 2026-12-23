@@ -44,7 +44,7 @@ test('domain models and rules have no dependencies outside the domain', () => {
 
 test('collection persistence adapters implement domain repository ports directly', () => {
   const repositories = path.resolve(root, '../main/database/repositories');
-  for (const name of ['collection', 'collection-artwork']) {
+  for (const name of ['collection-artwork']) {
     const file = path.join(repositories, `${name}.ts`);
     assert.ok(
       imports(file).some((reference) => reference.startsWith('../../../domain/repositories/')),
@@ -106,4 +106,10 @@ test('identification persistence uses the application port', () => {
   const file = path.resolve(root, '../main/database/repositories/collection-identification.ts');
   assert.ok(imports(file).includes('../../contracts/collection-identification'));
   assert.equal(existsSync(path.join(root, 'repositories', 'identification.ts')), false);
+});
+
+test('registration persistence uses the application port', () => {
+  const file = path.resolve(root, '../main/database/repositories/collection.ts');
+  assert.ok(imports(file).includes('../../contracts/collection-registration'));
+  assert.equal(existsSync(path.join(root, 'repositories', 'registration.ts')), false);
 });

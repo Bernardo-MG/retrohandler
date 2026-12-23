@@ -14,11 +14,6 @@ export interface RomContentData {
   fileId: number;
 }
 
-/** Content with the physical filename needed for descriptor comparison. */
-export interface StoredContent extends RomContentData {
-  filename: string;
-}
-
 /** Archive member identity is container-relative, never a host filesystem destination. */
 export function archiveEntryPath(name: string): string {
   const normalized = name.replace(/\\/g, '/');

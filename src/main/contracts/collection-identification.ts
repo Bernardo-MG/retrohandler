@@ -1,5 +1,5 @@
-import type { InspectionTarget, FileInspection } from '../../domain/model/rom-file';
-import type { StoredContent } from '../../domain/model/rom-content';
+import type { FileInspection } from '../../domain/model/rom-file';
+import type { InspectionTarget, StoredContent } from '../../domain/services/inspection-evidence';
 import type { DatCatalogueReceipt } from '../../contracts/collection-identification';
 import type { CollectionDat, StoredDatGame } from '../../domain/services/dat-definition';
 import type { ContentMatch } from '../../domain/model/dat-match';

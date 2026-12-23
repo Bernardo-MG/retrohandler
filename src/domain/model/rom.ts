@@ -46,12 +46,3 @@ export class Rom {
     return value.trim() || null;
   }
 }
-
-/** A scanner supplies an entry and the absolute paths of its associated files. */
-export interface DiscoveredRom {
-  systemId: string;
-  title: string;
-  path: string;
-  entryName: string;
-  files: readonly string[];
-}

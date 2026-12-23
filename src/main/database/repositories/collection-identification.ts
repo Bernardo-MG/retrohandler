@@ -6,14 +6,14 @@ import {
 } from '../../../domain/services/dat-definition';
 import type { DatCatalogueReceipt } from '../../../contracts/collection-identification';
 import type { ContentMatch } from '../../../domain/model/dat-match';
+import { RomFile, type FileInspection } from '../../../domain/model/rom-file';
 import {
-  type FileInspection,
   type InspectionTarget,
-  RomFile,
+  type StoredContent,
   sameInspectionTarget
-} from '../../../domain/model/rom-file';
+} from '../../../domain/services/inspection-evidence';
 import type { FingerprintData, FingerprintAlgorithm } from '../../../domain/model/fingerprint';
-import { RomContent, type StoredContent } from '../../../domain/model/rom-content';
+import { RomContent } from '../../../domain/model/rom-content';
 import { DatGame } from '../../../domain/model/dat-game';
 import { DatEntry } from '../../../domain/model/dat-entry';
 import type { CollectionIdentificationRepository } from '../../contracts/collection-identification';
