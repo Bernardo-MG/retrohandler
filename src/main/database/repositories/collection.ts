@@ -55,7 +55,7 @@ export class SqliteCollectionRepository implements CollectionRegistration {
               file.relativePath,
               file.filename
             );
-            files.set(filename, inserted);
+            files.set(filename, new RomFile(inserted).toData());
           } else {
             const model = new RomFile(existing);
             if (model.observe(file.bytes, file.modifiedAt)) {
@@ -142,22 +142,25 @@ export class SqliteCollectionRepository implements CollectionRegistration {
       });
       this.executor.execute('collection.relocateRom', observed.path, entryName, id);
       for (const { file, replacement, key } of relocated) {
+        const model = new RomFile(file);
         if (
-          key !== this.fileKey(rom, file) ||
-          file.relativePath !== replacement.relativePath ||
-          file.filename !== replacement.filename ||
-          file.bytes !== replacement.bytes ||
-          file.modifiedAt !== replacement.modifiedAt
-        ) {
-          // Relocation can point to different content even when timestamps and sizes match.
-          this.executor.execute('collection.deleteContents', file.id);
-          this.executor.execute(
-            'collection.relocateFile',
+          model.relocate(
             replacement.relativePath,
             replacement.filename,
             replacement.bytes,
             replacement.modifiedAt,
-            file.id
+            key !== this.fileKey(rom, file)
+          )
+        ) {
+          const updated = model.toData();
+          this.executor.execute('collection.deleteContents', file.id);
+          this.executor.execute(
+            'collection.relocateFile',
+            updated.relativePath,
+            updated.filename,
+            updated.bytes,
+            updated.modifiedAt,
+            updated.id
           );
         }
       }

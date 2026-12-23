@@ -99,6 +99,32 @@ export class RomFile {
     return true;
   }
 
+  /** A different physical location invalidates evidence even when size and timestamp match. */
+  public relocate(
+    relativePath: string,
+    filename: string,
+    bytes: number,
+    modifiedAt: number | null,
+    locationChanged: boolean
+  ): boolean {
+    if (
+      !locationChanged &&
+      relativePath === this.state.relativePath &&
+      filename === this.state.filename
+    ) {
+      return this.observe(bytes, modifiedAt);
+    }
+    this.state = new RomFile({
+      ...this.state,
+      relativePath,
+      filename,
+      bytes,
+      modifiedAt,
+      inspectionStatus: 'pending'
+    }).toData();
+    return true;
+  }
+
   public inspect(input: FileInspection): FileInspection {
     const inspection = validateInspection(input);
     this.state = {

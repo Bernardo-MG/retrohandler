@@ -67,3 +67,27 @@ test('content owns normalized fingerprints without sharing mutable snapshots', (
   assert.equal(content.toData().fingerprints[0].hash, 'abcdef12');
   assert.throws(() => new RomContent({ ...data, fingerprints: [digest, digest] }));
 });
+
+
+test('relocation invalidates inspection even when physical properties are unchanged', () => {
+  const file = new RomFile({
+    id: 1,
+    romId: 'rom',
+    relativePath: '.',
+    filename: 'game.bin',
+    bytes: 4,
+    modifiedAt: 1,
+    inspectionStatus: 'inspected'
+  });
+  assert.equal(file.relocate('.', 'game.bin', 4, 1, false), false);
+  assert.equal(file.toData().inspectionStatus, 'inspected');
+  assert.throws(() => file.relocate('.', 'new.bin', -1, 1, true));
+  assert.equal(file.toData().filename, 'game.bin');
+  assert.equal(file.relocate('.', 'game.bin', 4, 1, true), true);
+  assert.equal(file.toData().inspectionStatus, 'pending');
+  file.inspect(inspection);
+  assert.equal(file.relocate('disc', 'new.bin', 4, 1, false), true);
+  assert.equal(file.toData().relativePath, 'disc');
+  assert.equal(file.toData().filename, 'new.bin');
+  assert.equal(file.toData().inspectionStatus, 'pending');
+});
