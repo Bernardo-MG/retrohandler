@@ -1,9 +1,10 @@
 import type { QueryExecutor } from '../../components/sqlite';
 import {
   type CollectionDat,
-  type DatCatalogueReceipt,
+  type StoredDatGame,
   normalizeDat
-} from '../../../domain/model/dat-catalogue';
+} from '../../../domain/services/dat-definition';
+import type { DatCatalogueReceipt } from '../../../contracts/collection-identification';
 import type { ContentMatch } from '../../../domain/model/dat-match';
 import {
   type FileInspection,
@@ -13,9 +14,9 @@ import {
 } from '../../../domain/model/rom-file';
 import type { FingerprintData, FingerprintAlgorithm } from '../../../domain/model/fingerprint';
 import { RomContent, type StoredContent } from '../../../domain/model/rom-content';
-import { DatGame, type StoredDatGame } from '../../../domain/model/dat-game';
+import { DatGame } from '../../../domain/model/dat-game';
 import { DatEntry } from '../../../domain/model/dat-entry';
-import type { CollectionIdentificationRepository } from '../../../domain/repositories/identification';
+import type { CollectionIdentificationRepository } from '../../contracts/collection-identification';
 
 interface DigestRow {
   algorithm: FingerprintAlgorithm | null;

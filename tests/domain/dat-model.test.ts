@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DatCatalogue, normalizeDat } from '../../src/domain/model/dat-catalogue';
+import { DatCatalogue } from '../../src/domain/model/dat-catalogue';
+import { normalizeDat } from '../../src/domain/services/dat-definition';
 import { DatEntry } from '../../src/domain/model/dat-entry';
 import { DatGame } from '../../src/domain/model/dat-game';
 
@@ -20,5 +21,28 @@ test('DAT games reject duplicate entries and catalogues reject invalid names', (
 });
 
 test('DAT imports reject circular parent relationships', () => {
-  assert.throws(() => normalizeDat({ name: 'Catalogue', games: [{ name: 'Game', parent: 'Game', entries: [{ filename: 'game.rom', fingerprints: [{ algorithm: 'crc32', hash: 'abcdef12' }] }] }] }), /Circular/);
+  assert.throws(
+    () => normalizeDat({
+      name: 'Catalogue',
+      games: [{ name: 'Game', parent: 'Game', entries: [{ filename: 'game.rom', fingerprints: [{ algorithm: 'crc32', hash: 'abcdef12' }] }] }]
+    }),
+    /Circular/
+  );
+});
+
+test('DAT definitions preserve parent names and normalize fingerprints', () => {
+  const result = normalizeDat({
+    name: ' Catalogue ',
+    games: [
+      { name: 'Parent', parent: null, entries: [] },
+      {
+        name: 'Child',
+        parent: 'Parent',
+        entries: [{ filename: 'game.rom', fingerprints: [{ algorithm: 'crc32', hash: 'ABCDEF12' }] }]
+      }
+    ]
+  });
+  assert.equal(result.name, 'Catalogue');
+  assert.equal(result.games[1].parent, 'Parent');
+  assert.equal(result.games[1].entries[0].fingerprints[0].hash, 'abcdef12');
 });

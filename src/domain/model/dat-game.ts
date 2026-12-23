@@ -1,10 +1,4 @@
-import { DatEntry, type DatEntryDefinition } from './dat-entry';
-
-export interface DatGameDefinition {
-  name: string;
-  parent: string | null;
-  entries: readonly DatEntryDefinition[];
-}
+import type { DatEntry } from './dat-entry';
 
 export class DatGame {
   public readonly entries: readonly DatEntry[];
@@ -23,14 +17,4 @@ export class DatGame {
     this.entries = Object.freeze([...entries]);
     Object.freeze(this);
   }
-}
-
-/** Read projection enriched with the catalogue display name. */
-export interface StoredDatGame {
-  id: number;
-  datId: number;
-  name: string;
-  parentId: number | null;
-  entries: (DatEntryDefinition & { id: number })[];
-  datName: string;
 }

@@ -44,11 +44,7 @@ test('domain models and rules have no dependencies outside the domain', () => {
 
 test('collection persistence adapters implement domain repository ports directly', () => {
   const repositories = path.resolve(root, '../main/database/repositories');
-  for (const name of [
-    'collection',
-    'collection-artwork',
-    'collection-identification'
-  ]) {
+  for (const name of ['collection', 'collection-artwork']) {
     const file = path.join(repositories, `${name}.ts`);
     assert.ok(
       imports(file).some((reference) => reference.startsWith('../../../domain/repositories/')),
@@ -59,7 +55,7 @@ test('collection persistence adapters implement domain repository ports directly
 
 test('application services use domain repository ports without backend contract aliases', () => {
   const main = path.resolve(root, '../main');
-  const obsolete = ['collection', 'collection-identification'].map((name) =>
+  const obsolete = ['collection'].map((name) =>
     path.join(main, 'contracts', name)
   );
   for (const file of obsolete) {
@@ -104,4 +100,10 @@ test('metadata editing is an application port, not a canonical domain model', ()
   const adapter = path.resolve(root, '../main/database/repositories/collection-metadata.ts');
   assert.ok(imports(adapter).includes('../../contracts/collection-metadata'));
   assert.equal(existsSync(path.join(root, 'repositories', 'metadata.ts')), false);
+});
+
+test('identification persistence uses the application port', () => {
+  const file = path.resolve(root, '../main/database/repositories/collection-identification.ts');
+  assert.ok(imports(file).includes('../../contracts/collection-identification'));
+  assert.equal(existsSync(path.join(root, 'repositories', 'identification.ts')), false);
 });

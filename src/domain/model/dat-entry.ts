@@ -1,10 +1,5 @@
 import { normalizeFingerprints, type FingerprintData } from './fingerprint';
 
-export interface DatEntryDefinition {
-  filename: string;
-  fingerprints: readonly FingerprintData[];
-}
-
 export class DatEntry {
   public readonly fingerprints: readonly FingerprintData[];
 

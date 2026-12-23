@@ -4,7 +4,7 @@ import type { ContentMatch } from '../model/dat-match';
 import type { FileObservation } from '../model/rom-file';
 import { type FingerprintAlgorithm, isStrongFingerprint } from '../model/fingerprint';
 import type { StoredContent } from '../model/rom-content';
-import type { StoredDatGame } from '../model/dat-game';
+import type { StoredDatGame } from './dat-definition';
 import { bestAssignment, fingerprintStrength } from './content-assignment';
 import type { DescriptorInventory } from './descriptor-inventory';
 
