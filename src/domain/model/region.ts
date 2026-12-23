@@ -1,4 +1,4 @@
 export interface Region {
-  code: string;
-  name: string;
+  readonly code: string;
+  readonly name: string;
 }

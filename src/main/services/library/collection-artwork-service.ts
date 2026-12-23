@@ -1,4 +1,4 @@
-import { ARTWORK_TYPES, type ArtworkType, type RomArtwork } from '../../../domain/model/rom-artwork';
+import { ARTWORK_TYPES, RomArtwork, type ArtworkType } from '../../../domain/model/rom-artwork';
 import { type MetadataUpdateMode } from '../../../domain/model/rom-metadata';
 import type { ArtworkCandidate } from '../../../contracts/collection-metadata';
 import type { CoverLookup, CoverSearch } from '../../../contracts/plugins/artwork';
@@ -27,12 +27,15 @@ export class CollectionArtworkService {
     signal?: AbortSignal
   ): Promise<boolean> {
     throwIfCancelled(signal);
-    if (!ARTWORK_TYPES.includes(type) || !isImageId(filename)) {
+    let artwork: RomArtwork;
+    try {
+      artwork = new RomArtwork(type, filename);
+    } catch {
       throw new Error('Invalid artwork assignment.');
     }
-    await this.cache.read(filename);
+    await this.cache.read(artwork.filename);
     throwIfCancelled(signal);
-    return this.repository.assign(romId, type, filename, mode);
+    return this.repository.assign(romId, artwork.type, artwork.filename, mode);
   }
 
   public remove(romId: string, type: ArtworkType): boolean {

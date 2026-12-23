@@ -5,7 +5,7 @@ import type {
 } from '../../../domain/model/rom-metadata';
 import { Rom, type RomData } from '../../../domain/model/rom';
 import { Company } from '../../../domain/model/company';
-import type { ReferenceCatalogues, ReferenceValue } from '../../../domain/model/reference-value';
+import { referenceCodes, type ReferenceCatalogues, type ReferenceValue } from '../../../domain/model/reference-value';
 import type { CollectionMetadataRepository } from '../../../domain/repositories/metadata';
 import { resolveMetadataScalars, validateMetadataUpdate } from '../../../domain/services/metadata-values';
 import type { QueryExecutor } from '../../components/sqlite';
@@ -113,16 +113,7 @@ export class SqliteCollectionMetadataRepository implements CollectionMetadataRep
     reference: (typeof REFERENCES)[number],
     values: readonly string[]
   ): void {
-    if (!Array.isArray(values)) {
-      throw new Error(`Invalid ${reference.field}.`);
-    }
-    const known = new Set(this.references(reference.list).map(({ code }) => code));
-    const codes = new Set(values);
-    for (const code of codes) {
-      if (!known.has(code)) {
-        throw new Error(`Unknown ${reference.field} code: ${String(code)}`);
-      }
-    }
+    const codes = referenceCodes(reference.field, values, this.references(reference.list));
     this.executor.execute(`${NAMESPACE}.${reference.clear}`, romId);
     for (const code of codes) {
       this.executor.execute(`${NAMESPACE}.${reference.insert}`, romId, code);
