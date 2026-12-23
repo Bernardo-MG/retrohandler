@@ -1,4 +1,4 @@
-import { RomArtwork, type ArtworkType } from '../../../domain/model/rom-artwork';
+import { RomArtwork, type ArtworkType, type RomArtworkData } from '../../../domain/model/rom-artwork';
 import { type MetadataUpdateMode } from '../../../domain/model/rom-metadata';
 import type { CollectionArtworkRepository } from '../../../domain/repositories/artwork';
 import type { QueryExecutor } from '../../components/sqlite';
@@ -7,10 +7,10 @@ import type { QueryExecutor } from '../../components/sqlite';
 export class SqliteCollectionArtworkRepository implements CollectionArtworkRepository {
   constructor(private readonly executor: QueryExecutor) {}
 
-  public list(romId: string): RomArtwork[] {
+  public list(romId: string): RomArtworkData[] {
     this.requireRom(romId);
     return this.executor
-      .findAll<RomArtwork>('collection-artwork.list', romId)
+      .findAll<RomArtworkData>('collection-artwork.list', romId)
       .map(({ type, filename }) => {
         const artwork = new RomArtwork(type, filename);
         return { type: artwork.type, filename: artwork.filename };

@@ -1,4 +1,4 @@
-import type { Rom } from './collection';
+import type { RomData } from '../domain/model/rom';
 import type { IdentificationStatus, Completeness, CompletenessStatus } from './collection-identification';
 
 export interface GameGroup {
@@ -27,7 +27,7 @@ export interface CollectionBrowseQuery extends CollectionLibraryQuery {
 }
 
 /** One row per logical ROM, regardless of its physical file or archive content count. */
-export interface CollectionLibraryRecord extends Rom {
+export interface CollectionLibraryRecord extends RomData {
   gameTitle: string | null;
   fileCount: number;
   bytes: number;

@@ -1,10 +1,19 @@
-import type { RomArtwork } from '../domain/model/rom-artwork';
+import type { RomArtworkData } from '../domain/model/rom-artwork';
 import type { RomMetadataData } from '../domain/model/rom-metadata';
 import type { RomData } from '../domain/model/rom';
-export type { ReferenceValue, ReferenceCatalogues } from '../domain/model/reference-value';
-export type { RomArtwork, ArtworkType } from '../domain/model/rom-artwork';
+import type { Genre } from '../domain/model/genre';
+import type { Region } from '../domain/model/region';
+import type { Language } from '../domain/model/language';
+
+export type { RomArtworkData, ArtworkType } from '../domain/model/rom-artwork';
 export { ARTWORK_TYPES } from '../domain/model/rom-artwork';
 export type { MetadataUpdateMode } from '../domain/model/rom-metadata';
+
+export interface ReferenceCatalogues {
+  genres: readonly Genre[];
+  regions: readonly Region[];
+  languages: readonly Language[];
+}
 
 /** Editable metadata projection, including ROM properties and reference codes/names. */
 export interface CollectionMetadataFields extends RomMetadataData, Pick<RomData, 'title' | 'version'> {
@@ -38,6 +47,6 @@ export interface CollectionMetadata extends CollectionMetadataFields {
   entryName: string;
 }
 
-export interface ArtworkCandidate extends RomArtwork {
+export interface ArtworkCandidate extends RomArtworkData {
   title: string;
 }

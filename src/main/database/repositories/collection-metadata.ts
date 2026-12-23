@@ -1,11 +1,12 @@
 import type {
   CollectionMetadata,
   MetadataPatch,
-  MetadataUpdateMode
+  MetadataUpdateMode,
+  ReferenceCatalogues
 } from '../../../contracts/collection-metadata';
 import { Rom, type RomData } from '../../../domain/model/rom';
 import { Company } from '../../../domain/model/company';
-import { referenceCodes, type ReferenceCatalogues, type ReferenceValue } from '../../../domain/model/reference-value';
+import { referenceCodes, type ReferenceValue } from '../../../domain/model/reference-value';
 import { validateMetadataUpdate, type CollectionMetadataRepository } from '../../contracts/collection-metadata';
 import {
   resolveMetadataScalars,

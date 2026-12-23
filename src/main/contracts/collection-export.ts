@@ -1,5 +1,5 @@
 import type { CollectionMetadataFields } from '../../contracts/collection-metadata';
-import type { RomArtwork } from '../../domain/model/rom-artwork';
+import type { RomArtworkData } from '../../domain/model/rom-artwork';
 import type { RomFileData } from '../../domain/model/rom-file';
 import type { RomData } from '../../domain/model/rom';
 
@@ -10,7 +10,7 @@ export interface CollectionExportEntry extends RomData {
     'description' | 'releaseDate' | 'maxPlayers' | 'developers' | 'publishers'
   > & { genreNames: readonly string[] };
   files: readonly Pick<RomFileData, 'relativePath' | 'filename'>[];
-  artworks: readonly RomArtwork[];
+  artworks: readonly RomArtworkData[];
 }
 
 export interface CollectionExportLibrary {

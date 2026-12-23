@@ -1,4 +1,4 @@
-import type { CollectionMetadata, RomArtwork, ArtworkCandidate } from '../../contracts/collection-metadata';
+import type { CollectionMetadata, RomArtworkData, ArtworkCandidate } from '../../contracts/collection-metadata';
 import type { CollectionFileDetails } from '../../contracts/collection';
 import type { Identification } from '../../contracts/collection-identification';
 
@@ -6,7 +6,7 @@ export interface CollectionDetailState {
   detail: CollectionMetadata | null;
   files: CollectionFileDetails[];
   identity: Identification | null;
-  artworks: RomArtwork[];
+  artworks: RomArtworkData[];
   candidates: ArtworkCandidate[];
 }
 

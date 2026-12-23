@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { imports, inside, sourceFiles } from '../helpers/source-inspection';
@@ -112,4 +112,17 @@ test('registration persistence uses the application port', () => {
   const file = path.resolve(root, '../main/database/repositories/collection.ts');
   assert.ok(imports(file).includes('../../contracts/collection-registration'));
   assert.equal(existsSync(path.join(root, 'repositories', 'registration.ts')), false);
+});
+
+test('collection contracts distinguish domain behavior from shared data', () => {
+  const contracts = path.resolve(root, '../contracts');
+  const collection = readFileSync(path.join(contracts, 'collection.ts'), 'utf8');
+  const metadata = readFileSync(path.join(contracts, 'collection-metadata.ts'), 'utf8');
+  assert.doesNotMatch(collection, /\bas Rom(?:File)?\b/);
+  assert.match(metadata, /interface ArtworkCandidate extends RomArtworkData\b/);
+  assert.match(metadata, /interface ReferenceCatalogues\b/);
+  assert.doesNotMatch(
+    readFileSync(path.join(root, 'model', 'reference-value.ts'), 'utf8'),
+    /interface ReferenceCatalogues\b/
+  );
 });

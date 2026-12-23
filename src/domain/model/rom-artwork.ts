@@ -6,8 +6,13 @@ export type ArtworkType = (typeof ARTWORK_TYPES)[number];
 export const isImageId = (id: unknown): id is string =>
   typeof id === 'string' && /^[a-f0-9]{64}\.(jpg|png|webp)$/.test(id);
 
+export interface RomArtworkData {
+  readonly type: ArtworkType;
+  readonly filename: string;
+}
+
 /** An artwork value associated with a ROM by its owner and type. */
-export class RomArtwork {
+export class RomArtwork implements RomArtworkData {
   constructor(
     public readonly type: ArtworkType,
     public readonly filename: string

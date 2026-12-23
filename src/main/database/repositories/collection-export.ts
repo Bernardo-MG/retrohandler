@@ -1,6 +1,6 @@
 import { MAX_EXPORT_ENTRIES } from '../../../contracts/plugins/export';
 import { isSystemId } from '../../../contracts/system-id';
-import type { RomArtwork } from '../../../domain/model/rom-artwork';
+import type { RomArtworkData } from '../../../domain/model/rom-artwork';
 import type { QueryExecutor } from '../../components/sqlite';
 import type { CollectionExportEntry, CollectionExportLibrary } from '../../contracts/collection-export';
 import type { RomData } from '../../../domain/model/rom';
@@ -40,7 +40,7 @@ export class SqliteCollectionExportRepository implements CollectionExportLibrary
           .findAll<CollectionExportEntry['files'][number]>('collection.filesForRom', rom.id)
           .map(({ relativePath, filename }) => ({ relativePath, filename })),
         artworks: this.executor
-          .findAll<RomArtwork>('collection-artwork.list', rom.id)
+          .findAll<RomArtworkData>('collection-artwork.list', rom.id)
           .map(({ type, filename }) => ({ type, filename }))
       }));
     });

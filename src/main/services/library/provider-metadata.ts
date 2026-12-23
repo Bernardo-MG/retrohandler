@@ -4,7 +4,7 @@ import {
   type MetadataPatch
 } from '../../../contracts/collection-metadata';
 import { RomMetadata } from '../../../domain/model/rom-metadata';
-import { type ReferenceCatalogues } from '../../../domain/model/reference-value';
+import type { ReferenceCatalogues } from '../../../contracts/collection-metadata';
 import type { ProviderMetadata } from '../../../contracts/plugins/metadata';
 import { Company } from '../../../domain/model/company';
 

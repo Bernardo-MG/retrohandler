@@ -5,7 +5,7 @@ import type {
 import { setImmediate } from 'node:timers/promises';
 import { METADATA_FIELDS, type CollectionMetadata } from '../../../contracts/collection-metadata';
 import { type ArtworkType } from '../../../domain/model/rom-artwork';
-import { type ReferenceCatalogues } from '../../../domain/model/reference-value';
+import type { ReferenceCatalogues } from '../../../contracts/collection-metadata';
 import type { CoverLookup } from '../../../contracts/plugins/artwork';
 import { romTitleTags } from '../../../rom/rom-search-identity';
 import type { CollectionMetadataRepository } from '../../contracts/collection-metadata';

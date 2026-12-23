@@ -1,16 +1,6 @@
-import type { Genre } from './genre';
-import type { Region } from './region';
-import type { Language } from './language';
-
 export interface ReferenceValue {
   readonly code: string;
   readonly name: string;
-}
-
-export interface ReferenceCatalogues {
-  genres: readonly Genre[];
-  regions: readonly Region[];
-  languages: readonly Language[];
 }
 
 /** Resolve a ROM's reference selection against the authoritative catalogue. */

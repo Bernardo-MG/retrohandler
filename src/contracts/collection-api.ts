@@ -1,5 +1,6 @@
 import type { ScanProgress, ScanWarning } from '../shared';
-import type { Rom, CollectionFileDetails } from './collection';
+import type { RomData } from '../domain/model/rom';
+import type { CollectionFileDetails } from './collection';
 import type {
   Identification,
   DatCatalogueReceipt,
@@ -20,7 +21,7 @@ import type {
   MetadataField,
   MetadataPatch,
   ReferenceCatalogues,
-  RomArtwork
+  RomArtworkData
 } from './collection-metadata';
 import type { CoverLookup, CoverSearch } from './plugins/artwork';
 import type { RegistryIdentity } from './registry-identity';
@@ -28,7 +29,7 @@ import type { RegistryIdentity } from './registry-identity';
 export interface CollectionScanReceipt {
   root: string;
   systemId: string;
-  roms: Rom[];
+  roms: RomData[];
   ignored: number;
   warnings: ScanWarning[];
 }
@@ -78,7 +79,7 @@ export interface CollectionApi {
   scanCollection(folder: string, systemId: string, jobId: string): Promise<CollectionScanReceipt>;
   cancelCollectionScan(jobId: string): Promise<boolean>;
   onCollectionScanProgress(listener: (update: { jobId: string; progress: ScanProgress }) => void): () => void;
-  relocateCollectionRom(romId: string, directory: string, entryName: string): Promise<Rom>;
+  relocateCollectionRom(romId: string, directory: string, entryName: string): Promise<RomData>;
   removeCollectionRoms(romIds: readonly string[]): Promise<number>;
   setCollectionSystem(systemId: string, romIds: readonly string[]): Promise<number>;
   listGameGroups(): Promise<GameGroup[]>;
@@ -106,7 +107,7 @@ export interface CollectionApi {
     candidateId: string,
     fields: readonly MetadataField[]
   ): Promise<CollectionMetadata>;
-  listCollectionArtworks(romId: string): Promise<RomArtwork[]>;
+  listCollectionArtworks(romId: string): Promise<RomArtworkData[]>;
   listCollectionArtworkProviders(): Promise<CollectionArtworkProvider[]>;
   findCollectionArtwork(
     providerId: string,
