@@ -13,7 +13,8 @@ import {
 } from '../../../domain/model/rom-file';
 import type { FingerprintData, FingerprintAlgorithm } from '../../../domain/model/fingerprint';
 import { RomContent, type StoredContent } from '../../../domain/model/rom-content';
-import type { StoredDatGame } from '../../../domain/model/dat-game';
+import { DatGame, type StoredDatGame } from '../../../domain/model/dat-game';
+import { DatEntry } from '../../../domain/model/dat-entry';
 import type { CollectionIdentificationRepository } from '../../../domain/repositories/identification';
 
 interface DigestRow {
@@ -200,6 +201,20 @@ export class SqliteCollectionIdentificationRepository implements CollectionIdent
         }
       }
     }
-    return [...games.values()];
+    return [...games.values()].map((game) => {
+      const validated = new DatGame(
+        game.id, game.datId, game.name, game.parentId,
+        game.entries.map((entry) => new DatEntry(entry.id, entry.filename, entry.fingerprints))
+      );
+      return {
+        ...game,
+        name: validated.name,
+        entries: validated.entries.map((entry, index) => ({
+          id: game.entries[index].id,
+          filename: entry.filename,
+          fingerprints: entry.fingerprints
+        }))
+      };
+    });
   }
 }

@@ -1,4 +1,5 @@
-import { normalizeFingerprints } from './fingerprint';
+import { DatEntry } from './dat-entry';
+import { DatGame } from './dat-game';
 import type { DatGameDefinition } from './dat-game';
 
 export interface CollectionDat {
@@ -6,22 +7,28 @@ export interface CollectionDat {
   games: readonly DatGameDefinition[];
 }
 
-export interface DatCatalogue {
-  id: number;
-  name: string;
+export class DatCatalogue {
+  public readonly name: string;
+
+  constructor(public readonly id: number | null, name: string) {
+    this.name = name.trim();
+    if (!this.name || this.name.length > 250 || this.name.includes('\0')) {
+      throw new Error('Invalid DAT catalogue name.');
+    }
+    Object.freeze(this);
+  }
 }
 
-export interface DatCatalogueReceipt extends DatCatalogue {
+export interface DatCatalogueReceipt {
+  id: number;
+  name: string;
   games: number;
   entries: number;
 }
 
 /** Validate an import as a whole before replacing any existing catalogue. */
 export function normalizeDat(dat: CollectionDat): CollectionDat {
-  const name = dat.name.trim();
-  if (!name || name.length > 250 || name.includes('\0')) {
-    throw new Error('Invalid DAT catalogue name.');
-  }
+  const catalogue = new DatCatalogue(null, dat.name);
   const parents = new Map<string, string | null>();
   let hasFingerprints = false;
   const games = dat.games.map((game) => {
@@ -29,17 +36,14 @@ export function normalizeDat(dat: CollectionDat): CollectionDat {
       throw new Error(`Invalid or duplicate DAT game: ${game.name}`);
     }
     parents.set(game.name, game.parent);
-    const names = new Set<string>();
-    const entries = game.entries.map((entry) => {
-      if (!entry.filename.trim() || entry.filename.includes('\0') || names.has(entry.filename)) {
-        throw new Error(`Invalid or duplicate DAT entry in ${game.name}: ${entry.filename}`);
-      }
-      names.add(entry.filename);
-      const fingerprints = normalizeFingerprints(entry.fingerprints);
-      hasFingerprints ||= fingerprints.length > 0;
-      return { filename: entry.filename, fingerprints };
-    });
-    return { name: game.name, parent: game.parent, entries };
+    const entries = game.entries.map((entry) => new DatEntry(null, entry.filename, entry.fingerprints));
+    const validated = new DatGame(null, null, game.name, null, entries);
+    hasFingerprints ||= validated.entries.some((entry) => entry.fingerprints.length > 0);
+    return {
+      name: validated.name,
+      parent: game.parent,
+      entries: validated.entries.map(({ filename, fingerprints }) => ({ filename, fingerprints }))
+    };
   });
   if (!hasFingerprints) {
     throw new Error('No supported content hashes found in DAT.');
@@ -63,5 +67,5 @@ export function normalizeDat(dat: CollectionDat): CollectionDat {
       checked.add(visited);
     }
   }
-  return { name, games };
+  return { name: catalogue.name, games };
 }
