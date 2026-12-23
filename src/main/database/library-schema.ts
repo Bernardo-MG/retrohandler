@@ -25,18 +25,18 @@ const TABLES = [
   'roms'
 ] as const;
 
-/** Open only a fresh database or the approved collection schema, never an older model. */
-export function initializeCollectionSchema(executor: QueryExecutor): void {
+/** Open only a fresh database or the approved library schema, never an older model. */
+export function initializeLibrarySchema(executor: QueryExecutor): void {
   executor.transaction(() => {
     const { user_version: version } = executor.findRequired<{ user_version: number }>('schema.readVersion');
-    const objects = executor.findAll<{ name: string; type: string }>('schema.inspectCollectionObjects');
+    const objects = executor.findAll<{ name: string; type: string }>('schema.inspectDatabaseObjects');
     if (version === 0 && !objects.length) {
-      executor.executeBatch('collectionSchema.create');
+      executor.executeBatch('librarySchema.create');
       executor.setUserVersion(VERSION);
       return;
     }
     if (version !== VERSION) {
-      throw new Error('Unsupported collection database version. Back up the database and move it aside.');
+      throw new Error('Unsupported library database version. Back up the database and move it aside.');
     }
     const tables = objects
       .filter(({ type }) => type === 'table')
@@ -48,12 +48,12 @@ export function initializeCollectionSchema(executor: QueryExecutor): void {
       objects.some(({ type }) => type !== 'table' && type !== 'index')
     ) {
       throw new Error(
-        'Database does not match the collection model. Back it up and move it aside before starting.'
+        'Database does not match the library schema. Back it up and move it aside before starting.'
       );
     }
     if (executor.findOne('schema.findForeignKeyViolation') !== null) {
       throw new Error(
-        'Collection database contains invalid relationships. Back it up and move it aside before starting.'
+        'Library database contains invalid relationships. Back it up and move it aside before starting.'
       );
     }
   });

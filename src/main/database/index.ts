@@ -1,24 +1,21 @@
 import path from 'node:path';
 import { DatabaseConnection, SqlQueryRegistry, type DatabaseFactory } from '../components/sqlite';
-import { initializeCollectionSchema } from './collection-schema';
+import { initializeLibrarySchema } from './library-schema';
 
-export { SqliteCollectionIdentificationRepository } from './repositories/collection-identification';
-export { SqliteCollectionExportRepository } from './repositories/collection-export';
-export { SqliteCollectionRepository } from './repositories/collection';
-export { SqliteCollectionLibraryRepository } from './repositories/collection-library';
-export { SqliteCollectionMetadataRepository } from './repositories/collection-metadata';
-export { SqliteRomArtworkRepository } from './repositories/collection-artwork';
+export { SqliteIdentificationRepository } from './repositories/identification';
+export { SqliteLibraryExportRepository } from './repositories/library-export';
+export { SqliteRomRepository } from './repositories/rom';
+export { SqliteLibraryRepository } from './repositories/library';
+export { SqliteRomMetadataRepository } from './repositories/rom-metadata';
+export { SqliteRomArtworkRepository } from './repositories/rom-artwork';
 
-export function openCollectionDatabase(
-  filePath: string,
-  createDatabase?: DatabaseFactory
-): DatabaseConnection {
+export function openLibraryDatabase(filePath: string, createDatabase?: DatabaseFactory): DatabaseConnection {
   const registry = new SqlQueryRegistry();
   registry.loadDirectory(path.join(__dirname, 'queries'));
-  registry.load('collectionSchema', path.join(__dirname, 'schema', 'collection.sql'));
+  registry.load('librarySchema', path.join(__dirname, 'schema', 'library.sql'));
   const connection = DatabaseConnection.open(filePath, registry, createDatabase);
   try {
-    initializeCollectionSchema(connection.executor);
+    initializeLibrarySchema(connection.executor);
     return connection;
   } catch (error) {
     connection.close();

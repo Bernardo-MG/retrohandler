@@ -14,7 +14,7 @@ import type {
 import type { CollectionLibraryReader } from '../../contracts/collection-library';
 import { Game } from '../../../domain/model/game';
 
-const NAMESPACE = 'collection-library';
+const NAMESPACE = 'library';
 const SORTS = {
   title: 'sortTitle',
   system: 'sortSystem',
@@ -22,7 +22,7 @@ const SORTS = {
 } as const;
 
 /** Browse logical releases and maintain their optional game relationships. */
-export class SqliteCollectionLibraryRepository implements CollectionLibraryReader {
+export class SqliteLibraryRepository implements CollectionLibraryReader {
   constructor(private readonly executor: QueryExecutor) {}
 
   public queryLibrary(query: CollectionLibraryQuery): CollectionLibraryPage<CollectionLibraryRecord> {
@@ -142,7 +142,7 @@ export class SqliteCollectionLibraryRepository implements CollectionLibraryReade
     return this.executor.transaction(() => {
       for (const id of ids) {
         if (!this.executor.execute(`${NAMESPACE}.assignSystem`, systemId, id)) {
-          throw new Error(`ROM not found in the collection: ${id}`);
+          throw new Error(`ROM not found in the library: ${id}`);
         }
       }
       return ids.length;
@@ -158,10 +158,10 @@ export class SqliteCollectionLibraryRepository implements CollectionLibraryReade
   private assign(gameId: number | null, ids: readonly string[]): void {
     for (const id of ids) {
       if (!this.executor.execute(`${NAMESPACE}.assignGame`, gameId, id)) {
-        throw new Error(`ROM not found in the collection: ${id}`);
+        throw new Error(`ROM not found in the library: ${id}`);
       }
     }
-    this.executor.execute('collection.deleteUnusedGames');
+    this.executor.execute('rom.deleteUnusedGames');
   }
 
   private requireGame(id: number): GameGroup {
@@ -248,20 +248,20 @@ export class SqliteCollectionLibraryRepository implements CollectionLibraryReade
           code !== undefined && code !== null && (!isText(code, 64) || !code.trim() || code.includes('\0'))
       )
     ) {
-      throw new Error('Invalid collection library filter.');
+      throw new Error('Invalid library filter.');
     }
     if (
       !isIntegerInRange(query.offset, 0, Number.MAX_SAFE_INTEGER) ||
       !isIntegerInRange(query.limit, 1, 200)
     ) {
-      throw new Error('Invalid collection library page.');
+      throw new Error('Invalid library page.');
     }
     if (
       typeof query.sort !== 'string' ||
       !Object.hasOwn(SORTS, query.sort) ||
       typeof query.descending !== 'boolean'
     ) {
-      throw new Error('Invalid collection library sort.');
+      throw new Error('Invalid library sort.');
     }
   }
 }

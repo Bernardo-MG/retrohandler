@@ -9,7 +9,7 @@ type ExportRow = RomData &
   Pick<CollectionExportEntry['metadata'], 'description' | 'releaseDate' | 'maxPlayers'>;
 
 /** Read one coherent selection from the normalized catalogue, without inspecting ROM files. */
-export class SqliteCollectionExportRepository implements CollectionExportLibrary {
+export class SqliteLibraryExportRepository implements CollectionExportLibrary {
   constructor(private readonly executor: QueryExecutor) {}
 
   public selectExportEntries(systemId: string | null): CollectionExportEntry[] {
@@ -18,7 +18,7 @@ export class SqliteCollectionExportRepository implements CollectionExportLibrary
     }
     return this.executor.transaction(() => {
       const rows = this.executor.findAll<ExportRow>(
-        'collection-export.selectRoms',
+        'library-export.selectRoms',
         systemId,
         systemId,
         MAX_EXPORT_ENTRIES + 1
@@ -32,22 +32,22 @@ export class SqliteCollectionExportRepository implements CollectionExportLibrary
           description,
           releaseDate,
           maxPlayers,
-          genreNames: this.names('collection-export.genreNames', rom.id),
-          developers: this.names('collection-metadata.romDevelopers', rom.id),
-          publishers: this.names('collection-metadata.romPublishers', rom.id)
+          genreNames: this.names('library-export.genreNames', rom.id),
+          developers: this.names('rom-metadata.romDevelopers', rom.id),
+          publishers: this.names('rom-metadata.romPublishers', rom.id)
         },
         files: this.executor
-          .findAll<CollectionExportEntry['files'][number]>('collection.filesForRom', rom.id)
+          .findAll<CollectionExportEntry['files'][number]>('rom.filesForRom', rom.id)
           .map(({ relativePath, filename }) => ({ relativePath, filename })),
         artworks: this.executor
-          .findAll<RomArtworkData>('collection-artwork.list', rom.id)
+          .findAll<RomArtworkData>('rom-artwork.list', rom.id)
           .map(({ type, filename }) => ({ type, filename }))
       }));
     });
   }
 
   public protectedRoots(): string[] {
-    return this.executor.findAll<{ path: string }>('collection-export.protectedRoots').map((row) => row.path);
+    return this.executor.findAll<{ path: string }>('library-export.protectedRoots').map((row) => row.path);
   }
 
   private names(query: string, romId: string): string[] {

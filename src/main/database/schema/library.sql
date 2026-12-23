@@ -1,5 +1,5 @@
 -- name: create
--- Initial v1 collection schema.
+-- Initial v1 library schema.
 
 -- Reference catalogues.
 

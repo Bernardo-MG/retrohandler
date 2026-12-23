@@ -5,41 +5,41 @@ import { QueryExecutor, SqlQueryRegistry } from '../../src/main/components/sqlit
 import type { Identification, CompletenessStatus } from '../../src/contracts/collection-identification';
 import type { CollectionBrowseQuery, CollectionLibraryQuery } from '../../src/contracts/collection-library';
 import type { CollectionIdentificationReader } from '../../src/main/contracts/collection-library';
-import { SqliteCollectionLibraryRepository } from '../../src/main/database/repositories/collection-library';
+import { SqliteLibraryRepository } from '../../src/main/database/repositories/library';
 import { CollectionLibraryService } from '../../src/main/services/library/collection-library-service';
 import { sqliteTestAdapter } from '../helpers/sqlite-test-adapter';
 
 const COVER = `${'a'.repeat(64)}.png`;
 
 async function withLibrary<T>(
-  run: (repository: SqliteCollectionLibraryRepository, executor: QueryExecutor) => T | Promise<T>
+  run: (repository: SqliteLibraryRepository, executor: QueryExecutor) => T | Promise<T>
 ): Promise<T> {
   const registry = new SqlQueryRegistry();
   const database = path.resolve(__dirname, '../../src/main/database');
-  registry.load('collectionSchema', path.join(database, 'schema/collection.sql'));
-  registry.load('collection', path.join(database, 'queries/collection.sql'));
-  registry.load('collection-library', path.join(database, 'queries/collection-library.sql'));
+  registry.load('librarySchema', path.join(database, 'schema/library.sql'));
+  registry.load('rom', path.join(database, 'queries/rom.sql'));
+  registry.load('library', path.join(database, 'queries/library.sql'));
   const handle = sqliteTestAdapter(':memory:');
   try {
     handle.pragma('foreign_keys = ON');
     const executor = new QueryExecutor(handle, registry);
-    executor.executeBatch('collectionSchema.create');
-    return await run(new SqliteCollectionLibraryRepository(executor), executor);
+    executor.executeBatch('librarySchema.create');
+    return await run(new SqliteLibraryRepository(executor), executor);
   } finally {
     handle.close();
   }
 }
 
 function seed(executor: QueryExecutor): void {
-  executor.execute('collection.insertRom', 'a', 'nes', 'Mario', '/roms/nes', 'Mario (USA).nes');
-  executor.execute('collection.insertRom', 'b', 'nes', 'Mario', '/other/nes', 'Mario (Japan).nes');
-  executor.execute('collection.insertRom', 'c', 'snes', 'Zelda', '/roms/snes', 'Zelda.sfc');
-  executor.execute('collection.insertRom', 'd', 'nes', 'Game_%', '/roms/nes', 'Game_%.nes');
-  executor.execute('collection.insertFile', 'a', '.', 'Mario (USA).nes', 10, 1);
-  executor.execute('collection.insertFile', 'a', '.', 'Mario.txt', 5, 1);
-  executor.execute('collection.insertFile', 'b', '.', 'Mario (Japan).nes', 8, 1);
-  executor.execute('collection.insertFile', 'c', '.', 'Zelda.sfc', 20, 1);
-  executor.execute('collection.insertFile', 'd', '.', 'Game_%.nes', 1, 1);
+  executor.execute('rom.insertRom', 'a', 'nes', 'Mario', '/roms/nes', 'Mario (USA).nes');
+  executor.execute('rom.insertRom', 'b', 'nes', 'Mario', '/other/nes', 'Mario (Japan).nes');
+  executor.execute('rom.insertRom', 'c', 'snes', 'Zelda', '/roms/snes', 'Zelda.sfc');
+  executor.execute('rom.insertRom', 'd', 'nes', 'Game_%', '/roms/nes', 'Game_%.nes');
+  executor.execute('rom.insertFile', 'a', '.', 'Mario (USA).nes', 10, 1);
+  executor.execute('rom.insertFile', 'a', '.', 'Mario.txt', 5, 1);
+  executor.execute('rom.insertFile', 'b', '.', 'Mario (Japan).nes', 8, 1);
+  executor.execute('rom.insertFile', 'c', '.', 'Zelda.sfc', 20, 1);
+  executor.execute('rom.insertFile', 'd', '.', 'Game_%.nes', 1, 1);
   executor.execute({ sql: 'UPDATE roms SET version = ? WHERE id = ?' }, 'Rev 1', 'a');
   executor.execute({ sql: 'INSERT INTO rom_metadata VALUES (?, ?, ?, ?)' }, 'a', 'Description', '1985', 2);
   executor.execute({ sql: 'INSERT INTO rom_artworks VALUES (?, ?, ?)' }, 'a', 'boxart', COVER);
@@ -276,14 +276,14 @@ test('reject empty group selections, invalid group titles and malformed browsing
       { gameId: 0 },
       { genre: '' }
     ]) {
-      assert.throws(() => repository.queryLibrary(query(invalid)), /Invalid collection library filter/);
+      assert.throws(() => repository.queryLibrary(query(invalid)), /Invalid library filter/);
     }
     for (const invalid of [{ limit: 0 }, { limit: 201 }, { offset: -1 }, { offset: 1.5 }]) {
-      assert.throws(() => repository.queryLibrary(query(invalid)), /Invalid collection library page/);
+      assert.throws(() => repository.queryLibrary(query(invalid)), /Invalid library page/);
     }
     assert.throws(
       () => repository.queryLibrary(query({ sort: 'unknown' as CollectionLibraryQuery['sort'] })),
-      /Invalid collection library sort/
+      /Invalid library sort/
     );
   }));
 
@@ -405,7 +405,7 @@ test('invalid calculated filters and pagination are rejected before evaluating R
     );
     await assert.rejects(
       service.queryLibrary(query({ identification: 'verified', limit: 201 })),
-      /Invalid collection library page/
+      /Invalid library page/
     );
     assert.deepEqual(seen, []);
   }));

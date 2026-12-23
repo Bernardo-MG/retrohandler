@@ -1,7 +1,7 @@
 -- name: readVersion
 PRAGMA user_version;
 
--- name: inspectCollectionObjects
+-- name: inspectDatabaseObjects
 SELECT
   name,
   type

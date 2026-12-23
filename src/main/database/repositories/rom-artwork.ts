@@ -9,12 +9,10 @@ export class SqliteRomArtworkRepository implements RomArtworkRepository {
 
   public list(romId: string): RomArtworkData[] {
     this.requireRom(romId);
-    return this.executor
-      .findAll<RomArtworkData>('collection-artwork.list', romId)
-      .map(({ type, filename }) => {
-        const artwork = new RomArtwork(type, filename);
-        return { type: artwork.type, filename: artwork.filename };
-      });
+    return this.executor.findAll<RomArtworkData>('rom-artwork.list', romId).map(({ type, filename }) => {
+      const artwork = new RomArtwork(type, filename);
+      return { type: artwork.type, filename: artwork.filename };
+    });
   }
 
   public assign(
@@ -29,7 +27,7 @@ export class SqliteRomArtworkRepository implements RomArtworkRepository {
     }
     return this.executor.transaction(() => {
       this.requireRom(romId);
-      const query = mode === 'replace' ? 'collection-artwork.assign' : 'collection-artwork.fillMissing';
+      const query = mode === 'replace' ? 'rom-artwork.assign' : 'rom-artwork.fillMissing';
       return this.executor.execute(query, romId, artwork.type, artwork.filename) > 0;
     });
   }
@@ -38,21 +36,21 @@ export class SqliteRomArtworkRepository implements RomArtworkRepository {
     RomArtwork.requireType(type);
     return this.executor.transaction(() => {
       this.requireRom(romId);
-      return this.executor.execute('collection-artwork.remove', romId, type) > 0;
+      return this.executor.execute('rom-artwork.remove', romId, type) > 0;
     });
   }
 
   public getReferencedArtworkIds(): Set<string> {
     return new Set(
       this.executor
-        .findAll<{ filename: string }>('collection-artwork.referencedFilenames')
+        .findAll<{ filename: string }>('rom-artwork.referencedFilenames')
         .map(({ filename }) => filename)
     );
   }
 
   private requireRom(romId: string): void {
-    if (!this.executor.findOne('collection.findRom', romId)) {
-      throw new Error('ROM not found in the collection.');
+    if (!this.executor.findOne('rom.findRom', romId)) {
+      throw new Error('ROM not found in the library.');
     }
   }
 }

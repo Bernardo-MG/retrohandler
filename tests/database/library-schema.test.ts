@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { test } from 'node:test';
-import { openCollectionDatabase, SqliteCollectionLibraryRepository } from '../../src/main/database';
+import { openLibraryDatabase, SqliteLibraryRepository } from '../../src/main/database';
 import { sqliteTestAdapter } from '../helpers/sqlite-test-adapter';
 import { withTestDirectory } from '../helpers/test-directory';
 
-test('open and reopen the initial collection schema with all reference catalogues and persisted releases', () =>
-  withTestDirectory('collection-schema-', (root) => {
-    const filename = path.join(root, 'collection.sqlite');
-    const database = openCollectionDatabase(filename, sqliteTestAdapter);
+test('open and reopen the initial library schema with all reference catalogues and persisted releases', () =>
+  withTestDirectory('library-schema-', (root) => {
+    const filename = path.join(root, 'library.sqlite');
+    const database = openLibraryDatabase(filename, sqliteTestAdapter);
     try {
       const executor = database.executor;
       assert.equal(
@@ -39,17 +39,17 @@ test('open and reopen the initial collection schema with all reference catalogue
     } finally {
       database.close();
     }
-    const reopened = openCollectionDatabase(filename, sqliteTestAdapter);
+    const reopened = openLibraryDatabase(filename, sqliteTestAdapter);
     try {
-      assert.equal(new SqliteCollectionLibraryRepository(reopened.executor).findEntry('r')?.title, 'Game');
-      assert.equal(new SqliteCollectionLibraryRepository(reopened.executor).statistics().total.romCount, 1);
+      assert.equal(new SqliteLibraryRepository(reopened.executor).findEntry('r')?.title, 'Game');
+      assert.equal(new SqliteLibraryRepository(reopened.executor).statistics().total.romCount, 1);
     } finally {
       reopened.close();
     }
   }));
 
 test('a previous version-1 library is rejected without migrating or dropping its records', () =>
-  withTestDirectory('collection-schema-', (root) => {
+  withTestDirectory('library-schema-', (root) => {
     const filename = path.join(root, 'previous.sqlite');
     const previous = sqliteTestAdapter(filename);
     previous.exec(
@@ -57,8 +57,8 @@ test('a previous version-1 library is rejected without migrating or dropping its
     );
     previous.close();
     assert.throws(
-      () => openCollectionDatabase(filename, sqliteTestAdapter),
-      /does not match the collection model/
+      () => openLibraryDatabase(filename, sqliteTestAdapter),
+      /does not match the library schema/
     );
     const reopened = sqliteTestAdapter(filename);
     try {
@@ -72,7 +72,7 @@ test('a previous version-1 library is rejected without migrating or dropping its
   }));
 
 test('unknown version, incomplete version-1 schema and unversioned nonempty database are rejected', () =>
-  withTestDirectory('collection-schema-', (root) => {
+  withTestDirectory('library-schema-', (root) => {
     for (const [name, sql] of [
       ['future', 'PRAGMA user_version = 2'],
       ['incomplete', 'CREATE TABLE roms (id TEXT); PRAGMA user_version = 1'],
@@ -83,35 +83,35 @@ test('unknown version, incomplete version-1 schema and unversioned nonempty data
       handle.exec(sql);
       handle.close();
       assert.throws(
-        () => openCollectionDatabase(filename, sqliteTestAdapter),
-        /database version|collection model/
+        () => openLibraryDatabase(filename, sqliteTestAdapter),
+        /database version|library schema/
       );
     }
   }));
 
-test('unexpected tables and views in a collection database are rejected', () =>
-  withTestDirectory('collection-schema-', (root) => {
+test('unexpected tables and views in a library database are rejected', () =>
+  withTestDirectory('library-schema-', (root) => {
     for (const [name, sql] of [
       ['table', 'CREATE TABLE unrelated (id INTEGER)'],
       ['view', 'CREATE VIEW unrelated AS SELECT id FROM roms']
     ]) {
       const filename = path.join(root, `${name}.sqlite`);
-      const database = openCollectionDatabase(filename, sqliteTestAdapter);
+      const database = openLibraryDatabase(filename, sqliteTestAdapter);
       database.close();
       const handle = sqliteTestAdapter(filename);
       handle.exec(sql);
       handle.close();
       assert.throws(
-        () => openCollectionDatabase(filename, sqliteTestAdapter),
-        /does not match the collection model/
+        () => openLibraryDatabase(filename, sqliteTestAdapter),
+        /does not match the library schema/
       );
     }
   }));
 
-test('a collection with invalid foreign keys is rejected without modifying its records', () =>
-  withTestDirectory('collection-schema-', (root) => {
-    const filename = path.join(root, 'collection.sqlite');
-    const database = openCollectionDatabase(filename, sqliteTestAdapter);
+test('a library database with invalid foreign keys is rejected without modifying its records', () =>
+  withTestDirectory('library-schema-', (root) => {
+    const filename = path.join(root, 'library.sqlite');
+    const database = openLibraryDatabase(filename, sqliteTestAdapter);
     database.close();
     const handle = sqliteTestAdapter(filename);
     try {
@@ -120,10 +120,7 @@ test('a collection with invalid foreign keys is rejected without modifying its r
     } finally {
       handle.close();
     }
-    assert.throws(
-      () => openCollectionDatabase(filename, sqliteTestAdapter),
-      /contains invalid relationships/
-    );
+    assert.throws(() => openLibraryDatabase(filename, sqliteTestAdapter), /contains invalid relationships/);
     const reopened = sqliteTestAdapter(filename);
     try {
       assert.equal(

@@ -3,28 +3,28 @@ import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { test } from 'node:test';
 import { QueryExecutor, SqlQueryRegistry } from '../../src/main/components/sqlite';
-import { SqliteCollectionRepository } from '../../src/main/database/repositories/collection';
+import { SqliteRomRepository } from '../../src/main/database/repositories/rom';
 import { LogicalRomScanner } from '../../src/main/scanner';
 import { CollectionScanService } from '../../src/main/services/library/collection-scan-service';
 import { sqliteTestAdapter } from '../helpers/sqlite-test-adapter';
 import { withTestDirectory } from '../helpers/test-directory';
 
 async function withCollection<T>(
-  run: (repository: SqliteCollectionRepository, executor: QueryExecutor) => T | Promise<T>
+  run: (repository: SqliteRomRepository, executor: QueryExecutor) => T | Promise<T>
 ): Promise<T> {
   const registry = new SqlQueryRegistry();
   const database = path.resolve(__dirname, '../../src/main/database');
-  registry.load('collectionSchema', path.join(database, 'schema/collection.sql'));
-  registry.load('collection', path.join(database, 'queries/collection.sql'));
+  registry.load('librarySchema', path.join(database, 'schema/library.sql'));
+  registry.load('rom', path.join(database, 'queries/rom.sql'));
   const handle = sqliteTestAdapter(':memory:');
   try {
     handle.pragma('foreign_keys = ON');
     const executor = new QueryExecutor(handle, registry);
     executor.transaction(() => {
-      executor.executeBatch('collectionSchema.create');
+      executor.executeBatch('librarySchema.create');
       executor.setUserVersion(1);
     });
-    return await run(new SqliteCollectionRepository(executor), executor);
+    return await run(new SqliteRomRepository(executor), executor);
   } finally {
     handle.close();
   }

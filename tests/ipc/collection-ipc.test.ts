@@ -9,13 +9,13 @@ import type { Identification } from '../../src/contracts/collection-identificati
 import type { CollectionExportEntry } from '../../src/main/plugins/export';
 import { channels } from '../../src/ipc-channels';
 import {
-  openCollectionDatabase,
+  openLibraryDatabase,
   SqliteRomArtworkRepository,
-  SqliteCollectionExportRepository,
-  SqliteCollectionIdentificationRepository,
-  SqliteCollectionLibraryRepository,
-  SqliteCollectionMetadataRepository,
-  SqliteCollectionRepository
+  SqliteLibraryExportRepository,
+  SqliteIdentificationRepository,
+  SqliteLibraryRepository,
+  SqliteRomMetadataRepository,
+  SqliteRomRepository
 } from '../../src/main/database';
 import { Registry } from '../../src/main/components/registry';
 import type {
@@ -98,7 +98,7 @@ async function withCollection<T>(
   run: (fixture: Awaited<ReturnType<typeof collectionFixture>>) => Promise<T>
 ): Promise<T> {
   return withTestDirectory('collection-ipc-', async (root) => {
-    const database = openCollectionDatabase(path.join(root, 'collection.sqlite'), sqliteTestAdapter);
+    const database = openLibraryDatabase(path.join(root, 'library.sqlite'), sqliteTestAdapter);
     const handlers = new Map<string, Handler>();
     const lifecycle = new IpcLifecycle<IpcMainInvokeEvent>({
       handle: (channel, handler) => {
@@ -117,7 +117,7 @@ async function withCollection<T>(
 
 async function collectionFixture(
   root: string,
-  database: ReturnType<typeof openCollectionDatabase>,
+  database: ReturnType<typeof openLibraryDatabase>,
   lifecycle: IpcLifecycle<IpcMainInvokeEvent>,
   handlers: ReadonlyMap<string, Handler>
 ) {
@@ -126,11 +126,11 @@ async function collectionFixture(
   await mkdir(romDirectory);
   const filename = path.join(romDirectory, 'Game.nes');
   await writeFile(filename, 'rom');
-  const roms = new SqliteCollectionRepository(database.executor);
-  const groups = new SqliteCollectionLibraryRepository(database.executor);
-  const metadata = new SqliteCollectionMetadataRepository(database.executor);
+  const roms = new SqliteRomRepository(database.executor);
+  const groups = new SqliteLibraryRepository(database.executor);
+  const metadata = new SqliteRomMetadataRepository(database.executor);
   const artworkReferences = new SqliteRomArtworkRepository(database.executor);
-  const dats = new SqliteCollectionIdentificationRepository(database.executor);
+  const dats = new SqliteIdentificationRepository(database.executor);
   const cache = createTestImageCache(path.join(root, 'artwork'));
   const imageId = await cache.store(PNG);
   const artwork = new CollectionArtworkService(artworkReferences, cache);
@@ -248,7 +248,7 @@ async function collectionFixture(
     operations,
     lifecycle.signal
   );
-  const exportLibrary = new SqliteCollectionExportRepository(database.executor);
+  const exportLibrary = new SqliteLibraryExportRepository(database.executor);
   const exporters = new Registry<ExportService>();
   let exported: readonly CollectionExportEntry[] = [];
   const exporter = {

@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { test } from 'node:test';
 import { QueryExecutor, SqlQueryRegistry } from '../../src/main/components/sqlite';
-import { SqliteCollectionMetadataRepository } from '../../src/main/database/repositories/collection-metadata';
-import { SqliteRomArtworkRepository } from '../../src/main/database/repositories/collection-artwork';
-import { SqliteCollectionRepository } from '../../src/main/database/repositories/collection';
+import { SqliteRomMetadataRepository } from '../../src/main/database/repositories/rom-metadata';
+import { SqliteRomArtworkRepository } from '../../src/main/database/repositories/rom-artwork';
+import { SqliteRomRepository } from '../../src/main/database/repositories/rom';
 import { CollectionMetadataService } from '../../src/main/services/library/collection-metadata-service';
 import { CollectionArtworkService } from '../../src/main/services/library/collection-artwork-service';
 import { CollectionMetadataEnrichment } from '../../src/main/services/library/collection-metadata-enrichment';
@@ -27,21 +27,21 @@ const PNG = Buffer.from(
 async function withCollection<T>(
   run: (fixture: {
     executor: QueryExecutor;
-    metadata: SqliteCollectionMetadataRepository;
+    metadata: SqliteRomMetadataRepository;
     artwork: SqliteRomArtworkRepository;
-    collection: SqliteCollectionRepository;
+    collection: SqliteRomRepository;
   }) => T | Promise<T>
 ): Promise<T> {
   const database = path.resolve(__dirname, '../../src/main/database');
   const registry = new SqlQueryRegistry();
   registry.loadDirectory(path.join(database, 'queries'));
-  registry.load('collectionSchema', path.join(database, 'schema/collection.sql'));
+  registry.load('librarySchema', path.join(database, 'schema/library.sql'));
   const handle = sqliteTestAdapter(':memory:');
   try {
     handle.pragma('foreign_keys = ON');
     const executor = new QueryExecutor(handle, registry);
     executor.transaction(() => {
-      executor.executeBatch('collectionSchema.create');
+      executor.executeBatch('librarySchema.create');
       executor.setUserVersion(1);
     });
     for (const [id, title, system] of [
@@ -60,9 +60,9 @@ async function withCollection<T>(
     }
     return await run({
       executor,
-      metadata: new SqliteCollectionMetadataRepository(executor),
+      metadata: new SqliteRomMetadataRepository(executor),
       artwork: new SqliteRomArtworkRepository(executor),
-      collection: new SqliteCollectionRepository(executor)
+      collection: new SqliteRomRepository(executor)
     });
   } finally {
     handle.close();

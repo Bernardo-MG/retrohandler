@@ -15,13 +15,13 @@ import {
 } from '../services/library';
 import { registerImageProtocol, type ImageProtocolOptions } from './protocols/image-protocol';
 import {
-  openCollectionDatabase,
-  SqliteCollectionRepository,
-  SqliteCollectionLibraryRepository,
-  SqliteCollectionIdentificationRepository,
-  SqliteCollectionMetadataRepository,
+  openLibraryDatabase,
+  SqliteRomRepository,
+  SqliteLibraryRepository,
+  SqliteIdentificationRepository,
+  SqliteRomMetadataRepository,
   SqliteRomArtworkRepository,
-  SqliteCollectionExportRepository
+  SqliteLibraryExportRepository
 } from '../database';
 import { registerMetadataProviderIpc } from '../ipc/metadata-ipc';
 import { registerCollectionLibraryIpc } from '../ipc/collection-library-ipc';
@@ -132,7 +132,7 @@ function registerCommonDesktopIpc(
 /** Collection composition, activated together with the new renderer and preload at cutover. */
 export function createCollectionDesktop(root: string) {
   const databasePath = resolveLibraryDatabasePath(root);
-  const database = openCollectionDatabase(databasePath);
+  const database = openLibraryDatabase(databasePath);
   try {
     const dependencies = createDesktopDependencies(root);
     const {
@@ -146,12 +146,12 @@ export function createCollectionDesktop(root: string) {
       operations,
       ipc
     } = dependencies;
-    const roms = new SqliteCollectionRepository(database.executor);
-    const groups = new SqliteCollectionLibraryRepository(database.executor);
-    const metadata = new SqliteCollectionMetadataRepository(database.executor);
+    const roms = new SqliteRomRepository(database.executor);
+    const groups = new SqliteLibraryRepository(database.executor);
+    const metadata = new SqliteRomMetadataRepository(database.executor);
     const artworkReferences = new SqliteRomArtworkRepository(database.executor);
     const identification = new CollectionIdentificationService(
-      new SqliteCollectionIdentificationRepository(database.executor),
+      new SqliteIdentificationRepository(database.executor),
       new CollectionContentInspector(createArchiveReader())
     );
     const library = new CollectionLibraryService(groups, identification);
@@ -159,7 +159,7 @@ export function createCollectionDesktop(root: string) {
     const artworkService = new CollectionArtworkService(artworkReferences, artwork);
     const metadataService = new CollectionMetadataService(metadata);
     const enrichment = new CollectionMetadataEnrichment(metadata, artworkService);
-    const exportLibrary = new SqliteCollectionExportRepository(database.executor);
+    const exportLibrary = new SqliteLibraryExportRepository(database.executor);
     const exportServices = new Registry<ExportService>();
     exportServices.register(
       new ExportService(new ExportInputPreparer(exportLibrary, exportLibrary), retroPie, retroPie)

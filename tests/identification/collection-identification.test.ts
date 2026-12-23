@@ -8,8 +8,8 @@ import { ZipArchiveReader, type ArchiveReader } from '../../src/main/components/
 import { QueryExecutor, SqlQueryRegistry } from '../../src/main/components/sqlite';
 import type { DatCatalogueDefinition } from '../../src/domain/services/dat-definition';
 import type { ContentMatch } from '../../src/domain/model/dat-match';
-import { SqliteCollectionRepository } from '../../src/main/database/repositories/collection';
-import { SqliteCollectionIdentificationRepository } from '../../src/main/database/repositories/collection-identification';
+import { SqliteRomRepository } from '../../src/main/database/repositories/rom';
+import { SqliteIdentificationRepository } from '../../src/main/database/repositories/identification';
 import { CollectionIdentificationService, CollectionContentInspector } from '../../src/main/identification';
 import { assignContents } from '../../src/domain/services/content-assignment';
 import { DatCatalogueReader } from '../../src/main/identification/dat/dat-catalogue-reader';
@@ -30,8 +30,8 @@ const rom = (name: string, hash: string) => `<rom name="${name}" sha1="${hash}"/
 
 async function withCollection<T>(
   run: (fixture: {
-    collection: SqliteCollectionRepository;
-    repository: SqliteCollectionIdentificationRepository;
+    collection: SqliteRomRepository;
+    repository: SqliteIdentificationRepository;
     service: CollectionIdentificationService;
     executor: QueryExecutor;
   }) => Promise<T> | T,
@@ -42,19 +42,19 @@ async function withCollection<T>(
 ): Promise<T> {
   const registry = new SqlQueryRegistry();
   const database = path.resolve(__dirname, '../../src/main/database');
-  registry.load('collectionSchema', path.join(database, 'schema/collection.sql'));
-  registry.load('collection', path.join(database, 'queries/collection.sql'));
-  registry.load('collection-identification', path.join(database, 'queries/collection-identification.sql'));
+  registry.load('librarySchema', path.join(database, 'schema/library.sql'));
+  registry.load('rom', path.join(database, 'queries/rom.sql'));
+  registry.load('identification', path.join(database, 'queries/identification.sql'));
   const handle = sqliteTestAdapter(':memory:');
   try {
     handle.pragma('foreign_keys = ON');
     const executor = new QueryExecutor(handle, registry);
     executor.transaction(() => {
-      executor.executeBatch('collectionSchema.create');
+      executor.executeBatch('librarySchema.create');
       executor.setUserVersion(1);
     });
-    const collection = new SqliteCollectionRepository(executor);
-    const repository = new SqliteCollectionIdentificationRepository(executor);
+    const collection = new SqliteRomRepository(executor);
+    const repository = new SqliteIdentificationRepository(executor);
     const service = new CollectionIdentificationService(repository, new CollectionContentInspector(archives));
     return await run({ collection, repository, service, executor });
   } finally {
@@ -63,7 +63,7 @@ async function withCollection<T>(
 }
 
 function register(
-  collection: SqliteCollectionRepository,
+  collection: SqliteRomRepository,
   root: string,
   entryName: string,
   files = [entryName],

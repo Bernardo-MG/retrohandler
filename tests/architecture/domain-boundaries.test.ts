@@ -42,9 +42,9 @@ test('domain models and rules have no dependencies outside the domain', () => {
   assert.deepEqual(violations, []);
 });
 
-test('collection persistence adapters implement domain repository ports directly', () => {
+test('ROM persistence adapters implement domain repository ports directly', () => {
   const repositories = path.resolve(root, '../main/database/repositories');
-  for (const name of ['collection-artwork']) {
+  for (const name of ['rom-artwork']) {
     const file = path.join(repositories, `${name}.ts`);
     assert.ok(
       imports(file).some((reference) => reference.startsWith('../../../domain/repositories/')),
@@ -95,19 +95,19 @@ test('domain models do not depend on services or repository ports', () => {
 });
 
 test('metadata editing is an application port, not a canonical domain model', () => {
-  const adapter = path.resolve(root, '../main/database/repositories/collection-metadata.ts');
+  const adapter = path.resolve(root, '../main/database/repositories/rom-metadata.ts');
   assert.ok(imports(adapter).includes('../../contracts/collection-metadata'));
   assert.equal(existsSync(path.join(root, 'repositories', 'metadata.ts')), false);
 });
 
 test('identification persistence uses the application port', () => {
-  const file = path.resolve(root, '../main/database/repositories/collection-identification.ts');
+  const file = path.resolve(root, '../main/database/repositories/identification.ts');
   assert.ok(imports(file).includes('../../contracts/collection-identification'));
   assert.equal(existsSync(path.join(root, 'repositories', 'identification.ts')), false);
 });
 
 test('registration persistence uses the application port', () => {
-  const file = path.resolve(root, '../main/database/repositories/collection.ts');
+  const file = path.resolve(root, '../main/database/repositories/rom.ts');
   assert.ok(imports(file).includes('../../contracts/collection-registration'));
   assert.equal(existsSync(path.join(root, 'repositories', 'registration.ts')), false);
 });
@@ -133,4 +133,12 @@ test('domain vocabulary does not introduce a collection concept or persistence-s
       : [];
   });
   assert.deepEqual(violations, []);
+});
+
+test('persistence resources use ROM and library vocabulary', () => {
+  const database = path.resolve(root, '../main/database');
+  for (const directory of ['repositories', 'queries', 'schema']) {
+    assert.ok(readdirSync(path.join(database, directory)).every((name) => !/collection/i.test(name)));
+  }
+  assert.equal(existsSync(path.join(database, 'collection-schema.ts')), false);
 });

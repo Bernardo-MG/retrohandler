@@ -33,22 +33,19 @@ type DefinitionRow = Omit<DatGameComparisonInput, 'id' | 'entries'> &
   };
 
 /** The match relation is maintained in the transactions that change either side. */
-export class SqliteCollectionIdentificationRepository implements CollectionIdentificationRepository {
+export class SqliteIdentificationRepository implements CollectionIdentificationRepository {
   constructor(private readonly executor: QueryExecutor) {}
 
   public importDat(input: DatCatalogueDefinition, replaceExisting: boolean): DatCatalogueReceipt | null {
     const dat = normalizeDat(input);
     return this.executor.transaction(() => {
-      const previous = this.executor.findOne<{ id: number }>(
-        'collection-identification.findDatSet',
-        dat.name
-      );
+      const previous = this.executor.findOne<{ id: number }>('identification.findDatSet', dat.name);
       if (previous && !replaceExisting) {
         return null;
       }
       const id = previous?.id ?? this.insert('insertDatSet', dat.name);
       if (previous) {
-        this.executor.execute('collection-identification.deleteDatGames', id);
+        this.executor.execute('identification.deleteDatGames', id);
       }
       const ids = new Map<string, number>();
       let entries = 0;
@@ -58,18 +55,14 @@ export class SqliteCollectionIdentificationRepository implements CollectionIdent
         for (const entry of game.entries) {
           const entryId = this.insert('insertDatEntry', gameId, entry.filename);
           for (const { algorithm, hash } of entry.fingerprints) {
-            this.executor.execute('collection-identification.insertDatFingerprint', entryId, algorithm, hash);
+            this.executor.execute('identification.insertDatFingerprint', entryId, algorithm, hash);
           }
           entries++;
         }
       }
       for (const game of dat.games) {
         if (game.parent !== null) {
-          this.executor.execute(
-            'collection-identification.updateDatParent',
-            ids.get(game.parent),
-            ids.get(game.name)
-          );
+          this.executor.execute('identification.updateDatParent', ids.get(game.parent), ids.get(game.name));
         }
       }
       this.refreshMatches('matchDatScope', id);
@@ -78,25 +71,23 @@ export class SqliteCollectionIdentificationRepository implements CollectionIdent
   }
 
   public removeDat(id: number): boolean {
-    return this.executor.transaction(
-      () => this.executor.execute('collection-identification.removeDat', id) > 0
-    );
+    return this.executor.transaction(() => this.executor.execute('identification.removeDat', id) > 0);
   }
 
   public listDats(): DatCatalogueReceipt[] {
-    return this.executor.findAll<DatCatalogueReceipt>('collection-identification.listDats');
+    return this.executor.findAll<DatCatalogueReceipt>('identification.listDats');
   }
 
   public targetsForSystem(systemId: string): InspectionTarget[] {
-    return this.executor.findAll<InspectionTarget>('collection-identification.targetsForSystem', systemId);
+    return this.executor.findAll<InspectionTarget>('identification.targetsForSystem', systemId);
   }
 
   public targetsForRom(romId: string): InspectionTarget[] {
-    return this.executor.findAll<InspectionTarget>('collection-identification.targetsForRom', romId);
+    return this.executor.findAll<InspectionTarget>('identification.targetsForRom', romId);
   }
 
   public findTarget(fileId: number): InspectionTarget | null {
-    return this.executor.findOne<InspectionTarget>('collection-identification.findTarget', fileId);
+    return this.executor.findOne<InspectionTarget>('identification.findTarget', fileId);
   }
 
   public saveInspection(target: InspectionTarget, input: FileInspection): void {
@@ -108,15 +99,15 @@ export class SqliteCollectionIdentificationRepository implements CollectionIdent
       if (!current || !sameInspectionTarget(current, target)) {
         throw new Error('Registered physical file changed during inspection.');
       }
-      this.executor.execute('collection-identification.deleteContents', target.id);
+      this.executor.execute('identification.deleteContents', target.id);
       for (const content of inspection.contents) {
         const id = this.insert('insertContent', target.id, content.entryPath, content.bytes);
         for (const { algorithm, hash } of content.fingerprints) {
-          this.executor.execute('collection-identification.insertFingerprint', id, algorithm, hash);
+          this.executor.execute('identification.insertFingerprint', id, algorithm, hash);
         }
       }
       this.executor.execute(
-        'collection-identification.updateInspection',
+        'identification.updateInspection',
         updated.bytes,
         updated.modifiedAt,
         updated.inspectionStatus,
@@ -131,7 +122,7 @@ export class SqliteCollectionIdentificationRepository implements CollectionIdent
       number,
       Omit<RomContentComparisonInput, 'fingerprints'> & { fingerprints: FingerprintData[] }
     >();
-    for (const row of this.executor.findAll<ContentRow>('collection-identification.contentsForRom', romId)) {
+    for (const row of this.executor.findAll<ContentRow>('identification.contentsForRom', romId)) {
       let content = contents.get(row.id);
       if (!content) {
         const { id, fileId, filename, entryPath, bytes } = row;
@@ -149,7 +140,7 @@ export class SqliteCollectionIdentificationRepository implements CollectionIdent
   }
 
   public matchesForRom(romId: string): ContentMatch[] {
-    return this.executor.findAll<ContentMatch>('collection-identification.matchesForRom', romId);
+    return this.executor.findAll<ContentMatch>('identification.matchesForRom', romId);
   }
 
   public definitionsForRom(romId: string): DatGameComparisonInput[] {
@@ -161,12 +152,12 @@ export class SqliteCollectionIdentificationRepository implements CollectionIdent
   }
 
   private insert(name: string, ...params: unknown[]): number {
-    return this.executor.findRequired<{ id: number }>(`collection-identification.${name}`, ...params).id;
+    return this.executor.findRequired<{ id: number }>(`identification.${name}`, ...params).id;
   }
 
   private refreshMatches(scope: 'matchFileScope' | 'matchDatScope', id: number): void {
-    const sql = this.executor.queries.render('collection-identification.refreshMatches', {
-      scope: this.executor.queries.sql(`collection-identification.${scope}`)
+    const sql = this.executor.queries.render('identification.refreshMatches', {
+      scope: this.executor.queries.sql(`identification.${scope}`)
     });
     this.executor.execute({ sql }, id);
   }
@@ -175,8 +166,8 @@ export class SqliteCollectionIdentificationRepository implements CollectionIdent
     scope: 'matchedDefinitionsScope' | 'definitionScope',
     value: string | number
   ): DatGameComparisonInput[] {
-    const sql = this.executor.queries.render('collection-identification.definitions', {
-      scope: this.executor.queries.sql(`collection-identification.${scope}`)
+    const sql = this.executor.queries.render('identification.definitions', {
+      scope: this.executor.queries.sql(`identification.${scope}`)
     });
     const games = new Map<number, DatGameComparisonInput>();
     const entries = new Map<number, { id: number; filename: string; fingerprints: FingerprintData[] }>();

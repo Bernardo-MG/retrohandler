@@ -6,9 +6,9 @@ import type { ExportOptions } from '../../src/contracts/plugins/export';
 import { FileDestination } from '../../src/main/components/file-operations/file-destination';
 import { QueryExecutor, SqlQueryRegistry } from '../../src/main/components/sqlite';
 import type { CollectionExportEntry } from '../../src/main/contracts/collection-export';
-import { SqliteRomArtworkRepository } from '../../src/main/database/repositories/collection-artwork';
-import { SqliteCollectionExportRepository } from '../../src/main/database/repositories/collection-export';
-import { SqliteCollectionMetadataRepository } from '../../src/main/database/repositories/collection-metadata';
+import { SqliteRomArtworkRepository } from '../../src/main/database/repositories/rom-artwork';
+import { SqliteLibraryExportRepository } from '../../src/main/database/repositories/library-export';
+import { SqliteRomMetadataRepository } from '../../src/main/database/repositories/rom-metadata';
 import { ExportInputPreparer, ExportService } from '../../src/main/plugins/export';
 import { RetroPieValidator } from '../../src/main/plugins/implementations/retropie/retropie-validator';
 import { sqliteTestAdapter } from '../helpers/sqlite-test-adapter';
@@ -18,18 +18,18 @@ const COVER = `${'a'.repeat(64)}.png`;
 const LOGO = `${'b'.repeat(64)}.png`;
 
 async function withCollection<T>(
-  run: (repository: SqliteCollectionExportRepository, executor: QueryExecutor) => T | Promise<T>
+  run: (repository: SqliteLibraryExportRepository, executor: QueryExecutor) => T | Promise<T>
 ): Promise<T> {
   const database = path.resolve(__dirname, '../../src/main/database');
   const registry = new SqlQueryRegistry();
   registry.loadDirectory(path.join(database, 'queries'));
-  registry.load('collectionSchema', path.join(database, 'schema/collection.sql'));
+  registry.load('librarySchema', path.join(database, 'schema/library.sql'));
   const handle = sqliteTestAdapter(':memory:');
   try {
     handle.pragma('foreign_keys = ON');
     const executor = new QueryExecutor(handle, registry);
-    executor.executeBatch('collectionSchema.create');
-    return await run(new SqliteCollectionExportRepository(executor), executor);
+    executor.executeBatch('librarySchema.create');
+    return await run(new SqliteLibraryExportRepository(executor), executor);
   } finally {
     handle.close();
   }
@@ -79,11 +79,11 @@ test('export selection reads each logical release once with its own normalized m
     withCollection((repository, executor) => {
       const first = path.join(root, 'first');
       const second = path.join(root, 'second');
-      executor.execute('collection.insertRom', 'a', 'psx', 'Disc release', first, 'Game.m3u');
-      executor.execute('collection.insertRom', 'b', 'snes', 'Archive release', second, 'Game.zip');
-      executor.execute('collection.insertFile', 'a', '.', 'Game.m3u', 8, 1);
-      executor.execute('collection.insertFile', 'a', 'Disc 1', 'Track.bin', 64, 1);
-      executor.execute('collection.insertFile', 'b', '.', 'Game.zip', 12, 1);
+      executor.execute('rom.insertRom', 'a', 'psx', 'Disc release', first, 'Game.m3u');
+      executor.execute('rom.insertRom', 'b', 'snes', 'Archive release', second, 'Game.zip');
+      executor.execute('rom.insertFile', 'a', '.', 'Game.m3u', 8, 1);
+      executor.execute('rom.insertFile', 'a', 'Disc 1', 'Track.bin', 64, 1);
+      executor.execute('rom.insertFile', 'b', '.', 'Game.zip', 12, 1);
       executor.execute(
         { sql: 'INSERT INTO rom_contents (file_id, entry_path, bytes) VALUES (3, ?, 4)' },
         'one.sfc'
@@ -94,7 +94,7 @@ test('export selection reads each logical release once with its own normalized m
       );
       executor.execute({ sql: "INSERT INTO games (id, title) VALUES (1, 'Group title')" });
       executor.execute({ sql: 'UPDATE roms SET game_id = 1' });
-      const metadata = new SqliteCollectionMetadataRepository(executor);
+      const metadata = new SqliteRomMetadataRepository(executor);
       metadata.update('a', {
         description: 'Release description',
         releaseDate: '1997-03',
@@ -150,8 +150,8 @@ test('export selection includes releases beyond the visible library page', () =>
       executor.transaction(() => {
         for (let index = 0; index < 205; index++) {
           const name = `Game ${index}.nes`;
-          executor.execute('collection.insertRom', String(index), 'nes', name, root, name);
-          executor.execute('collection.insertFile', String(index), '.', name, 12, 1);
+          executor.execute('rom.insertRom', String(index), 'nes', name, root, name);
+          executor.execute('rom.insertFile', String(index), '.', name, 12, 1);
         }
       });
       assert.equal(repository.selectExportEntries('nes').length, 205);
@@ -163,9 +163,9 @@ test('destination protection includes offline and unselected ROM roots, includin
     withCollection(async (repository, executor) => {
       const selected = path.join(root, 'offline');
       const unselected = path.join(root, 'other');
-      executor.execute('collection.insertRom', 'a', 'nes', 'Game A', selected, 'A.nes');
-      executor.execute('collection.insertFile', 'a', '.', 'A.nes', 1, 1);
-      executor.execute('collection.insertRom', 'b', 'snes', 'Game B', unselected, 'B.sfc');
+      executor.execute('rom.insertRom', 'a', 'nes', 'Game A', selected, 'A.nes');
+      executor.execute('rom.insertFile', 'a', '.', 'A.nes', 1, 1);
+      executor.execute('rom.insertRom', 'b', 'snes', 'Game B', unselected, 'B.sfc');
       const preparer = new ExportInputPreparer(repository, repository);
       const destination = path.join(root, 'export');
       await assert.rejects(
@@ -178,7 +178,7 @@ test('destination protection includes offline and unselected ROM roots, includin
         prepared.entries.map(({ id }) => id),
         ['a']
       );
-      executor.execute('collection.insertRom', 'c', 'gb', 'Game C', destination, 'C.gb');
+      executor.execute('rom.insertRom', 'c', 'gb', 'Game C', destination, 'C.gb');
       await assert.rejects(prepared.destination.validateProtection(), /overlaps/);
       await assert.rejects(stat(destination), { code: 'ENOENT' });
     })

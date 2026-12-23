@@ -14,7 +14,7 @@ import {
 import { resolveMetadataScalars, shouldUpdateMetadata } from '../../../domain/services/metadata-values';
 import type { QueryExecutor } from '../../components/sqlite';
 
-const NAMESPACE = 'collection-metadata';
+const NAMESPACE = 'rom-metadata';
 const REFERENCES = [
   { field: 'genres', list: 'listGenres', clear: 'clearGenres', insert: 'addGenre' },
   { field: 'regions', list: 'listRegions', clear: 'clearRegions', insert: 'addRegion' },
@@ -31,7 +31,7 @@ type ScalarMetadata = Omit<
 >;
 
 /** Manage release metadata and reference associations in a single transaction. */
-export class SqliteCollectionMetadataRepository implements CollectionMetadataRepository {
+export class SqliteRomMetadataRepository implements CollectionMetadataRepository {
   constructor(private readonly executor: QueryExecutor) {}
 
   public find(romId: string): CollectionMetadata | null {
@@ -89,14 +89,14 @@ export class SqliteCollectionMetadataRepository implements CollectionMetadataRep
   private requireMetadata(romId: string): CollectionMetadata {
     const metadata = this.find(romId);
     if (!metadata) {
-      throw new Error('ROM not found in the collection.');
+      throw new Error('ROM not found in the library.');
     }
     return metadata;
   }
 
   private updateScalars(current: CollectionMetadata, patch: MetadataPatch, mode: MetadataUpdateMode): void {
     const { title, version, description, releaseDate, maxPlayers } = resolveMetadataScalars(
-      new Rom(this.executor.findRequired<RomData>('collection.findRom', current.romId)),
+      new Rom(this.executor.findRequired<RomData>('rom.findRom', current.romId)),
       current,
       patch,
       mode
@@ -150,7 +150,7 @@ export class SqliteCollectionMetadataRepository implements CollectionMetadataRep
         this.executor.execute(`${NAMESPACE}.${association.insert}`, current.romId, id);
       }
     }
-    this.executor.execute('collection.deleteUnusedCompanies');
+    this.executor.execute('rom.deleteUnusedCompanies');
   }
 
   private companyId(value: string, known: Map<string, number>): number {
