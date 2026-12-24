@@ -15,6 +15,20 @@ export class Company {
     this.name = name;
   }
 
+  public static selection(values: readonly string[], role: 'developers' | 'publishers'): Company[] {
+    if (!Array.isArray(values)) {
+      throw new Error(`Invalid ${role}.`);
+    }
+    const companies = new Map<string, Company>();
+    for (const value of values) {
+      const company = new Company(null, value);
+      if (!companies.has(company.key)) {
+        companies.set(company.key, company);
+      }
+    }
+    return [...companies.values()];
+  }
+
   public get key(): string {
     return this.name.toLowerCase().normalize('NFKC');
   }

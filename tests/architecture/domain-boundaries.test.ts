@@ -120,9 +120,9 @@ test('registration persistence uses the application port', () => {
 
 test('transport contracts distinguish domain behavior from shared data', () => {
   const contracts = path.resolve(root, '../contracts');
-  const collection = readFileSync(path.join(contracts, 'rom-file-details.ts'), 'utf8');
+  const fileDetails = readFileSync(path.join(contracts, 'rom-file-details.ts'), 'utf8');
   const metadata = readFileSync(path.join(contracts, 'rom-metadata.ts'), 'utf8');
-  assert.doesNotMatch(collection, /\bas Rom(?:File)?\b/);
+  assert.doesNotMatch(fileDetails, /\bas Rom(?:File)?\b/);
   assert.match(metadata, /interface ArtworkCandidate extends RomArtworkData\b/);
   assert.match(metadata, /interface ReferenceCatalogues\b/);
   assert.doesNotMatch(
@@ -180,6 +180,17 @@ test('desktop boundaries use library and ROM vocabulary instead of collection id
         /collection/i.test(path.relative(src, file)) ||
         /\b\w*Collection\w*\b|\bcollection:|\bcollectionApi\b/.test(readFileSync(file, 'utf8'))
     ),
+    []
+  );
+});
+
+test('coverage exclusions reference existing application sources', () => {
+  const project = path.resolve(root, '../..');
+  const exclusions = JSON.parse(
+    readFileSync(path.join(project, 'coverage-exclusions.json'), 'utf8')
+  ) as Record<string, string>;
+  assert.deepEqual(
+    Object.keys(exclusions).filter((file) => !existsSync(path.join(project, file))),
     []
   );
 });

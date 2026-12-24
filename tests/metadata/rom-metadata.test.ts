@@ -24,7 +24,7 @@ const PNG = Buffer.from(
   'base64'
 );
 
-async function withCollection<T>(
+async function withLibrary<T>(
   run: (fixture: {
     executor: QueryExecutor;
     metadata: SqliteRomMetadataRepository;
@@ -95,7 +95,7 @@ function provider(candidate: ProviderMetadata): MetadataProvider {
 }
 
 test('the initial v1 schema seeds controlled catalogues and accepts precise metadata', () =>
-  withCollection(({ executor, metadata }) => {
+  withLibrary(({ executor, metadata }) => {
     const references = metadata.referenceCatalogues();
     assert.ok(references.genres.some(({ code, name }) => code === 'rpg' && name === 'Role-playing'));
     assert.ok(references.regions.some(({ code }) => code === 'WORLD'));
@@ -126,7 +126,7 @@ test('the initial v1 schema seeds controlled catalogues and accepts precise meta
   }));
 
 test('metadata updates validate all written values and roll back invalid associations', () =>
-  withCollection(({ metadata }) => {
+  withLibrary(({ metadata }) => {
     metadata.update('a', { title: 'Curated', description: 'Keep', genres: ['action'], regions: ['JP'] });
     const original = metadata.find('a');
     for (const patch of [
@@ -150,7 +150,7 @@ test('metadata updates validate all written values and roll back invalid associa
   }));
 
 test('company identities are normalized across roles and ROMs and unused companies are removed', () =>
-  withCollection(({ metadata, collection, executor }) => {
+  withLibrary(({ metadata, collection, executor }) => {
     const first = metadata.update('a', {
       genres: ['action', 'rpg', 'action'],
       regions: ['JP', 'EU'],
@@ -174,7 +174,7 @@ test('company identities are normalized across roles and ROMs and unused compani
   }));
 
 test('provider selection ignores unavailable and unknown fields and fills only missing values', async () =>
-  withCollection(async ({ metadata }) => {
+  withLibrary(async ({ metadata }) => {
     metadata.update('a', {
       title: 'Curated',
       description: 'Keep',
@@ -219,7 +219,7 @@ test('provider selection ignores unavailable and unknown fields and fills only m
   }));
 
 test('LaunchBox maps multiple values to collection references without splitting company punctuation', () =>
-  withCollection(({ metadata }) => {
+  withLibrary(({ metadata }) => {
     const candidate = launchBoxMetadata({
       id: 1,
       title: 'Game',
@@ -240,7 +240,7 @@ test('LaunchBox maps multiple values to collection references without splitting 
 
 test('artwork types have independent assignments and shared cache references', () =>
   withTestDirectory('collection-artwork-', async (root) =>
-    withCollection(async ({ executor, artwork, collection }) => {
+    withLibrary(async ({ executor, artwork, collection }) => {
       const cache = createTestImageCache(root);
       const service = new RomArtworkService(artwork, cache);
       const first = await cache.store(PNG);
@@ -308,7 +308,7 @@ test('Libretro selects and caches catalogues by artwork type and rejects unsuppo
 
 test('enrichment uses stable ROM IDs, preserves curated fields and refuses ambiguous candidates', () =>
   withTestDirectory('collection-enrichment-', async (root) =>
-    withCollection(async ({ metadata, artwork }) => {
+    withLibrary(async ({ metadata, artwork }) => {
       metadata.update('a', { description: 'Custom', genres: ['puzzle'], regions: ['JP'], version: 'Rev A' });
       const cache = createTestImageCache(root);
       const filename = await cache.store(PNG);
@@ -361,7 +361,7 @@ test('enrichment uses stable ROM IDs, preserves curated fields and refuses ambig
 
 test('enrichment cancellation prevents a fetched candidate from being written', () =>
   withTestDirectory('collection-cancel-', async (root) =>
-    withCollection(async ({ metadata, artwork }) => {
+    withLibrary(async ({ metadata, artwork }) => {
       const service = new RomMetadataEnrichment(
         metadata,
         new RomArtworkService(artwork, createTestImageCache(root))
@@ -381,7 +381,7 @@ test('enrichment cancellation prevents a fetched candidate from being written', 
 
 test('enrichment does not apply metadata fetched for an identity that changed during lookup', () =>
   withTestDirectory('collection-identity-', async (root) =>
-    withCollection(async ({ metadata, artwork }) => {
+    withLibrary(async ({ metadata, artwork }) => {
       const service = new RomMetadataEnrichment(
         metadata,
         new RomArtworkService(artwork, createTestImageCache(root))
@@ -401,7 +401,7 @@ test('enrichment does not apply metadata fetched for an identity that changed du
 
 test('typed provider search results can be assigned independently of the metadata record', () =>
   withTestDirectory('typed-artwork-', async (root) =>
-    withCollection(async ({ artwork, executor }) => {
+    withLibrary(async ({ artwork, executor }) => {
       const cache = createTestImageCache(root);
       const filename = await cache.store(PNG);
       const service = new RomArtworkService(artwork, cache);

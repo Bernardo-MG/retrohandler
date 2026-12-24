@@ -94,7 +94,7 @@ function waitForCancellation(signal: AbortSignal): Promise<never> {
   });
 }
 
-async function withCollection<T>(
+async function withLibrary<T>(
   run: (fixture: Awaited<ReturnType<typeof collectionFixture>>) => Promise<T>
 ): Promise<T> {
   return withTestDirectory('library-ipc-', async (root) => {
@@ -296,7 +296,7 @@ async function collectionFixture(
 }
 
 test('collection IPC scans, browses, groups, assigns systems, relocates and removes logical releases', () =>
-  withCollection(async ({ api, root, filename, romDirectory }) => {
+  withLibrary(async ({ api, root, filename, romDirectory }) => {
     const progress: unknown[] = [];
     const unsubscribe = api.onRomScanProgress((update) => progress.push(update));
     assert.equal(await api.chooseRomFolder(), romDirectory);
@@ -328,7 +328,7 @@ test('collection IPC scans, browses, groups, assigns systems, relocates and remo
   }));
 
 test('collection IPC applies selected metadata and independent artwork types, and rejects unsafe input', () =>
-  withCollection(async ({ api, transport, romDirectory, imageId }) => {
+  withLibrary(async ({ api, transport, romDirectory, imageId }) => {
     const [rom] = (await api.scanRoms(romDirectory, 'nes', 'scan')).roms;
     const id = rom.id;
     assert.ok((await api.getReferenceCatalogues()).regions.some(({ code }) => code === 'JP'));
@@ -380,7 +380,7 @@ test('collection IPC applies selected metadata and independent artwork types, an
   }));
 
 test('collection DAT replacement is confirmed and inspection cancellation is sender-owned', () =>
-  withCollection(async ({ api, other, romDirectory, started, allowReplacement }) => {
+  withLibrary(async ({ api, other, romDirectory, started, allowReplacement }) => {
     const [rom] = (await api.scanRoms(romDirectory, 'nes', 'scan')).roms;
     const imported = await api.importDatCatalogue();
     assert.ok(imported);
@@ -406,7 +406,7 @@ test('collection DAT replacement is confirmed and inspection cancellation is sen
   }));
 
 test('collection export IPC receives the normalized selection and protects the registered ROM directory', () =>
-  withCollection(async ({ api, romDirectory, destination, exported }) => {
+  withLibrary(async ({ api, romDirectory, destination, exported }) => {
     const [rom] = (await api.scanRoms(romDirectory, 'nes', 'scan')).roms;
     await api.updateRomMetadata(rom.id, { releaseDate: '2000', genres: ['action'] });
     await assert.rejects(

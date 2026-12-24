@@ -17,7 +17,7 @@ import { withTestDirectory } from '../helpers/test-directory';
 const COVER = `${'a'.repeat(64)}.png`;
 const LOGO = `${'b'.repeat(64)}.png`;
 
-async function withCollection<T>(
+async function withLibrary<T>(
   run: (repository: SqliteLibraryExportRepository, executor: QueryExecutor) => T | Promise<T>
 ): Promise<T> {
   const database = path.resolve(__dirname, '../../src/main/database');
@@ -76,7 +76,7 @@ function workflow(entries: RomExportEntry[]) {
 
 test('export selection reads each logical release once with its own normalized metadata, artwork and files', () =>
   withTestDirectory('rh-collection-export-', async (root) =>
-    withCollection((repository, executor) => {
+    withLibrary((repository, executor) => {
       const first = path.join(root, 'first');
       const second = path.join(root, 'second');
       executor.execute('rom.insertRom', 'a', 'psx', 'Disc release', first, 'Game.m3u');
@@ -146,7 +146,7 @@ test('export selection reads each logical release once with its own normalized m
 
 test('export selection includes releases beyond the visible library page', () =>
   withTestDirectory('rh-collection-export-', (root) =>
-    withCollection((repository, executor) => {
+    withLibrary((repository, executor) => {
       executor.transaction(() => {
         for (let index = 0; index < 205; index++) {
           const name = `Game ${index}.nes`;
@@ -160,7 +160,7 @@ test('export selection includes releases beyond the visible library page', () =>
 
 test('destination protection includes offline and unselected ROM roots, including roots registered later', () =>
   withTestDirectory('rh-collection-export-', async (root) =>
-    withCollection(async (repository, executor) => {
+    withLibrary(async (repository, executor) => {
       const selected = path.join(root, 'offline');
       const unselected = path.join(root, 'other');
       executor.execute('rom.insertRom', 'a', 'nes', 'Game A', selected, 'A.nes');

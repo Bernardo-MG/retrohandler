@@ -103,3 +103,16 @@ test('metadata policy distinguishes omission, explicit clearing and missing asso
   assert.equal(shouldUpdateMetadata(['action'], false, 'fill-missing'), false);
   assert.equal(shouldUpdateMetadata(['action'], true, 'fill-missing'), true);
 });
+
+test('company selections preserve first normalized names and keep roles independent', () => {
+  const developers = Company.selection([' ＡＣＭＥ Games ', 'acme games', 'Other'], 'developers');
+  const publishers = Company.selection(['ACME Games'], 'publishers');
+  assert.deepEqual(
+    developers.map(({ name }) => name),
+    ['ACME Games', 'Other']
+  );
+  assert.equal(developers[0].key, publishers[0].key);
+  assert.deepEqual(Company.selection([], 'developers'), []);
+  assert.throws(() => Company.selection(['Valid', ' '], 'publishers'), /Company name/);
+  assert.throws(() => Company.selection(null as unknown as string[], 'developers'), /Invalid developers/);
+});

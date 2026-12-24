@@ -139,10 +139,12 @@ export class SqliteRomMetadataRepository implements RomMetadataRepository {
     );
     for (const association of selected) {
       const values = patch[association.field];
-      if (!Array.isArray(values)) {
+      if (values === undefined) {
         throw new Error(`Invalid ${association.field}.`);
       }
-      const ids = new Set(values.map((value: string) => this.companyId(value, known)));
+      const ids = Company.selection(values, association.field).map((company) =>
+        this.companyId(company, known)
+      );
       this.executor.execute(`${NAMESPACE}.${association.clear}`, current.romId);
       for (const id of ids) {
         this.executor.execute(`${NAMESPACE}.${association.insert}`, current.romId, id);
@@ -151,8 +153,7 @@ export class SqliteRomMetadataRepository implements RomMetadataRepository {
     this.executor.execute('rom.deleteUnusedCompanies');
   }
 
-  private companyId(value: string, known: Map<string, number>): number {
-    const { name, key } = new Company(null, value);
+  private companyId({ name, key }: Company, known: Map<string, number>): number {
     const existing = known.get(key);
     if (existing !== undefined) {
       return existing;
