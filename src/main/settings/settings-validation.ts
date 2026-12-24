@@ -10,7 +10,8 @@ import type {
 } from '../../shared';
 import { isSystemId } from '../../contracts/system-id';
 import { isExportMappings } from '../../contracts/plugins/export';
-import { IDENTIFICATION_STATUSES, LIBRARY_SORTS } from '../../contracts/library';
+import { LIBRARY_SORTS } from '../../contracts/library';
+import { IDENTIFICATION_STATUSES } from '../../contracts/identification';
 import { isIntegerInRange, isOneOf } from '../../contracts/validation';
 import type { ExportPreferences, MetadataPreferences } from '../../contracts/settings';
 
@@ -55,14 +56,18 @@ function absolute(value: unknown, allowEmpty = false): string {
   }
   return name;
 }
-function library(value: unknown): LibraryPreferences {
+function library(value: unknown, persisted = false): LibraryPreferences {
   const v = record(value, ['search', 'systemId', 'sort', 'descending', 'identification', 'view']);
   return {
     search: text(v.search, 256),
     systemId: v.systemId === null || isSystemId(v.systemId) ? v.systemId : invalid(),
     sort: oneOf(v.sort, LIBRARY_SORTS),
     descending: bool(v.descending),
-    identification: v.identification === null ? null : oneOf(v.identification, IDENTIFICATION_STATUSES),
+    identification:
+      v.identification === null ||
+      (persisted && (v.identification === 'unsupported' || v.identification === 'error'))
+        ? null
+        : oneOf(v.identification, IDENTIFICATION_STATUSES),
     view: oneOf(v.view, ['list', 'grid'])
   };
 }
@@ -122,7 +127,7 @@ export function validateSettings(value: unknown): AppSettings {
   }
   return {
     version: 1,
-    library: library(v.library),
+    library: library(v.library, true),
     export: exportPreferences(v.export),
     metadata: metadata(v.metadata),
     appearance: appearance(v.appearance),

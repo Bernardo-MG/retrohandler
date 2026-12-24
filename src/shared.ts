@@ -1,4 +1,5 @@
-import type { IdentificationStatus, LibrarySort } from './contracts/library';
+import type { LibrarySort } from './contracts/library';
+import type { IdentificationStatus } from './contracts/identification';
 import type { ExportPreferences, MetadataPreferences } from './contracts/settings';
 
 export interface SystemDefinition {
@@ -23,7 +24,7 @@ export interface ScanWarning {
 }
 export interface ScanProgress {
   filesVisited: number;
-  gamesFound: number;
+  romsFound: number;
   directoriesVisited: number;
   ignored: number;
   warnings: number;

@@ -1,10 +1,8 @@
+import { isImageId } from '../../image-identity';
+
 export const ARTWORK_TYPES = ['boxart', 'screenshot', 'title_screen', 'logo', 'fanart', 'mix'] as const;
 
 export type ArtworkType = (typeof ARTWORK_TYPES)[number];
-
-/** A content address is independent of the cache that stores the image. */
-export const isImageId = (id: unknown): id is string =>
-  typeof id === 'string' && /^[a-f0-9]{64}\.(jpg|png|webp)$/.test(id);
 
 export interface RomArtworkData {
   readonly type: ArtworkType;

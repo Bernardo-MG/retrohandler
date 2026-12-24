@@ -65,7 +65,7 @@ export function useLibraryApp(initial: SettingsSnapshot) {
     const subscriptions = [
       api.onRomScanProgress(({ jobId: id, progress: p }) => {
         if (job.matches(id)) {
-          setProgress(`${p.filesVisited} files visited; ${p.gamesFound} releases; ${p.warnings} warnings`);
+          setProgress(`${p.filesVisited} files visited; ${p.romsFound} releases; ${p.warnings} warnings`);
         }
       }),
       api.onInspectionProgress(({ jobId: id, progress: p }) => {

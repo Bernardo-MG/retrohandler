@@ -60,7 +60,8 @@ test('reusable export components do not depend on application models or packages
           return (
             !inside(componentsRoot, target) &&
             !inside(utilsRoot, target) &&
-            target !== path.resolve(mainRoot, '../contracts/registry-identity')
+            target !== path.resolve(mainRoot, '../contracts/registry-identity') &&
+            target !== path.resolve(mainRoot, '../image-identity')
           );
         }
         return /^electron(?:\/|$)/.test(reference);

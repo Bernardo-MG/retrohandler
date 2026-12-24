@@ -35,7 +35,9 @@ test('domain models and rules have no dependencies outside the domain', () => {
     imports(file)
       .filter(
         (reference) =>
-          !reference.startsWith('.') || !inside(root, path.resolve(path.dirname(file), reference))
+          !reference.startsWith('.') ||
+          (!inside(root, path.resolve(path.dirname(file), reference)) &&
+            path.resolve(path.dirname(file), reference) !== path.resolve(root, '../image-identity'))
       )
       .map((reference) => `${path.relative(root, file)}: ${reference}`)
   );
@@ -88,7 +90,11 @@ test('domain models do not depend on services or repository ports', () => {
   const models = path.join(root, 'model');
   const violations = sourceFiles(models).flatMap((file) =>
     imports(file)
-      .filter((reference) => !inside(models, path.resolve(path.dirname(file), reference)))
+      .filter(
+        (reference) =>
+          !inside(models, path.resolve(path.dirname(file), reference)) &&
+          path.resolve(path.dirname(file), reference) !== path.resolve(root, '../image-identity')
+      )
       .map((reference) => `${path.relative(root, file)}: ${reference}`)
   );
   assert.deepEqual(violations, []);

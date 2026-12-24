@@ -267,16 +267,7 @@ test('export mappings have consistent transport limits in preferences, settings 
 
 test('library preferences accept supported identification and sort values', () => {
   const library = defaultSettings().library;
-  for (const identification of [
-    null,
-    'pending',
-    'verified',
-    'probable',
-    'ambiguous',
-    'unknown',
-    'unsupported',
-    'error'
-  ]) {
+  for (const identification of [null, 'pending', 'verified', 'probable', 'ambiguous', 'unknown']) {
     assert.equal(
       validateSettingsPatch({ library: { ...library, identification } }).library?.identification,
       identification
@@ -285,7 +276,7 @@ test('library preferences accept supported identification and sort values', () =
   for (const sort of ['name', 'system', 'bytes']) {
     assert.equal(validateSettingsPatch({ library: { ...library, sort } }).library?.sort, sort);
   }
-  for (const identification of ['', 'constructor', 'VERIFIED', false]) {
+  for (const identification of ['', 'constructor', 'VERIFIED', 'unsupported', 'error', false]) {
     assert.throws(
       () => validateSettingsPatch({ library: { ...library, identification } }),
       /Invalid application settings/

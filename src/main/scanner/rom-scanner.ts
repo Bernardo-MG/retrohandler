@@ -13,7 +13,7 @@ const MAX_FILES = 250_000;
 const MAX_WARNINGS = 10_000;
 const FOLDER_SYSTEMS = new Set(['dos', 'scummvm']);
 
-export interface LogicalScanResult {
+export interface RomScanResult {
   root: string;
   systemId: string;
   roms: DiscoveredRom[];
@@ -27,14 +27,14 @@ function fileKey(filename: string): string {
 }
 
 /** Discover one logical release per entry, independent of persistence or Electron. */
-export class LogicalRomScanner {
+export class RomScanner {
   constructor(
     private readonly catalogue: () => SystemCatalogue = createDefaultSystemCatalogue,
     private readonly walker = new DirectoryWalker(15),
     private readonly descriptors = new DiscDescriptorReader()
   ) {}
 
-  public async scan(folder: string, systemId: string, options: ScanOptions = {}): Promise<LogicalScanResult> {
+  public async scan(folder: string, systemId: string, options: ScanOptions = {}): Promise<RomScanResult> {
     throwIfCancelled(options.signal, 'Scan cancelled.');
     const system = this.catalogue().get(systemId);
     if (!system) {
@@ -45,7 +45,7 @@ export class LogicalRomScanner {
     const files = new Map<string, string>();
     const progress: ScanProgress = {
       filesVisited: 0,
-      gamesFound: 0,
+      romsFound: 0,
       directoriesVisited: 0,
       ignored: 0,
       warnings: 0,
@@ -135,7 +135,7 @@ export class LogicalRomScanner {
           claimed.add(key);
         }
         roms.push(this.release(system.id, filename, members));
-        progress.gamesFound = roms.length;
+        progress.romsFound = roms.length;
         if (roms.length % 50 === 0) {
           report(filename);
         }
@@ -147,7 +147,7 @@ export class LogicalRomScanner {
     }
     const ignored = remaining.size - claimed.size;
     roms.sort((left, right) => left.title.localeCompare(right.title));
-    progress.gamesFound = roms.length;
+    progress.romsFound = roms.length;
     progress.ignored = ignored;
     report(root);
     return { root, systemId, roms, ignored, warnings };

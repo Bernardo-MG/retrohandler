@@ -165,7 +165,7 @@ async function collectionFixture(
       options?.onProgress?.({
         filesVisited: 1,
         directoriesVisited: 1,
-        gamesFound: 1,
+        romsFound: 1,
         ignored: 0,
         warnings: 0,
         currentPath: filename

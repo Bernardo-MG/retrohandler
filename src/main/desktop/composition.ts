@@ -47,7 +47,7 @@ import { SettingsStore } from '../settings/settings-store';
 import { registerSettingsIpc } from '../settings/settings-ipc';
 import { SystemConfigurationStore } from '../systems/system-configuration-store';
 import { registerSystemsIpc } from '../ipc/systems-ipc';
-import { LogicalRomScanner } from '../scanner';
+import { RomScanner } from '../scanner';
 
 export const ARTWORK_PROTOCOL_OPTIONS: Readonly<ImageProtocolOptions> = {
   scheme: 'retro-art',
@@ -155,7 +155,7 @@ export function createDesktop(root: string) {
       new RomContentInspector(createArchiveReader())
     );
     const library = new LibraryService(groups, identification);
-    const scanner = new RomScanService(roms, new LogicalRomScanner(catalogue));
+    const scanner = new RomScanService(roms, new RomScanner(catalogue));
     const artworkService = new RomArtworkService(artworkReferences, artwork);
     const metadataService = new RomMetadataService(metadata);
     const enrichment = new RomMetadataEnrichment(metadata, artworkService);

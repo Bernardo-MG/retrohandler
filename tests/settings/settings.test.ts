@@ -373,3 +373,15 @@ test('export mappings preserve exporter-specific values', () =>
       preferences
     );
   }));
+
+test('obsolete persisted identification filters are cleared without losing other preferences', () => {
+  for (const identification of ['unsupported', 'error']) {
+    const settings = defaultSettings();
+    const library = { ...settings.library, search: 'Mario', identification };
+    assert.deepEqual(validateSettings({ ...settings, library }).library, {
+      ...library,
+      identification: null
+    });
+    assert.throws(() => validateSettingsPatch({ library }), /Invalid application settings/);
+  }
+});
