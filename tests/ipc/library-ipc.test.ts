@@ -7,6 +7,7 @@ import type { IpcMainInvokeEvent } from 'electron';
 import type { LibraryBrowseQuery } from '../../src/contracts/library-browse';
 import type { Identification } from '../../src/contracts/identification';
 import type { RomExportEntry } from '../../src/main/plugins/export';
+import { parseRomId, parseRomIds } from '../../src/main/ipc/library-validation';
 import { channels } from '../../src/ipc-channels';
 import {
   openLibraryDatabase,
@@ -431,3 +432,13 @@ test('collection export IPC receives the normalized selection and protects the r
     assert.deepEqual(exported()[0].metadata.genreNames, ['Action']);
     assert.deepEqual(exported()[0].files, [{ relativePath: '.', filename: 'Game.nes' }]);
   }));
+
+test('ROM identifier parsing accepts only bounded nonempty strings and deduplicates selections', () => {
+  assert.equal(parseRomId('rom-1'), 'rom-1');
+  assert.equal(parseRomId('x'.repeat(128)), 'x'.repeat(128));
+  for (const invalid of ['', 'x'.repeat(129), 'a\0b', null, 1, { romId: 'rom-1' }]) {
+    assert.throws(() => parseRomId(invalid), /Invalid ROM ID/);
+    assert.throws(() => parseRomIds(['rom-1', invalid]), /Invalid ROM ID/);
+  }
+  assert.deepEqual(parseRomIds(['rom-1', 'rom-2', 'rom-1']), ['rom-1', 'rom-2']);
+});

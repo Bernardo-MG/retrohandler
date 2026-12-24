@@ -1,13 +1,9 @@
-import { isRecord, isText } from './validation';
-
-/** Identifies an indexed ROM without depending on its physical location. */
-export interface RomTarget {
-  romId: string;
-}
+import { isText } from './validation';
 
 export const LIBRARY_SORTS = ['name', 'system', 'bytes'] as const;
 export type LibrarySort = (typeof LIBRARY_SORTS)[number];
 
-export function isRomTarget(value: unknown): value is RomTarget {
-  return isRecord(value) && isText(value.romId, 128) && value.romId.length > 0 && !value.romId.includes('\0');
+/** Validates the ROM identifier accepted by application operations. */
+export function isRomId(value: unknown): value is string {
+  return isText(value, 128) && value.length > 0 && !value.includes('\0');
 }

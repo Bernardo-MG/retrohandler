@@ -1,4 +1,4 @@
-import { isRomTarget } from '../../../contracts/library';
+import { isRomId } from '../../../contracts/library';
 import { isSystemId } from '../../../contracts/system-id';
 import { isIntegerInRange, isText } from '../../../contracts/validation';
 import type { QueryExecutor } from '../../components/sqlite';
@@ -172,7 +172,7 @@ export class SqliteLibraryRepository implements LibraryReader {
       throw new Error('Select at least one valid ROM.');
     }
     const ids = [...new Set(romIds)];
-    if (ids.some((romId) => !isRomTarget({ romId }))) {
+    if (ids.some((romId) => !isRomId(romId))) {
       throw new Error('Select at least one valid ROM.');
     }
     return ids;

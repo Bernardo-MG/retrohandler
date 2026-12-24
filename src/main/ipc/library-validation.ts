@@ -1,4 +1,4 @@
-import { isRomTarget } from '../../contracts/library';
+import { isRomId } from '../../contracts/library';
 import { isSystemId } from '../../contracts/system-id';
 import { isIntegerInRange, isOneOf, isRecord, isText } from '../../contracts/validation';
 import {
@@ -16,11 +16,10 @@ import { isJobId, parseRegistryId } from './validation';
 const MAX_BATCH = 250_000;
 
 export function parseRomId(value: unknown): string {
-  const target = { romId: value };
-  if (!isRomTarget(target)) {
+  if (!isRomId(value)) {
     throw new Error('Invalid ROM ID.');
   }
-  return target.romId;
+  return value;
 }
 
 export function parseRomIds(value: unknown): string[] {
