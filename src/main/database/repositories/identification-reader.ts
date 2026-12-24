@@ -1,22 +1,13 @@
 import type { QueryExecutor } from '../../components/sqlite';
-import {
-  type DatCatalogueDefinition,
-  type DatGameComparisonInput,
-  normalizeDat
-} from '../../../domain/services/dat-definition';
-import type { DatCatalogueReceipt } from '../../../contracts/identification';
+import type { DatGameComparisonInput } from '../../../domain/services/dat-definition';
 import type { ContentMatch } from '../../../domain/model/dat-match';
-import { RomFile, type FileInspection } from '../../../domain/model/rom-file';
-import {
-  type InspectionTarget,
-  type RomContentComparisonInput,
-  sameInspectionTarget
-} from '../../../domain/services/inspection-evidence';
+import type { InspectionTarget } from '../../../domain/repositories/rom';
+import type { RomContentComparisonInput } from '../../../domain/services/inspection-evidence';
 import type { FingerprintData, FingerprintAlgorithm } from '../../../domain/model/fingerprint';
 import { RomContent } from '../../../domain/model/rom-content';
 import { DatGame } from '../../../domain/model/dat-game';
 import { DatEntry } from '../../../domain/model/dat-entry';
-import type { IdentificationRepository } from '../../contracts/identification';
+import type { IdentificationReader } from '../../contracts/identification';
 
 interface DigestRow {
   algorithm: FingerprintAlgorithm | null;
@@ -32,51 +23,9 @@ type DefinitionRow = Omit<DatGameComparisonInput, 'id' | 'entries'> &
     filename: string | null;
   };
 
-/** The match relation is maintained in the transactions that change either side. */
-export class SqliteIdentificationRepository implements IdentificationRepository {
+/** Read projections for inspection and identification. */
+export class SqliteIdentificationReader implements IdentificationReader {
   constructor(private readonly executor: QueryExecutor) {}
-
-  public importDat(input: DatCatalogueDefinition, replaceExisting: boolean): DatCatalogueReceipt | null {
-    const dat = normalizeDat(input);
-    return this.executor.transaction(() => {
-      const previous = this.executor.findOne<{ id: number }>('identification.findDatSet', dat.name);
-      if (previous && !replaceExisting) {
-        return null;
-      }
-      const id = previous?.id ?? this.insert('insertDatSet', dat.name);
-      if (previous) {
-        this.executor.execute('identification.deleteDatGames', id);
-      }
-      const ids = new Map<string, number>();
-      let entries = 0;
-      for (const game of dat.games) {
-        const gameId = this.insert('insertDatGame', id, game.name);
-        ids.set(game.name, gameId);
-        for (const entry of game.entries) {
-          const entryId = this.insert('insertDatEntry', gameId, entry.filename);
-          for (const { algorithm, hash } of entry.fingerprints) {
-            this.executor.execute('identification.insertDatFingerprint', entryId, algorithm, hash);
-          }
-          entries++;
-        }
-      }
-      for (const game of dat.games) {
-        if (game.parent !== null) {
-          this.executor.execute('identification.updateDatParent', ids.get(game.parent), ids.get(game.name));
-        }
-      }
-      this.refreshMatches('matchDatScope', id);
-      return { id, name: dat.name, games: dat.games.length, entries };
-    });
-  }
-
-  public removeDat(id: number): boolean {
-    return this.executor.transaction(() => this.executor.execute('identification.removeDat', id) > 0);
-  }
-
-  public listDats(): DatCatalogueReceipt[] {
-    return this.executor.findAll<DatCatalogueReceipt>('identification.listDats');
-  }
 
   public targetsForSystem(systemId: string): InspectionTarget[] {
     return this.executor.findAll<InspectionTarget>('identification.targetsForSystem', systemId);
@@ -88,33 +37,6 @@ export class SqliteIdentificationRepository implements IdentificationRepository 
 
   public findTarget(fileId: number): InspectionTarget | null {
     return this.executor.findOne<InspectionTarget>('identification.findTarget', fileId);
-  }
-
-  public saveInspection(target: InspectionTarget, input: FileInspection): void {
-    const file = new RomFile(target);
-    const inspection = file.inspect(input);
-    const updated = file.toData();
-    this.executor.transaction(() => {
-      const current = this.findTarget(target.id);
-      if (!current || !sameInspectionTarget(current, target)) {
-        throw new Error('Registered physical file changed during inspection.');
-      }
-      this.executor.execute('identification.deleteContents', target.id);
-      for (const content of inspection.contents) {
-        const id = this.insert('insertContent', target.id, content.entryPath, content.bytes);
-        for (const { algorithm, hash } of content.fingerprints) {
-          this.executor.execute('identification.insertFingerprint', id, algorithm, hash);
-        }
-      }
-      this.executor.execute(
-        'identification.updateInspection',
-        updated.bytes,
-        updated.modifiedAt,
-        updated.inspectionStatus,
-        target.id
-      );
-      this.refreshMatches('matchFileScope', target.id);
-    });
   }
 
   public contentsForRom(romId: string): RomContentComparisonInput[] {
@@ -149,17 +71,6 @@ export class SqliteIdentificationRepository implements IdentificationRepository 
 
   public findDefinition(id: number): DatGameComparisonInput | null {
     return this.definitions('definitionScope', id)[0] ?? null;
-  }
-
-  private insert(name: string, ...params: unknown[]): number {
-    return this.executor.findRequired<{ id: number }>(`identification.${name}`, ...params).id;
-  }
-
-  private refreshMatches(scope: 'matchFileScope' | 'matchDatScope', id: number): void {
-    const sql = this.executor.queries.render('identification.refreshMatches', {
-      scope: this.executor.queries.sql(`identification.${scope}`)
-    });
-    this.executor.execute({ sql }, id);
   }
 
   private definitions(

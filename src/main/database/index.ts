@@ -2,7 +2,8 @@ import path from 'node:path';
 import { DatabaseConnection, SqlQueryRegistry, type DatabaseFactory } from '../components/sqlite';
 import { initializeLibrarySchema } from './library-schema';
 
-export { SqliteIdentificationRepository } from './repositories/identification';
+export { SqliteIdentificationReader } from './repositories/identification-reader';
+export { SqliteDatCatalogueRepository } from './repositories/dat-catalogue';
 export { SqliteLibraryExportRepository } from './repositories/library-export';
 export { SqliteRomRepository } from './repositories/rom';
 export { SqliteGameRepository } from './repositories/game';

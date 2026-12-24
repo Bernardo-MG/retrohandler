@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DatCatalogue } from '../../src/domain/model/dat-catalogue';
-import { normalizeDat } from '../../src/domain/services/dat-definition';
 import { DatEntry } from '../../src/domain/model/dat-entry';
 import { DatGame } from '../../src/domain/model/dat-game';
 
@@ -23,7 +22,7 @@ test('DAT games reject duplicate entries and catalogues reject invalid names', (
 test('DAT imports reject circular parent relationships', () => {
   assert.throws(
     () =>
-      normalizeDat({
+      DatCatalogue.normalize({
         name: 'Catalogue',
         games: [
           {
@@ -38,7 +37,7 @@ test('DAT imports reject circular parent relationships', () => {
 });
 
 test('DAT definitions preserve parent names and normalize fingerprints', () => {
-  const result = normalizeDat({
+  const result = DatCatalogue.normalize({
     name: ' Catalogue ',
     games: [
       { name: 'Parent', parent: null, entries: [] },
@@ -62,6 +61,6 @@ test('persisted DAT games cannot be their own parent', () => {
 
 test('DAT imports reject duplicate games and invalid game names', () => {
   const game = { name: 'Game', parent: null, entries: [] };
-  assert.throws(() => normalizeDat({ name: 'Catalogue', games: [game, game] }), /duplicate DAT game/);
-  assert.throws(() => normalizeDat({ name: 'Catalogue', games: [{ ...game, name: ' ' }] }), /DAT game/);
+  assert.throws(() => DatCatalogue.normalize({ name: 'Catalogue', games: [game, game] }), /duplicate DAT game/);
+  assert.throws(() => DatCatalogue.normalize({ name: 'Catalogue', games: [{ ...game, name: ' ' }] }), /DAT game/);
 });

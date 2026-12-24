@@ -21,7 +21,8 @@ import {
   SqliteRomRepository,
   SqliteLibraryRepository,
   SqliteGameRepository,
-  SqliteIdentificationRepository,
+  SqliteIdentificationReader,
+  SqliteDatCatalogueRepository,
   SqliteRomMetadataRepository,
   SqliteRomArtworkRepository,
   SqliteLibraryExportRepository
@@ -155,7 +156,9 @@ export function createDesktop(root: string) {
     const metadata = createMetadataEditor(database.executor);
     const artworkReferences = new SqliteRomArtworkRepository(database.executor);
     const identification = new IdentificationService(
-      new SqliteIdentificationRepository(database.executor),
+      new SqliteIdentificationReader(database.executor),
+      new SqliteDatCatalogueRepository(database.executor),
+      roms,
       new RomContentInspector(createArchiveReader())
     );
     const library = new LibraryService(reader, identification);

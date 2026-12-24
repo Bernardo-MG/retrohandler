@@ -2,7 +2,7 @@ import type { DescriptorInventory } from '../../../domain/services/descriptor-in
 import path from 'node:path';
 import { assertUnredirectedPath } from '../../components/filesystem/paths';
 import { RegularFileIdentity } from '../../components/filesystem/regular-file-identity';
-import type { FileObservation } from '../../../domain/services/inspection-evidence';
+import type { FileObservation } from './inspection-observation';
 import { DiscDescriptorReader } from '../../rom/disc-descriptor-reader';
 import { throwIfCancelled } from '../../utils/cancellation';
 

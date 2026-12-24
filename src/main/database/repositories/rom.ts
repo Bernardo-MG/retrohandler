@@ -1,3 +1,4 @@
+import { refreshDatMatches } from './dat-matches';
 import { SqliteCompanyRepository } from './company';
 import { randomUUID } from 'node:crypto';
 import { lstatSync, realpathSync } from 'node:fs';
@@ -7,10 +8,20 @@ import { isFilenameSegment } from '../../components/filesystem/filename';
 import { statIfExistsSync } from '../../components/filesystem/file-reader';
 import { childOf, resolveSafeDirectorySync } from '../../components/filesystem/paths';
 import type { QueryExecutor } from '../../components/sqlite';
-import { RomFile, type RomFileData, type FileAvailability } from '../../../domain/model/rom-file';
+import {
+  RomFile,
+  type RomFileData,
+  type FileAvailability,
+  type FileInspection
+} from '../../../domain/model/rom-file';
 import { Rom, type RomData } from '../../../domain/model/rom';
 import type { RomFileDetails } from '../../../contracts/rom-file-details';
-import type { RomRepository, RomRegistrationInput } from '../../../domain/repositories/rom';
+import {
+  sameInspectionTarget,
+  type InspectionTarget,
+  type RomRepository,
+  type RomRegistrationInput
+} from '../../../domain/repositories/rom';
 import { isRomId } from '../../../contracts/library';
 import type { RomFileReader } from '../../contracts/library';
 
@@ -202,6 +213,38 @@ export class SqliteRomRepository implements RomRepository, RomFileReader {
         }
       }
       return ids.length;
+    });
+  }
+
+  public saveInspection(target: InspectionTarget, input: FileInspection): void {
+    const file = new RomFile(target);
+    const inspection = file.inspect(input);
+    const updated = file.toData();
+    this.executor.transaction(() => {
+      const current = this.executor.findOne<InspectionTarget>('identification.findTarget', target.id);
+      if (!current || !sameInspectionTarget(current, target)) {
+        throw new Error('Registered physical file changed during inspection.');
+      }
+      this.executor.execute('identification.deleteContents', target.id);
+      for (const content of inspection.contents) {
+        const id = this.executor.findRequired<{ id: number }>(
+          'identification.insertContent',
+          target.id,
+          content.entryPath,
+          content.bytes
+        ).id;
+        for (const { algorithm, hash } of content.fingerprints) {
+          this.executor.execute('identification.insertFingerprint', id, algorithm, hash);
+        }
+      }
+      this.executor.execute(
+        'identification.updateInspection',
+        updated.bytes,
+        updated.modifiedAt,
+        updated.inspectionStatus,
+        target.id
+      );
+      refreshDatMatches(this.executor, 'matchFileScope', target.id);
     });
   }
 

@@ -118,7 +118,7 @@ test('metadata persistence implements the domain repository port', () => {
 });
 
 test('identification persistence uses the application port', () => {
-  const file = path.resolve(root, '../main/database/repositories/identification.ts');
+  const file = path.resolve(root, '../main/database/repositories/identification-reader.ts');
   assert.ok(imports(file).includes('../../contracts/identification'));
 });
 

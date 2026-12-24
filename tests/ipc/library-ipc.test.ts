@@ -15,7 +15,7 @@ import {
   openLibraryDatabase,
   SqliteRomArtworkRepository,
   SqliteLibraryExportRepository,
-  SqliteIdentificationRepository,
+  SqliteDatCatalogueRepository,
   SqliteLibraryRepository,
   SqliteGameRepository,
   SqliteRomMetadataRepository,
@@ -135,7 +135,7 @@ async function libraryFixture(
   const games = new SqliteGameRepository(database.executor);
   const metadata = createMetadataEditor(database.executor);
   const artworkReferences = new SqliteRomArtworkRepository(database.executor);
-  const dats = new SqliteIdentificationRepository(database.executor);
+  const dats = new SqliteDatCatalogueRepository(database.executor);
   const cache = createTestImageCache(path.join(root, 'artwork'));
   const imageId = await cache.store(PNG);
   const artwork = new RomArtworkService(artworkReferences, cache);

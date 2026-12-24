@@ -1,4 +1,4 @@
-import { RomContent, type InspectedContent } from './rom-content';
+import { RomContent, type RomContentData } from './rom-content';
 
 export type InspectionStatus = 'pending' | 'inspected' | 'unsupported' | 'error';
 
@@ -19,7 +19,7 @@ export interface FileInspection {
   bytes: number;
   modifiedAt: number | null;
   status: Exclude<InspectionStatus, 'pending'>;
-  contents: readonly InspectedContent[];
+  contents: readonly Omit<RomContentData, 'id' | 'fileId'>[];
 }
 
 export function validateInspection(inspection: FileInspection): FileInspection {

@@ -1,12 +1,14 @@
 import type { Identification, DatComparison } from '../../../domain/model/identification';
 import type { DatCatalogueReceipt } from '../../../contracts/identification';
 import {
-  type FileObservation,
+  sameInspectionTarget,
   type InspectionTarget,
-  sameInspectionTarget
-} from '../../../domain/services/inspection-evidence';
+  type RomRepository
+} from '../../../domain/repositories/rom';
+import type { DatCatalogueRepository } from '../../../domain/repositories/dat-catalogue';
+import type { FileObservation } from './inspection-observation';
 import type { FileInspectionReceipt } from '../../../contracts/identification';
-import type { IdentificationRepository } from '../../contracts/identification';
+import type { IdentificationReader } from '../../contracts/identification';
 import { throwIfCancelled } from '../../utils/cancellation';
 import { DatCatalogueReader } from '../dat/dat-catalogue-reader';
 import { CompletenessEvaluator } from '../../../domain/services/completeness';
@@ -21,7 +23,9 @@ export interface IdentificationOptions {
 /** Orchestrate reads outside write transactions, publishing each complete file inspection atomically. */
 export class IdentificationService {
   constructor(
-    private readonly repository: IdentificationRepository,
+    private readonly reader: IdentificationReader,
+    private readonly catalogues: DatCatalogueRepository,
+    private readonly roms: Pick<RomRepository, 'saveInspection'>,
     private readonly inspector: RomContentInspector,
     private readonly datReader = new DatCatalogueReader(),
     private readonly evaluator = new CompletenessEvaluator(),
@@ -35,25 +39,25 @@ export class IdentificationService {
   ): Promise<DatCatalogueReceipt | null> {
     const dat = await this.datReader.read(filename, signal);
     throwIfCancelled(signal);
-    const receipt = this.repository.importDat(dat, false);
+    const receipt = this.catalogues.importDat(dat, false);
     if (receipt) {
       return receipt;
     }
     const confirmed = await confirmReplacement(dat.name);
     throwIfCancelled(signal);
-    return confirmed ? this.repository.importDat(dat, true) : null;
+    return confirmed ? this.catalogues.importDat(dat, true) : null;
   }
 
   public listDats(): DatCatalogueReceipt[] {
-    return this.repository.listDats();
+    return this.catalogues.listDats();
   }
 
   public removeDat(id: number): boolean {
-    return this.repository.removeDat(id);
+    return this.catalogues.removeDat(id);
   }
 
   public async inspectFile(id: number, signal?: AbortSignal): Promise<FileInspectionReceipt> {
-    const target = this.repository.findTarget(id);
+    const target = this.reader.findTarget(id);
     if (!target) {
       throw new Error('Registered physical file not found.');
     }
@@ -71,7 +75,7 @@ export class IdentificationService {
     systemId: string,
     options: IdentificationOptions = {}
   ): Promise<FileInspectionReceipt[]> {
-    return this.inspectTargets(this.repository.targetsForSystem(systemId), options);
+    return this.inspectTargets(this.reader.targetsForSystem(systemId), options);
   }
 
   public async evaluateRom(romId: string, signal?: AbortSignal): Promise<Identification> {
@@ -80,11 +84,11 @@ export class IdentificationService {
     this.assertSnapshot(romId, files);
     throwIfCancelled(signal);
     return this.evaluator.evaluate(
-      this.repository.definitionsForRom(romId),
+      this.reader.definitionsForRom(romId),
       {
         files,
-        contents: this.repository.contentsForRom(romId),
-        matches: this.repository.matchesForRom(romId)
+        contents: this.reader.contentsForRom(romId),
+        matches: this.reader.matchesForRom(romId)
       },
       descriptors
     );
@@ -95,14 +99,14 @@ export class IdentificationService {
     const files = await this.observeRom(romId, signal);
     this.assertSnapshot(romId, files);
     throwIfCancelled(signal);
-    const game = this.repository.findDefinition(datGameId);
+    const game = this.reader.findDefinition(datGameId);
     if (!game) {
       throw new Error('DAT game definition not found.');
     }
     return this.evaluator.compare(game, {
       files,
-      contents: this.repository.contentsForRom(romId),
-      matches: this.repository.matchesForRom(romId)
+      contents: this.reader.contentsForRom(romId),
+      matches: this.reader.matchesForRom(romId)
     });
   }
 
@@ -138,7 +142,7 @@ export class IdentificationService {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
         return { fileId: target.id, status: 'missing', message };
       }
-      this.repository.saveInspection(target, {
+      this.roms.saveInspection(target, {
         status: 'error',
         bytes: target.bytes,
         modifiedAt: target.modifiedAt,
@@ -148,7 +152,7 @@ export class IdentificationService {
     }
     throwIfCancelled(signal);
     if (observation.inspection) {
-      this.repository.saveInspection(target, observation.inspection);
+      this.roms.saveInspection(target, observation.inspection);
       return { fileId: target.id, status: observation.inspection.status };
     }
     this.assertTarget(target);
@@ -156,7 +160,7 @@ export class IdentificationService {
   }
 
   private romTargets(romId: string): InspectionTarget[] {
-    const targets = this.repository.targetsForRom(romId);
+    const targets = this.reader.targetsForRom(romId);
     if (!targets.length) {
       throw new Error('ROM has no registered physical files.');
     }
@@ -172,14 +176,14 @@ export class IdentificationService {
   }
 
   private assertTarget(target: InspectionTarget): void {
-    const current = this.repository.findTarget(target.id);
+    const current = this.reader.findTarget(target.id);
     if (!current || !sameInspectionTarget(current, target)) {
       throw new Error('Registered physical file changed during inspection.');
     }
   }
 
   private assertSnapshot(romId: string, files: readonly FileObservation[]): void {
-    const current = this.repository.targetsForRom(romId);
+    const current = this.reader.targetsForRom(romId);
     if (
       current.length !== files.length ||
       current.some((target, index) => !sameInspectionTarget(target, files[index].file))

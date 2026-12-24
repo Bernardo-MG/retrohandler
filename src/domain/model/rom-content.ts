@@ -1,14 +1,11 @@
 import { normalizeFingerprints, type FingerprintData } from './fingerprint';
 
-export interface InspectedContent {
+export interface RomContentData {
+  id: number;
+  fileId: number;
   entryPath: string | null;
   bytes: number;
   fingerprints: readonly FingerprintData[];
-}
-
-export interface RomContentData extends InspectedContent {
-  id: number;
-  fileId: number;
 }
 
 /** Archive member identity is container-relative, never a host filesystem destination. */
@@ -36,7 +33,7 @@ export class RomContent {
     return { ...this.state, fingerprints: this.state.fingerprints.map((value) => ({ ...value })) };
   }
 
-  public static validate(content: InspectedContent): InspectedContent {
+  public static validate(content: Omit<RomContentData, 'id' | 'fileId'>): Omit<RomContentData, 'id' | 'fileId'> {
     const entryPath = content.entryPath === null ? null : archiveEntryPath(content.entryPath);
     const fingerprints = normalizeFingerprints(content.fingerprints);
     if (!Number.isSafeInteger(content.bytes) || content.bytes < 0) {

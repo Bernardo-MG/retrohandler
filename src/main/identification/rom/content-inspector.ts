@@ -13,8 +13,8 @@ import { assertUnredirectedPath, childOf, resolveSafeDirectory } from '../../com
 import { RegularFileIdentity } from '../../components/filesystem/regular-file-identity';
 import { FingerprintReader } from '../../components/hashing/fingerprint-reader';
 import type { FileInspection, FileAvailability } from '../../../domain/model/rom-file';
-import type { InspectionTarget } from '../../../domain/services/inspection-evidence';
-import { type InspectedContent, archiveEntryPath } from '../../../domain/model/rom-content';
+import type { InspectionTarget } from '../../../domain/repositories/rom';
+import { archiveEntryPath } from '../../../domain/model/rom-content';
 import { throwIfCancelled } from '../../utils/cancellation';
 import { MAX_ROM_BYTES } from './limits';
 import { ChdFingerprintReader } from './chd-fingerprint';
@@ -112,7 +112,7 @@ export class RomContentInspector {
     identity: RegularFileIdentity,
     extension: string,
     signal?: AbortSignal
-  ): Promise<InspectedContent> {
+  ): Promise<FileInspection['contents'][number]> {
     if (extension === '.chd') {
       const fingerprint = await this.chd.readFile(identity, signal);
       return { entryPath: null, bytes: identity.stats.size, fingerprints: fingerprint ? [fingerprint] : [] };
@@ -127,7 +127,7 @@ export class RomContentInspector {
   private async inspectArchive(
     identity: RegularFileIdentity,
     signal?: AbortSignal
-  ): Promise<InspectedContent[]> {
+  ): Promise<FileInspection['contents'][number][]> {
     const source = new ArchiveSource(this.archives, identity);
     const entries = await source.list(signal);
     assertArchiveEntryCount(entries.length, DEFAULT_MAX_ARCHIVE_ENTRIES);
@@ -148,7 +148,7 @@ export class RomContentInspector {
         }
         return { entry, entryPath };
       });
-    const contents: InspectedContent[] = [];
+    const contents: FileInspection['contents'][number][] = [];
     for (const { entry, entryPath } of members) {
       throwIfCancelled(signal);
       const fingerprints = await source.readEntry(

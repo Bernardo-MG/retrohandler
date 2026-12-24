@@ -3,8 +3,8 @@ import {
   type DatCatalogueDefinition,
   type DatEntryDefinition,
   type DatGameDefinition,
-  normalizeDat
-} from '../../../domain/services/dat-definition';
+  DatCatalogue
+} from '../../../domain/model/dat-catalogue';
 import type { FingerprintData, FingerprintAlgorithm } from '../../../domain/model/fingerprint';
 import { LogiqxReader, type DatVisitor } from './logiqx-reader';
 
@@ -23,13 +23,13 @@ export class DatCatalogueReader {
       games: []
     };
     await this.reader.read(filename, this.visitor(catalogue), signal);
-    return normalizeDat(catalogue);
+    return DatCatalogue.normalize(catalogue);
   }
 
   public parse(xml: string): DatCatalogueDefinition {
     const catalogue: MutableCatalogue = { name: 'Imported DAT', games: [] };
     this.reader.parse(xml, this.visitor(catalogue));
-    return normalizeDat(catalogue);
+    return DatCatalogue.normalize(catalogue);
   }
 
   private visitor(catalogue: MutableCatalogue): DatVisitor {
