@@ -1,4 +1,4 @@
-import { isSystemId } from '../../../contracts/system-id';
+import { isSystemId } from '../../../domain/model/system-identity';
 import type { MappingValueKind, PluginMappings } from '../../../contracts/plugins/configuration';
 import type { RegistryIdentity } from '../../../contracts/registry-identity';
 

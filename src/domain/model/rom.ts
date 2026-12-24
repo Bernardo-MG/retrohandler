@@ -1,3 +1,6 @@
+import { isRomId } from './rom-identity';
+import { isSystemId } from './system-identity';
+
 /** A logical release, independent of its physical files and optional game grouping. */
 export interface RomData {
   id: string;
@@ -15,10 +18,8 @@ export class Rom {
 
   constructor(data: RomData) {
     if (
-      !data.id ||
-      data.id.includes('\0') ||
-      !data.systemId ||
-      data.systemId.includes('\0') ||
+      !isRomId(data.id) ||
+      !isSystemId(data.systemId) ||
       (data.gameId !== null && (!Number.isSafeInteger(data.gameId) || data.gameId <= 0)) ||
       !data.path ||
       data.path.includes('\0') ||

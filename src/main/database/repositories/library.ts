@@ -1,4 +1,4 @@
-import { isSystemId } from '../../../contracts/system-id';
+import { isSystemId } from '../../../domain/model/system-identity';
 import { isIntegerInRange, isText } from '../../../contracts/validation';
 import type { QueryExecutor } from '../../components/sqlite';
 import type {

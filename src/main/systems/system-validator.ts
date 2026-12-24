@@ -1,4 +1,4 @@
-import { isSystemId } from '../../contracts/system-id';
+import { isSystemId } from '../../domain/model/system-identity';
 import type { SystemCatalogueDefinition, SystemDefinition } from '../../contracts/systems';
 
 const EXTENSION = /^\.[a-z0-9]{1,16}$/;

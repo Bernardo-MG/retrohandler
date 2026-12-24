@@ -62,7 +62,7 @@ test('plugin contracts are separate from implementation packages', () => {
         imports.map((statement) => statement.getText(tree)),
         [
           "import type { RegistryIdentity } from '../registry-identity';",
-          "import { isSystemId } from '../system-id';"
+          "import { isSystemId } from '../../domain/model/system-identity';"
         ]
       );
     } else if (path.basename(file) === 'artwork.ts') {

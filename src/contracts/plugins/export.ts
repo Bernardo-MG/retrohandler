@@ -1,5 +1,5 @@
 import type { RegistryIdentity } from '../registry-identity';
-import { isSystemId } from '../system-id';
+import { isSystemId } from '../../domain/model/system-identity';
 
 /** Local export never writes to ROM sources. */
 export interface ExportOptions {

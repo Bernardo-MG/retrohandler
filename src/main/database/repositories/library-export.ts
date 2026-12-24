@@ -1,5 +1,5 @@
 import { MAX_EXPORT_ENTRIES } from '../../../contracts/plugins/export';
-import { isSystemId } from '../../../contracts/system-id';
+import { isSystemId } from '../../../domain/model/system-identity';
 import type { QueryExecutor } from '../../components/sqlite';
 import type { RomExportEntry, LibraryExportReader } from '../../contracts/library-export';
 

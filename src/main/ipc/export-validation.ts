@@ -1,5 +1,5 @@
 import { isExportMappings, type ExportOptions } from '../../contracts/plugins/export';
-import { isSystemId } from '../../contracts/system-id';
+import { isSystemId } from '../../domain/model/system-identity';
 import { isRecord } from '../../contracts/validation';
 import { isAbsoluteDirectoryPath } from './validation';
 

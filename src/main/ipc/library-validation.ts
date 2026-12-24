@@ -1,5 +1,5 @@
-import { isRomId } from '../../contracts/library';
-import { isSystemId } from '../../contracts/system-id';
+import { isRomId } from '../../domain/model/rom-identity';
+import { isSystemId } from '../../domain/model/system-identity';
 import { isIntegerInRange, isOneOf, isRecord, isText } from '../../contracts/validation';
 import { ARTWORK_TYPES, type ArtworkType } from '../../contracts/rom-metadata';
 import {

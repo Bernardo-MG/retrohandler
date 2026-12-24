@@ -10,7 +10,7 @@ import type {
   ExportPreferences,
   MetadataPreferences
 } from '../../contracts/settings';
-import { isSystemId } from '../../contracts/system-id';
+import { isSystemId } from '../../domain/model/system-identity';
 import { isExportMappings } from '../../contracts/plugins/export';
 import { LIBRARY_SORTS } from '../../contracts/library';
 import { IDENTIFICATION_STATUSES } from '../../contracts/identification';

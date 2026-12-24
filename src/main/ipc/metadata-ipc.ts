@@ -1,6 +1,6 @@
 import type { IpcMain } from 'electron';
 import { channels } from '../../ipc-channels';
-import { isSystemId } from '../../contracts/system-id';
+import { isSystemId } from '../../domain/model/system-identity';
 import type { MetadataSearch } from '../../contracts/plugins/metadata';
 import type { RegistryView } from '../components/registry';
 import type { MetadataProvider } from '../plugins/capabilities';

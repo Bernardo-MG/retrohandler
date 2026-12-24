@@ -1,4 +1,4 @@
-import { isRomId } from '../../../contracts/library';
+import { isRomId } from '../../../domain/model/rom-identity';
 import { isIntegerInRange } from '../../../contracts/validation';
 import { Game } from '../../../domain/model/game';
 import type { GameRepository } from '../../../domain/repositories/game';

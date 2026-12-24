@@ -3,7 +3,7 @@ import { SqliteCompanyRepository } from './company';
 import { randomUUID } from 'node:crypto';
 import { lstatSync, realpathSync } from 'node:fs';
 import path from 'node:path';
-import { isSystemId } from '../../../contracts/system-id';
+import { isSystemId } from '../../../domain/model/system-identity';
 import { isFilenameSegment } from '../../components/filesystem/filename';
 import { statIfExistsSync } from '../../components/filesystem/file-reader';
 import { childOf, resolveSafeDirectorySync } from '../../components/filesystem/paths';
@@ -18,7 +18,7 @@ import {
   type RomRepository,
   type RomRegistrationInput
 } from '../../../domain/repositories/rom';
-import { isRomId } from '../../../contracts/library';
+import { isRomId } from '../../../domain/model/rom-identity';
 import type { RomFileReader } from '../../contracts/library';
 
 type ObservedFile = Pick<RomFileData, 'relativePath' | 'filename' | 'bytes'> & {

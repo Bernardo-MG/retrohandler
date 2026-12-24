@@ -1,3 +1,4 @@
+import { isRomId } from './rom-identity';
 import { RomContent, type RomContentData } from './rom-content';
 
 export type InspectionStatus = 'pending' | 'inspected' | 'unsupported' | 'error';
@@ -54,8 +55,7 @@ export class RomFile {
     if (
       !Number.isSafeInteger(data.id) ||
       data.id <= 0 ||
-      !data.romId ||
-      data.romId.includes('\0') ||
+      !isRomId(data.romId) ||
       !data.filename ||
       data.filename === '.' ||
       data.filename === '..' ||
