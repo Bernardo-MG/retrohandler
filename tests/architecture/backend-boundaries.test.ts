@@ -10,7 +10,6 @@ const contractsRoot = path.join(mainRoot, 'contracts');
 const componentsRoot = path.join(mainRoot, 'components');
 const sqliteConnection = path.join(componentsRoot, 'sqlite', 'database-connection.ts');
 const ipcRoot = path.join(mainRoot, 'ipc');
-const shared = path.resolve(mainRoot, '../shared');
 const domainRoot = path.resolve(mainRoot, '../domain');
 const sharedContracts = path.resolve(mainRoot, '../contracts');
 
@@ -39,8 +38,7 @@ test('backend contracts have no feature or runtime dependencies', () => {
         (!inside(contractsRoot, target) &&
           !inside(componentsRoot, target) &&
           !inside(sharedContracts, target) &&
-          !inside(domainRoot, target) &&
-          target !== shared)
+          !inside(domainRoot, target))
       ) {
         violations.push(referenceName(file, reference));
       }

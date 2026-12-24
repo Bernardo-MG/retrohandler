@@ -1,4 +1,4 @@
-import type { AppSettings } from '../shared';
+import type { AppSettings } from '../contracts/settings';
 
 export function defaultSettings(): AppSettings {
   return {

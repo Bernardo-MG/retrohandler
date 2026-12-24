@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { SettingsSnapshot, AppSettings } from '../../shared';
+import type { SettingsSnapshot, AppSettings } from '../../contracts/settings';
 import type { LibraryBrowseQuery, LibraryEntry, GameGroup } from '../../contracts/library-browse';
 import type { DatCatalogueReceipt } from '../../contracts/identification';
 import type {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { SettingsSnapshot } from '../../src/shared';
+import type { SettingsSnapshot } from '../../src/contracts/settings';
 import { defaultSettings } from '../../src/settings/default-settings';
 import { initializeApplication } from '../../src/renderer/app/bootstrap';
 import { watchTheme } from '../../src/renderer/app/theme';

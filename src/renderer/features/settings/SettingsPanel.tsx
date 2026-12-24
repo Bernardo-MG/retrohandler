@@ -1,4 +1,4 @@
-import type { AppSettings, LibraryPreferences } from '../../../shared';
+import type { AppSettings, LibraryPreferences } from '../../../contracts/settings';
 import { systemName } from '../../utils/system-name';
 import { formatSize } from '../../utils/format-size';
 import { SystemManagement } from '../systems/SystemManagement';

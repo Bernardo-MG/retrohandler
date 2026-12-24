@@ -1,5 +1,5 @@
 import { isSystemId } from '../../contracts/system-id';
-import type { SystemCatalogueDefinition, SystemDefinition } from '../../shared';
+import type { SystemCatalogueDefinition, SystemDefinition } from '../../contracts/systems';
 
 const EXTENSION = /^\.[a-z0-9]{1,16}$/;
 const FORBIDDEN_KEYS = new Set(['constructor', 'prototype', '__proto__']);

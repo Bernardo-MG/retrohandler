@@ -2,7 +2,7 @@ import type {
   SystemCatalogueDefinition,
   SystemConfigurationSnapshot,
   SystemDefinition
-} from '../../../shared';
+} from '../../../contracts/systems';
 import type { SystemsApi } from '../../../desktop-api';
 import { ControllerState } from '../../controllers/controller-state';
 import { newSystem, replaceSystem } from './system-management-model';

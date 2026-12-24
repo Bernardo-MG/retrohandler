@@ -16,5 +16,5 @@
     "allowUnreachableCode": false,
     "strict": true
   },
-  "include": ["src/renderer", "src/shared.ts"]
+  "include": ["src/renderer", "src/contracts/**/*.ts"]
 }

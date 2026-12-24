@@ -1,13 +1,7 @@
 import type { LibraryApi } from './contracts/library-api';
-import type {
-  AppSettings,
-  CacheCleanupReceipt,
-  SettingsPatch,
-  SettingsSnapshot,
-  StorageInfo,
-  SystemCatalogueDefinition,
-  SystemConfigurationSnapshot
-} from './shared';
+import type { AppSettings, SettingsPatch, SettingsSnapshot } from './contracts/settings';
+import type { CacheCleanupReceipt, StorageInfo } from './contracts/storage';
+import type { SystemCatalogueDefinition, SystemConfigurationSnapshot } from './contracts/systems';
 import type { MetadataCandidate, MetadataProviderApi } from './contracts/plugins/metadata';
 import type { PluginConfigurationApi } from './contracts/plugins/configuration';
 import type { ExporterApi } from './contracts/plugins/export';

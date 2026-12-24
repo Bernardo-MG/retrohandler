@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { SystemCount } from '../../src/shared';
+import type { SystemCount } from '../../src/contracts/library';
 import type { ExportReceipt, ExportReview } from '../../src/contracts/plugins/export';
 import { ExportController } from '../../src/renderer/features/export/ExportController';
 

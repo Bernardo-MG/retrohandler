@@ -1,4 +1,4 @@
-import type { SettingsSnapshot } from '../../shared';
+import type { SettingsSnapshot } from '../../contracts/settings';
 import { ARTWORK_TYPES } from '../../contracts/rom-metadata';
 import { IDENTIFICATION_STATUSES, COMPLETENESS_STATUSES } from '../../contracts/identification';
 import { ExportPanel } from '../features/export/ExportPanel';

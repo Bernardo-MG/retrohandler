@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { SettingsPatch, StorageInfo } from '../../src/shared';
+import type { SettingsPatch } from '../../src/contracts/settings';
+import type { StorageInfo } from '../../src/contracts/storage';
 import type { ExportOptions } from '../../src/contracts/plugins/export';
 import { defaultSettings } from '../../src/settings/default-settings';
 import { ExportController } from '../../src/renderer/features/export/ExportController';

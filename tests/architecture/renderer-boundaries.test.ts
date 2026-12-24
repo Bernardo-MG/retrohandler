@@ -8,7 +8,8 @@ import { imports, inside, sourceFiles } from '../helpers/source-inspection';
 const root = path.resolve(__dirname, '../../../src/renderer');
 const api = path.join(root, 'api', 'desktop-api.ts');
 const sharedModules = new Set([
-  path.resolve(root, '../shared'),
+  path.resolve(root, '../contracts/systems'),
+  path.resolve(root, '../contracts/storage'),
   path.resolve(root, '../rom/rom-region'),
   path.resolve(root, '../desktop-api'),
   path.resolve(root, '../contracts/registry-identity'),

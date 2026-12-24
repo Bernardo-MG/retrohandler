@@ -1,6 +1,6 @@
 import { BrowserWindow, dialog, nativeTheme, screen, type IpcMain } from 'electron';
 import { channels } from '../../ipc-channels';
-import type { CacheCleanupReceipt, StorageInfo } from '../../shared';
+import type { CacheCleanupReceipt, StorageInfo } from '../../contracts/storage';
 import type { ArtworkReferences } from '../contracts/persistence';
 import type { ImageCache } from '../components/images';
 import { SettingsStore } from './settings-store';

@@ -1,5 +1,5 @@
 import path from 'node:path';
-import type { SystemDefinition } from '../../shared';
+import type { SystemDefinition } from '../../contracts/systems';
 import type { ScanProgress, ScanWarning } from '../../contracts/rom-scan';
 import type { DiscoveredRom } from '../contracts/rom-registration';
 import { isArchiveExtension } from '../components/archives';

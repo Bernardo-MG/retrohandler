@@ -1,5 +1,9 @@
-import type { AppSettings, LibraryPreferences, SettingsPatch } from '../../../shared';
-import type { ExportPreferences } from '../../../contracts/settings';
+import type {
+  AppSettings,
+  LibraryPreferences,
+  SettingsPatch,
+  ExportPreferences
+} from '../../../contracts/settings';
 import type { SettingsApi } from '../../../desktop-api';
 import { ControllerState } from '../../controllers/controller-state';
 

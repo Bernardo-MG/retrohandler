@@ -1,5 +1,5 @@
 import { useEffect, useState, type ChangeEvent } from 'react';
-import type { SystemDefinition } from '../../../shared';
+import type { SystemDefinition } from '../../../contracts/systems';
 import { desktopApi } from '../../api/desktop-api';
 import { useControllerState } from '../../hooks/useControllerState';
 import { parseList } from './system-management-model';

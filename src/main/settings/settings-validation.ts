@@ -6,14 +6,15 @@ import type {
   LibraryPreferences,
   SettingsPatch,
   WindowBounds,
-  WindowPreferences
-} from '../../shared';
+  WindowPreferences,
+  ExportPreferences,
+  MetadataPreferences
+} from '../../contracts/settings';
 import { isSystemId } from '../../contracts/system-id';
 import { isExportMappings } from '../../contracts/plugins/export';
 import { LIBRARY_SORTS } from '../../contracts/library';
 import { IDENTIFICATION_STATUSES } from '../../contracts/identification';
 import { isIntegerInRange, isOneOf } from '../../contracts/validation';
-import type { ExportPreferences, MetadataPreferences } from '../../contracts/settings';
 
 const SECTIONS = ['library', 'export', 'metadata', 'appearance'] as const;
 const invalid = (): never => {

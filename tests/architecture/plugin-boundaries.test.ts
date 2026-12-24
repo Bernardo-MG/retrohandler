@@ -14,23 +14,27 @@ const packages = readdirSync(implementationsRoot, { withFileTypes: true })
 const composition = path.join(mainRoot, 'desktop', 'composition.ts');
 const configurations = path.join(mainRoot, 'desktop', 'builtin-configurations.ts');
 
-test('shared.ts does not own or re-export plugin infrastructure', () => {
-  const source = readFileSync(path.resolve(mainRoot, '../shared.ts'), 'utf8');
-  assert.doesNotMatch(
-    source,
-    /\b(?:Plugin[A-Z]\w*|MetadataCatalogue[A-Z]\w*|metadataCatalogueActionIds|DesktopApi)\b/
-  );
-  assert.doesNotMatch(source, /\b(?:launchbox|libretro|retropie)\b/i);
-  assert.doesNotMatch(
-    source,
-    /\b(?:listPlugins|listMetadataCatalogueProviders|getMetadataCatalogueStatus|refreshMetadataCatalogue|cancelMetadataCatalogueUpdate|onMetadataCatalogueProgress|getPluginConfiguration|savePluginConfiguration|resetPluginConfiguration)\b/
-  );
-  const references = imports(path.resolve(mainRoot, '../shared.ts'), source);
-  assert.ok(references.every((reference) => !reference.split('/').includes('plugins')));
-  assert.doesNotMatch(
-    source,
-    /\b(?:ExportOptions|ExportFile|ExportPlan|ExportReceipt|isExportMappingValue)\b/
-  );
+test('application contracts have explicit owners instead of a generic shared module', () => {
+  const root = path.dirname(mainRoot);
+  assert.equal(existsSync(path.join(root, 'shared.ts')), false);
+  for (const [file, names] of Object.entries({
+    settings: ['AppSettings', 'SettingsPatch', 'SettingsSnapshot', 'LibraryPreferences'],
+    systems: ['SystemDefinition', 'SystemCatalogueDefinition', 'SystemConfigurationSnapshot'],
+    storage: ['StorageInfo', 'CacheCleanupReceipt'],
+    library: ['SystemCount']
+  })) {
+    const source = readFileSync(path.join(root, 'contracts', `${file}.ts`), 'utf8');
+    const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
+    const declarations = tree.statements.filter(
+      (statement) => ts.isInterfaceDeclaration(statement) || ts.isTypeAliasDeclaration(statement)
+    );
+    for (const name of names) {
+      assert.ok(
+        declarations.some((statement) => statement.name.text === name),
+        `${file}: ${name}`
+      );
+    }
+  }
 });
 
 test('plugin contracts are separate from implementation packages', () => {

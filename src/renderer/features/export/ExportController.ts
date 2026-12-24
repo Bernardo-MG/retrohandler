@@ -5,7 +5,7 @@ import type {
   ExporterApi
 } from '../../../contracts/plugins/export';
 import type { ExportPreferences } from '../../../contracts/settings';
-import type { SystemCount } from '../../../shared';
+import type { SystemCount } from '../../../contracts/library';
 import { ControllerState } from '../../controllers/controller-state';
 import { normalizedOverrides } from './export-model';
 

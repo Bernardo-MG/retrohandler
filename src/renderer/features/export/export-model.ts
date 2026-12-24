@@ -1,4 +1,4 @@
-import type { SystemConfigurationSnapshot } from '../../../shared';
+import type { SystemConfigurationSnapshot } from '../../../contracts/systems';
 import { systemName } from '../../utils/system-name';
 import { isExportMappingValue, isExportMappings } from '../../../contracts/plugins/export';
 import type { ExportPreferences } from '../../../contracts/settings';
