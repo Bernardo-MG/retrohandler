@@ -34,5 +34,7 @@ npm run format:check
 ## Validation
 
 ```powershell
+npm ci
 npm run validate
+npm run build:dir
 ```
