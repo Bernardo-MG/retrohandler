@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { ExportPreferences } from '../../../contracts/settings';
-import { desktopApi, collectionApi } from '../../api/desktop-api';
+import { desktopApi } from '../../api/desktop-api';
 import { useControllerState } from '../../hooks/useControllerState';
 import { useCapabilityPlugins } from '../plugins/useCapabilityPlugins';
 import { useSystemCatalogue } from '../../utils/useSystemCatalogue';
@@ -23,9 +23,9 @@ export function useExport({ systemId, onClose, preferences, onPreferencesChange 
     () =>
       new ExportController(
         {
-          ...collectionApi(),
+          ...desktopApi(),
           listSystems: async () =>
-            (await collectionApi().getCollectionStatistics()).systems.map((row) => ({
+            (await desktopApi().getLibraryStatistics()).systems.map((row) => ({
               systemId: row.systemId,
               count: row.romCount
             }))

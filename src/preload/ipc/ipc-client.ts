@@ -1,10 +1,10 @@
 import { channels, type ProgressMethod, type RequestMethod } from '../../ipc-channels';
-import type { CollectionDesktopApi } from '../../desktop-api';
+import type { DesktopApi } from '../../desktop-api';
 
 type ProgressHandler = (event: unknown, update: unknown) => void;
 
 type ProgressPayloads = {
-  [K in ProgressMethod]: Parameters<Parameters<CollectionDesktopApi[K]>[0]>[0];
+  [K in ProgressMethod]: Parameters<Parameters<DesktopApi[K]>[0]>[0];
 };
 
 /** Only the three transport operations needed by the bridge. */
@@ -19,10 +19,10 @@ export class IpcClient {
 
   public invoke<K extends RequestMethod>(
     method: K,
-    ...args: Parameters<CollectionDesktopApi[K]>
-  ): ReturnType<CollectionDesktopApi[K]> {
+    ...args: Parameters<DesktopApi[K]>
+  ): ReturnType<DesktopApi[K]> {
     // The main process validates requests and owns the corresponding response contract.
-    return this.transport.invoke(channels[method], ...args) as ReturnType<CollectionDesktopApi[K]>;
+    return this.transport.invoke(channels[method], ...args) as ReturnType<DesktopApi[K]>;
   }
 
   public subscribe<K extends ProgressMethod>(

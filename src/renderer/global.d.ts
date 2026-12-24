@@ -1,7 +1,7 @@
-import type { CollectionDesktopApi } from '../desktop-api';
+import type { DesktopApi } from '../desktop-api';
 declare global {
   interface Window {
-    retrohandler: CollectionDesktopApi;
+    retrohandler: DesktopApi;
   }
 }
 export {};

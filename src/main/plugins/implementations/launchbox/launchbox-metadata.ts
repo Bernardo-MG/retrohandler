@@ -36,7 +36,7 @@ const GENRE_ALIASES: Readonly<Record<string, readonly string[]>> = {
   quiz: ['trivia']
 };
 
-/** Map provider labels to application codes; the collection validates its controlled vocabulary. */
+/** Map provider labels to application codes; the application validates its controlled vocabulary. */
 function genres(value: string): string[] {
   const codes = new Set<string>();
   for (const label of values(value)) {

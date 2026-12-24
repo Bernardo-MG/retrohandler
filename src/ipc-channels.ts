@@ -1,4 +1,4 @@
-import type { CollectionDesktopApi } from './desktop-api';
+import type { DesktopApi } from './desktop-api';
 
 /** IPC names are a shared transport contract; the renderer never receives this object. */
 export const channels = {
@@ -31,49 +31,49 @@ export const channels = {
   runExport: 'export:run',
   discardExport: 'export:discard',
 
-  queryCollection: 'collection:query',
-  cancelCollectionQuery: 'collection:query-cancel',
-  getCollectionStatistics: 'collection:statistics',
-  getCollectionFiles: 'collection:files',
-  chooseCollectionFolder: 'collection:choose-folder',
-  scanCollection: 'collection:scan',
-  cancelCollectionScan: 'collection:scan-cancel',
-  onCollectionScanProgress: 'collection:scan-progress',
-  relocateCollectionRom: 'collection:relocate',
-  removeCollectionRoms: 'collection:remove-roms',
-  setCollectionSystem: 'collection:system-assign',
-  listGameGroups: 'collection:groups',
-  createGameGroup: 'collection:group-create',
-  renameGameGroup: 'collection:group-rename',
-  setGameGroup: 'collection:group-assign',
-  removeGameGroup: 'collection:group-remove',
-  listCollectionDats: 'collection:dats',
-  importCollectionDat: 'collection:dat-import',
-  removeCollectionDat: 'collection:dat-remove',
-  inspectCollectionRom: 'collection:inspect-rom',
-  inspectCollectionSystem: 'collection:inspect-system',
-  cancelCollectionInspection: 'collection:inspect-cancel',
-  onCollectionInspectionProgress: 'collection:inspect-progress',
-  getCollectionIdentification: 'collection:identification',
-  compareCollectionRom: 'collection:compare',
-  getCollectionMetadata: 'collection:metadata',
-  getReferenceCatalogues: 'collection:references',
-  updateCollectionMetadata: 'collection:metadata-update',
-  applyCollectionMetadata: 'collection:metadata-apply',
-  listCollectionArtworks: 'collection:artworks',
-  listCollectionArtworkProviders: 'collection:artwork-providers',
-  findCollectionArtwork: 'collection:artwork-find',
-  searchCollectionArtwork: 'collection:artwork-search',
-  assignCollectionArtwork: 'collection:artwork-assign',
-  removeCollectionArtwork: 'collection:artwork-remove',
-  enrichCollectionMetadata: 'collection:enrich',
-  cancelCollectionEnrichment: 'collection:enrich-cancel',
-  onCollectionEnrichmentProgress: 'collection:enrich-progress'
-} as const satisfies Record<keyof CollectionDesktopApi, string>;
+  queryLibrary: 'library:query',
+  cancelLibraryQuery: 'library:query-cancel',
+  getLibraryStatistics: 'library:statistics',
+  getRomFiles: 'rom:files',
+  chooseRomFolder: 'rom:choose-folder',
+  scanRoms: 'rom:scan',
+  cancelRomScan: 'rom:scan-cancel',
+  onRomScanProgress: 'rom:scan-progress',
+  relocateRom: 'rom:relocate',
+  removeRoms: 'rom:remove',
+  assignRomSystem: 'rom:system-assign',
+  listGameGroups: 'game:list',
+  createGameGroup: 'game:create',
+  renameGameGroup: 'game:rename',
+  setGameGroup: 'game:assign',
+  removeGameGroup: 'game:remove',
+  listDatCatalogues: 'dat:list',
+  importDatCatalogue: 'dat:import',
+  removeDatCatalogue: 'dat:remove',
+  inspectRom: 'identification:inspect-rom',
+  inspectSystem: 'identification:inspect-system',
+  cancelInspection: 'identification:inspect-cancel',
+  onInspectionProgress: 'identification:inspect-progress',
+  getRomIdentification: 'identification:get',
+  compareRom: 'identification:compare',
+  getRomMetadata: 'rom-metadata:get',
+  getReferenceCatalogues: 'rom-metadata:references',
+  updateRomMetadata: 'rom-metadata:update',
+  applyRomMetadata: 'rom-metadata:apply',
+  listRomArtworks: 'rom-artwork:list',
+  listArtworkProviders: 'plugins:list-artwork-providers',
+  findRomArtwork: 'rom-artwork:find',
+  searchRomArtwork: 'rom-artwork:search',
+  assignRomArtwork: 'rom-artwork:assign',
+  removeRomArtwork: 'rom-artwork:remove',
+  enrichRomMetadata: 'rom-metadata:enrich',
+  cancelRomEnrichment: 'rom-metadata:enrich-cancel',
+  onRomEnrichmentProgress: 'rom-metadata:enrich-progress'
+} as const satisfies Record<keyof DesktopApi, string>;
 
 export type ProgressMethod =
   | 'onMetadataCatalogueProgress'
-  | 'onCollectionScanProgress'
-  | 'onCollectionInspectionProgress'
-  | 'onCollectionEnrichmentProgress';
+  | 'onRomScanProgress'
+  | 'onInspectionProgress'
+  | 'onRomEnrichmentProgress';
 export type RequestMethod = Exclude<keyof typeof channels, ProgressMethod>;

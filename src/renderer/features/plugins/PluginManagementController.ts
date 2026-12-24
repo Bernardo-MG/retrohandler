@@ -17,7 +17,7 @@ import {
 
 type PluginsApi = PluginConfigurationApi &
   MetadataProviderApi &
-  Pick<LibraryApi, 'listCollectionArtworkProviders'> &
+  Pick<LibraryApi, 'listArtworkProviders'> &
   Pick<ExporterApi, 'listExporters'>;
 
 interface PluginManagementState {
@@ -67,7 +67,7 @@ export class PluginManagementController extends ControllerState<PluginManagement
     try {
       const [metadata, artwork, exporters, configurations] = await Promise.all([
         this.api.listMetadataProviders(),
-        this.api.listCollectionArtworkProviders(),
+        this.api.listArtworkProviders(),
         this.api.listExporters(),
         this.api.listPluginConfigurations()
       ]);

@@ -24,9 +24,9 @@ import {
   SqliteLibraryExportRepository
 } from '../database';
 import { registerMetadataProviderIpc } from '../ipc/metadata-ipc';
-import { registerCollectionLibraryIpc } from '../ipc/collection-library-ipc';
-import { registerCollectionIdentificationIpc } from '../ipc/collection-identification-ipc';
-import { registerCollectionMetadataIpc } from '../ipc/collection-metadata-ipc';
+import { registerLibraryIpc } from '../ipc/library-ipc';
+import { registerIdentificationIpc } from '../ipc/identification-ipc';
+import { registerRomMetadataIpc } from '../ipc/rom-metadata-ipc';
 import { ImageCache } from '../components/images';
 import { HttpClient } from '../components/http/http-client';
 import { Registry } from '../components/registry';
@@ -129,8 +129,8 @@ function registerCommonDesktopIpc(
   registerImageProtocol(artwork, ARTWORK_PROTOCOL_OPTIONS);
 }
 
-/** Collection composition, activated together with the new renderer and preload at cutover. */
-export function createCollectionDesktop(root: string) {
+/** Desktop composition and IPC registration. */
+export function createDesktop(root: string) {
   const databasePath = resolveLibraryDatabasePath(root);
   const database = openLibraryDatabase(databasePath);
   try {
@@ -164,10 +164,10 @@ export function createCollectionDesktop(root: string) {
     exportServices.register(
       new ExportService(new ExportInputPreparer(exportLibrary, exportLibrary), retroPie, retroPie)
     );
-    registerCollectionLibraryIpc({ library, scanner, roms, groups }, ipc, dialog, operations, ipc.signal);
-    registerCollectionIdentificationIpc(identification, ipc, dialog, operations, ipc.signal);
+    registerLibraryIpc({ library, scanner, roms, groups }, ipc, dialog, operations, ipc.signal);
+    registerIdentificationIpc(identification, ipc, dialog, operations, ipc.signal);
     registerMetadataProviderIpc(metadataProviders, ipc);
-    registerCollectionMetadataIpc(
+    registerRomMetadataIpc(
       {
         metadata,
         metadataService,

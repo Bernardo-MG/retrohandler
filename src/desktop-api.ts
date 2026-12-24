@@ -27,8 +27,8 @@ export interface SettingsApi {
   cleanupArtworkCache(): Promise<CacheCleanupReceipt>;
 }
 
-/** The desktop bridge composed from collection and plugin capabilities. */
-export interface CollectionDesktopApi
+/** The desktop bridge composed from library and plugin capabilities. */
+export interface DesktopApi
   extends LibraryApi,
     SystemsApi,
     SettingsApi,

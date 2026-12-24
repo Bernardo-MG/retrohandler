@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { test } from 'node:test';
-import { createCollectionDesktopApi } from '../../src/preload/desktop-api';
+import { createDesktopApi } from '../../src/preload/desktop-api';
 import type { IpcTransport } from '../../src/preload/ipc/ipc-client';
-import type { CollectionDesktopApi } from '../../src/desktop-api';
+import type { DesktopApi } from '../../src/desktop-api';
 
 class FakeTransport extends EventEmitter implements IpcTransport {
   readonly requests: { channel: string; args: unknown[] }[] = [];
@@ -15,7 +15,7 @@ class FakeTransport extends EventEmitter implements IpcTransport {
   }
 }
 
-const requests: [keyof CollectionDesktopApi, string, unknown[]][] = [
+const requests: [keyof DesktopApi, string, unknown[]][] = [
   ['getSystemConfiguration', 'systems:get', []],
   ['saveSystemConfiguration', 'systems:save', ['catalogue']],
   ['resetSystemConfiguration', 'systems:reset', []],
@@ -41,17 +41,17 @@ const requests: [keyof CollectionDesktopApi, string, unknown[]][] = [
   ['searchMetadata', 'metadata:search', ['launchbox', 'query', 'system']]
 ];
 
-const progress: [keyof CollectionDesktopApi, string][] = [
+const progress: [keyof DesktopApi, string][] = [
   ['onMetadataCatalogueProgress', 'metadata:catalogue-progress']
 ];
 
 test('the bridge exposes shared desktop methods and forwards requests unchanged', async () => {
   const transport = new FakeTransport();
-  const api = createCollectionDesktopApi(transport);
+  const api = createDesktopApi(transport);
   const expected = [...requests, ...progress].map(([method]) => method).sort();
   assert.deepEqual(
     Object.keys(api)
-      .filter((key) => expected.includes(key as keyof CollectionDesktopApi))
+      .filter((key) => expected.includes(key as keyof DesktopApi))
       .sort(),
     expected
   );
@@ -63,7 +63,7 @@ test('the bridge exposes shared desktop methods and forwards requests unchanged'
 
 test('progress subscriptions expose only payloads and unsubscribe only their own listener', () => {
   const transport = new FakeTransport();
-  const api = createCollectionDesktopApi(transport);
+  const api = createDesktopApi(transport);
   for (const [method, channel] of progress) {
     const received: unknown[][] = [];
     const listener = (...args: unknown[]) => received.push(args);

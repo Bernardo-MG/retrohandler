@@ -136,7 +136,7 @@ test('controllers and models do not import view components or CSS', () => {
 
 test('framework-independent controllers cannot reach React, Electron, DOM globals or the preload adapter', () => {
   const files = sourceFiles(root);
-  const workflows = ['collection-job', 'collection-selection', 'provider-search'].map((name) =>
+  const workflows = ['library-job', 'library-selection', 'provider-search'].map((name) =>
     path.join(root, 'app', `${name}.ts`)
   );
   for (const workflow of workflows) {

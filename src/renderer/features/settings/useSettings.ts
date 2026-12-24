@@ -1,6 +1,6 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react';
 import type { AppSettings } from '../../../shared';
-import { desktopApi, collectionApi } from '../../api/desktop-api';
+import { desktopApi } from '../../api/desktop-api';
 import { useControllerState } from '../../hooks/useControllerState';
 import { useCapabilityPlugins } from '../plugins/useCapabilityPlugins';
 import { SettingsController } from './SettingsController';
@@ -20,7 +20,7 @@ export function useSettings({ settings, onClose, onSaved }: SettingsPanelProps) 
   const plugins = usePluginManagement();
   const busy = state.busy || systems.busy || plugins.busy;
   const metadataDiscovery = useCapabilityPlugins(desktopApi().listMetadataProviders);
-  const artworkDiscovery = useCapabilityPlugins(collectionApi().listCollectionArtworkProviders);
+  const artworkDiscovery = useCapabilityPlugins(desktopApi().listArtworkProviders);
 
   useEffect(
     function loadStorageAndFocus() {

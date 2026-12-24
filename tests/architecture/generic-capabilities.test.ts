@@ -52,10 +52,10 @@ test('export presentation and artwork styling do not name concrete integrations'
     ...readdirSync(exportRoot)
       .filter((file) => file.endsWith('.tsx'))
       .map((file) => path.join(exportRoot, file)),
-    path.join(renderer, 'app', 'CollectionApp.tsx'),
+    path.join(renderer, 'app', 'LibraryApp.tsx'),
     path.join(renderer, 'styles', 'library.css'),
     path.join(renderer, 'styles', 'preferences.css'),
-    path.join(renderer, 'app', 'CollectionProviderPanel.tsx')
+    path.join(renderer, 'app', 'RomProviderPanel.tsx')
   ];
   const violations = files.filter(
     (file) =>
@@ -73,9 +73,9 @@ test('metadata catalogue operations use explicit transport without concrete inte
     'main/ipc/plugins-ipc.ts',
     'preload/api/metadata-api.ts',
     'preload/api/plugins-api.ts',
-    'renderer/app/CollectionProviderPanel.tsx',
-    'renderer/app/useCollectionProvider.ts',
-    'renderer/app/useCollectionApp.ts'
+    'renderer/app/RomProviderPanel.tsx',
+    'renderer/app/useRomProvider.ts',
+    'renderer/app/useLibraryApp.ts'
   ];
   const violations = files.filter((file) =>
     /launchbox|libretro|retropie/i.test(readFileSync(path.join(root, file), 'utf8'))
@@ -92,9 +92,9 @@ test('metadata catalogue operations use explicit transport without concrete inte
 });
 
 test('collection metadata presentation uses explicit provider operations', () => {
-  const source = readFileSync(path.join(root, 'renderer/app/CollectionProviderPanel.tsx'), 'utf8');
+  const source = readFileSync(path.join(root, 'renderer/app/RomProviderPanel.tsx'), 'utf8');
   assert.doesNotMatch(source, /\b(?:runPluginAction|cancelPluginAction)\b/);
-  assert.match(source, /useCollectionProvider/);
+  assert.match(source, /useRomProvider/);
 });
 
 test('capability discovery and configuration access do not use aggregate plugin management', () => {
@@ -102,7 +102,7 @@ test('capability discovery and configuration access do not use aggregate plugin 
   assert.equal(channels.listPluginConfigurations, 'plugins:list-configurations');
   assert.equal(channels.listExporters, 'plugins:list-exporters');
   assert.equal(channels.listMetadataProviders, 'plugins:list-metadata-providers');
-  assert.equal(channels.listCollectionArtworkProviders, 'collection:artwork-providers');
+  assert.equal(channels.listArtworkProviders, 'plugins:list-artwork-providers');
   const source = readFileSync(path.join(root, 'contracts/plugins/configuration.ts'), 'utf8');
   assert.doesNotMatch(source, /\b(?:PluginInfo|PluginCapability|listPlugins)\b/);
 });
@@ -115,11 +115,11 @@ test('the desktop composition root does not define plugin mapping schemas or val
 test('feature discovery requests only the relevant capability lists', () => {
   const features = [
     ['export/useExport.ts', ['listExporters']],
-    ['../app/useCollectionProvider.ts', ['listMetadataProviders', 'listCollectionArtworkProviders']],
-    ['settings/useSettings.ts', ['listMetadataProviders', 'listCollectionArtworkProviders']]
+    ['../app/useRomProvider.ts', ['listMetadataProviders', 'listArtworkProviders']],
+    ['settings/useSettings.ts', ['listMetadataProviders', 'listArtworkProviders']]
   ] as const;
   const discovery =
-    /\b(?:listExporters|listMetadataProviders|listArtworkProviders|listCollectionArtworkProviders|listMetadataCatalogueProviders|listPluginConfigurations|listPlugins)\b/g;
+    /\b(?:listExporters|listMetadataProviders|listArtworkProviders|listArtworkProviders|listMetadataCatalogueProviders|listPluginConfigurations|listPlugins)\b/g;
   for (const [file, expected] of features) {
     const source = readFileSync(path.join(root, 'renderer/features', file), 'utf8');
     assert.deepEqual([...new Set(source.match(discovery) ?? [])].sort(), [...expected].sort(), file);

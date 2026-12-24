@@ -156,3 +156,24 @@ test('application contracts and services use ROM and library vocabulary', () => 
   );
   assert.deepEqual(violations, []);
 });
+
+test('desktop boundaries use library and ROM vocabulary instead of collection identifiers', () => {
+  const src = path.dirname(root);
+  const files = [
+    ...sourceFiles(path.join(src, 'main', 'ipc')),
+    ...sourceFiles(path.join(src, 'main', 'desktop')),
+    ...sourceFiles(path.join(src, 'preload')),
+    ...sourceFiles(path.join(src, 'renderer')),
+    path.join(src, 'desktop-api.ts'),
+    path.join(src, 'ipc-channels.ts'),
+    path.join(src, 'contracts', 'library-api.ts')
+  ];
+  assert.deepEqual(
+    files.filter(
+      (file) =>
+        /collection/i.test(path.relative(src, file)) ||
+        /\b\w*Collection\w*\b|\bcollection:|\bcollectionApi\b/.test(readFileSync(file, 'utf8'))
+    ),
+    []
+  );
+});

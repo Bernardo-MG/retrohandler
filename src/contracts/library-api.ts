@@ -68,57 +68,54 @@ export interface RomArtworkProvider extends RegistryIdentity {
 
 /** Renderer-facing operations on logical releases; no repository or filesystem objects cross IPC. */
 export interface LibraryApi {
-  queryCollection(query: LibraryBrowseQuery, jobId: string): Promise<LibraryPage<LibraryEntry>>;
-  cancelCollectionQuery(jobId: string): Promise<boolean>;
-  getCollectionStatistics(): Promise<LibraryStatistics>;
-  getCollectionFiles(romId: string): Promise<RomFileDetails[]>;
-  chooseCollectionFolder(): Promise<string | null>;
-  scanCollection(folder: string, systemId: string, jobId: string): Promise<RomScanReceipt>;
-  cancelCollectionScan(jobId: string): Promise<boolean>;
-  onCollectionScanProgress(listener: (update: { jobId: string; progress: ScanProgress }) => void): () => void;
-  relocateCollectionRom(romId: string, directory: string, entryName: string): Promise<RomData>;
-  removeCollectionRoms(romIds: readonly string[]): Promise<number>;
-  setCollectionSystem(systemId: string, romIds: readonly string[]): Promise<number>;
+  queryLibrary(query: LibraryBrowseQuery, jobId: string): Promise<LibraryPage<LibraryEntry>>;
+  cancelLibraryQuery(jobId: string): Promise<boolean>;
+  getLibraryStatistics(): Promise<LibraryStatistics>;
+  getRomFiles(romId: string): Promise<RomFileDetails[]>;
+  chooseRomFolder(): Promise<string | null>;
+  scanRoms(folder: string, systemId: string, jobId: string): Promise<RomScanReceipt>;
+  cancelRomScan(jobId: string): Promise<boolean>;
+  onRomScanProgress(listener: (update: { jobId: string; progress: ScanProgress }) => void): () => void;
+  relocateRom(romId: string, directory: string, entryName: string): Promise<RomData>;
+  removeRoms(romIds: readonly string[]): Promise<number>;
+  assignRomSystem(systemId: string, romIds: readonly string[]): Promise<number>;
   listGameGroups(): Promise<GameGroup[]>;
   createGameGroup(title: string, romIds: readonly string[]): Promise<GameGroup>;
   renameGameGroup(id: number, title: string): Promise<GameGroup>;
   setGameGroup(gameId: number | null, romIds: readonly string[]): Promise<number>;
   removeGameGroup(id: number): Promise<boolean>;
-  listCollectionDats(): Promise<DatCatalogueReceipt[]>;
-  importCollectionDat(): Promise<DatCatalogueReceipt | null>;
-  removeCollectionDat(id: number): Promise<boolean>;
-  inspectCollectionRom(romId: string, jobId: string): Promise<FileInspectionReceipt[]>;
-  inspectCollectionSystem(systemId: string, jobId: string): Promise<FileInspectionReceipt[]>;
-  cancelCollectionInspection(jobId: string): Promise<boolean>;
-  onCollectionInspectionProgress(
+  listDatCatalogues(): Promise<DatCatalogueReceipt[]>;
+  importDatCatalogue(): Promise<DatCatalogueReceipt | null>;
+  removeDatCatalogue(id: number): Promise<boolean>;
+  inspectRom(romId: string, jobId: string): Promise<FileInspectionReceipt[]>;
+  inspectSystem(systemId: string, jobId: string): Promise<FileInspectionReceipt[]>;
+  cancelInspection(jobId: string): Promise<boolean>;
+  onInspectionProgress(
     listener: (update: { jobId: string; progress: InspectionProgress }) => void
   ): () => void;
-  getCollectionIdentification(romId: string): Promise<Identification>;
-  compareCollectionRom(romId: string, datGameId: number): Promise<DatComparison>;
-  getCollectionMetadata(romId: string): Promise<RomMetadataDetails | null>;
+  getRomIdentification(romId: string): Promise<Identification>;
+  compareRom(romId: string, datGameId: number): Promise<DatComparison>;
+  getRomMetadata(romId: string): Promise<RomMetadataDetails | null>;
   getReferenceCatalogues(): Promise<ReferenceCatalogues>;
-  updateCollectionMetadata(romId: string, patch: MetadataPatch): Promise<RomMetadataDetails>;
-  applyCollectionMetadata(
+  updateRomMetadata(romId: string, patch: MetadataPatch): Promise<RomMetadataDetails>;
+  applyRomMetadata(
     providerId: string,
     romId: string,
     candidateId: string,
     fields: readonly MetadataField[]
   ): Promise<RomMetadataDetails>;
-  listCollectionArtworks(romId: string): Promise<RomArtworkData[]>;
-  listCollectionArtworkProviders(): Promise<RomArtworkProvider[]>;
-  findCollectionArtwork(
-    providerId: string,
-    query: CoverLookup & { type: ArtworkType }
-  ): Promise<string | null>;
-  searchCollectionArtwork(
+  listRomArtworks(romId: string): Promise<RomArtworkData[]>;
+  listArtworkProviders(): Promise<RomArtworkProvider[]>;
+  findRomArtwork(providerId: string, query: CoverLookup & { type: ArtworkType }): Promise<string | null>;
+  searchRomArtwork(
     providerId: string,
     query: CoverSearch & { type: ArtworkType }
   ): Promise<ArtworkCandidate[]>;
-  assignCollectionArtwork(romId: string, type: ArtworkType, filename: string): Promise<boolean>;
-  removeCollectionArtwork(romId: string, type: ArtworkType): Promise<boolean>;
-  enrichCollectionMetadata(request: RomEnrichmentRequest, jobId: string): Promise<RomEnrichmentResult>;
-  cancelCollectionEnrichment(jobId: string): Promise<boolean>;
-  onCollectionEnrichmentProgress(
+  assignRomArtwork(romId: string, type: ArtworkType, filename: string): Promise<boolean>;
+  removeRomArtwork(romId: string, type: ArtworkType): Promise<boolean>;
+  enrichRomMetadata(request: RomEnrichmentRequest, jobId: string): Promise<RomEnrichmentResult>;
+  cancelRomEnrichment(jobId: string): Promise<boolean>;
+  onRomEnrichmentProgress(
     listener: (update: { jobId: string; progress: RomEnrichmentProgress }) => void
   ): () => void;
 }
