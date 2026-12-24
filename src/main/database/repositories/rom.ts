@@ -1,3 +1,4 @@
+import { SqliteCompanyRepository } from './company';
 import { randomUUID } from 'node:crypto';
 import { lstatSync, realpathSync } from 'node:fs';
 import path from 'node:path';
@@ -177,7 +178,7 @@ export class SqliteRomRepository implements RomRepository, RomFileReader {
         this.executor.execute('rom.removeRom', id);
       }
       this.executor.execute('rom.deleteUnusedGames');
-      this.executor.execute('rom.deleteUnusedCompanies');
+      new SqliteCompanyRepository(this.executor).removeUnused();
       return unique.size;
     });
   }

@@ -1,13 +1,15 @@
 import {
   type RomMetadataData,
+  type MetadataValues,
+  type MetadataPatch,
+  METADATA_FIELDS,
   type ReferenceCatalogues,
   type MetadataUpdateMode,
   optionalMetadataText,
   RomMetadata
 } from '../model/rom-metadata';
-import { Rom, type RomData } from '../model/rom';
+import { Rom } from '../model/rom';
 
-type MetadataValues = RomMetadataData & Pick<RomData, 'title' | 'version'>;
 type AssociationField = 'genres' | 'regions' | 'languages' | 'developers' | 'publishers';
 
 /** Select an explicitly supplied value according to the metadata update policy. */
@@ -22,6 +24,7 @@ export function resolveMetadataUpdate(
   mode: MetadataUpdateMode,
   catalogues: ReferenceCatalogues
 ): { values: MetadataValues; associations: Partial<Pick<RomMetadataData, AssociationField>> } {
+  validateMetadataUpdate(patch, mode);
   const title =
     patch.title !== undefined && shouldUpdateMetadata(patch.title, false, mode)
       ? optionalMetadataText(patch.title)
@@ -74,4 +77,13 @@ function textValue(
   return input !== undefined && shouldUpdateMetadata(input, current === null, mode)
     ? optionalMetadataText(input)
     : current;
+}
+
+export function validateMetadataUpdate(patch: MetadataPatch, mode: MetadataUpdateMode): void {
+  if (mode !== 'replace' && mode !== 'fill-missing') {
+    throw new Error('Invalid metadata update mode.');
+  }
+  if (Object.keys(patch).some((field) => !METADATA_FIELDS.some((allowed) => allowed === field))) {
+    throw new Error('Unknown metadata field.');
+  }
 }

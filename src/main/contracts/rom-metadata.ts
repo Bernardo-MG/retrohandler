@@ -5,7 +5,7 @@ import type {
   ReferenceCatalogues
 } from '../../contracts/rom-metadata';
 
-export interface RomMetadataRepository {
+export interface RomMetadataEditor {
   find(romId: string): RomMetadataDetails | null;
   listRomIds(systemId: string | null): string[];
   referenceCatalogues(): ReferenceCatalogues;

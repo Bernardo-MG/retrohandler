@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { RomArtwork } from '../../src/domain/model/rom-artwork';
-import { referenceCodes } from '../../src/domain/model/reference-value';
+import { RomMetadata } from '../../src/domain/model/rom-metadata';
 
 test('artwork requires a supported type and a canonical content address', () => {
   const filename = `${'a'.repeat(64)}.png`;
@@ -11,8 +11,8 @@ test('artwork requires a supported type and a canonical content address', () => 
 });
 
 test('reference selections preserve distinct known codes and reject unknown codes', () => {
-  const catalogue = [{ code: 'action', name: 'Action' }];
-  assert.deepEqual(referenceCodes('genres', ['action', 'action'], catalogue), ['action']);
-  assert.deepEqual(referenceCodes('genres', [], catalogue), []);
-  assert.throws(() => referenceCodes('genres', ['unknown'], catalogue), /Unknown genres code/);
+  const catalogues = { genres: [{ code: 'action', name: 'Action' }], regions: [], languages: [] };
+  const data = { description: null, releaseDate: null, maxPlayers: null, regions: [], languages: [], developers: [], publishers: [] };
+  assert.deepEqual(new RomMetadata({ ...data, genres: ['action', 'action'] }, catalogues).toData().genres, ['action']);
+  assert.throws(() => new RomMetadata({ ...data, genres: ['unknown'] }, catalogues), /Unknown genres code/);
 });

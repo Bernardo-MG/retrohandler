@@ -112,9 +112,9 @@ test('domain models do not depend on services or repository ports', () => {
   assert.deepEqual(violations, []);
 });
 
-test('metadata editing is an application port, not a canonical domain model', () => {
+test('metadata persistence implements the domain repository port', () => {
   const adapter = path.resolve(root, '../main/database/repositories/rom-metadata.ts');
-  assert.ok(imports(adapter).includes('../../contracts/rom-metadata'));
+  assert.ok(imports(adapter).includes('../../../domain/repositories/rom-metadata'));
 });
 
 test('identification persistence uses the application port', () => {
@@ -132,10 +132,7 @@ test('transport contracts distinguish domain behavior from shared data', () => {
     /interface ReferenceCatalogues\b/
   );
   assert.doesNotMatch(metadata, /interface ReferenceCatalogues\b/);
-  assert.doesNotMatch(
-    readFileSync(path.join(root, 'model', 'reference-value.ts'), 'utf8'),
-    /interface ReferenceCatalogues\b/
-  );
+
 });
 
 test('coverage exclusions reference existing application sources', () => {

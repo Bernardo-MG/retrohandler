@@ -24,15 +24,6 @@ ON CONFLICT (rom_id) DO UPDATE SET
 -- name: deleteMetadata
 DELETE FROM rom_metadata WHERE rom_id = ?;
 
--- name: listGenres
-SELECT code, name FROM genres ORDER BY code;
-
--- name: listRegions
-SELECT code, name FROM regions ORDER BY code;
-
--- name: listLanguages
-SELECT code, name FROM languages ORDER BY code;
-
 -- name: romGenres
 SELECT genre_code AS code FROM rom_genres WHERE rom_id = ? ORDER BY genre_code;
 
@@ -59,12 +50,6 @@ INSERT INTO rom_regions (rom_id, region_code) VALUES (?, ?);
 
 -- name: addLanguage
 INSERT INTO rom_languages (rom_id, language_code) VALUES (?, ?);
-
--- name: listCompanies
-SELECT id, name FROM companies ORDER BY id;
-
--- name: insertCompany
-INSERT INTO companies (name) VALUES (?) RETURNING id;
 
 -- name: romDevelopers
 SELECT c.id, c.name FROM companies c

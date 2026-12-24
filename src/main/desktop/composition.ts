@@ -1,3 +1,5 @@
+import { LibraryMetadataEditor } from '../services/library/rom-metadata-editor';
+import { SqliteReferenceCatalogueReader } from '../database/repositories/reference-catalogues';
 import path from 'node:path';
 import { dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { IpcLifecycle } from '../ipc/ipc-lifecycle';
@@ -150,7 +152,7 @@ export function createDesktop(root: string) {
     const roms = new SqliteRomRepository(database.executor);
     const reader = new SqliteLibraryRepository(database.executor);
     const games = new SqliteGameRepository(database.executor);
-    const metadata = new SqliteRomMetadataRepository(database.executor);
+    const metadata = createMetadataEditor(database.executor);
     const artworkReferences = new SqliteRomArtworkRepository(database.executor);
     const identification = new IdentificationService(
       new SqliteIdentificationRepository(database.executor),
@@ -190,4 +192,10 @@ export function createDesktop(root: string) {
     database.close();
     throw error;
   }
+}
+
+function createMetadataEditor(executor: ConstructorParameters<typeof SqliteRomMetadataRepository>[0]): LibraryMetadataEditor {
+  const references = new SqliteReferenceCatalogueReader(executor);
+  const repository = new SqliteRomMetadataRepository(executor, undefined, references);
+  return new LibraryMetadataEditor(repository, repository, references);
 }

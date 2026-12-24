@@ -5,7 +5,7 @@ import {
   type MetadataUpdateMode
 } from '../../../contracts/rom-metadata';
 import type { ProviderMetadata } from '../../../contracts/plugins/metadata';
-import type { RomMetadataRepository } from '../../contracts/rom-metadata';
+import type { RomMetadataEditor } from '../../contracts/rom-metadata';
 import type { MetadataProvider } from '../../plugins/capabilities';
 import { isProviderRecordId } from '../../components/validation/provider-record-id';
 import { throwIfCancelled } from '../../utils/cancellation';
@@ -13,7 +13,7 @@ import { providerMetadataPatch } from './provider-metadata';
 
 /** Retrieve provider values outside transactions and apply only requested, available fields. */
 export class RomMetadataService {
-  constructor(private readonly repository: RomMetadataRepository) {}
+  constructor(private readonly repository: RomMetadataEditor) {}
 
   public async applyCandidate(
     romId: string,

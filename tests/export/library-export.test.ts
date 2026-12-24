@@ -1,3 +1,5 @@
+import { LibraryMetadataEditor } from '../../src/main/services/library/rom-metadata-editor';
+import { SqliteReferenceCatalogueReader } from '../../src/main/database/repositories/reference-catalogues';
 import assert from 'node:assert/strict';
 import { stat } from 'node:fs/promises';
 import path from 'node:path';
@@ -94,7 +96,7 @@ test('export selection reads each logical release once with its own normalized m
       );
       executor.execute({ sql: "INSERT INTO games (id, title) VALUES (1, 'Group title')" });
       executor.execute({ sql: 'UPDATE roms SET game_id = 1' });
-      const metadata = new SqliteRomMetadataRepository(executor);
+      const metadata = createMetadataEditor(executor);
       metadata.update('a', {
         description: 'Release description',
         releaseDate: '1997-03',
@@ -284,4 +286,25 @@ test('invalid physical inventories are reported and not silently reduced to an e
       assert.equal(result.validation.warnings.length, 1);
       assert.throws(() => validator.validate([invalid], {}), /No exportable ROMs/);
     }
+  }));
+
+function createMetadataEditor(executor: ConstructorParameters<typeof SqliteRomMetadataRepository>[0]): LibraryMetadataEditor {
+  const references = new SqliteReferenceCatalogueReader(executor);
+  const repository = new SqliteRomMetadataRepository(executor, undefined, references);
+  return new LibraryMetadataEditor(repository, repository, references);
+}
+
+test('metadata repository preserves shared company identity and removes unused companies', () =>
+  withLibrary((_repository, executor) => {
+    executor.execute('rom.insertRom', 'a', 'nes', 'Game', '/roms', 'a.nes');
+    const repository = new SqliteRomMetadataRepository(executor);
+    const first = repository.update('a', { developers: [' Studio '], publishers: ['studio'] });
+    const developer = first.metadata.developers[0];
+    assert.ok(developer.id !== null);
+    assert.equal(first.metadata.publishers[0].id, developer.id);
+    assert.equal(repository.find('a')?.metadata.developers[0].id, developer.id);
+    assert.throws(() => repository.update('a', { title: 'Changed', genres: ['unknown'] }), /Unknown genres/);
+    assert.equal(repository.find('a')?.rom.toData().title, 'Game');
+    repository.update('a', { developers: [], publishers: [] });
+    assert.equal(executor.findAll('company.listCompanies').length, 0);
   }));

@@ -1,3 +1,5 @@
+import { LibraryMetadataEditor } from '../../src/main/services/library/rom-metadata-editor';
+import { SqliteReferenceCatalogueReader } from '../../src/main/database/repositories/reference-catalogues';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -27,7 +29,7 @@ const PNG = Buffer.from(
 async function withLibrary<T>(
   run: (fixture: {
     executor: QueryExecutor;
-    metadata: SqliteRomMetadataRepository;
+    metadata: LibraryMetadataEditor;
     artwork: SqliteRomArtworkRepository;
     romRepository: SqliteRomRepository;
   }) => T | Promise<T>
@@ -60,7 +62,7 @@ async function withLibrary<T>(
     }
     return await run({
       executor,
-      metadata: new SqliteRomMetadataRepository(executor),
+      metadata: createMetadataEditor(executor),
       artwork: new SqliteRomArtworkRepository(executor),
       romRepository: new SqliteRomRepository(executor)
     });
@@ -447,3 +449,9 @@ test('typed provider search results can be assigned independently of the metadat
       );
     })
   ));
+
+function createMetadataEditor(executor: ConstructorParameters<typeof SqliteRomMetadataRepository>[0]): LibraryMetadataEditor {
+  const references = new SqliteReferenceCatalogueReader(executor);
+  const repository = new SqliteRomMetadataRepository(executor, undefined, references);
+  return new LibraryMetadataEditor(repository, repository, references);
+}

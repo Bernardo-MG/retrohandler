@@ -1,5 +1,4 @@
 import { Company } from './company';
-import { referenceCodes } from './reference-value';
 import type { Genre } from './genre';
 import type { Region } from './region';
 import type { Language } from './language';
@@ -23,9 +22,17 @@ export interface RomMetadataData {
 }
 
 export class RomMetadata {
-  private readonly data: RomMetadataData;
+  private readonly data: Omit<RomMetadataData, 'developers' | 'publishers'>;
+  public readonly developers: readonly Company[];
+  public readonly publishers: readonly Company[];
 
-  constructor(data: RomMetadataData, catalogues: ReferenceCatalogues) {
+  constructor(
+    data: Omit<RomMetadataData, 'developers' | 'publishers'> & {
+      developers: readonly (string | Company)[];
+      publishers: readonly (string | Company)[];
+    },
+    catalogues: ReferenceCatalogues
+  ) {
     const description = optionalMetadataText(data.description);
     const releaseDate = optionalMetadataText(data.releaseDate);
     if (releaseDate !== null && !RomMetadata.isReleaseDate(releaseDate)) {
@@ -40,10 +47,10 @@ export class RomMetadata {
       maxPlayers: data.maxPlayers,
       genres: referenceCodes('genres', data.genres, catalogues.genres),
       regions: referenceCodes('regions', data.regions, catalogues.regions),
-      languages: referenceCodes('languages', data.languages, catalogues.languages),
-      developers: Company.selection(data.developers, 'developers').map(({ name }) => name),
-      publishers: Company.selection(data.publishers, 'publishers').map(({ name }) => name)
+      languages: referenceCodes('languages', data.languages, catalogues.languages)
     };
+    this.developers = Object.freeze(Company.selection(data.developers, 'developers'));
+    this.publishers = Object.freeze(Company.selection(data.publishers, 'publishers'));
   }
 
   public toData(): RomMetadataData {
@@ -52,8 +59,8 @@ export class RomMetadata {
       genres: [...this.data.genres],
       regions: [...this.data.regions],
       languages: [...this.data.languages],
-      developers: [...this.data.developers],
-      publishers: [...this.data.publishers]
+      developers: this.developers.map(({ name }) => name),
+      publishers: this.publishers.map(({ name }) => name)
     };
   }
 
@@ -100,3 +107,41 @@ export function optionalMetadataText(value: string | null): string | null {
   }
   return value.trim() || null;
 }
+
+/** Resolve a ROM's reference selection against the authoritative catalogue. */
+function referenceCodes(
+  field: 'genres' | 'regions' | 'languages',
+  values: readonly string[],
+  catalogue: readonly { code: string }[]
+): readonly string[] {
+  if (!Array.isArray(values)) {
+    throw new Error(`Invalid ${field}.`);
+  }
+  const known = new Set(catalogue.map(({ code }) => code));
+  const codes = [...new Set(values)];
+  for (const code of codes) {
+    if (!known.has(code)) {
+      throw new Error(`Unknown ${field} code: ${String(code)}`);
+    }
+  }
+  return codes;
+}
+
+export type MetadataValues = RomMetadataData & { title: string; version: string | null };
+
+export const METADATA_FIELDS = [
+  'title',
+  'version',
+  'description',
+  'releaseDate',
+  'maxPlayers',
+  'genres',
+  'regions',
+  'languages',
+  'developers',
+  'publishers'
+] as const satisfies readonly (keyof MetadataValues)[];
+
+export type MetadataField = (typeof METADATA_FIELDS)[number];
+
+export type MetadataPatch = Partial<MetadataValues>;

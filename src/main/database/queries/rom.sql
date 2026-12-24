@@ -58,10 +58,5 @@ DELETE FROM roms WHERE id = ?;
 -- name: deleteUnusedGames
 DELETE FROM games WHERE NOT EXISTS (SELECT 1 FROM roms WHERE roms.game_id = games.id);
 
--- name: deleteUnusedCompanies
-DELETE FROM companies
-WHERE NOT EXISTS (SELECT 1 FROM rom_developers WHERE rom_developers.company_id = companies.id)
-  AND NOT EXISTS (SELECT 1 FROM rom_publishers WHERE rom_publishers.company_id = companies.id);
-
 -- name: assignSystem
 UPDATE roms SET system_id = ? WHERE id = ?;

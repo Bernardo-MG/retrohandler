@@ -5,7 +5,7 @@ import { type ArtworkType } from '../../../domain/model/rom-artwork';
 import type { ReferenceCatalogues } from '../../../contracts/rom-metadata';
 import type { CoverLookup } from '../../../contracts/plugins/artwork';
 import { romTitleTags } from '../../../rom/rom-search-identity';
-import type { RomMetadataRepository } from '../../contracts/rom-metadata';
+import type { RomMetadataEditor } from '../../contracts/rom-metadata';
 import type { ArtworkProvider, MetadataProvider } from '../../plugins/capabilities';
 import { throwIfCancelled } from '../../utils/cancellation';
 import type { RomArtworkService } from './rom-artwork-service';
@@ -50,7 +50,7 @@ function titleMatches(left: string, right: string): boolean {
 /** Enrich a stable selection by ROM identity, without replacing existing ROM metadata values. */
 export class RomMetadataEnrichment {
   constructor(
-    private readonly repository: RomMetadataRepository,
+    private readonly repository: RomMetadataEditor,
     private readonly artwork: RomArtworkService
   ) {}
 

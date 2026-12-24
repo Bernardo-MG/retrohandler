@@ -1,3 +1,5 @@
+import { LibraryMetadataEditor } from '../../src/main/services/library/rom-metadata-editor';
+import { SqliteReferenceCatalogueReader } from '../../src/main/database/repositories/reference-catalogues';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
@@ -131,7 +133,7 @@ async function libraryFixture(
   const roms = new SqliteRomRepository(database.executor);
   const reader = new SqliteLibraryRepository(database.executor);
   const games = new SqliteGameRepository(database.executor);
-  const metadata = new SqliteRomMetadataRepository(database.executor);
+  const metadata = createMetadataEditor(database.executor);
   const artworkReferences = new SqliteRomArtworkRepository(database.executor);
   const dats = new SqliteIdentificationRepository(database.executor);
   const cache = createTestImageCache(path.join(root, 'artwork'));
@@ -444,3 +446,9 @@ test('ROM identifier parsing accepts only bounded nonempty strings and deduplica
   }
   assert.deepEqual(parseRomIds(['rom-1', 'rom-2', 'rom-1']), ['rom-1', 'rom-2']);
 });
+
+function createMetadataEditor(executor: ConstructorParameters<typeof SqliteRomMetadataRepository>[0]): LibraryMetadataEditor {
+  const references = new SqliteReferenceCatalogueReader(executor);
+  const repository = new SqliteRomMetadataRepository(executor, undefined, references);
+  return new LibraryMetadataEditor(repository, repository, references);
+}
