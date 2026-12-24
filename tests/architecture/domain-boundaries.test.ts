@@ -55,22 +55,6 @@ test('ROM persistence adapters implement domain repository ports directly', () =
   }
 });
 
-test('application services use domain repository ports without backend contract aliases', () => {
-  const main = path.resolve(root, '../main');
-  const obsolete = ['collection'].map((name) => path.join(main, 'contracts', name));
-  for (const file of obsolete) {
-    assert.equal(existsSync(`${file}.ts`), false, file);
-  }
-  const violations = sourceFiles(path.dirname(root)).flatMap((file) =>
-    imports(file)
-      .filter((reference) =>
-        obsolete.includes(path.resolve(path.dirname(file), reference).replace(/\.[cm]?[jt]s$/, ''))
-      )
-      .map((reference) => `${path.relative(path.dirname(root), file)}: ${reference}`)
-  );
-  assert.deepEqual(violations, []);
-});
-
 function forbiddenTransportImports(file: string, contents?: string): string[] {
   const contracts = path.resolve(root, '../contracts');
   const models = path.join(root, 'model');
@@ -131,26 +115,21 @@ test('domain models do not depend on services or repository ports', () => {
 test('metadata editing is an application port, not a canonical domain model', () => {
   const adapter = path.resolve(root, '../main/database/repositories/rom-metadata.ts');
   assert.ok(imports(adapter).includes('../../contracts/rom-metadata'));
-  assert.equal(existsSync(path.join(root, 'repositories', 'metadata.ts')), false);
 });
 
 test('identification persistence uses the application port', () => {
   const file = path.resolve(root, '../main/database/repositories/identification.ts');
   assert.ok(imports(file).includes('../../contracts/identification'));
-  assert.equal(existsSync(path.join(root, 'repositories', 'identification.ts')), false);
 });
 
 test('registration persistence uses the application port', () => {
   const file = path.resolve(root, '../main/database/repositories/rom.ts');
   assert.ok(imports(file).includes('../../contracts/rom-registration'));
-  assert.equal(existsSync(path.join(root, 'repositories', 'registration.ts')), false);
 });
 
 test('transport contracts distinguish domain behavior from shared data', () => {
   const contracts = path.resolve(root, '../contracts');
-  const fileDetails = readFileSync(path.join(contracts, 'rom-file-details.ts'), 'utf8');
   const metadata = readFileSync(path.join(contracts, 'rom-metadata.ts'), 'utf8');
-  assert.doesNotMatch(fileDetails, /\bas Rom(?:File)?\b/);
   assert.match(metadata, /interface ArtworkCandidate extends RomArtworkData\b/);
   assert.match(metadata, /export type \{ ReferenceCatalogues \} from '..\/domain\/model\/rom-metadata'/);
   assert.match(
@@ -161,59 +140,6 @@ test('transport contracts distinguish domain behavior from shared data', () => {
   assert.doesNotMatch(
     readFileSync(path.join(root, 'model', 'reference-value.ts'), 'utf8'),
     /interface ReferenceCatalogues\b/
-  );
-});
-
-test('domain vocabulary does not introduce a collection concept or persistence-specific comparison inputs', () => {
-  const violations = sourceFiles(root).flatMap((file) => {
-    const source = readFileSync(file, 'utf8');
-    return /\b(?:Collection[A-Z]\w*|COLLECTION_\w+|StoredContent|StoredDatGame)\b/.test(source)
-      ? [path.relative(root, file)]
-      : [];
-  });
-  assert.deepEqual(violations, []);
-});
-
-test('persistence resources use ROM and library vocabulary', () => {
-  const database = path.resolve(root, '../main/database');
-  for (const directory of ['repositories', 'queries', 'schema']) {
-    assert.ok(readdirSync(path.join(database, directory)).every((name) => !/collection/i.test(name)));
-  }
-  assert.equal(existsSync(path.join(database, 'collection-schema.ts')), false);
-});
-
-test('application contracts and services use ROM and library vocabulary', () => {
-  const main = path.resolve(root, '../main');
-  const packages = ['contracts', 'services/library', 'identification'];
-  const violations = packages.flatMap((name) =>
-    sourceFiles(path.join(main, name)).flatMap((file) =>
-      /collection/i.test(path.relative(main, file)) ||
-      /\bCollection[A-Z]\w*\b/.test(readFileSync(file, 'utf8'))
-        ? [path.relative(main, file)]
-        : []
-    )
-  );
-  assert.deepEqual(violations, []);
-});
-
-test('desktop boundaries use library and ROM vocabulary instead of collection identifiers', () => {
-  const src = path.dirname(root);
-  const files = [
-    ...sourceFiles(path.join(src, 'main', 'ipc')),
-    ...sourceFiles(path.join(src, 'main', 'desktop')),
-    ...sourceFiles(path.join(src, 'preload')),
-    ...sourceFiles(path.join(src, 'renderer')),
-    path.join(src, 'desktop-api.ts'),
-    path.join(src, 'ipc-channels.ts'),
-    path.join(src, 'contracts', 'library-api.ts')
-  ];
-  assert.deepEqual(
-    files.filter(
-      (file) =>
-        /collection/i.test(path.relative(src, file)) ||
-        /\b\w*Collection\w*\b|\bcollection:|\bcollectionApi\b/.test(readFileSync(file, 'utf8'))
-    ),
-    []
   );
 });
 

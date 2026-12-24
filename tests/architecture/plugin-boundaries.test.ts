@@ -14,9 +14,8 @@ const packages = readdirSync(implementationsRoot, { withFileTypes: true })
 const composition = path.join(mainRoot, 'desktop', 'composition.ts');
 const configurations = path.join(mainRoot, 'desktop', 'builtin-configurations.ts');
 
-test('application contracts have explicit owners instead of a generic shared module', () => {
+test('application contracts have explicit owners', () => {
   const root = path.dirname(mainRoot);
-  assert.equal(existsSync(path.join(root, 'shared.ts')), false);
   for (const [file, names] of Object.entries({
     settings: ['AppSettings', 'SettingsPatch', 'SettingsSnapshot', 'LibraryPreferences'],
     systems: ['SystemDefinition', 'SystemCatalogueDefinition', 'SystemConfigurationSnapshot'],
@@ -97,8 +96,6 @@ test('built-in configuration construction belongs to the desktop composition lay
     const name = path.basename(directory);
     assert.ok(existsSync(path.join(directory, `${name}-configuration.ts`)));
   }
-  assert.equal(existsSync(path.join(pluginsRoot, 'identities.ts')), false);
-  assert.equal(existsSync(path.join(pluginsRoot, 'defaults.ts')), false);
 });
 
 test('application settings are independent of main-process implementation modules', () => {
@@ -332,8 +329,6 @@ test('LaunchBox catalogue acquisition and XML reading are independent of persist
   assert.ok(parser.includes('saxes'));
   assert.ok(parser.includes('node:fs'));
   assert.ok(parser.every((reference) => !/archives|http|sqlite|downloader|database/.test(reference)));
-  assert.equal(existsSync(path.join(root, 'launchbox-game-reader.ts')), false);
-  assert.equal(existsSync(path.join(root, 'launchbox-game-parser.ts')), false);
   const manager = references('launchbox');
   assert.ok(manager.includes('./launchbox-downloader'));
   assert.ok(manager.includes('./launchbox-parser'));

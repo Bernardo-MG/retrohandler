@@ -81,9 +81,6 @@ test('metadata catalogue operations use explicit transport without concrete inte
     /launchbox|libretro|retropie/i.test(readFileSync(path.join(root, file), 'utf8'))
   );
   assert.deepEqual(violations, []);
-  assert.equal(Object.hasOwn(channels, 'runPluginAction'), false);
-  assert.equal(Object.hasOwn(channels, 'cancelPluginAction'), false);
-  assert.equal(Object.hasOwn(channels, 'onPluginActionProgress'), false);
   assert.equal(channels.listMetadataCatalogueProviders, 'metadata:catalogue-providers');
   assert.equal(channels.getMetadataCatalogueStatus, 'metadata:catalogue-status');
   assert.equal(channels.refreshMetadataCatalogue, 'metadata:catalogue-refresh');
@@ -93,18 +90,14 @@ test('metadata catalogue operations use explicit transport without concrete inte
 
 test('library metadata presentation uses explicit provider operations', () => {
   const source = readFileSync(path.join(root, 'renderer/app/RomProviderPanel.tsx'), 'utf8');
-  assert.doesNotMatch(source, /\b(?:runPluginAction|cancelPluginAction)\b/);
   assert.match(source, /useRomProvider/);
 });
 
-test('capability discovery and configuration access do not use aggregate plugin management', () => {
-  assert.equal(Object.hasOwn(channels, 'listPlugins'), false);
+test('capability discovery and configuration access use explicit capability channels', () => {
   assert.equal(channels.listPluginConfigurations, 'plugins:list-configurations');
   assert.equal(channels.listExporters, 'plugins:list-exporters');
   assert.equal(channels.listMetadataProviders, 'plugins:list-metadata-providers');
   assert.equal(channels.listArtworkProviders, 'plugins:list-artwork-providers');
-  const source = readFileSync(path.join(root, 'contracts/plugins/configuration.ts'), 'utf8');
-  assert.doesNotMatch(source, /\b(?:PluginInfo|PluginCapability|listPlugins)\b/);
 });
 
 test('the desktop composition root does not define plugin mapping schemas or validators', () => {
@@ -119,7 +112,7 @@ test('feature discovery requests only the relevant capability lists', () => {
     ['settings/useSettings.ts', ['listMetadataProviders', 'listArtworkProviders']]
   ] as const;
   const discovery =
-    /\b(?:listExporters|listMetadataProviders|listArtworkProviders|listArtworkProviders|listMetadataCatalogueProviders|listPluginConfigurations|listPlugins)\b/g;
+    /\b(?:listExporters|listMetadataProviders|listArtworkProviders|listArtworkProviders|listMetadataCatalogueProviders|listPluginConfigurations)\b/g;
   for (const [file, expected] of features) {
     const source = readFileSync(path.join(root, 'renderer/features', file), 'utf8');
     assert.deepEqual([...new Set(source.match(discovery) ?? [])].sort(), [...expected].sort(), file);

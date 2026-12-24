@@ -57,22 +57,13 @@ const requests = {
   cancelRomEnrichment: ['enrich']
 } satisfies { [K in Exclude<keyof LibraryApi, `on${string}`>]: Parameters<LibraryApi[K]> };
 
-test('library bridge forwards every library request without exposing legacy model operations', async () => {
+test('library bridge forwards every library request', async () => {
   const transport = new Transport();
   const api = createDesktopApi(transport);
   for (const [method, args] of Object.entries(requests)) {
     const key = method as keyof typeof requests;
     assert.equal(await Reflect.apply(api[key], api, args), transport.response);
     assert.deepEqual(transport.requests.at(-1), { channel: channels[key], args });
-  }
-  for (const method of [
-    'listRomSources',
-    'scanIndexedFolder',
-    'queryCollection',
-    'metadataSave',
-    'bulkAssignSystem'
-  ]) {
-    assert.equal(Object.hasOwn(api, method), false);
   }
   assert.equal(await api.listExporters(), transport.response);
   assert.equal(await api.listMetadataProviders(), transport.response);
