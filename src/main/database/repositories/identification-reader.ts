@@ -1,0 +1,129 @@
+import type { QueryExecutor } from '../../components/sqlite';
+import type { DatGameComparisonInput } from '../../../domain/services/dat-definition';
+import type { ContentMatch } from '../../../domain/services/inspection-evidence';
+import type { InspectionTarget } from '../../../domain/repositories/rom';
+import type { RomContentComparisonInput } from '../../../domain/services/inspection-evidence';
+import type { FingerprintData, FingerprintAlgorithm } from '../../../domain/model/fingerprint';
+import { RomContent } from '../../../domain/model/rom-content';
+import { DatGame } from '../../../domain/model/dat-game';
+import { DatEntry } from '../../../domain/model/dat-entry';
+import type { IdentificationReader } from '../../contracts/identification';
+
+interface DigestRow {
+  algorithm: FingerprintAlgorithm | null;
+  hash: string | null;
+}
+
+type ContentRow = Omit<RomContentComparisonInput, 'fingerprints'> & DigestRow;
+
+type DefinitionRow = Omit<DatGameComparisonInput, 'id' | 'entries'> &
+  DigestRow & {
+    gameId: number;
+    entryId: number | null;
+    filename: string | null;
+  };
+
+/** Read projections for inspection and identification. */
+export class SqliteIdentificationReader implements IdentificationReader {
+  constructor(private readonly executor: QueryExecutor) {}
+
+  public targetsForSystem(systemId: string): InspectionTarget[] {
+    return this.executor.findAll<InspectionTarget>('identification.targetsForSystem', systemId);
+  }
+
+  public targetsForRom(romId: string): InspectionTarget[] {
+    return this.executor.findAll<InspectionTarget>('identification.targetsForRom', romId);
+  }
+
+  public findTarget(fileId: number): InspectionTarget | null {
+    return this.executor.findOne<InspectionTarget>('identification.findTarget', fileId);
+  }
+
+  public contentsForRom(romId: string): RomContentComparisonInput[] {
+    const contents = new Map<
+      number,
+      Omit<RomContentComparisonInput, 'fingerprints'> & { fingerprints: FingerprintData[] }
+    >();
+    for (const row of this.executor.findAll<ContentRow>('identification.contentsForRom', romId)) {
+      let content = contents.get(row.id);
+      if (!content) {
+        const { id, fileId, filename, entryPath, bytes } = row;
+        content = { id, fileId, filename, entryPath, bytes, fingerprints: [] };
+        contents.set(id, content);
+      }
+      if (row.algorithm !== null && row.hash !== null) {
+        content.fingerprints.push({ algorithm: row.algorithm, hash: row.hash });
+      }
+    }
+    return [...contents.values()].map(({ filename, ...data }) => ({
+      ...new RomContent(data).toData(),
+      filename
+    }));
+  }
+
+  public matchesForRom(romId: string): ContentMatch[] {
+    return this.executor.findAll<ContentMatch>('identification.matchesForRom', romId);
+  }
+
+  public definitionsForRom(romId: string): DatGameComparisonInput[] {
+    return this.definitions('matchedDefinitionsScope', romId);
+  }
+
+  public findDefinition(id: number): DatGameComparisonInput | null {
+    return this.definitions('definitionScope', id)[0] ?? null;
+  }
+
+  private definitions(
+    scope: 'matchedDefinitionsScope' | 'definitionScope',
+    value: string | number
+  ): DatGameComparisonInput[] {
+    const sql = this.executor.queries.render('identification.definitions', {
+      scope: this.executor.queries.sql(`identification.${scope}`)
+    });
+    const games = new Map<number, DatGameComparisonInput>();
+    const entries = new Map<number, { id: number; filename: string; fingerprints: FingerprintData[] }>();
+    for (const row of this.executor.findAll<DefinitionRow>({ sql }, value)) {
+      let game = games.get(row.gameId);
+      if (!game) {
+        game = {
+          id: row.gameId,
+          datId: row.datId,
+          datName: row.datName,
+          name: row.name,
+          parentId: row.parentId,
+          entries: []
+        };
+        games.set(row.gameId, game);
+      }
+      if (row.entryId !== null && row.filename !== null) {
+        let entry = entries.get(row.entryId);
+        if (!entry) {
+          entry = { id: row.entryId, filename: row.filename, fingerprints: [] };
+          entries.set(row.entryId, entry);
+          game.entries.push(entry);
+        }
+        if (row.algorithm !== null && row.hash !== null) {
+          entry.fingerprints.push({ algorithm: row.algorithm, hash: row.hash });
+        }
+      }
+    }
+    return [...games.values()].map((game) => {
+      const validated = new DatGame(
+        game.id,
+        game.datId,
+        game.name,
+        game.parentId,
+        game.entries.map((entry) => new DatEntry(entry.id, entry.filename, entry.fingerprints))
+      );
+      return {
+        ...game,
+        name: validated.name,
+        entries: validated.entries.map((entry, index) => ({
+          id: game.entries[index].id,
+          filename: entry.filename,
+          fingerprints: entry.fingerprints
+        }))
+      };
+    });
+  }
+}

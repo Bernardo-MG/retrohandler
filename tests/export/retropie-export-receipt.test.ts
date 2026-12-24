@@ -3,10 +3,11 @@ import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promis
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { romSources } from '../helpers/rom-sources';
+import { protectedRoots } from '../helpers/protected-roots';
 import { createTestImageCache } from '../helpers/image-cache';
 import { exportConfiguration, retroPieExportService } from '../helpers/export-configuration';
-import type { LibraryEntry } from '../../src/shared';
+import type { RomExportEntry } from '../../src/main/contracts/library-export';
+import { exportEntry } from '../helpers/export-entry';
 import type { ImageCache } from '../../src/main/components/images';
 import { FileDestination } from '../../src/main/components/file-operations/file-destination';
 import { RetroPie } from '../../src/main/plugins/implementations/retropie';
@@ -17,39 +18,20 @@ const secondId = `${'b'.repeat(64)}.png`;
 const thirdId = `${'c'.repeat(64)}.png`;
 const body = Buffer.from('cached artwork');
 
-function entry(source: string, filename: string, artworkId: string, systemId = 'nes'): LibraryEntry {
+function entry(source: string, filename: string, artworkId: string, systemId = 'nes'): RomExportEntry {
   return {
-    id: filename,
-    source,
-    folder: source,
-    filename,
-    name: filename,
-    systemId,
-    sourceSystemId: systemId,
-    bytes: 4,
-    metadata: {
-      romId: filename,
-      title: filename,
-      description: '',
-      released: '',
-      developer: '',
-      publisher: '',
-      genre: '',
-      provider: 'manual',
-      providerId: null,
-      providerSlug: null,
-      artworkId
-    }
+    ...exportEntry(source, filename, filename, systemId),
+    artworks: [{ type: 'boxart', filename: artworkId }]
   };
 }
 
 function createService(
-  entries: LibraryEntry[],
+  entries: RomExportEntry[],
   read: ImageCache['read'] = async () => ({ body, mime: 'image/png' })
 ): ExportService {
   return retroPieExportService(
-    new ExportInputPreparer({ selectExportEntries: () => [...entries] }, romSources()),
-    Object.assign(createTestImageCache(path.join(entries[0].source, 'cache'), 1024), { read })
+    new ExportInputPreparer({ selectExportEntries: () => [...entries] }, protectedRoots()),
+    Object.assign(createTestImageCache(path.join(entries[0].path, 'cache'), 1024), { read })
   );
 }
 
@@ -123,7 +105,7 @@ test('RetroPie stages each requested artwork once and references only available 
       [`./images/${firstId}`, `./images/${firstId}`]
     );
     for (const game of entries) {
-      assert.ok(xml.includes(`<path>./${game.filename}</path>`));
+      assert.ok(xml.includes(`<path>./${game.entryName}</path>`));
     }
   }));
 
@@ -246,7 +228,7 @@ test('a later system failure reports completed files and backups and leaves subs
     await writeFile(path.join(firstSystem, 'gamelist.xml'), originalXml);
     await writeFile(path.join(secondImages, secondId), 'conflicting artwork');
     const service = createService([
-      entry(source, 'First.zip', firstId),
+      { ...entry(source, 'First.zip', firstId), title: 'First game' },
       entry(source, 'Second.zip', secondId, 'snes'),
       entry(source, 'Third.zip', thirdId, 'gb')
     ]);
@@ -259,7 +241,7 @@ test('a later system failure reports completed files and backups and leaves subs
       assert.match(error.message, /Existing artwork differs/);
       return true;
     });
-    assert.match(await readFile(path.join(firstSystem, 'gamelist.xml'), 'utf8'), /<name>First\.zip<\/name>/);
+    assert.match(await readFile(path.join(firstSystem, 'gamelist.xml'), 'utf8'), /<name>First game<\/name>/);
     assert.deepEqual(await readFile(path.join(firstSystem, 'images', firstId)), body);
     const backups = (await readdir(firstSystem)).filter((file) => file.endsWith('.bak'));
     assert.equal(backups.length, 1);

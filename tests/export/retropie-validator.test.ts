@@ -1,18 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { LibraryEntry } from '../../src/shared';
+import type { RomExportEntry } from '../../src/main/contracts/library-export';
+import { exportEntry } from '../helpers/export-entry';
 import { RetroPieValidator } from '../../src/main/plugins/implementations/retropie/retropie-validator';
 
-const entry = (systemId: string): LibraryEntry => ({
-  id: systemId,
-  source: '/source',
-  folder: '/source',
-  filename: `${systemId}.zip`,
-  name: systemId,
-  systemId,
-  sourceSystemId: systemId,
-  bytes: 1
-});
+const entry = (systemId: string): RomExportEntry =>
+  exportEntry('/source', `${systemId}.zip`, systemId, systemId);
 
 test('RetroPie resolves default mappings and own overrides', () => {
   const validator = new RetroPieValidator();
@@ -47,7 +40,7 @@ test('RetroPie validation snapshots mappings and overrides per export and refres
 
 test('RetroPie reserves gamelist destinations across systems sharing the same export folder', () => {
   const validator = new RetroPieValidator();
-  const games = [entry('nes'), { ...entry('snes'), filename: 'GAMELIST.XML' }];
+  const games = [entry('nes'), exportEntry('/source', 'GAMELIST.XML', 'snes', 'snes')];
   assert.throws(
     () => validator.validate(games, { nes: 'shared', snes: 'shared' }),
     /Duplicate export destination: roms\/shared\/gamelist\.xml/
@@ -57,8 +50,8 @@ test('RetroPie reserves gamelist destinations across systems sharing the same ex
 test('RetroPie retains portable filename collisions when several systems share a folder', () => {
   const validator = new RetroPieValidator();
   const games = [
-    { ...entry('nes'), filename: 'Game.zip' },
-    { ...entry('snes'), filename: 'GAME.ZIP' }
+    exportEntry('/source', 'Game.zip', 'nes', 'nes'),
+    exportEntry('/source', 'GAME.ZIP', 'snes', 'snes')
   ];
   const result = validator.validate(games, { nes: 'shared', snes: 'shared' });
   assert.equal(result.validation.exportableRoms, 1);

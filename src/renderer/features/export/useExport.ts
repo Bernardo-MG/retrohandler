@@ -20,7 +20,19 @@ export function useExport({ systemId, onClose, preferences, onPreferencesChange 
   const discovery = useCapabilityPlugins(desktopApi().listExporters);
   const exporters = discovery.plugins;
   const [controller, state] = useControllerState(
-    () => new ExportController(desktopApi(), systemId, preferences)
+    () =>
+      new ExportController(
+        {
+          ...desktopApi(),
+          listSystems: async () =>
+            (await desktopApi().getLibraryStatistics()).systems.map((row) => ({
+              systemId: row.systemId,
+              count: row.romCount
+            }))
+        },
+        systemId,
+        preferences
+      )
   );
   const {
     destination,

@@ -22,6 +22,7 @@ import type {
 import { LaunchBoxDownloader, MAX_LAUNCHBOX_ARCHIVE_BYTES } from './launchbox-downloader';
 import { LaunchBoxParser, MAX_LAUNCHBOX_XML_BYTES } from './launchbox-parser';
 import { launchBoxConfiguration } from './launchbox-configuration';
+import { launchBoxMetadata } from './launchbox-metadata';
 
 /** Retrieves metadata and refreshes the published LaunchBox catalogue. */
 export class LaunchBox implements MetadataProvider, MetadataCatalogueManager {
@@ -65,15 +66,7 @@ export class LaunchBox implements MetadataProvider, MetadataCatalogueManager {
     if (!game) {
       return null;
     }
-    return {
-      title: game.title,
-      description: game.description,
-      released: game.released,
-      developer: game.developer,
-      publisher: game.publisher,
-      genre: game.genre,
-      providerSlug: null
-    };
+    return launchBoxMetadata(game);
   }
 
   public getCatalogueStatus(): MetadataCatalogueStatus {

@@ -1,7 +1,3 @@
-import type { LibraryEntry } from '../shared';
-import { PROVISIONAL_METADATA_SOURCE } from '../contracts/metadata';
-import type { CoverLookup } from '../contracts/plugins/artwork';
-
 // Recognize conventional unlabelled region tags without treating arbitrary subtitles as regions.
 const REGIONS = [
   'USA',
@@ -45,7 +41,7 @@ function regionName(value: string): string | undefined {
   }
 }
 
-function tags(value: string) {
+export function romTitleTags(value: string) {
   let title = value.trim().replace(/\s*\[!\]$/, '');
   let region: string | undefined;
   let revision: string | undefined;
@@ -70,20 +66,4 @@ function tags(value: string) {
     tag = /\s*\(([^()]*)\)$/.exec(title);
   }
   return { title, region, revision };
-}
-
-/** Derive known identity information without guessing missing regions or revisions. */
-export function romSearchIdentity(entry: LibraryEntry): CoverLookup {
-  const filename = entry.filename.split(/[\\/]/).at(-1) ?? '';
-  const raw = tags(filename.replace(/\.[^.]+$/, ''));
-  const identified = entry.identificationStatus === 'verified' || entry.identificationStatus === 'probable';
-  const curated =
-    entry.metadata?.provider !== PROVISIONAL_METADATA_SOURCE ? entry.metadata?.title : undefined;
-  const identity = tags((identified && entry.identifiedTitle) || curated || raw.title || entry.name);
-  return {
-    system: entry.systemId,
-    title: identity.title,
-    region: identity.region ?? raw.region,
-    revision: identity.revision ?? raw.revision
-  };
 }

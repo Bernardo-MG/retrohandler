@@ -3,7 +3,7 @@ import type {
   PluginConfigurationApi
 } from '../../../contracts/plugins/configuration';
 import type { MetadataProviderApi } from '../../../contracts/plugins/metadata';
-import type { ArtworkProviderApi } from '../../../contracts/plugins/artwork';
+import type { LibraryApi } from '../../../contracts/library-api';
 import type { ExporterApi } from '../../../contracts/plugins/export';
 import { ControllerState } from '../../controllers/controller-state';
 import {
@@ -17,7 +17,7 @@ import {
 
 type PluginsApi = PluginConfigurationApi &
   MetadataProviderApi &
-  ArtworkProviderApi &
+  Pick<LibraryApi, 'listArtworkProviders'> &
   Pick<ExporterApi, 'listExporters'>;
 
 interface PluginManagementState {

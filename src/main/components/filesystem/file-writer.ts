@@ -112,13 +112,16 @@ export class FileWriter {
     if (target === temporary) {
       throw new Error('Temporary filename equals destination.');
     }
-    this.regularDestination(target);
+    const previous = this.regularDestination(target);
     const identity = await this.createExclusive(temporary, content);
     let published = false;
     try {
       directory.assertUnchanged();
       this.assertWritten(temporary, identity);
-      this.regularDestination(target);
+      const current = this.regularDestination(target);
+      if (previous ? !current || !RegularFileIdentity.sameVersion(previous, current) : current !== null) {
+        throw new Error(`File changed before replacement: ${target}`);
+      }
       renameSync(temporary, target);
       published = true;
     } finally {

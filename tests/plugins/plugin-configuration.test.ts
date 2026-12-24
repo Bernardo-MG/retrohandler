@@ -1,3 +1,4 @@
+import { exportEntry } from '../helpers/export-entry';
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
@@ -180,16 +181,9 @@ test('persisted mappings are used by integrations and unresolved system IDs rema
     () => catalogue,
     () => loaded.retropie.mappings
   );
-  const entries = ['custom', 'missing'].map((systemId) => ({
-    id: systemId,
-    source: '/source',
-    folder: '/source',
-    filename: 'Game.zip',
-    name: 'Game',
-    systemId,
-    sourceSystemId: systemId,
-    bytes: 1
-  }));
+  const entries = ['custom', 'missing'].map((systemId) =>
+    exportEntry('/source', 'Game.zip', systemId, systemId, 'Game')
+  );
   const result = validator.validate(entries, {});
   assert.deepEqual([...result.references.keys()], ['roms/custom-folder/game.zip']);
   assert.deepEqual(result.validation.warnings, ['Unmapped system: missing']);

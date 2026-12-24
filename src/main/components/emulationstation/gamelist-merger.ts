@@ -35,7 +35,10 @@ export class GameListMerger {
         throw new Error(`Unmapped existing ROM path may conflict: ${normalizedPath}`);
       }
       const match = recordsByPath.get(portablePathKey(normalizedPath));
-      if (match === null || (match && (match.path !== normalizedPath || match.record.tagName !== 'game'))) {
+      if (
+        match === null ||
+        (match && (match.path !== normalizedPath || match.record.tagName !== record.tagName))
+      ) {
         throw new Error(`Ambiguous existing ROM path: ${normalizedPath}`);
       }
       if (!match) {

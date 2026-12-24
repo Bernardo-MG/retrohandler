@@ -14,23 +14,26 @@ const packages = readdirSync(implementationsRoot, { withFileTypes: true })
 const composition = path.join(mainRoot, 'desktop', 'composition.ts');
 const configurations = path.join(mainRoot, 'desktop', 'builtin-configurations.ts');
 
-test('shared.ts does not own or re-export plugin infrastructure', () => {
-  const source = readFileSync(path.resolve(mainRoot, '../shared.ts'), 'utf8');
-  assert.doesNotMatch(
-    source,
-    /\b(?:Plugin[A-Z]\w*|MetadataCatalogue[A-Z]\w*|metadataCatalogueActionIds|DesktopApi)\b/
-  );
-  assert.doesNotMatch(source, /\b(?:launchbox|libretro|retropie)\b/i);
-  assert.doesNotMatch(
-    source,
-    /\b(?:listPlugins|listMetadataCatalogueProviders|getMetadataCatalogueStatus|refreshMetadataCatalogue|cancelMetadataCatalogueUpdate|onMetadataCatalogueProgress|getPluginConfiguration|savePluginConfiguration|resetPluginConfiguration)\b/
-  );
-  const references = imports(path.resolve(mainRoot, '../shared.ts'), source);
-  assert.ok(references.every((reference) => !reference.split('/').includes('plugins')));
-  assert.doesNotMatch(
-    source,
-    /\b(?:ExportOptions|ExportFile|ExportPlan|ExportReceipt|isExportMappingValue)\b/
-  );
+test('application contracts have explicit owners', () => {
+  const root = path.dirname(mainRoot);
+  for (const [file, names] of Object.entries({
+    settings: ['AppSettings', 'SettingsPatch', 'SettingsSnapshot', 'LibraryPreferences'],
+    systems: ['SystemDefinition', 'SystemCatalogueDefinition', 'SystemConfigurationSnapshot'],
+    storage: ['StorageInfo', 'CacheCleanupReceipt'],
+    library: ['SystemCount']
+  })) {
+    const source = readFileSync(path.join(root, 'contracts', `${file}.ts`), 'utf8');
+    const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
+    const declarations = tree.statements.filter(
+      (statement) => ts.isInterfaceDeclaration(statement) || ts.isTypeAliasDeclaration(statement)
+    );
+    for (const name of names) {
+      assert.ok(
+        declarations.some((statement) => statement.name.text === name),
+        `${file}: ${name}`
+      );
+    }
+  }
 });
 
 test('plugin contracts are separate from implementation packages', () => {
@@ -52,20 +55,22 @@ test('plugin contracts are separate from implementation packages', () => {
     if (path.basename(file) === 'metadata.ts') {
       assert.deepEqual(
         imports.map((statement) => statement.getText(tree)),
-        [
-          "import type { RegistryIdentity } from '../registry-identity';",
-          "import type { MetadataFields } from '../metadata';"
-        ]
+        ["import type { RegistryIdentity } from '../registry-identity';"]
       );
     } else if (path.basename(file) === 'export.ts') {
       assert.deepEqual(
         imports.map((statement) => statement.getText(tree)),
         [
           "import type { RegistryIdentity } from '../registry-identity';",
-          "import { isSystemId } from '../system-id';"
+          "import { isSystemId } from '../../domain/model/system-identity';"
         ]
       );
-    } else if (['configuration.ts', 'metadata-catalogue.ts', 'artwork.ts'].includes(path.basename(file))) {
+    } else if (path.basename(file) === 'artwork.ts') {
+      assert.deepEqual(
+        imports.map((statement) => statement.getText(tree)),
+        ["import type { ArtworkType } from '../rom-metadata';"]
+      );
+    } else if (['configuration.ts', 'metadata-catalogue.ts'].includes(path.basename(file))) {
       assert.deepEqual(
         imports.map((statement) => statement.getText(tree)),
         ["import type { RegistryIdentity } from '../registry-identity';"]
@@ -84,8 +89,6 @@ test('built-in configuration construction belongs to the desktop composition lay
     const name = path.basename(directory);
     assert.ok(existsSync(path.join(directory, `${name}-configuration.ts`)));
   }
-  assert.equal(existsSync(path.join(pluginsRoot, 'identities.ts')), false);
-  assert.equal(existsSync(path.join(pluginsRoot, 'defaults.ts')), false);
 });
 
 test('application settings are independent of main-process implementation modules', () => {
@@ -233,7 +236,7 @@ test('plugin implementations use instance methods rather than static class helpe
   assert.deepEqual(violations, []);
 });
 
-test('plugin, component, database, ROM strategy and settings modules do not mix classes and standalone functions', () => {
+test('plugin, component, database, identification and settings modules do not mix classes and standalone functions', () => {
   const violations: string[] = [];
   const files = [
     ...sourceFiles(pluginsRoot),
@@ -319,8 +322,6 @@ test('LaunchBox catalogue acquisition and XML reading are independent of persist
   assert.ok(parser.includes('saxes'));
   assert.ok(parser.includes('node:fs'));
   assert.ok(parser.every((reference) => !/archives|http|sqlite|downloader|database/.test(reference)));
-  assert.equal(existsSync(path.join(root, 'launchbox-game-reader.ts')), false);
-  assert.equal(existsSync(path.join(root, 'launchbox-game-parser.ts')), false);
   const manager = references('launchbox');
   assert.ok(manager.includes('./launchbox-downloader'));
   assert.ok(manager.includes('./launchbox-parser'));

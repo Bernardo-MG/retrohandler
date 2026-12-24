@@ -1,26 +1,26 @@
-import type { LibraryEntry } from '../../../shared';
+import path from 'node:path';
+import type { RomExportEntry, LibraryExportReader } from '../../contracts/library-export';
 import { MAX_EXPORT_ENTRIES, type ExportOptions } from '../../../contracts/plugins/export';
-import type { RomSourceRepository } from '../../contracts/persistence';
 import { FileDestination } from '../../components/file-operations/file-destination';
 
 /** A complete, stable selection, never a partial page. */
 export type ExportLibrary = {
-  selectExportEntries(systemId: string | null): LibraryEntry[] | Promise<LibraryEntry[]>;
+  selectExportEntries(systemId: string | null): RomExportEntry[] | Promise<RomExportEntry[]>;
 };
 
 /** Prepare validated export options and protect ROM sources. */
 export class ExportInputPreparer {
   constructor(
     private readonly library: ExportLibrary,
-    private readonly sources: Pick<RomSourceRepository, 'listRomSources'>
+    private readonly sources: Pick<LibraryExportReader, 'protectedRoots'>
   ) {}
 
   public async prepare(
     options: ExportOptions
-  ): Promise<{ entries: LibraryEntry[]; destination: FileDestination }> {
-    const capturedRoots = new Set<string>();
+  ): Promise<{ entries: RomExportEntry[]; destination: FileDestination }> {
+    const capturedRoots = new Set(this.protectedRoots());
     const destination = new FileDestination(options.destination, {
-      roots: () => [...capturedRoots, ...this.sources.listRomSources().map((source) => source.rootPath)],
+      roots: () => [...capturedRoots, ...this.protectedRoots()],
       message: 'Export destination overlaps a ROM source.'
     });
     const entries = await this.library.selectExportEntries(options.systemId);
@@ -28,9 +28,21 @@ export class ExportInputPreparer {
       throw new Error('Export selection exceeds the 250,000 entry limit.');
     }
     for (const entry of entries) {
-      capturedRoots.add(entry.source);
+      const root = entry.path;
+      if (!path.isAbsolute(root)) {
+        throw new Error('Invalid ROM containing directory.');
+      }
+      capturedRoots.add(root);
     }
     await destination.validateProtection();
     return { entries, destination };
+  }
+
+  private protectedRoots(): string[] {
+    const roots = this.sources.protectedRoots();
+    if (roots.some((root) => !path.isAbsolute(root))) {
+      throw new Error('Invalid ROM containing directory.');
+    }
+    return roots;
   }
 }

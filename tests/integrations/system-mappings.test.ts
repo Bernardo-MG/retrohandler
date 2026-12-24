@@ -1,3 +1,4 @@
+import { exportEntry } from '../helpers/export-entry';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -36,16 +37,9 @@ test('all bundled integration mappings refer to existing system IDs', () => {
 });
 
 test('RetroPie layout and renderer use the same explicit mappings by stable ID', () => {
-  const entries = ['snes', 'custom'].map((systemId) => ({
-    id: systemId,
-    source: '/source',
-    folder: '/source',
-    filename: 'Game.zip',
-    name: 'Game',
-    systemId,
-    sourceSystemId: systemId,
-    bytes: 1
-  }));
+  const entries = ['snes', 'custom'].map((systemId) =>
+    exportEntry('/source', 'Game.zip', systemId, systemId, 'Game')
+  );
   const validator = new RetroPieValidator(() => renamed);
   const result = validator.validate(entries, {});
   assert.deepEqual([...result.references.keys()], ['roms/snes/game.zip']);

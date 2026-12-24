@@ -1,4 +1,4 @@
-import type { AppSettings } from '../shared';
+import type { AppSettings } from '../contracts/settings';
 
 export function defaultSettings(): AppSettings {
   return {
@@ -6,7 +6,7 @@ export function defaultSettings(): AppSettings {
     library: {
       search: '',
       systemId: null,
-      sort: 'name',
+      sort: 'title',
       descending: false,
       identification: null,
       view: 'list'

@@ -1,7 +1,14 @@
--- name: inspectObjects
-SELECT name
+-- name: readVersion
+PRAGMA user_version;
+
+-- name: inspectDatabaseObjects
+SELECT
+  name,
+  type
 FROM sqlite_master
 WHERE name NOT GLOB 'sqlite_*';
 
--- name: readVersion
-PRAGMA user_version;
+-- name: findForeignKeyViolation
+SELECT 1
+FROM pragma_foreign_key_check
+LIMIT 1;

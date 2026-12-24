@@ -1,21 +1,14 @@
-import type { IdentificationStatus } from '../../contracts/library';
+import type { InspectionTarget } from '../../domain/repositories/rom';
+import type { RomContentComparisonInput } from '../../domain/services/inspection-evidence';
+import type { DatGameComparisonInput } from '../../domain/services/dat-definition';
+import type { ContentMatch } from '../../domain/services/inspection-evidence';
 
-export interface DatEntry {
-  game: string;
-  file: string;
-  size: number;
-  crc32: string | null;
-  md5: string | null;
-  sha1: string | null;
-}
-
-export interface ParsedDat {
-  name: string;
-  entries: DatEntry[];
-}
-
-export interface FingerprintMatch {
-  status: IdentificationStatus;
-  title: string | null;
-  datName: string | null;
+export interface IdentificationReader {
+  targetsForRom(romId: string): InspectionTarget[];
+  targetsForSystem(systemId: string): InspectionTarget[];
+  findTarget(fileId: number): InspectionTarget | null;
+  contentsForRom(romId: string): RomContentComparisonInput[];
+  matchesForRom(romId: string): ContentMatch[];
+  definitionsForRom(romId: string): DatGameComparisonInput[];
+  findDefinition(id: number): DatGameComparisonInput | null;
 }

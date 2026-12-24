@@ -41,7 +41,10 @@ test('LaunchBox searches the published catalogue and retrieves complete metadata
     developer: 'Studio',
     publisher: 'Publisher',
     genre: 'Action',
-    providerSlug: null
+    providerSlug: null,
+    genres: ['action'],
+    developers: ['Studio'],
+    publishers: ['Publisher']
   });
   game = { ...game, title: 'Updated' };
   await write([game]);

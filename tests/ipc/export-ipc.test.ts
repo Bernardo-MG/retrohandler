@@ -9,7 +9,7 @@ import { Registry } from '../../src/main/components/registry';
 import { LibraryOperations } from '../../src/main/services/library';
 import { registerExportIpc } from '../../src/main/ipc/export-ipc';
 import { ExportService, ExportInputPreparer, type ExportSelection } from '../../src/main/plugins/export';
-import { romSources } from '../helpers/rom-sources';
+import { protectedRoots } from '../helpers/protected-roots';
 import { FileDestination } from '../../src/main/components/file-operations/file-destination';
 
 type ExportWorkflow = Pick<ExportService, 'id' | 'name' | 'prepare' | 'plan' | 'execute'>;
@@ -69,7 +69,7 @@ function fixture(...entries: ExportWorkflow[]) {
     const service = new ExportService(
       new ExportInputPreparer(
         { selectExportEntries: () => assert.fail('Unexpected library query') },
-        romSources()
+        protectedRoots()
       ),
       { id: entry.id, name: entry.name, export: async () => assert.fail('Unexpected folder export') },
       {

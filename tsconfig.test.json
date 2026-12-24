@@ -17,7 +17,7 @@
   "include": [
     "tests/**/*.ts",
     "src/main/scanner/**/*.ts",
-    "src/shared.ts",
+    "src/contracts/**/*.ts",
     "src/renderer/global.d.ts",
     "src/main/services/library/**/*.ts",
     "src/main/database/**/*.ts",

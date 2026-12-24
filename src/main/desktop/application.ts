@@ -1,4 +1,4 @@
-import { app, BrowserWindow, nativeTheme } from 'electron';
+import { app, BrowserWindow, nativeTheme, dialog } from 'electron';
 import { ARTWORK_PROTOCOL_OPTIONS, createDesktop } from './composition';
 import { WindowManager } from './window/window-manager';
 import { preparePackageSmoke } from './verification/package-smoke';
@@ -55,6 +55,7 @@ function quitAfterLastWindow(): void {
 
 function failStartup(error: unknown): void {
   console.error(error);
+  dialog.showErrorBox('RetroHandler startup failed', String(error));
   app.exit(1);
 }
 
@@ -67,7 +68,7 @@ export function startApplication(): void {
 
   // A single instance owns settings, artwork cleanup and catalogue recovery.
   if (app.isPackaged && process.argv.includes('--retrohandler-package-smoke')) {
-    preparePackageSmoke(failStartup);
+    void preparePackageSmoke();
   } else if (!app.requestSingleInstanceLock()) {
     app.quit();
   } else {

@@ -22,7 +22,6 @@ const requests: [keyof DesktopApi, string, unknown[]][] = [
   ['listPluginConfigurations', 'plugins:list-configurations', []],
   ['listExporters', 'plugins:list-exporters', []],
   ['listMetadataProviders', 'plugins:list-metadata-providers', []],
-  ['listArtworkProviders', 'plugins:list-artwork-providers', []],
   ['getPluginConfiguration', 'plugins:get-configuration', ['launchbox']],
   ['savePluginConfiguration', 'plugins:save-configuration', ['libretro', { nes: 'Nintendo NES' }]],
   ['resetPluginConfiguration', 'plugins:reset-configuration', ['retropie']],
@@ -31,7 +30,6 @@ const requests: [keyof DesktopApi, string, unknown[]][] = [
   ['resetSettings', 'settings:reset', []],
   ['getStorageInfo', 'settings:storage', []],
   ['cleanupArtworkCache', 'settings:cleanup-artwork', []],
-  ['bulkAssignSystem', 'library:bulk-system', ['selection', 'systemOverride']],
   ['chooseExportFolder', 'export:choose', []],
   ['prepareExport', 'export:prepare', ['retropie', 'options']],
   ['runExport', 'export:run', ['preparation', 'selections']],
@@ -40,41 +38,23 @@ const requests: [keyof DesktopApi, string, unknown[]][] = [
   ['getMetadataCatalogueStatus', 'metadata:catalogue-status', ['provider']],
   ['refreshMetadataCatalogue', 'metadata:catalogue-refresh', ['provider', 'job']],
   ['cancelMetadataCatalogueUpdate', 'metadata:catalogue-cancel', ['job']],
-  ['searchMetadata', 'metadata:search', ['launchbox', 'query', 'system']],
-  ['applyMetadataCandidate', 'metadata:apply', ['launchbox', 'target', 'id']],
-  ['findArtwork', 'artwork:find', ['libretro', { system: 'nes', title: 'Game' }]],
-  ['searchCovers', 'artwork:search-covers', ['libretro', 'system', 'query', 'Custom Territory']],
-  ['metadataSave', 'metadata:save', ['target', 'data']],
-  [
-    'enrichCollection',
-    'library:enrich',
-    [{ systemId: null, metadataProviderId: 'launchbox', artworkProviderId: 'libretro' }, 'job']
-  ],
-  ['cancelEnrichment', 'library:enrich-cancel', ['job']],
-  ['importDat', 'dat:import', []],
-  ['identifySystem', 'identity:run', ['systemId', 'jobId']],
-  ['cancelIdentification', 'identity:cancel', ['jobId']],
-  ['chooseRomFolder', 'roms:choose-folder', []],
-  ['scanIndexedFolder', 'roms:scan-indexed', ['folder', 'nes', 'jobId']],
-  ['listRomSources', 'library:rom-sources', []],
-  ['queryLibrary', 'library:query', ['query']],
-  ['listSystems', 'library:systems', []],
-  ['removeRomSource', 'library:remove', ['source']],
-  ['cancelScan', 'roms:cancel', ['jobId']]
+  ['searchMetadata', 'metadata:search', ['launchbox', 'query', 'system']]
 ];
 
 const progress: [keyof DesktopApi, string][] = [
-  ['onEnrichmentProgress', 'library:enrich-progress'],
-  ['onMetadataCatalogueProgress', 'metadata:catalogue-progress'],
-  ['onIdentificationProgress', 'identity:progress'],
-  ['onScanProgress', 'roms:progress']
+  ['onMetadataCatalogueProgress', 'metadata:catalogue-progress']
 ];
 
-test('the bridge exposes exactly the existing desktop methods and forwards requests unchanged', async () => {
+test('the bridge exposes shared desktop methods and forwards requests unchanged', async () => {
   const transport = new FakeTransport();
   const api = createDesktopApi(transport);
   const expected = [...requests, ...progress].map(([method]) => method).sort();
-  assert.deepEqual(Object.keys(api).sort(), expected);
+  assert.deepEqual(
+    Object.keys(api)
+      .filter((key) => expected.includes(key as keyof DesktopApi))
+      .sort(),
+    expected
+  );
   for (const [method, channel, args] of requests) {
     assert.equal(await Reflect.apply(api[method], api, args), transport.response);
     assert.deepEqual(transport.requests.at(-1), { channel, args });

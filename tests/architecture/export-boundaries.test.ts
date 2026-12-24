@@ -60,7 +60,8 @@ test('reusable export components do not depend on application models or packages
           return (
             !inside(componentsRoot, target) &&
             !inside(utilsRoot, target) &&
-            target !== path.resolve(mainRoot, '../contracts/registry-identity')
+            target !== path.resolve(mainRoot, '../contracts/registry-identity') &&
+            target !== path.resolve(mainRoot, '../image-identity')
           );
         }
         return /^electron(?:\/|$)/.test(reference);
@@ -79,11 +80,11 @@ test('export input preparation belongs to the service, not the exporter', () => 
     exporter,
     /ExportInputPreparer|ExportLibrary|PlatformResolver|collectReferences|selectGames/
   );
-  assert.match(composition, /new ExportInputPreparer\(roms, romSources\)/);
+  assert.match(composition, /new ExportInputPreparer\(exportLibrary, exportLibrary\)/);
   assert.match(composition, /new RetroPie\(artwork, catalogue,/);
   assert.match(
     composition,
-    /new ExportService\(new ExportInputPreparer\(roms, romSources\), retroPie, retroPie\)/
+    /new ExportService\(new ExportInputPreparer\(exportLibrary, exportLibrary\), retroPie, retroPie\)/
   );
 });
 

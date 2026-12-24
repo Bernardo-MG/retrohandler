@@ -15,52 +15,65 @@ export const channels = {
   listPluginConfigurations: 'plugins:list-configurations',
   listExporters: 'plugins:list-exporters',
   listMetadataProviders: 'plugins:list-metadata-providers',
-  listArtworkProviders: 'plugins:list-artwork-providers',
   getPluginConfiguration: 'plugins:get-configuration',
   savePluginConfiguration: 'plugins:save-configuration',
   resetPluginConfiguration: 'plugins:reset-configuration',
 
-  listRomSources: 'library:rom-sources',
-  queryLibrary: 'library:query',
-  listSystems: 'library:systems',
-
-  removeRomSource: 'library:remove',
-  bulkAssignSystem: 'library:bulk-system',
-
-  chooseRomFolder: 'roms:choose-folder',
-  scanIndexedFolder: 'roms:scan-indexed',
-  cancelScan: 'roms:cancel',
-  onScanProgress: 'roms:progress',
-
   searchMetadata: 'metadata:search',
-  applyMetadataCandidate: 'metadata:apply',
   listMetadataCatalogueProviders: 'metadata:catalogue-providers',
   getMetadataCatalogueStatus: 'metadata:catalogue-status',
   refreshMetadataCatalogue: 'metadata:catalogue-refresh',
   cancelMetadataCatalogueUpdate: 'metadata:catalogue-cancel',
   onMetadataCatalogueProgress: 'metadata:catalogue-progress',
-  findArtwork: 'artwork:find',
-  searchCovers: 'artwork:search-covers',
-  metadataSave: 'metadata:save',
-
-  enrichCollection: 'library:enrich',
-  cancelEnrichment: 'library:enrich-cancel',
-  onEnrichmentProgress: 'library:enrich-progress',
-
-  importDat: 'dat:import',
-  identifySystem: 'identity:run',
-  cancelIdentification: 'identity:cancel',
-  onIdentificationProgress: 'identity:progress',
 
   chooseExportFolder: 'export:choose',
   prepareExport: 'export:prepare',
   runExport: 'export:run',
-  discardExport: 'export:discard'
+  discardExport: 'export:discard',
+
+  queryLibrary: 'library:query',
+  cancelLibraryQuery: 'library:query-cancel',
+  getLibraryStatistics: 'library:statistics',
+  getRomFiles: 'rom:files',
+  chooseRomFolder: 'rom:choose-folder',
+  scanRoms: 'rom:scan',
+  cancelRomScan: 'rom:scan-cancel',
+  onRomScanProgress: 'rom:scan-progress',
+  relocateRom: 'rom:relocate',
+  removeRoms: 'rom:remove',
+  assignRomSystem: 'rom:system-assign',
+  listGameGroups: 'game:list',
+  createGameGroup: 'game:create',
+  renameGameGroup: 'game:rename',
+  setGameGroup: 'game:assign',
+  removeGameGroup: 'game:remove',
+  listDatCatalogues: 'dat:list',
+  importDatCatalogue: 'dat:import',
+  removeDatCatalogue: 'dat:remove',
+  inspectRom: 'identification:inspect-rom',
+  inspectSystem: 'identification:inspect-system',
+  cancelInspection: 'identification:inspect-cancel',
+  onInspectionProgress: 'identification:inspect-progress',
+  getRomIdentification: 'identification:get',
+  compareRom: 'identification:compare',
+  getRomMetadata: 'rom-metadata:get',
+  getReferenceCatalogues: 'rom-metadata:references',
+  updateRomMetadata: 'rom-metadata:update',
+  applyRomMetadata: 'rom-metadata:apply',
+  listRomArtworks: 'rom-artwork:list',
+  listArtworkProviders: 'plugins:list-artwork-providers',
+  findRomArtwork: 'rom-artwork:find',
+  searchRomArtwork: 'rom-artwork:search',
+  assignRomArtwork: 'rom-artwork:assign',
+  removeRomArtwork: 'rom-artwork:remove',
+  enrichRomMetadata: 'rom-metadata:enrich',
+  cancelRomEnrichment: 'rom-metadata:enrich-cancel',
+  onRomEnrichmentProgress: 'rom-metadata:enrich-progress'
 } as const satisfies Record<keyof DesktopApi, string>;
 
 export type ProgressMethod =
-  | 'onEnrichmentProgress'
   | 'onMetadataCatalogueProgress'
-  | 'onIdentificationProgress'
-  | 'onScanProgress';
-export type RequestMethod = Exclude<keyof DesktopApi, ProgressMethod>;
+  | 'onRomScanProgress'
+  | 'onInspectionProgress'
+  | 'onRomEnrichmentProgress';
+export type RequestMethod = Exclude<keyof typeof channels, ProgressMethod>;

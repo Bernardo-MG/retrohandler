@@ -14,7 +14,8 @@ import {
 import { retroPieConfiguration } from './retropie-configuration';
 import { RetroPieValidator } from './retropie-validator';
 import { createDefaultSystemCatalogue, type SystemCatalogue } from '../../../systems';
-import type { LibraryEntry } from '../../../../shared';
+import type { RomExportEntry } from '../../../contracts/library-export';
+import { RetroPieArtwork } from './retropie-artwork';
 
 const MAX_XML_BYTES = 32 * 1024 * 1024;
 const MAX_FOLDER_BYTES = 256 * 1024 * 1024;
@@ -35,7 +36,7 @@ export class RetroPie implements Exporter, ExportValidator {
     this.validator = new RetroPieValidator(systems, mappings);
   }
 
-  public validate(entries: readonly LibraryEntry[], overrides: Readonly<Record<string, string>>) {
+  public validate(entries: readonly RomExportEntry[], overrides: Readonly<Record<string, string>>) {
     return this.validator.validate(entries, overrides);
   }
 
@@ -51,16 +52,28 @@ export class RetroPie implements Exporter, ExportValidator {
   }: FolderExport): Promise<ExportReceipt> {
     const batch = new FileBatch(destination, MAX_FOLDER_BYTES);
     const warnings: string[] = [];
-    const artworkIds = new Set(
-      includeArtwork
-        ? entries.map((entry) => entry.metadata?.artworkId).filter((id) => id !== null && id !== undefined)
-        : []
-    );
-    const availableArtworks = await this.stageArtwork(destination, folder, artworkIds, batch, warnings);
-    const games = entries.map((entry) => {
-      const id = entry.metadata?.artworkId;
-      return { entry, image: id && availableArtworks.has(id) ? id : null };
-    });
+    const staged = new Map<string, boolean>();
+    const games: RetroPieGame[] = [];
+    for (const entry of entries) {
+      let image: string | null = null;
+      let marquee: string | null = null;
+      if (includeArtwork) {
+        const artwork = new RetroPieArtwork(entry);
+        for (const id of artwork.imageCandidates) {
+          if (await this.stageArtwork(destination, folder, id, batch, warnings, staged)) {
+            image = id;
+            break;
+          }
+        }
+        if (
+          artwork.marquee &&
+          (await this.stageArtwork(destination, folder, artwork.marquee, batch, warnings, staged))
+        ) {
+          marquee = artwork.marquee;
+        }
+      }
+      games.push({ entry, image, marquee });
+    }
     await this.stageGamelist(destination, folder, games, batch);
     try {
       await batch.write();
@@ -76,28 +89,30 @@ export class RetroPie implements Exporter, ExportValidator {
   private async stageArtwork(
     destination: FileDestination,
     folder: string,
-    artworkIds: ReadonlySet<string>,
+    id: string,
     batch: FileBatch,
-    warnings: string[]
-  ): Promise<Set<string>> {
-    const availableArtworks = new Set<string>();
-    const root = retroPiePaths.folder(folder);
-    for (const id of artworkIds) {
-      const image = await this.artwork.read(id).catch(() => null);
-      if (image === null) {
-        warnings.push(`Cached artwork unavailable: ${id}`);
-      } else {
-        const target = path.posix.join(root, retroPiePaths.artwork(id));
-        const maxBytes = this.artwork.maxImageBytes;
-        const previous = await destination.readFile(target, maxBytes);
-        if (previous !== null && !previous.equals(image.body)) {
-          throw new Error(`Existing artwork differs from cached artwork: ${target}`);
-        }
-        await batch.add({ path: target, content: image.body, previous, maxBytes });
-        availableArtworks.add(id);
-      }
+    warnings: string[],
+    staged: Map<string, boolean>
+  ): Promise<boolean> {
+    const known = staged.get(id);
+    if (known !== undefined) {
+      return known;
     }
-    return availableArtworks;
+    const image = await this.artwork.read(id).catch(() => null);
+    if (image === null) {
+      warnings.push(`Cached artwork unavailable: ${id}`);
+      staged.set(id, false);
+      return false;
+    }
+    const target = path.posix.join(retroPiePaths.folder(folder), retroPiePaths.artwork(id));
+    const maxBytes = this.artwork.maxImageBytes;
+    const previous = await destination.readFile(target, maxBytes);
+    if (previous !== null && !previous.equals(image.body)) {
+      throw new Error(`Existing artwork differs from cached artwork: ${target}`);
+    }
+    await batch.add({ path: target, content: image.body, previous, maxBytes });
+    staged.set(id, true);
+    return true;
   }
 
   private async stageGamelist(

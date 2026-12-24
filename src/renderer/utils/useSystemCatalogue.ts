@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { SystemConfigurationSnapshot } from '../../shared';
+import type { SystemConfigurationSnapshot } from '../../contracts/systems';
 import { desktopApi } from '../api/desktop-api';
 
 export function useSystemCatalogue(settingsOpen = false) {

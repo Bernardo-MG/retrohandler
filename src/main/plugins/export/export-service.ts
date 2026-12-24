@@ -1,5 +1,5 @@
 import type { ExportOptions, ExportReceipt } from '../../../contracts/plugins/export';
-import type { LibraryEntry } from '../../../shared';
+import type { RomExportEntry } from '../../contracts/library-export';
 import type { FileDestination } from '../../components/file-operations/file-destination';
 import { FolderExportError, type Exporter, type ExportValidator, type FolderExport } from '../capabilities';
 import type { ExportInputPreparer } from './export-input-preparer';
@@ -44,7 +44,7 @@ export class ExportService {
     if (Object.keys(selections).some((key) => !collisionPaths.has(key))) {
       throw new Error('Invalid export filename collision selection.');
     }
-    const groups = new Map<string, LibraryEntry[]>();
+    const groups = new Map<string, RomExportEntry[]>();
     const warnings = [...validation.warnings];
     for (const [romPath, group] of references) {
       let selected = group.entries[0];

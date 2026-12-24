@@ -8,14 +8,18 @@ import { imports, inside, sourceFiles } from '../helpers/source-inspection';
 const root = path.resolve(__dirname, '../../../src/renderer');
 const api = path.join(root, 'api', 'desktop-api.ts');
 const sharedModules = new Set([
-  path.resolve(root, '../shared'),
+  path.resolve(root, '../contracts/systems'),
+  path.resolve(root, '../contracts/storage'),
   path.resolve(root, '../rom/rom-region'),
   path.resolve(root, '../desktop-api'),
   path.resolve(root, '../contracts/registry-identity'),
-  path.resolve(root, '../contracts/system-id'),
-  path.resolve(root, '../contracts/metadata'),
-  path.resolve(root, '../contracts/enrichment'),
+  path.resolve(root, '../domain/model/system-identity'),
   path.resolve(root, '../contracts/library'),
+  path.resolve(root, '../contracts/rom-file-details'),
+  path.resolve(root, '../contracts/library-api'),
+  path.resolve(root, '../contracts/library-browse'),
+  path.resolve(root, '../contracts/rom-metadata'),
+  path.resolve(root, '../contracts/identification'),
   path.resolve(root, '../contracts/settings'),
   path.resolve(root, '../contracts/plugins/export'),
   path.resolve(root, '../contracts/plugins/metadata'),
@@ -132,8 +136,15 @@ test('controllers and models do not import view components or CSS', () => {
 
 test('framework-independent controllers cannot reach React, Electron, DOM globals or the preload adapter', () => {
   const files = sourceFiles(root);
-  const controllers = files.filter((file) => /(?:[A-Z][A-Za-z]*Controller|controller-state)\.ts$/.test(file));
-  assert.ok(controllers.length >= 9, 'feature controllers must be independently testable');
+  const workflows = ['library-job', 'library-selection', 'provider-search'].map((name) =>
+    path.join(root, 'app', `${name}.ts`)
+  );
+  for (const workflow of workflows) {
+    assert.ok(files.includes(workflow), `Missing independent workflow: ${workflow}`);
+  }
+  const controllers = files.filter(
+    (file) => /(?:[A-Z][A-Za-z]*Controller|controller-state)\.ts$/.test(file) || workflows.includes(file)
+  );
   const violations: string[] = [];
   const visited = new Set<string>();
   function inspect(file: string): void {

@@ -1,4 +1,4 @@
-import type { AppearancePreferences } from '../../shared';
+import type { AppearancePreferences } from '../../contracts/settings';
 
 const DARK_SCHEME = '(prefers-color-scheme: dark)';
 

@@ -1,14 +1,16 @@
 import path from 'node:path';
-import type { LibraryEntry } from '../../../../shared';
 import { GameListDocument, GameListMerger, type GameListEntry } from '../../../components/emulationstation';
 import { retroPiePaths } from './retropie-paths';
+import { RetroPieReference } from './retropie-reference';
+import type { RomExportEntry } from '../../../contracts/library-export';
 
 const RETROPIE_ROM_REFERENCE = /^(?:~|\/home\/[^/]+)\/RetroPie\/roms\/([^/]+)\/(.*)$/;
 const UNSUPPORTED_REFERENCE = /^(?:[/~]|[A-Za-z]:)|\\/;
 
 export type RetroPieGame = {
-  entry: LibraryEntry;
+  entry: RomExportEntry;
   image: string | null;
+  marquee?: string | null;
 };
 
 /** Convert library metadata to a RetroPie gamelist and preserve existing metadata. */
@@ -24,9 +26,7 @@ export class RetroPieGameList {
     const existing = GameListDocument.parse(previousXml);
     const merger = new GameListMerger((value) => this.normalizeGameReference(value));
     const fallbackTitles = new Set(
-      games
-        .filter(({ entry }) => !entry.metadata?.title?.trim() && !entry.identifiedTitle?.trim())
-        .map(({ entry }) => entry.filename)
+      games.filter(({ entry }) => entry.title === entry.entryName).map(({ entry }) => entry.entryName)
     );
     return merger.merge(existing, generated, {
       shouldPreserveField: ({ normalizedPath, incoming, existing: fields }) =>
@@ -52,21 +52,27 @@ export class RetroPieGameList {
     if (UNSUPPORTED_REFERENCE.test(reference)) {
       return null;
     }
-    const normalized = path.posix.normalize(reference);
-    return normalized === '..' || normalized.startsWith('../') ? null : normalized;
+    const normalized = path.posix.normalize(reference).replace(/\/$/, '');
+    return !normalized || normalized === '.' || normalized === '..' || normalized.startsWith('../')
+      ? null
+      : normalized;
   }
 
-  private toGameListEntry({ entry, image }: RetroPieGame): GameListEntry {
+  private toGameListEntry({ entry, image, marquee }: RetroPieGame): GameListEntry {
+    const reference = new RetroPieReference(entry);
     const metadata = entry.metadata;
     return {
-      path: `./${entry.filename}`,
-      name: metadata?.title?.trim() || entry.identifiedTitle?.trim() || entry.name,
-      description: metadata?.description,
+      kind: reference.kind,
+      path: `./${reference.name}`,
+      name: entry.title,
+      description: metadata.description ?? undefined,
       image: image ? `./${retroPiePaths.artwork(image)}` : null,
-      released: metadata?.released,
-      developer: metadata?.developer,
-      publisher: metadata?.publisher,
-      genre: metadata?.genre
+      marquee: marquee ? `./${retroPiePaths.artwork(marquee)}` : null,
+      players: metadata.maxPlayers === null ? undefined : String(metadata.maxPlayers),
+      released: metadata.releaseDate ?? undefined,
+      developer: metadata.developers.join(', '),
+      publisher: metadata.publishers.join(', '),
+      genre: metadata.genreNames.join(', ')
     };
   }
 }

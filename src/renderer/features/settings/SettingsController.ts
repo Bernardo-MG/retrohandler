@@ -1,4 +1,5 @@
-import type { AppSettings, LibraryPreferences, SettingsPatch, StorageInfo } from '../../../shared';
+import type { AppSettings, LibraryPreferences, SettingsPatch } from '../../../contracts/settings';
+import type { StorageInfo } from '../../../contracts/storage';
 import type { SettingsApi } from '../../../desktop-api';
 import type { ExporterApi } from '../../../contracts/plugins/export';
 import { ControllerState } from '../../controllers/controller-state';

@@ -1,19 +1,74 @@
-import type { ScanResult } from '../../../shared';
-import type { RomScanner, ScanOptions } from '../../scanner';
+import { isOneOf } from '../../../contracts/validation';
+import { IDENTIFICATION_STATUSES, type Identification } from '../../../domain/services/identification-result';
+import { COMPLETENESS_STATUSES } from '../../../domain/services/completeness-result';
+import type {
+  LibraryBrowseQuery,
+  LibraryEntry,
+  LibraryPage,
+  LibraryRecord
+} from '../../../contracts/library-browse';
+import type { IdentificationReader, LibraryReader } from '../../contracts/library';
 import { throwIfCancelled } from '../../utils/cancellation';
-import type { ScanRepository } from '../../contracts/persistence';
 
-/** A cancelled or failed scan never changes the persisted library. */
-export class FileSystemLibraryService {
+/** Calculate identification from current observations rather than storing a second status. */
+export class LibraryService {
   constructor(
-    private readonly repository: ScanRepository,
-    private readonly scanner: RomScanner
+    private readonly library: Pick<LibraryReader, 'queryLibrary' | 'matchingRomIds' | 'findEntry'>,
+    private readonly identification: IdentificationReader
   ) {}
 
-  public async scanFolder(folder: string, systemId: string, options?: ScanOptions): Promise<ScanResult> {
-    const result = await this.scanner.scan(folder, systemId, options);
-    throwIfCancelled(options?.signal, 'Scan cancelled.');
-    this.repository.saveScan(result);
+  public async queryLibrary(
+    query: LibraryBrowseQuery,
+    signal?: AbortSignal
+  ): Promise<LibraryPage<LibraryEntry>> {
+    const { identification, completeness, ...selection } = query;
+    if (
+      (identification != null && !isOneOf(identification, IDENTIFICATION_STATUSES)) ||
+      (completeness != null && !isOneOf(completeness, COMPLETENESS_STATUSES))
+    ) {
+      throw new Error('Invalid library identification filter.');
+    }
+    throwIfCancelled(signal);
+    const items: LibraryEntry[] = [];
+    if (identification == null && completeness == null) {
+      const page = this.library.queryLibrary(selection);
+      for (const record of page.items) {
+        items.push(this.entry(record, await this.evaluate(record.id, signal)));
+      }
+      return { items, total: page.total };
+    }
+
+    // Snapshot the sorted candidate IDs before awaiting filesystem observations. An exact
+    // filtered total requires evaluating all candidates, but only one page of rows is retained.
+    const ids = this.library.matchingRomIds(selection);
+    let total = 0;
+    for (const id of ids) {
+      const result = await this.evaluate(id, signal);
+      if (
+        (identification == null || result.status === identification) &&
+        (completeness == null || (result.completeness?.status ?? 'unknown') === completeness)
+      ) {
+        if (total >= selection.offset && items.length < selection.limit) {
+          const record = this.library.findEntry(id);
+          if (!record) {
+            throw new Error('ROM changed during the library query.');
+          }
+          items.push(this.entry(record, result));
+        }
+        total++;
+      }
+    }
+    return { items, total };
+  }
+
+  private async evaluate(romId: string, signal?: AbortSignal): Promise<Identification> {
+    throwIfCancelled(signal);
+    const result = await this.identification.evaluateRom(romId, signal);
+    throwIfCancelled(signal);
     return result;
+  }
+
+  private entry(record: LibraryRecord, result: Identification): LibraryEntry {
+    return { ...record, identificationStatus: result.status, completeness: result.completeness };
   }
 }

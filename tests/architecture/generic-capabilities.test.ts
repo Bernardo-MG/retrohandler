@@ -52,10 +52,10 @@ test('export presentation and artwork styling do not name concrete integrations'
     ...readdirSync(exportRoot)
       .filter((file) => file.endsWith('.tsx'))
       .map((file) => path.join(exportRoot, file)),
-    path.join(renderer, 'app', 'AppView.tsx'),
+    path.join(renderer, 'app', 'LibraryApp.tsx'),
     path.join(renderer, 'styles', 'library.css'),
     path.join(renderer, 'styles', 'preferences.css'),
-    path.join(renderer, 'features', 'metadata', 'MetadataPanel.tsx')
+    path.join(renderer, 'app', 'RomProviderPanel.tsx')
   ];
   const violations = files.filter(
     (file) =>
@@ -73,18 +73,14 @@ test('metadata catalogue operations use explicit transport without concrete inte
     'main/ipc/plugins-ipc.ts',
     'preload/api/metadata-api.ts',
     'preload/api/plugins-api.ts',
-    'renderer/features/metadata/MetadataController.ts',
-    'renderer/features/metadata/MetadataPanel.tsx',
-    'renderer/features/metadata/metadata-model.ts',
-    'renderer/features/metadata/useMetadata.ts'
+    'renderer/app/RomProviderPanel.tsx',
+    'renderer/app/useRomProvider.ts',
+    'renderer/app/useLibraryApp.ts'
   ];
   const violations = files.filter((file) =>
     /launchbox|libretro|retropie/i.test(readFileSync(path.join(root, file), 'utf8'))
   );
   assert.deepEqual(violations, []);
-  assert.equal(Object.hasOwn(channels, 'runPluginAction'), false);
-  assert.equal(Object.hasOwn(channels, 'cancelPluginAction'), false);
-  assert.equal(Object.hasOwn(channels, 'onPluginActionProgress'), false);
   assert.equal(channels.listMetadataCatalogueProviders, 'metadata:catalogue-providers');
   assert.equal(channels.getMetadataCatalogueStatus, 'metadata:catalogue-status');
   assert.equal(channels.refreshMetadataCatalogue, 'metadata:catalogue-refresh');
@@ -92,28 +88,16 @@ test('metadata catalogue operations use explicit transport without concrete inte
   assert.equal(channels.onMetadataCatalogueProgress, 'metadata:catalogue-progress');
 });
 
-test('metadata presentation exposes catalogue operations rather than generic plugin action dispatch', () => {
-  const files = ['MetadataPanel.tsx', 'useMetadata.ts'];
-  for (const file of files) {
-    const source = readFileSync(path.join(root, 'renderer', 'features', 'metadata', file), 'utf8');
-    assert.doesNotMatch(
-      source,
-      /\b(?:runPluginAction|cancelPluginAction|actionRunning|actionProgress|actionMessage)\b/
-    );
-    for (const operation of ['refreshCatalogue', 'cancelCatalogueUpdate']) {
-      assert.ok(source.includes(operation), `${file}: missing ${operation}`);
-    }
-  }
+test('library metadata presentation uses explicit provider operations', () => {
+  const source = readFileSync(path.join(root, 'renderer/app/RomProviderPanel.tsx'), 'utf8');
+  assert.match(source, /useRomProvider/);
 });
 
-test('capability discovery and configuration access do not use aggregate plugin management', () => {
-  assert.equal(Object.hasOwn(channels, 'listPlugins'), false);
+test('capability discovery and configuration access use explicit capability channels', () => {
   assert.equal(channels.listPluginConfigurations, 'plugins:list-configurations');
   assert.equal(channels.listExporters, 'plugins:list-exporters');
   assert.equal(channels.listMetadataProviders, 'plugins:list-metadata-providers');
   assert.equal(channels.listArtworkProviders, 'plugins:list-artwork-providers');
-  const source = readFileSync(path.join(root, 'contracts/plugins/configuration.ts'), 'utf8');
-  assert.doesNotMatch(source, /\b(?:PluginInfo|PluginCapability|listPlugins)\b/);
 });
 
 test('the desktop composition root does not define plugin mapping schemas or validators', () => {
@@ -124,15 +108,11 @@ test('the desktop composition root does not define plugin mapping schemas or val
 test('feature discovery requests only the relevant capability lists', () => {
   const features = [
     ['export/useExport.ts', ['listExporters']],
-    ['metadata/EnrichmentController.ts', ['listMetadataProviders', 'listArtworkProviders']],
-    [
-      'metadata/useMetadata.ts',
-      ['listMetadataProviders', 'listArtworkProviders', 'listMetadataCatalogueProviders']
-    ],
+    ['../app/useRomProvider.ts', ['listMetadataProviders', 'listArtworkProviders']],
     ['settings/useSettings.ts', ['listMetadataProviders', 'listArtworkProviders']]
   ] as const;
   const discovery =
-    /\b(?:listExporters|listMetadataProviders|listArtworkProviders|listMetadataCatalogueProviders|listPluginConfigurations|listPlugins)\b/g;
+    /\b(?:listExporters|listMetadataProviders|listArtworkProviders|listArtworkProviders|listMetadataCatalogueProviders|listPluginConfigurations)\b/g;
   for (const [file, expected] of features) {
     const source = readFileSync(path.join(root, 'renderer/features', file), 'utf8');
     assert.deepEqual([...new Set(source.match(discovery) ?? [])].sort(), [...expected].sort(), file);

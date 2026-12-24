@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import ts from 'typescript';
@@ -10,7 +10,7 @@ const contractsRoot = path.join(mainRoot, 'contracts');
 const componentsRoot = path.join(mainRoot, 'components');
 const sqliteConnection = path.join(componentsRoot, 'sqlite', 'database-connection.ts');
 const ipcRoot = path.join(mainRoot, 'ipc');
-const shared = path.resolve(mainRoot, '../shared');
+const domainRoot = path.resolve(mainRoot, '../domain');
 const sharedContracts = path.resolve(mainRoot, '../contracts');
 
 function referenceName(file: string, reference: string): string {
@@ -25,9 +25,9 @@ function forbiddenExternal(reference: string): boolean {
   return /^(?:electron|better-sqlite3|sqlite3|node:sqlite)(?:\/|$)/.test(reference);
 }
 
-test('persistence and identification contracts have no feature or runtime dependencies', () => {
+test('backend contracts have no feature or runtime dependencies', () => {
   const files = sourceFiles(contractsRoot);
-  assert.ok(files.includes(path.join(contractsRoot, 'identification.ts')));
+  assert.ok(files.includes(path.join(contractsRoot, 'library-export.ts')));
   assert.ok(files.includes(path.join(contractsRoot, 'persistence.ts')));
   const violations: string[] = [];
   for (const file of files) {
@@ -38,7 +38,7 @@ test('persistence and identification contracts have no feature or runtime depend
         (!inside(contractsRoot, target) &&
           !inside(componentsRoot, target) &&
           !inside(sharedContracts, target) &&
-          target !== shared)
+          !inside(domainRoot, target))
       ) {
         violations.push(referenceName(file, reference));
       }
@@ -148,8 +148,7 @@ test('archive consumers depend only on the public archive API', () => {
   assert.deepEqual(violations, []);
 });
 
-test('archive readers are composed directly without an archive reader factory', () => {
-  assert.equal(existsSync(path.join(componentsRoot, 'archives/archive-reader-factory.ts')), false);
+test('archive readers are composed directly', () => {
   const composition = readFileSync(path.join(mainRoot, 'desktop/composition.ts'), 'utf8');
   assert.match(composition, /new CompositeArchiveReader\(\[\s*new ZipArchiveReader\(/);
   assert.match(composition, /new SevenZipArchiveReader\(\)/);
@@ -166,17 +165,13 @@ test('archive readers are composed directly without an archive reader factory', 
 
 test('image consumers use the public image API rather than implementation modules', () => {
   const imagesRoot = path.join(componentsRoot, 'images');
-  const formerRoot = path.join(componentsRoot, 'artwork');
   const violations = sourceFiles(path.dirname(mainRoot))
     .filter((file) => !inside(imagesRoot, file))
     .flatMap((file) =>
       imports(file)
         .filter((reference) => {
           const target = path.resolve(path.dirname(file), reference);
-          return (
-            resolvesTo(file, reference, formerRoot) ||
-            (resolvesTo(file, reference, imagesRoot) && target !== imagesRoot)
-          );
+          return resolvesTo(file, reference, imagesRoot) && target !== imagesRoot;
         })
         .map((reference) => referenceName(file, reference))
     );
@@ -210,7 +205,6 @@ test('scanner consumers use the public scanner API rather than implementation mo
 
 test('desktop window preferences belong to the composed window manager', () => {
   const desktop = path.join(mainRoot, 'desktop');
-  assert.equal(existsSync(path.join(desktop, 'window/window-preferences.ts')), false);
   const application = readFileSync(path.join(desktop, 'application.ts'), 'utf8');
   assert.match(application, /new WindowManager\(core\.settings\)/);
   const manager = readFileSync(path.join(desktop, 'window/window-manager.ts'), 'utf8');
@@ -227,5 +221,4 @@ test('normal startup and package verification use the same desktop composition',
     assert.match(source, /\bcreateDesktop\(/);
     assert.doesNotMatch(source, /\bregister\w+Ipc\(/);
   }
-  assert.doesNotMatch(smoke, /\.romSources\b/);
 });

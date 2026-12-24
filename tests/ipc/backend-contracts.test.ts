@@ -3,12 +3,6 @@ import { EventEmitter } from 'node:events';
 import path from 'node:path';
 import { test } from 'node:test';
 import { RendererJobs, sendProgress, type JobSender } from '../../src/main/ipc/renderer-jobs';
-import {
-  parseBulkSelection,
-  parseRomSource,
-  parseLibraryQuery,
-  parseSystemOverride
-} from '../../src/main/ipc/library-validation';
 import { isAbsoluteDirectoryPath, isJobId } from '../../src/main/ipc/validation';
 import { isOneOf, isRecord } from '../../src/contracts/validation';
 import { parseCollisionSelections, parseExportOptions } from '../../src/main/ipc/export-validation';
@@ -138,76 +132,6 @@ test('a sender destroyed during subscription cannot start work', async () => {
   assert.equal(jobs.cancel(sender.id, 'a'), false);
 });
 
-const filter = { search: '', systemId: null, identification: null };
-const query = { ...filter, sort: 'name', descending: false, offset: 0, limit: 20 };
-
-test('library query validation returns the public payload without unrelated properties', () => {
-  assert.deepEqual(parseLibraryQuery({ ...query, unused: 123 }), query);
-  const valid = { ...query, systemId: 'nes', identification: 'verified', sort: 'bytes', limit: 200 };
-  assert.deepEqual(parseLibraryQuery(valid), valid);
-  const { identification: _unused, ...queryWithoutIdentification } = query;
-  assert.equal(parseLibraryQuery(queryWithoutIdentification).identification, undefined);
-});
-
-test('library query validation rejects malformed values instead of coercing them', () => {
-  const invalid = [
-    null,
-    [],
-    {},
-    { ...query, systemId: 'Nintendo Entertainment System' },
-    { ...query, sort: ['name'] },
-    { ...query, sort: 'constructor' },
-    { ...query, identification: ['verified'] },
-    { ...query, descending: 0 },
-    { ...query, offset: '0' },
-    { ...query, offset: -1 },
-    { ...query, offset: Number.MAX_SAFE_INTEGER + 1 },
-    { ...query, limit: 0 },
-    { ...query, limit: 201 },
-    { ...query, limit: 1.5 },
-    { ...query, search: 'x'.repeat(257) },
-    { ...query, systemId: undefined }
-  ];
-  for (const value of invalid) {
-    assert.throws(() => parseLibraryQuery(value), /Invalid library query/);
-  }
-});
-
-test('bulk selection validation checks both discriminated payloads', () => {
-  const target = { romId: 'rom' };
-  assert.deepEqual(parseBulkSelection({ scope: 'selected', targets: [target] }), {
-    scope: 'selected',
-    targets: [target]
-  });
-  assert.deepEqual(parseBulkSelection({ scope: 'filtered', filter }), { scope: 'filtered', filter });
-  assert.deepEqual(parseBulkSelection({ scope: 'selected', targets: [] }), {
-    scope: 'selected',
-    targets: []
-  });
-  assert.deepEqual(parseBulkSelection({ scope: 'selected', targets: [{ ...target, unused: 1 }] }), {
-    scope: 'selected',
-    targets: [target]
-  });
-  assert.throws(() => parseBulkSelection({ scope: 'selected', targets: Array(1) }), /Invalid bulk selection/);
-  assert.throws(
-    () => parseBulkSelection({ scope: 'selected', targets: Array(5001).fill(target) }),
-    /Too many selected ROMs/
-  );
-  for (const value of [
-    null,
-    { scope: 'selected' },
-    { scope: 'selected', targets: [null] },
-    { scope: 'selected', targets: [{ ...target, romId: '' }] },
-    { scope: 'selected', targets: [{ ...target, romId: 2 }] },
-    { scope: 'selected', targets: [{ romId: 'x'.repeat(129) }] },
-    { scope: 'selected', targets: [{ romId: 'rom\0id' }] },
-    { scope: 'filtered', filter: { ...filter, identification: 'bogus' } },
-    { scope: ['filtered'], filter }
-  ]) {
-    assert.throws(() => parseBulkSelection(value), /Invalid bulk selection/);
-  }
-});
-
 test('common IPC validators reject unsafe paths and invalid job IDs', () => {
   const root = path.resolve('roms');
   assert.equal(isAbsoluteDirectoryPath(root), true);
@@ -220,13 +144,6 @@ test('common IPC validators reject unsafe paths and invalid job IDs', () => {
   assert.equal(isJobId('with spaces'), false);
   assert.equal(isRecord([]), false);
   assert.equal(isOneOf(['name'], ['name']), false);
-  assert.equal(parseSystemOverride(null), null);
-  assert.equal(parseSystemOverride('nes'), 'nes');
-  assert.throws(() => parseSystemOverride(' '), /Invalid system/);
-  assert.throws(() => parseSystemOverride('Nintendo Entertainment System'), /Invalid system/);
-  assert.throws(() => parseSystemOverride('NES\n'), /Invalid system/);
-  assert.equal(parseRomSource(root), root);
-  assert.throws(() => parseRomSource(123), /Invalid ROM source/);
 });
 
 test('export request validation shares safe path checks and returns only approved fields', () => {
@@ -348,31 +265,18 @@ test('export mappings have consistent transport limits in preferences, settings 
   );
 });
 
-test('library identification and sort values are accepted consistently in queries and preferences', () => {
+test('library preferences accept supported identification and sort values', () => {
   const library = defaultSettings().library;
-  for (const identification of [
-    null,
-    'pending',
-    'verified',
-    'probable',
-    'ambiguous',
-    'unknown',
-    'unsupported',
-    'error'
-  ]) {
-    const request = { ...query, identification };
-    assert.equal(parseLibraryQuery(request).identification, identification);
+  for (const identification of [null, 'pending', 'verified', 'probable', 'ambiguous', 'unknown']) {
     assert.equal(
       validateSettingsPatch({ library: { ...library, identification } }).library?.identification,
       identification
     );
   }
-  for (const sort of ['name', 'system', 'bytes']) {
-    assert.equal(parseLibraryQuery({ ...query, sort }).sort, sort);
+  for (const sort of ['title', 'system', 'bytes']) {
     assert.equal(validateSettingsPatch({ library: { ...library, sort } }).library?.sort, sort);
   }
-  for (const identification of ['', 'constructor', 'VERIFIED', false]) {
-    assert.throws(() => parseLibraryQuery({ ...query, identification }), /Invalid library query/);
+  for (const identification of ['', 'constructor', 'VERIFIED', 'unsupported', 'error', false]) {
     assert.throws(
       () => validateSettingsPatch({ library: { ...library, identification } }),
       /Invalid application settings/

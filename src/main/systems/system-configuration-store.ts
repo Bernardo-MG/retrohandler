@@ -1,4 +1,4 @@
-import type { SystemConfigurationSnapshot } from '../../shared';
+import type { SystemConfigurationSnapshot } from '../../contracts/systems';
 import { JsonConfigurationFile } from '../components/filesystem/json-configuration-file';
 import { createDefaultSystemCatalogue } from './default-system-catalogue';
 import { SystemCatalogue } from './system-catalogue';

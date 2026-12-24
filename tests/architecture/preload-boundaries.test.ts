@@ -12,7 +12,6 @@ const entry = path.join(preloadRoot, 'preload.ts');
 
 test('preload modules depend only on shared contracts and other preload modules', () => {
   const allowed = [
-    path.join(sourceRoot, 'shared'),
     path.join(sourceRoot, 'ipc-channels'),
     path.join(sourceRoot, 'desktop-api'),
     path.join(sourceRoot, 'contracts', 'plugins', 'configuration'),

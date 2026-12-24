@@ -3,11 +3,44 @@ import type { IpcClient } from '../ipc/ipc-client';
 
 export function createLibraryApi(client: IpcClient): LibraryApi {
   return {
-    listRomSources: () => client.invoke('listRomSources'),
-    queryLibrary: (query) => client.invoke('queryLibrary', query),
-    listSystems: () => client.invoke('listSystems'),
-    removeRomSource: (source) => client.invoke('removeRomSource', source),
-    bulkAssignSystem: (selection, systemOverride) =>
-      client.invoke('bulkAssignSystem', selection, systemOverride)
+    queryLibrary: (query, jobId) => client.invoke('queryLibrary', query, jobId),
+    cancelLibraryQuery: (jobId) => client.invoke('cancelLibraryQuery', jobId),
+    getLibraryStatistics: () => client.invoke('getLibraryStatistics'),
+    getRomFiles: (romId) => client.invoke('getRomFiles', romId),
+    chooseRomFolder: () => client.invoke('chooseRomFolder'),
+    scanRoms: (folder, systemId, jobId) => client.invoke('scanRoms', folder, systemId, jobId),
+    cancelRomScan: (jobId) => client.invoke('cancelRomScan', jobId),
+    onRomScanProgress: (listener) => client.subscribe('onRomScanProgress', listener),
+    relocateRom: (romId, directory, entryName) => client.invoke('relocateRom', romId, directory, entryName),
+    removeRoms: (romIds) => client.invoke('removeRoms', romIds),
+    assignRomSystem: (systemId, romIds) => client.invoke('assignRomSystem', systemId, romIds),
+    listGameGroups: () => client.invoke('listGameGroups'),
+    createGameGroup: (title, romIds) => client.invoke('createGameGroup', title, romIds),
+    renameGameGroup: (id, title) => client.invoke('renameGameGroup', id, title),
+    setGameGroup: (id, romIds) => client.invoke('setGameGroup', id, romIds),
+    removeGameGroup: (id) => client.invoke('removeGameGroup', id),
+    listDatCatalogues: () => client.invoke('listDatCatalogues'),
+    importDatCatalogue: () => client.invoke('importDatCatalogue'),
+    removeDatCatalogue: (id) => client.invoke('removeDatCatalogue', id),
+    inspectRom: (romId, jobId) => client.invoke('inspectRom', romId, jobId),
+    inspectSystem: (systemId, jobId) => client.invoke('inspectSystem', systemId, jobId),
+    cancelInspection: (jobId) => client.invoke('cancelInspection', jobId),
+    onInspectionProgress: (listener) => client.subscribe('onInspectionProgress', listener),
+    getRomIdentification: (romId) => client.invoke('getRomIdentification', romId),
+    compareRom: (romId, datGameId) => client.invoke('compareRom', romId, datGameId),
+    getRomMetadata: (romId) => client.invoke('getRomMetadata', romId),
+    getReferenceCatalogues: () => client.invoke('getReferenceCatalogues'),
+    updateRomMetadata: (romId, patch) => client.invoke('updateRomMetadata', romId, patch),
+    applyRomMetadata: (providerId, romId, candidateId, fields) =>
+      client.invoke('applyRomMetadata', providerId, romId, candidateId, fields),
+    listRomArtworks: (romId) => client.invoke('listRomArtworks', romId),
+    listArtworkProviders: () => client.invoke('listArtworkProviders'),
+    findRomArtwork: (providerId, query) => client.invoke('findRomArtwork', providerId, query),
+    searchRomArtwork: (providerId, query) => client.invoke('searchRomArtwork', providerId, query),
+    assignRomArtwork: (romId, type, filename) => client.invoke('assignRomArtwork', romId, type, filename),
+    removeRomArtwork: (romId, type) => client.invoke('removeRomArtwork', romId, type),
+    enrichRomMetadata: (request, jobId) => client.invoke('enrichRomMetadata', request, jobId),
+    cancelRomEnrichment: (jobId) => client.invoke('cancelRomEnrichment', jobId),
+    onRomEnrichmentProgress: (listener) => client.subscribe('onRomEnrichmentProgress', listener)
   };
 }

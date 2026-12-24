@@ -1,8 +1,7 @@
 import { sha256 } from '../hashing/sha256';
 import { requireImageFormat } from './image-validation';
 
-export const isImageId = (id: unknown): id is string =>
-  typeof id === 'string' && /^[a-f0-9]{64}\.(jpg|png|webp)$/.test(id);
+export { isImageId } from '../../../image-identity';
 
 /** Preserve content addresses independently of a cache's size or retention policy. */
 export function createImageId(bytes: Buffer): string {

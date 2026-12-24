@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { DiscDescriptorReader } from '../../src/main/scanner/disc-descriptor-reader';
+import { DiscDescriptorReader } from '../../src/main/rom/disc-descriptor-reader';
 
 test('descriptor references are case-insensitive, unique and local to the directory', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'retrohandler-descriptor-'));

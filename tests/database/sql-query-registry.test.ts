@@ -111,7 +111,7 @@ test('prepared statements are cached per connection and use bound parameters', (
 test('built-in catalogs are discovered from packaged SQL resources', () => {
   const registry = new SqlQueryRegistry();
   registry.loadDirectory(path.join(__dirname, '../../src/main/database/queries'));
-  assert.match(registry.sql('metadata.getAssignments'), /SELECT/i);
+  assert.match(registry.sql('rom-metadata.findMetadata'), /SELECT/i);
   assert.throws(() => registry.sql('custom.missing'), /Unknown SQL statement/);
   assert.match(registry.sql('schema.readVersion'), /PRAGMA user_version/i);
 });

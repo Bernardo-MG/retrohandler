@@ -33,7 +33,8 @@ function snapshot(id: string, mappings?: PluginMappings): MappingConfigurationSn
 function api(overrides: Partial<PluginsApi> = {}): PluginsApi {
   return {
     listMetadataProviders: async () => metadataProviders,
-    listArtworkProviders: async () => artworkProviders,
+    listArtworkProviders: async () =>
+      artworkProviders.map((provider) => ({ ...provider, artworkTypes: ['boxart'] })),
     listExporters: async () => exporters,
     listPluginConfigurations: async () => configurations,
     getPluginConfiguration: async (id) => snapshot(id),

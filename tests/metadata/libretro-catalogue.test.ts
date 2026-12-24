@@ -12,7 +12,7 @@ test('Libretro decodes safe filenames from HTML catalogue listings', async () =>
   assert.deepEqual(await catalogue.filenames('Nintendo - Game Boy'), ['Alien 3 (Europe).png']);
 });
 
-test('Libretro boxart collection deduplicates names and rejects unsafe or oversized entries', async () => {
+test('Libretro boxart catalogue deduplicates names and rejects unsafe or oversized entries', async () => {
   const lines = [
     'Game%20Name.png',
     'Game Name.png',

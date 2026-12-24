@@ -1,0 +1,39 @@
+import type { FileInspection, RomFileData } from '../model/rom-file';
+import type { Rom } from '../model/rom';
+
+/** A logical release and the physical locations to register. */
+export interface RomRegistrationInput {
+  systemId: string;
+  title: string;
+  path: string;
+  entryName: string;
+  files: readonly string[];
+}
+
+/** Expected registered location and file version for an atomic inspection update. */
+export interface InspectionTarget extends RomFileData {
+  path: string;
+  entryName: string;
+}
+
+export function sameInspectionTarget(left: InspectionTarget, right: InspectionTarget): boolean {
+  return (
+    left.id === right.id &&
+    left.romId === right.romId &&
+    left.path === right.path &&
+    left.entryName === right.entryName &&
+    left.relativePath === right.relativePath &&
+    left.filename === right.filename &&
+    left.bytes === right.bytes &&
+    left.modifiedAt === right.modifiedAt &&
+    left.inspectionStatus === right.inspectionStatus
+  );
+}
+
+export interface RomRepository {
+  saveInspection(target: InspectionTarget, inspection: FileInspection): void;
+  register(discoveries: readonly RomRegistrationInput[]): Rom[];
+  relocate(id: string, directory: string, entryName: string): Rom;
+  remove(ids: readonly string[]): number;
+  assignSystem(systemId: string, romIds: readonly string[]): number;
+}

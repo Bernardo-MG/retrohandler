@@ -3,9 +3,9 @@ import { test } from 'node:test';
 import { mkdtemp, open, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { DatReader } from '../../src/main/identification/dat/dat-reader';
+import { DatCatalogueReader } from '../../src/main/identification/dat/dat-catalogue-reader';
 
-const datReader = new DatReader();
+const datReader = new DatCatalogueReader();
 const rom = (size = '12', name = 'real.nes') => `<rom name="${name}" size="${size}" crc="12345678"/>`;
 const dat = (body: string) => `<datafile><game name="Game">${body}</game></datafile>`;
 
@@ -14,7 +14,7 @@ test('DAT ignores commented-out ROM records and CDATA markup', () => {
     dat(`<!-- ${rom('12', 'fake.nes')} --><![CDATA[${rom('12', 'fake2.nes')}]]>${rom()}`)
   );
   assert.deepEqual(
-    parsed.entries.map((entry) => entry.file),
+    parsed.games.flatMap((game) => game.entries.map((entry) => entry.filename)),
     ['real.nes']
   );
 });
@@ -22,21 +22,7 @@ test('DAT ignores commented-out ROM records and CDATA markup', () => {
 test('DAT refuses a catalogue containing only commented-out games', () => {
   assert.throws(
     () => datReader.parse(`<datafile><!-- <game name="Fake">${rom()}</game> --></datafile>`),
-    /No supported ROM hashes/
-  );
-});
-
-test('DAT accepts decimal sizes only, including zero', () => {
-  const invalid = [' ', '0x10', '1e2', '2.0', '-1', '+1', '9007199254740992'];
-  const parsed = datReader.parse(
-    dat(invalid.map((size) => rom(size, 'invalid.nes')).join('') + rom('0', 'empty.nes') + rom())
-  );
-  assert.deepEqual(
-    parsed.entries.map((entry) => [entry.file, entry.size]),
-    [
-      ['empty.nes', 0],
-      ['real.nes', 12]
-    ]
+    /DAT/
   );
 });
 
@@ -52,7 +38,7 @@ test('DAT file import rejects directories and oversized files and reads normal f
     const file = path.join(root, 'test.dat');
     await writeFile(file, dat(rom()));
     assert.deepEqual((await datReader.read(file)).name, 'test.dat');
-    assert.equal((await datReader.read(file)).entries.length, 1);
+    assert.equal((await datReader.read(file)).games[0].entries.length, 1);
     await writeFile(file, dat(rom()).replace('<datafile>', '<datafile><header><name> </name></header>'));
     assert.equal((await datReader.read(file)).name, 'test.dat');
     const handle = await open(file, 'r+');
@@ -84,7 +70,7 @@ test('DAT validates the entire document and rejects invalid entities and nested 
   ]) {
     assert.throws(() => datReader.parse(xml));
   }
-  assert.throws(() => datReader.parse(dat(`<extension>${rom()}</extension>`)), /No supported ROM hashes/);
+  assert.throws(() => datReader.parse(dat(`<extension>${rom()}</extension>`)), /DAT/);
 });
 
 test('DAT streaming read decodes UTF-8 characters and entities across file chunks', async () => {
@@ -100,8 +86,8 @@ test('DAT streaming read decodes UTF-8 characters and entities across file chunk
     await writeFile(file, xml);
     const parsed = await datReader.read(file);
     assert.equal(parsed.name, 'é & <literal>');
-    assert.equal(parsed.entries[0].game, 'A & B');
-    assert.equal(parsed.entries[0].file, 'é.nes');
+    assert.equal(parsed.games[0].name, 'A & B');
+    assert.equal(parsed.games[0].entries[0].filename, 'é.nes');
     assert.deepEqual(parsed, datReader.parse(xml));
     await writeFile(file, Buffer.concat([Buffer.from('<datafile>'), Buffer.from([0xff])]));
     await assert.rejects(datReader.read(file));

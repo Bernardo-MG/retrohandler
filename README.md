@@ -1,6 +1,6 @@
 # RetroHandler
 
-A local Windows desktop ROM collection manager and RetroPie configuration exporter.
+A local Windows desktop ROM library manager and RetroPie configuration exporter.
 ROMs are never copied or modified by configuration export.
 
 ## Development
@@ -34,5 +34,7 @@ npm run format:check
 ## Validation
 
 ```powershell
+npm ci
 npm run validate
+npm run build:dir
 ```

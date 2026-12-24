@@ -1,4 +1,4 @@
-import type { AppSettings, LibraryPreferences } from '../../../shared';
+import type { AppSettings, LibraryPreferences } from '../../../contracts/settings';
 import { systemName } from '../../utils/system-name';
 import { formatSize } from '../../utils/format-size';
 import { SystemManagement } from '../systems/SystemManagement';
@@ -110,7 +110,7 @@ function SettingsPanelView({ model }: { model: SettingsViewModel }) {
                     updateLibrary({ sort: event.target.value as LibraryPreferences['sort'] })
                   }
                 >
-                  <option value="name">Game name</option>
+                  <option value="title">ROM title</option>
                   <option value="system">System</option>
                   <option value="bytes">File size</option>
                 </select>

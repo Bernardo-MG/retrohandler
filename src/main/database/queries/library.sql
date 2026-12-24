@@ -1,98 +1,96 @@
--- name: countGames
-SELECT COUNT(*) AS total
-FROM rom_files r
-JOIN rom_sources c ON c.id = r.source_id
-LEFT JOIN rom_metadata m
-  ON m.rom_id = r.id
-{{where}};
+-- name: source
+FROM roms r
+LEFT JOIN games g ON g.id = r.game_id
 
--- name: pageGames
-SELECT
-  c.root_path AS source,
-  c.system_id AS sourceSystemId,
-  r.id,
-  r.name,
-  COALESCE(m.system_override_id, c.system_id) AS systemId,
-  r.folder,
-  r.filename,
-  r.bytes,
-  i.status AS identificationStatus,
-  i.title AS identifiedTitle,
-  i.dat_name AS datName,
-  m.title AS metadataTitle,
-  m.description AS metadataDescription,
-  m.released AS metadataReleased,
-  m.developer AS metadataDeveloper,
-  m.publisher AS metadataPublisher,
-  m.genre AS metadataGenre,
-  m.provider AS metadataProvider,
-  m.provider_id AS metadataProviderId,
-  m.provider_slug AS metadataProviderSlug,
-  m.artwork_id AS metadataArtworkId,
-  m.system_override_id AS metadataSystemOverride
-FROM rom_files r
-JOIN rom_sources c ON c.id = r.source_id
-LEFT JOIN rom_identifications i
-  ON i.rom_id = r.id
-LEFT JOIN rom_metadata m
-  ON m.rom_id = r.id
-{{where}}
-ORDER BY {{order}} {{direction}}, c.root_path ASC, r.folder ASC, r.filename ASC, r.id ASC
-LIMIT ? OFFSET ?;
+-- name: details
+LEFT JOIN rom_metadata m ON m.rom_id = r.id
+LEFT JOIN rom_artworks a ON a.rom_id = r.id AND a.type = 'boxart'
 
--- name: listSystems
-WITH counts AS (
-  SELECT COALESCE(m.system_override_id, c.system_id) AS systemId, COUNT(*) AS count
-  FROM rom_files r
-  JOIN rom_sources c ON c.id = r.source_id
-  LEFT JOIN rom_metadata m ON m.rom_id = r.id
-  GROUP BY COALESCE(m.system_override_id, c.system_id)
-), systems AS (
-  SELECT system_id AS systemId FROM rom_sources
-  UNION
-  SELECT systemId FROM counts
-)
-SELECT systems.systemId, COALESCE(counts.count, 0) AS count
-FROM systems
-LEFT JOIN counts ON counts.systemId = systems.systemId
-ORDER BY systems.systemId COLLATE NOCASE;
+-- name: files
+LEFT JOIN (
+  SELECT rom_id, COUNT(*) AS file_count, SUM(bytes) AS bytes
+  FROM rom_files
+  {{scope}}
+  GROUP BY rom_id
+) f ON f.rom_id = r.id
 
--- name: bulkTargets
-SELECT r.id AS romId, r.name
-FROM rom_files r
-JOIN rom_sources c ON c.id = r.source_id
-LEFT JOIN rom_metadata m
-  ON m.rom_id = r.id
-{{where}}
-ORDER BY c.root_path, r.folder, r.filename, r.id
-LIMIT 250001;
+-- name: columns
+r.id, r.game_id AS gameId, r.system_id AS systemId, r.title, r.version,
+  r.path, r.entry_name AS entryName, g.title AS gameTitle,
+  COALESCE(f.file_count, 0) AS fileCount, COALESCE(f.bytes, 0) AS bytes,
+  m.release_date AS releaseDate, a.filename AS boxartFilename
 
 -- name: filterSystem
-COALESCE(m.system_override_id, c.system_id) = ?
+r.system_id = ?
+
+-- name: filterGame
+r.game_id IS ?
 
 -- name: filterSearch
-(r.name LIKE ? ESCAPE '!' OR r.filename LIKE ? ESCAPE '!' OR r.folder LIKE ? ESCAPE '!')
+(instr(lower(r.title), lower(?)) > 0 OR instr(lower(r.entry_name), lower(?)) > 0
+  OR instr(lower(COALESCE(r.version, '')), lower(?)) > 0
+  OR instr(lower(COALESCE(g.title, '')), lower(?)) > 0)
 
--- name: filterPending
-NOT EXISTS (
-  SELECT 1
-  FROM rom_identifications x
-  WHERE x.rom_id = r.id
-)
+-- name: filterGenre
+EXISTS (SELECT 1 FROM rom_genres x WHERE x.rom_id = r.id AND x.genre_code = ?)
 
--- name: filterStatus
-EXISTS (
-  SELECT 1
-  FROM rom_identifications x
-  WHERE x.rom_id = r.id
-    AND x.status = ?
-)
+-- name: filterRegion
+EXISTS (SELECT 1 FROM rom_regions x WHERE x.rom_id = r.id AND x.region_code = ?)
 
--- name: sortName
-r.name COLLATE NOCASE
+-- name: filterLanguage
+EXISTS (SELECT 1 FROM rom_languages x WHERE x.rom_id = r.id AND x.language_code = ?)
+
+-- name: sortTitle
+r.title COLLATE NOCASE
 
 -- name: sortSystem
-COALESCE(m.system_override_id, c.system_id) COLLATE NOCASE
+r.system_id
 
 -- name: sortBytes
-r.bytes
+COALESCE(f.bytes, 0)
+
+-- name: count
+SELECT COUNT(*) AS total
+{{source}}
+{{where}};
+
+-- name: page
+SELECT {{columns}}
+{{source}}
+{{details}}
+{{files}}
+{{where}}
+ORDER BY {{order}} {{direction}}, r.id ASC
+LIMIT ? OFFSET ?;
+
+-- name: matchingIds
+SELECT r.id
+{{source}}
+{{files}}
+{{where}}
+ORDER BY {{order}} {{direction}}, r.id ASC;
+
+-- name: findEntry
+SELECT {{columns}}
+{{source}}
+{{details}}
+{{files}}
+WHERE r.id = ?;
+
+-- name: statistics
+SELECT {{system}} COUNT(*) AS romCount, COUNT(r.game_id) AS groupedRomCount,
+  COUNT(DISTINCT r.game_id) AS gameCount,
+  COALESCE(SUM(f.file_count), 0) AS fileCount, COALESCE(SUM(f.bytes), 0) AS bytes
+{{source}}
+{{files}}
+{{grouping}};
+
+-- name: findGame
+SELECT g.id, g.title, COUNT(r.id) AS romCount
+FROM games g LEFT JOIN roms r ON r.game_id = g.id
+WHERE g.id = ? GROUP BY g.id;
+
+-- name: listGames
+SELECT g.id, g.title, COUNT(r.id) AS romCount
+FROM games g LEFT JOIN roms r ON r.game_id = g.id
+GROUP BY g.id ORDER BY g.title COLLATE NOCASE, g.id;
