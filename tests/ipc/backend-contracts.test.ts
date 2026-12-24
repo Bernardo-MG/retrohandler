@@ -273,7 +273,7 @@ test('library preferences accept supported identification and sort values', () =
       identification
     );
   }
-  for (const sort of ['name', 'system', 'bytes']) {
+  for (const sort of ['title', 'system', 'bytes']) {
     assert.equal(validateSettingsPatch({ library: { ...library, sort } }).library?.sort, sort);
   }
   for (const identification of ['', 'constructor', 'VERIFIED', 'unsupported', 'error', false]) {

@@ -18,18 +18,6 @@ export interface SystemConfigurationSnapshot {
   warning: string | null;
 }
 
-export interface ScanWarning {
-  relativePath: string;
-  message: string;
-}
-export interface ScanProgress {
-  filesVisited: number;
-  romsFound: number;
-  directoriesVisited: number;
-  ignored: number;
-  warnings: number;
-  currentPath: string;
-}
 /** Preferences are stored independently of library data. */
 export interface LibraryPreferences {
   search: string;

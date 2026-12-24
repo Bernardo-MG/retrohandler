@@ -385,3 +385,10 @@ test('obsolete persisted identification filters are cleared without losing other
     assert.throws(() => validateSettingsPatch({ library }), /Invalid application settings/);
   }
 });
+
+test('persisted name sorting is normalized to ROM title without losing preferences', () => {
+  const settings = defaultSettings();
+  const library = { ...settings.library, search: 'Mario', sort: 'name', descending: true };
+  assert.deepEqual(validateSettings({ ...settings, library }).library, { ...library, sort: 'title' });
+  assert.throws(() => validateSettingsPatch({ library }), /Invalid application settings/);
+});

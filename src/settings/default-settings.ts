@@ -6,7 +6,7 @@ export function defaultSettings(): AppSettings {
     library: {
       search: '',
       systemId: null,
-      sort: 'name',
+      sort: 'title',
       descending: false,
       identification: null,
       view: 'list'

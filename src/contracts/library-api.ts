@@ -1,4 +1,4 @@
-import type { ScanProgress, ScanWarning } from '../shared';
+import type { ScanProgress, ScanWarning } from './rom-scan';
 import type { RomData } from '../domain/model/rom';
 import type { RomFileDetails } from './rom-file-details';
 import type {

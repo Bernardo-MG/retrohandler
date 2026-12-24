@@ -61,7 +61,7 @@ function library(value: unknown, persisted = false): LibraryPreferences {
   return {
     search: text(v.search, 256),
     systemId: v.systemId === null || isSystemId(v.systemId) ? v.systemId : invalid(),
-    sort: oneOf(v.sort, LIBRARY_SORTS),
+    sort: persisted && v.sort === 'name' ? 'title' : oneOf(v.sort, LIBRARY_SORTS),
     descending: bool(v.descending),
     identification:
       v.identification === null ||

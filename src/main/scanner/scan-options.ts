@@ -1,4 +1,4 @@
-import type { ScanProgress } from '../../shared';
+import type { ScanProgress } from '../../contracts/rom-scan';
 
 export interface ScanOptions {
   signal?: AbortSignal;

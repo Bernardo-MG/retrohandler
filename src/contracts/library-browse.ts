@@ -1,3 +1,4 @@
+import type { LibrarySort } from './library';
 import type { RomData } from '../domain/model/rom';
 import type { IdentificationStatus, Completeness, CompletenessStatus } from './identification';
 
@@ -15,7 +16,7 @@ export interface LibraryQuery {
   genre?: string | null;
   region?: string | null;
   language?: string | null;
-  sort: 'title' | 'system' | 'bytes';
+  sort: LibrarySort;
   descending: boolean;
   offset: number;
   limit: number;
