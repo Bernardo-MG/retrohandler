@@ -1,3 +1,4 @@
+import { RomArtwork } from '../../src/domain/model/rom-artwork';
 import { LibraryMetadataEditor } from '../../src/main/services/library/rom-metadata-editor';
 import { SqliteReferenceCatalogueReader } from '../../src/main/database/repositories/reference-catalogues';
 import assert from 'node:assert/strict';
@@ -276,6 +277,11 @@ test('artwork types have independent assignments and shared cache references', (
       assert.equal(await service.assign('a', 'title_screen', second), true);
       assert.equal(await service.assign('b', 'fanart', first), true);
       assert.equal(await service.assign('a', 'boxart', second, 'fill-missing'), false);
+      assert.deepEqual(artwork.list('a'), [
+        new RomArtwork('boxart', first),
+        new RomArtwork('screenshot', first),
+        new RomArtwork('title_screen', second)
+      ]);
       assert.deepEqual(service.list('a'), [
         { type: 'boxart', filename: first },
         { type: 'screenshot', filename: first },

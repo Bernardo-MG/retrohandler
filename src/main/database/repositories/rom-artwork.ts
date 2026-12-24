@@ -8,11 +8,10 @@ import type { QueryExecutor } from '../../components/sqlite';
 export class SqliteRomArtworkRepository implements RomArtworkRepository, ArtworkReferences {
   constructor(private readonly executor: QueryExecutor) {}
 
-  public list(romId: string): RomArtworkData[] {
+  public list(romId: string): RomArtwork[] {
     this.requireRom(romId);
     return this.executor.findAll<RomArtworkData>('rom-artwork.list', romId).map(({ type, filename }) => {
-      const artwork = new RomArtwork(type, filename);
-      return { type: artwork.type, filename: artwork.filename };
+      return new RomArtwork(type, filename);
     });
   }
 

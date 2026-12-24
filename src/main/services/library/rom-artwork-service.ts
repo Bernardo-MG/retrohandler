@@ -21,7 +21,7 @@ export class RomArtworkService {
   ) {}
 
   public list(romId: string): RomArtworkData[] {
-    return this.repository.list(romId);
+    return this.repository.list(romId).map(({ type, filename }) => ({ type, filename }));
   }
 
   public async assign(

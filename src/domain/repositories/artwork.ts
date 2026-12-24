@@ -1,8 +1,8 @@
 import type { MetadataUpdateMode } from '../model/rom-metadata';
-import type { RomArtworkData, ArtworkType } from '../model/rom-artwork';
+import type { RomArtwork, ArtworkType } from '../model/rom-artwork';
 
 export interface RomArtworkRepository {
-  list(romId: string): RomArtworkData[];
+  list(romId: string): RomArtwork[];
   assign(romId: string, type: ArtworkType, filename: string, mode?: MetadataUpdateMode): boolean;
   remove(romId: string, type: ArtworkType): boolean;
 }
