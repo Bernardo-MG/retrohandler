@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { test } from 'node:test';
-import type { CollectionExportEntry } from '../../src/main/contracts/collection-export';
+import type { RomExportEntry } from '../../src/main/contracts/library-export';
 import { ExportInputPreparer, ExportService } from '../../src/main/plugins/export';
 import { RetroPie } from '../../src/main/plugins/implementations/retropie';
 import { RetroPieGameList } from '../../src/main/plugins/implementations/retropie/retropie-gamelist';
@@ -15,7 +15,7 @@ const PNG = Buffer.from(
 );
 const MISSING = `${'a'.repeat(64)}.png`;
 
-function release(root: string, entryName: string, systemId = 'psx'): CollectionExportEntry {
+function release(root: string, entryName: string, systemId = 'psx'): RomExportEntry {
   return {
     id: `${systemId}/${entryName}`,
     gameId: 1,

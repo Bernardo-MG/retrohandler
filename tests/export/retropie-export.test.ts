@@ -5,7 +5,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { protectedRoots } from '../helpers/protected-roots';
 import { exportConfiguration, retroPieExportService } from '../helpers/export-configuration';
-import type { CollectionExportEntry } from '../../src/main/contracts/collection-export';
+import type { RomExportEntry } from '../../src/main/contracts/library-export';
 import { exportEntry } from '../helpers/export-entry';
 import type { ExportOptions } from '../../src/contracts/plugins/export';
 import { ExportInputPreparer, type ExportLibrary } from '../../src/main/plugins/export';
@@ -14,7 +14,7 @@ import { RetroPieGameList } from '../../src/main/plugins/implementations/retropi
 
 const gamelist = new RetroPieGameList('nes');
 
-const entry = (source: string, relativePath: string, systemId = 'nes'): CollectionExportEntry => ({
+const entry = (source: string, relativePath: string, systemId = 'nes'): RomExportEntry => ({
   ...exportEntry(
     path.dirname(path.resolve(source, relativePath)),
     path.basename(relativePath),
@@ -31,7 +31,7 @@ const entry = (source: string, relativePath: string, systemId = 'nes'): Collecti
     maxPlayers: null
   }
 });
-const library = (items: CollectionExportEntry[]): ExportLibrary => ({
+const library = (items: RomExportEntry[]): ExportLibrary => ({
   selectExportEntries: async (systemId) => items.filter((x) => systemId === null || systemId === x.systemId)
 });
 const options = (destination: string): ExportOptions => ({
@@ -203,7 +203,7 @@ test('unknown platform can be configured, and overlapping destination rejected',
 
 test('export preparation paginates large libraries instead of exporting only the visible page', async () =>
   fixture(async (_, src, dst) => {
-    const items: CollectionExportEntry[] = [];
+    const items: RomExportEntry[] = [];
     for (let i = 0; i < 205; i++) {
       const name = `Game-${i}.zip`;
       await writeFile(path.join(src, name), 'data');

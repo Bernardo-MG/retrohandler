@@ -4,9 +4,9 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { test } from 'node:test';
 import type { IpcMainInvokeEvent } from 'electron';
-import type { CollectionBrowseQuery } from '../../src/contracts/collection-library';
-import type { Identification } from '../../src/contracts/collection-identification';
-import type { CollectionExportEntry } from '../../src/main/plugins/export';
+import type { LibraryBrowseQuery } from '../../src/contracts/library-browse';
+import type { Identification } from '../../src/contracts/identification';
+import type { RomExportEntry } from '../../src/main/plugins/export';
 import { channels } from '../../src/ipc-channels';
 import {
   openLibraryDatabase,
@@ -31,11 +31,11 @@ import { registerCollectionMetadataIpc } from '../../src/main/ipc/collection-met
 import { registerMetadataProviderIpc } from '../../src/main/ipc/metadata-ipc';
 import { registerExportIpc } from '../../src/main/ipc/export-ipc';
 import {
-  CollectionArtworkService,
-  CollectionLibraryService,
-  CollectionMetadataEnrichment,
-  CollectionMetadataService,
-  CollectionScanService,
+  RomArtworkService,
+  LibraryService,
+  RomMetadataEnrichment,
+  RomMetadataService,
+  RomScanService,
   LibraryOperations
 } from '../../src/main/services/library';
 import { createCollectionDesktopApi } from '../../src/preload/desktop-api';
@@ -48,7 +48,7 @@ const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO8FZgAAAABJRU5ErkJggg==',
   'base64'
 );
-const query: CollectionBrowseQuery = {
+const query: LibraryBrowseQuery = {
   search: '',
   systemId: null,
   sort: 'title',
@@ -133,7 +133,7 @@ async function collectionFixture(
   const dats = new SqliteIdentificationRepository(database.executor);
   const cache = createTestImageCache(path.join(root, 'artwork'));
   const imageId = await cache.store(PNG);
-  const artwork = new CollectionArtworkService(artworkReferences, cache);
+  const artwork = new RomArtworkService(artworkReferences, cache);
   const operations = new LibraryOperations();
   const metadataProviders = new Registry<MetadataProvider>();
   metadataProviders.register({
@@ -159,8 +159,8 @@ async function collectionFixture(
     getCover: async () => imageId,
     search: async ({ query: title }) => [{ title, artworkId: imageId }]
   });
-  const library = new CollectionLibraryService(groups, { evaluateRom: async () => pending });
-  const scanner = new CollectionScanService(roms, {
+  const library = new LibraryService(groups, { evaluateRom: async () => pending });
+  const scanner = new RomScanService(roms, {
     scan: async (folder, systemId, options) => {
       options?.onProgress?.({
         filesVisited: 1,
@@ -190,9 +190,9 @@ async function collectionFixture(
   registerCollectionMetadataIpc(
     {
       metadata,
-      metadataService: new CollectionMetadataService(metadata),
+      metadataService: new RomMetadataService(metadata),
       artwork,
-      enrichment: new CollectionMetadataEnrichment(metadata, artwork),
+      enrichment: new RomMetadataEnrichment(metadata, artwork),
       metadataProviders,
       artworkProviders,
       catalogues: new Registry<MetadataCatalogueManager>()
@@ -250,11 +250,11 @@ async function collectionFixture(
   );
   const exportLibrary = new SqliteLibraryExportRepository(database.executor);
   const exporters = new Registry<ExportService>();
-  let exported: readonly CollectionExportEntry[] = [];
+  let exported: readonly RomExportEntry[] = [];
   const exporter = {
     id: 'example',
     name: 'Example',
-    export: async ({ entries }: { entries: readonly CollectionExportEntry[] }) => {
+    export: async ({ entries }: { entries: readonly RomExportEntry[] }) => {
       exported = entries;
       return { copied: 0 };
     }

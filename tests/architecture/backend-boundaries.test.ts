@@ -28,7 +28,7 @@ function forbiddenExternal(reference: string): boolean {
 
 test('backend contracts have no feature or runtime dependencies', () => {
   const files = sourceFiles(contractsRoot);
-  assert.ok(files.includes(path.join(contractsRoot, 'collection-export.ts')));
+  assert.ok(files.includes(path.join(contractsRoot, 'library-export.ts')));
   assert.ok(files.includes(path.join(contractsRoot, 'persistence.ts')));
   const violations: string[] = [];
   for (const file of files) {

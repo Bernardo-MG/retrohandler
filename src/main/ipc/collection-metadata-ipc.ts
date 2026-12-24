@@ -1,17 +1,13 @@
 import type { IpcMain } from 'electron';
 import { channels } from '../../ipc-channels';
-import type {
-  CollectionMetadata,
-  MetadataPatch,
-  ReferenceCatalogues
-} from '../../contracts/collection-metadata';
+import type { RomMetadataDetails, MetadataPatch, ReferenceCatalogues } from '../../contracts/rom-metadata';
 import type { RegistryView } from '../components/registry';
 import { isImageId } from '../components/images';
 import type { ArtworkProvider, MetadataCatalogueManager, MetadataProvider } from '../plugins/capabilities';
 import type {
-  CollectionArtworkService,
-  CollectionMetadataEnrichment,
-  CollectionMetadataService,
+  RomArtworkService,
+  RomMetadataEnrichment,
+  RomMetadataService,
   LibraryOperations
 } from '../services/library';
 import { RendererJobs, sendProgress } from './renderer-jobs';
@@ -29,13 +25,13 @@ import {
 
 interface CollectionMetadataIpcDependencies {
   metadata: {
-    find(romId: string): CollectionMetadata | null;
+    find(romId: string): RomMetadataDetails | null;
     referenceCatalogues(): ReferenceCatalogues;
-    update(romId: string, patch: MetadataPatch): CollectionMetadata;
+    update(romId: string, patch: MetadataPatch): RomMetadataDetails;
   };
-  metadataService: Pick<CollectionMetadataService, 'applyCandidate'>;
-  artwork: Pick<CollectionArtworkService, 'list' | 'assign' | 'remove' | 'lookup' | 'search'>;
-  enrichment: Pick<CollectionMetadataEnrichment, 'run'>;
+  metadataService: Pick<RomMetadataService, 'applyCandidate'>;
+  artwork: Pick<RomArtworkService, 'list' | 'assign' | 'remove' | 'lookup' | 'search'>;
+  enrichment: Pick<RomMetadataEnrichment, 'run'>;
   metadataProviders: RegistryView<MetadataProvider>;
   artworkProviders: RegistryView<ArtworkProvider>;
   catalogues: RegistryView<MetadataCatalogueManager>;

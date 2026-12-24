@@ -8,7 +8,7 @@ import { isRetroPieFolder, retroPieConfiguration } from './retropie-configuratio
 import { createDefaultSystemCatalogue, type SystemCatalogue } from '../../../systems';
 import { retroPiePaths } from './retropie-paths';
 import { RetroPieReference } from './retropie-reference';
-import type { CollectionExportEntry } from '../../../contracts/collection-export';
+import type { RomExportEntry } from '../../../contracts/library-export';
 import { RetroPieArtwork } from './retropie-artwork';
 import { RetroPieFolderInventory } from './retropie-folder-inventory';
 
@@ -19,16 +19,16 @@ export class RetroPieValidator implements ExportValidator {
       retroPieConfiguration.defaults
   ) {}
 
-  public validate(entries: readonly CollectionExportEntry[], overrides: Readonly<Record<string, string>>) {
+  public validate(entries: readonly RomExportEntry[], overrides: Readonly<Record<string, string>>) {
     for (const folder of Object.values(overrides)) {
       this.validateFolder(folder);
     }
     const catalogue = this.systems();
     const configured = { ...this.mappings() };
     const selected = { ...overrides };
-    const references = new Map<string, { folder: string; entries: CollectionExportEntry[] }>();
+    const references = new Map<string, { folder: string; entries: RomExportEntry[] }>();
     const warnings: string[] = [];
-    const paths = new Map<CollectionExportEntry, RetroPieReference>();
+    const paths = new Map<RomExportEntry, RetroPieReference>();
     for (const entry of entries) {
       const folder = this.resolveFolder(entry.systemId, selected, catalogue, configured);
       if (!folder) {

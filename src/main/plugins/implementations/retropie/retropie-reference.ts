@@ -1,5 +1,5 @@
 import path from 'node:path';
-import type { CollectionExportEntry } from '../../../contracts/collection-export';
+import type { RomExportEntry } from '../../../contracts/library-export';
 import { isPortableFilename } from '../../../components/filesystem/filename';
 import { hasInvalidXmlChars } from '../../../components/xml/xml-text';
 
@@ -11,7 +11,7 @@ export class RetroPieReference {
   public readonly kind: 'game' | 'folder';
   public readonly files: readonly string[];
 
-  constructor(entry: CollectionExportEntry) {
+  constructor(entry: RomExportEntry) {
     this.name = entry.entryName;
     this.source = entry.path;
     if (!path.isAbsolute(entry.path) || !this.portable(entry.entryName) || !entry.files.length) {

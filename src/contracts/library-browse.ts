@@ -1,5 +1,5 @@
 import type { RomData } from '../domain/model/rom';
-import type { IdentificationStatus, Completeness, CompletenessStatus } from './collection-identification';
+import type { IdentificationStatus, Completeness, CompletenessStatus } from './identification';
 
 export interface GameGroup {
   id: number;
@@ -7,7 +7,7 @@ export interface GameGroup {
   romCount: number;
 }
 
-export interface CollectionLibraryQuery {
+export interface LibraryQuery {
   search: string;
   systemId: string | null;
   /** Omit to include every ROM; null selects only ungrouped ROMs. */
@@ -21,13 +21,13 @@ export interface CollectionLibraryQuery {
   limit: number;
 }
 
-export interface CollectionBrowseQuery extends CollectionLibraryQuery {
+export interface LibraryBrowseQuery extends LibraryQuery {
   identification?: IdentificationStatus | null;
   completeness?: CompletenessStatus | null;
 }
 
 /** One row per logical ROM, regardless of its physical file or archive content count. */
-export interface CollectionLibraryRecord extends RomData {
+export interface LibraryRecord extends RomData {
   gameTitle: string | null;
   fileCount: number;
   bytes: number;
@@ -35,17 +35,17 @@ export interface CollectionLibraryRecord extends RomData {
   boxartFilename: string | null;
 }
 
-export interface CollectionLibraryEntry extends CollectionLibraryRecord {
+export interface LibraryEntry extends LibraryRecord {
   identificationStatus: IdentificationStatus;
   completeness: Completeness | null;
 }
 
-export interface CollectionLibraryPage<T> {
+export interface LibraryPage<T> {
   items: T[];
   total: number;
 }
 
-export interface CollectionCounts {
+export interface LibraryCounts {
   romCount: number;
   groupedRomCount: number;
   gameCount: number;
@@ -53,11 +53,11 @@ export interface CollectionCounts {
   bytes: number;
 }
 
-export interface CollectionSystemCounts extends CollectionCounts {
+export interface LibrarySystemCounts extends LibraryCounts {
   systemId: string;
 }
 
-export interface CollectionLibraryStatistics {
-  total: CollectionCounts;
-  systems: CollectionSystemCounts[];
+export interface LibraryStatistics {
+  total: LibraryCounts;
+  systems: LibrarySystemCounts[];
 }

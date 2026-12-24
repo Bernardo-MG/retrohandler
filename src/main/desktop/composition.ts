@@ -1,16 +1,16 @@
 import path from 'node:path';
 import { dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { IpcLifecycle } from '../ipc/ipc-lifecycle';
-import { CollectionContentInspector, CollectionIdentificationService } from '../identification';
+import { RomContentInspector, IdentificationService } from '../identification';
 import { CompositeArchiveReader, SevenZipArchiveReader, ZipArchiveReader } from '../components/archives';
-import { MAX_ROM_BYTES } from '../identification/collection/limits';
+import { MAX_ROM_BYTES } from '../identification/rom/limits';
 import type { ArtworkReferences } from '../contracts/persistence';
 import {
-  CollectionArtworkService,
-  CollectionLibraryService,
-  CollectionMetadataEnrichment,
-  CollectionMetadataService,
-  CollectionScanService,
+  RomArtworkService,
+  LibraryService,
+  RomMetadataEnrichment,
+  RomMetadataService,
+  RomScanService,
   LibraryOperations
 } from '../services/library';
 import { registerImageProtocol, type ImageProtocolOptions } from './protocols/image-protocol';
@@ -150,15 +150,15 @@ export function createCollectionDesktop(root: string) {
     const groups = new SqliteLibraryRepository(database.executor);
     const metadata = new SqliteRomMetadataRepository(database.executor);
     const artworkReferences = new SqliteRomArtworkRepository(database.executor);
-    const identification = new CollectionIdentificationService(
+    const identification = new IdentificationService(
       new SqliteIdentificationRepository(database.executor),
-      new CollectionContentInspector(createArchiveReader())
+      new RomContentInspector(createArchiveReader())
     );
-    const library = new CollectionLibraryService(groups, identification);
-    const scanner = new CollectionScanService(roms, new LogicalRomScanner(catalogue));
-    const artworkService = new CollectionArtworkService(artworkReferences, artwork);
-    const metadataService = new CollectionMetadataService(metadata);
-    const enrichment = new CollectionMetadataEnrichment(metadata, artworkService);
+    const library = new LibraryService(groups, identification);
+    const scanner = new RomScanService(roms, new LogicalRomScanner(catalogue));
+    const artworkService = new RomArtworkService(artworkReferences, artwork);
+    const metadataService = new RomMetadataService(metadata);
+    const enrichment = new RomMetadataEnrichment(metadata, artworkService);
     const exportLibrary = new SqliteLibraryExportRepository(database.executor);
     const exportServices = new Registry<ExportService>();
     exportServices.register(

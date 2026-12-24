@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { test } from 'node:test';
 import { QueryExecutor, SqlQueryRegistry } from '../../src/main/components/sqlite';
-import type { Identification, CompletenessStatus } from '../../src/contracts/collection-identification';
-import type { CollectionBrowseQuery, CollectionLibraryQuery } from '../../src/contracts/collection-library';
-import type { CollectionIdentificationReader } from '../../src/main/contracts/collection-library';
+import type { Identification, CompletenessStatus } from '../../src/contracts/identification';
+import type { LibraryBrowseQuery, LibraryQuery } from '../../src/contracts/library-browse';
+import type { IdentificationReader } from '../../src/main/contracts/library';
 import { SqliteLibraryRepository } from '../../src/main/database/repositories/library';
-import { CollectionLibraryService } from '../../src/main/services/library/collection-library-service';
+import { LibraryService } from '../../src/main/services/library/library-service';
 import { sqliteTestAdapter } from '../helpers/sqlite-test-adapter';
 
 const COVER = `${'a'.repeat(64)}.png`;
@@ -51,7 +51,7 @@ function seed(executor: QueryExecutor): void {
   executor.execute({ sql: "INSERT INTO rom_languages VALUES ('a', 'en'), ('b', 'ja')" });
 }
 
-function query(overrides: Partial<CollectionBrowseQuery> = {}): CollectionBrowseQuery {
+function query(overrides: Partial<LibraryBrowseQuery> = {}): LibraryBrowseQuery {
   return { search: '', systemId: null, sort: 'title', descending: false, offset: 0, limit: 2, ...overrides };
 }
 
@@ -76,7 +76,7 @@ function result(
   };
 }
 
-function identificationReader(seen: string[]): CollectionIdentificationReader {
+function identificationReader(seen: string[]): IdentificationReader {
   const states = new Map<string, Identification>([
     ['a', result('verified', 'complete')],
     ['b', result('verified', 'partial')],
@@ -282,7 +282,7 @@ test('reject empty group selections, invalid group titles and malformed browsing
       assert.throws(() => repository.queryLibrary(query(invalid)), /Invalid library page/);
     }
     assert.throws(
-      () => repository.queryLibrary(query({ sort: 'unknown' as CollectionLibraryQuery['sort'] })),
+      () => repository.queryLibrary(query({ sort: 'unknown' as LibraryQuery['sort'] })),
       /Invalid library sort/
     );
   }));
@@ -309,7 +309,7 @@ test('an unfiltered browse calculates identification only for the visible page',
   withLibrary(async (repository, executor) => {
     seed(executor);
     const seen: string[] = [];
-    const service = new CollectionLibraryService(repository, identificationReader(seen));
+    const service = new LibraryService(repository, identificationReader(seen));
     const page = await service.queryLibrary(query({ offset: 1 }));
     assert.deepEqual(seen, ['a', 'b']);
     assert.equal(page.total, 4);
@@ -330,7 +330,7 @@ test('apply identification and completeness filters before pagination and return
   withLibrary(async (repository, executor) => {
     seed(executor);
     const seen: string[] = [];
-    const service = new CollectionLibraryService(repository, identificationReader(seen));
+    const service = new LibraryService(repository, identificationReader(seen));
     const page = await service.queryLibrary(
       query({
         identification: 'verified',
@@ -359,7 +359,7 @@ test('only matching static candidates are evaluated when identification is filte
   withLibrary(async (repository, executor) => {
     seed(executor);
     const seen: string[] = [];
-    const service = new CollectionLibraryService(repository, identificationReader(seen));
+    const service = new LibraryService(repository, identificationReader(seen));
     const page = await service.queryLibrary(
       query({ systemId: 'nes', region: 'JP', identification: 'verified' })
     );
@@ -374,7 +374,7 @@ test('cancelled browsing never returns a partial page or changes library records
     const controller = new AbortController();
     const seen: string[] = [];
     const evaluator = identificationReader(seen);
-    const service = new CollectionLibraryService(repository, {
+    const service = new LibraryService(repository, {
       async evaluateRom(id, signal) {
         const state = await evaluator.evaluateRom(id, signal);
         controller.abort();
@@ -394,14 +394,14 @@ test('invalid calculated filters and pagination are rejected before evaluating R
   withLibrary(async (repository, executor) => {
     seed(executor);
     const seen: string[] = [];
-    const service = new CollectionLibraryService(repository, identificationReader(seen));
+    const service = new LibraryService(repository, identificationReader(seen));
     await assert.rejects(
-      service.queryLibrary(query({ identification: 'error' as CollectionBrowseQuery['identification'] })),
-      /Invalid collection identification filter/
+      service.queryLibrary(query({ identification: 'error' as LibraryBrowseQuery['identification'] })),
+      /Invalid library identification filter/
     );
     await assert.rejects(
-      service.queryLibrary(query({ completeness: 'extra' as CollectionBrowseQuery['completeness'] })),
-      /Invalid collection identification filter/
+      service.queryLibrary(query({ completeness: 'extra' as LibraryBrowseQuery['completeness'] })),
+      /Invalid library identification filter/
     );
     await assert.rejects(
       service.queryLibrary(query({ identification: 'verified', limit: 201 })),
@@ -413,7 +413,7 @@ test('invalid calculated filters and pagination are rejected before evaluating R
 test('unknown completeness includes inconclusive comparisons and absent definitions', () =>
   withLibrary(async (repository, executor) => {
     seed(executor);
-    const service = new CollectionLibraryService(repository, {
+    const service = new LibraryService(repository, {
       async evaluateRom(id) {
         return id === 'd' ? result('pending') : result('probable', 'unknown');
       }

@@ -8,11 +8,11 @@ import { exportConfiguration, retroPieExportService } from '../helpers/export-co
 import { ExportInputPreparer, type ExportLibrary } from '../../src/main/plugins/export';
 import { RetroPieGameList } from '../../src/main/plugins/implementations/retropie/retropie-gamelist';
 import { createTestImageCache } from '../helpers/image-cache';
-import type { CollectionExportEntry } from '../../src/main/contracts/collection-export';
+import type { RomExportEntry } from '../../src/main/contracts/library-export';
 import { exportEntry } from '../helpers/export-entry';
 import type { ExportOptions } from '../../src/contracts/plugins/export';
 
-const game = (source: string, name = 'Game.zip'): CollectionExportEntry => ({
+const game = (source: string, name = 'Game.zip'): RomExportEntry => ({
   ...exportEntry(source, name, name, 'nes', 'New & <Title>'),
   metadata: {
     description: 'New description',
@@ -23,7 +23,7 @@ const game = (source: string, name = 'Game.zip'): CollectionExportEntry => ({
     maxPlayers: null
   }
 });
-const library = (items: CollectionExportEntry[]): ExportLibrary => ({
+const library = (items: RomExportEntry[]): ExportLibrary => ({
   selectExportEntries: async (systemId) =>
     items.filter((item) => systemId === null || item.systemId === systemId)
 });
@@ -42,7 +42,7 @@ async function fixture(
     system: string;
     xml: string;
     cache: string;
-    entry: CollectionExportEntry;
+    entry: RomExportEntry;
     options: ExportOptions;
   }) => Promise<void>
 ) {

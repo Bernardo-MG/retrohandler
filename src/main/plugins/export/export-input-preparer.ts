@@ -1,23 +1,23 @@
 import path from 'node:path';
-import type { CollectionExportEntry, CollectionExportLibrary } from '../../contracts/collection-export';
+import type { RomExportEntry, LibraryExportReader } from '../../contracts/library-export';
 import { MAX_EXPORT_ENTRIES, type ExportOptions } from '../../../contracts/plugins/export';
 import { FileDestination } from '../../components/file-operations/file-destination';
 
 /** A complete, stable selection, never a partial page. */
 export type ExportLibrary = {
-  selectExportEntries(systemId: string | null): CollectionExportEntry[] | Promise<CollectionExportEntry[]>;
+  selectExportEntries(systemId: string | null): RomExportEntry[] | Promise<RomExportEntry[]>;
 };
 
 /** Prepare validated export options and protect ROM sources. */
 export class ExportInputPreparer {
   constructor(
     private readonly library: ExportLibrary,
-    private readonly sources: Pick<CollectionExportLibrary, 'protectedRoots'>
+    private readonly sources: Pick<LibraryExportReader, 'protectedRoots'>
   ) {}
 
   public async prepare(
     options: ExportOptions
-  ): Promise<{ entries: CollectionExportEntry[]; destination: FileDestination }> {
+  ): Promise<{ entries: RomExportEntry[]; destination: FileDestination }> {
     const capturedRoots = new Set(this.protectedRoots());
     const destination = new FileDestination(options.destination, {
       roots: () => [...capturedRoots, ...this.protectedRoots()],

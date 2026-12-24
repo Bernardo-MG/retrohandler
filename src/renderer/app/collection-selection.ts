@@ -1,14 +1,10 @@
-import type {
-  CollectionMetadata,
-  RomArtworkData,
-  ArtworkCandidate
-} from '../../contracts/collection-metadata';
-import type { CollectionFileDetails } from '../../contracts/collection';
-import type { Identification } from '../../contracts/collection-identification';
+import type { RomMetadataDetails, RomArtworkData, ArtworkCandidate } from '../../contracts/rom-metadata';
+import type { RomFileDetails } from '../../contracts/rom-file-details';
+import type { Identification } from '../../contracts/identification';
 
 export interface CollectionDetailState {
-  detail: CollectionMetadata | null;
-  files: CollectionFileDetails[];
+  detail: RomMetadataDetails | null;
+  files: RomFileDetails[];
   identity: Identification | null;
   artworks: RomArtworkData[];
   candidates: ArtworkCandidate[];
@@ -27,7 +23,7 @@ export class CollectionSelection {
 
   public static withMetadata(
     state: CollectionDetailState,
-    detail: CollectionMetadata
+    detail: RomMetadataDetails
   ): CollectionDetailState {
     if (state.detail?.romId !== detail.romId) {
       return state;
@@ -38,7 +34,7 @@ export class CollectionSelection {
 
   public static withCandidates(
     state: CollectionDetailState,
-    searched: CollectionMetadata,
+    searched: RomMetadataDetails,
     candidates: ArtworkCandidate[]
   ): CollectionDetailState {
     if (

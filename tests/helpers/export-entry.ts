@@ -1,4 +1,4 @@
-import type { CollectionExportEntry } from '../../src/main/contracts/collection-export';
+import type { RomExportEntry } from '../../src/main/contracts/library-export';
 
 export function exportEntry(
   path: string,
@@ -6,7 +6,7 @@ export function exportEntry(
   id: string,
   systemId = 'nes',
   title = entryName
-): CollectionExportEntry {
+): RomExportEntry {
   return {
     id,
     gameId: null,

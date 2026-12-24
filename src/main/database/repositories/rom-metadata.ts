@@ -1,16 +1,14 @@
-import type {
-  CollectionMetadata,
-  MetadataPatch,
-  MetadataUpdateMode,
-  ReferenceCatalogues
-} from '../../../contracts/collection-metadata';
+import {
+  validateMetadataUpdate,
+  type RomMetadataDetails,
+  type MetadataPatch,
+  type MetadataUpdateMode,
+  type ReferenceCatalogues
+} from '../../../contracts/rom-metadata';
 import { Rom, type RomData } from '../../../domain/model/rom';
 import { Company } from '../../../domain/model/company';
 import { referenceCodes, type ReferenceValue } from '../../../domain/model/reference-value';
-import {
-  validateMetadataUpdate,
-  type CollectionMetadataRepository
-} from '../../contracts/collection-metadata';
+import type { RomMetadataRepository } from '../../contracts/rom-metadata';
 import { resolveMetadataScalars, shouldUpdateMetadata } from '../../../domain/services/metadata-values';
 import type { QueryExecutor } from '../../components/sqlite';
 
@@ -26,15 +24,15 @@ const COMPANIES = [
 ] as const;
 
 type ScalarMetadata = Omit<
-  CollectionMetadata,
+  RomMetadataDetails,
   'genres' | 'regions' | 'languages' | 'developers' | 'publishers'
 >;
 
 /** Manage release metadata and reference associations in a single transaction. */
-export class SqliteRomMetadataRepository implements CollectionMetadataRepository {
+export class SqliteRomMetadataRepository implements RomMetadataRepository {
   constructor(private readonly executor: QueryExecutor) {}
 
-  public find(romId: string): CollectionMetadata | null {
+  public find(romId: string): RomMetadataDetails | null {
     const row = this.executor.findOne<ScalarMetadata>(`${NAMESPACE}.findMetadata`, romId);
     if (!row) {
       return null;
@@ -67,7 +65,7 @@ export class SqliteRomMetadataRepository implements CollectionMetadataRepository
     romId: string,
     patch: MetadataPatch,
     mode: MetadataUpdateMode = 'replace'
-  ): CollectionMetadata {
+  ): RomMetadataDetails {
     validateMetadataUpdate(patch, mode);
     return this.executor.transaction(() => {
       const current = this.requireMetadata(romId);
@@ -86,7 +84,7 @@ export class SqliteRomMetadataRepository implements CollectionMetadataRepository
     });
   }
 
-  private requireMetadata(romId: string): CollectionMetadata {
+  private requireMetadata(romId: string): RomMetadataDetails {
     const metadata = this.find(romId);
     if (!metadata) {
       throw new Error('ROM not found in the library.');
@@ -94,7 +92,7 @@ export class SqliteRomMetadataRepository implements CollectionMetadataRepository
     return metadata;
   }
 
-  private updateScalars(current: CollectionMetadata, patch: MetadataPatch, mode: MetadataUpdateMode): void {
+  private updateScalars(current: RomMetadataDetails, patch: MetadataPatch, mode: MetadataUpdateMode): void {
     const { title, version, description, releaseDate, maxPlayers } = resolveMetadataScalars(
       new Rom(this.executor.findRequired<RomData>('rom.findRom', current.romId)),
       current,
@@ -127,7 +125,7 @@ export class SqliteRomMetadataRepository implements CollectionMetadataRepository
     }
   }
 
-  private updateCompanies(current: CollectionMetadata, patch: MetadataPatch, mode: MetadataUpdateMode): void {
+  private updateCompanies(current: RomMetadataDetails, patch: MetadataPatch, mode: MetadataUpdateMode): void {
     const selected = COMPANIES.filter(({ field }) =>
       shouldUpdateMetadata(patch[field], current[field].length === 0, mode)
     );

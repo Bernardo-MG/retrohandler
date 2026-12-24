@@ -55,7 +55,7 @@ test('plugin contracts are separate from implementation packages', () => {
         [
           "import type { RegistryIdentity } from '../registry-identity';",
           "import type { MetadataFields } from '../metadata';",
-          "import type { CollectionMetadataFields } from '../collection-metadata';"
+          "import type { RomMetadataFields } from '../rom-metadata';"
         ]
       );
     } else if (path.basename(file) === 'export.ts') {
@@ -71,7 +71,7 @@ test('plugin contracts are separate from implementation packages', () => {
         imports.map((statement) => statement.getText(tree)),
         [
           "import type { RegistryIdentity } from '../registry-identity';",
-          "import type { ArtworkType } from '../collection-metadata';"
+          "import type { ArtworkType } from '../rom-metadata';"
         ]
       );
     } else if (['configuration.ts', 'metadata-catalogue.ts'].includes(path.basename(file))) {
@@ -249,7 +249,7 @@ test('plugin, component, database, identification and settings modules do not mi
     ...sourceFiles(path.join(mainRoot, 'components')),
     ...sourceFiles(path.join(mainRoot, 'database')),
     ...sourceFiles(path.join(mainRoot, 'settings')),
-    ...sourceFiles(path.join(mainRoot, 'identification', 'collection'))
+    ...sourceFiles(path.join(mainRoot, 'identification', 'rom'))
   ];
   for (const file of files) {
     const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);

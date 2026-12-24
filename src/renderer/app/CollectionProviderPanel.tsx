@@ -1,4 +1,4 @@
-import { ARTWORK_TYPES, METADATA_FIELDS } from '../../contracts/collection-metadata';
+import { ARTWORK_TYPES, METADATA_FIELDS } from '../../contracts/rom-metadata';
 import { useCollectionProvider, type CollectionProviderProps } from './useCollectionProvider';
 
 export function CollectionProviderPanel(props: CollectionProviderProps) {

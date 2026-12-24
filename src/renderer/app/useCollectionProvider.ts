@@ -1,17 +1,17 @@
 import { useEffect, useState } from 'react';
 import { collectionApi } from '../api/desktop-api';
-import type { ArtworkType, CollectionMetadata, MetadataField } from '../../contracts/collection-metadata';
-import type { CollectionArtworkProvider, CollectionEnrichmentRequest } from '../../contracts/collection-api';
+import type { ArtworkType, RomMetadataDetails, MetadataField } from '../../contracts/rom-metadata';
+import type { RomArtworkProvider, RomEnrichmentRequest } from '../../contracts/library-api';
 import type { MetadataCandidate } from '../../contracts/plugins/metadata';
 import { ProviderSearch } from './provider-search';
 import type { RegistryIdentity } from '../../contracts/registry-identity';
 
 export interface CollectionProviderProps {
-  detail: CollectionMetadata | null;
+  detail: RomMetadataDetails | null;
   systemId: string | null;
   busy: boolean;
   onApply: (provider: string, candidate: string, fields: readonly MetadataField[]) => void;
-  onEnrich: (request: CollectionEnrichmentRequest) => void;
+  onEnrich: (request: RomEnrichmentRequest) => void;
 }
 
 export function useCollectionProvider({
@@ -23,7 +23,7 @@ export function useCollectionProvider({
 }: CollectionProviderProps) {
   const api = collectionApi();
   const [providers, setProviders] = useState<RegistryIdentity[]>([]);
-  const [artworkProviders, setArtworkProviders] = useState<CollectionArtworkProvider[]>([]);
+  const [artworkProviders, setArtworkProviders] = useState<RomArtworkProvider[]>([]);
   const [provider, setProvider] = useState('');
   const [artworkProvider, setArtworkProvider] = useState('');
   const [types, setTypes] = useState<ArtworkType[]>([]);

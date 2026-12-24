@@ -1,7 +1,7 @@
-import type { CollectionExportLibrary } from '../../src/main/contracts/collection-export';
+import type { LibraryExportReader } from '../../src/main/contracts/library-export';
 
 export function protectedRoots(
   roots: () => string[] = () => []
-): Pick<CollectionExportLibrary, 'protectedRoots'> {
+): Pick<LibraryExportReader, 'protectedRoots'> {
   return { protectedRoots: roots };
 }

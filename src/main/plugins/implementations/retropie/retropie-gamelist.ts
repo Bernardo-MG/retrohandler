@@ -2,13 +2,13 @@ import path from 'node:path';
 import { GameListDocument, GameListMerger, type GameListEntry } from '../../../components/emulationstation';
 import { retroPiePaths } from './retropie-paths';
 import { RetroPieReference } from './retropie-reference';
-import type { CollectionExportEntry } from '../../../contracts/collection-export';
+import type { RomExportEntry } from '../../../contracts/library-export';
 
 const RETROPIE_ROM_REFERENCE = /^(?:~|\/home\/[^/]+)\/RetroPie\/roms\/([^/]+)\/(.*)$/;
 const UNSUPPORTED_REFERENCE = /^(?:[/~]|[A-Za-z]:)|\\/;
 
 export type RetroPieGame = {
-  entry: CollectionExportEntry;
+  entry: RomExportEntry;
   image: string | null;
   marquee?: string | null;
 };

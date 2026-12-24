@@ -1,5 +1,2 @@
-export {
-  CollectionIdentificationService,
-  type CollectionIdentificationOptions
-} from './collection/collection-identification-service';
-export { CollectionContentInspector } from './collection/content-inspector';
+export { IdentificationService, type IdentificationOptions } from './rom/identification-service';
+export { RomContentInspector } from './rom/content-inspector';

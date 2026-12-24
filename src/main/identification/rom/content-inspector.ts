@@ -29,7 +29,7 @@ export interface InspectionObservation {
 }
 
 /** Inspect every content member of one registered physical file without extracting or writing it. */
-export class CollectionContentInspector {
+export class RomContentInspector {
   constructor(
     private readonly archives: ArchiveReader,
     private readonly fingerprints = new FingerprintReader(),

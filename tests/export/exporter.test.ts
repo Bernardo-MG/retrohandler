@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { protectedRoots } from '../helpers/protected-roots';
 import { withTestDirectory } from '../helpers/test-directory';
 import { exportConfiguration, retroPieExportService } from '../helpers/export-configuration';
-import type { CollectionExportEntry } from '../../src/main/contracts/collection-export';
+import type { RomExportEntry } from '../../src/main/contracts/library-export';
 import { exportEntry } from '../helpers/export-entry';
 import type { ExportOptions } from '../../src/contracts/plugins/export';
 import { ExportInputPreparer, type ExportLibrary } from '../../src/main/plugins/export';
@@ -19,11 +19,11 @@ const optionsFor = (destination: string): ExportOptions => ({
   includeArtwork: false,
   overrides: {}
 });
-const libraryFor = (entries: CollectionExportEntry[]): ExportLibrary => ({
+const libraryFor = (entries: RomExportEntry[]): ExportLibrary => ({
   selectExportEntries: async (systemId) =>
     entries.filter((entry) => systemId === null || entry.systemId === systemId)
 });
-const game = (source: string, relativePath: string): CollectionExportEntry =>
+const game = (source: string, relativePath: string): RomExportEntry =>
   exportEntry(path.dirname(path.resolve(source, relativePath)), path.basename(relativePath), relativePath);
 
 async function fixture(

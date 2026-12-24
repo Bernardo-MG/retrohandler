@@ -1,19 +1,19 @@
 import {
   METADATA_FIELDS,
-  type CollectionMetadata,
+  type RomMetadataDetails,
   type MetadataField,
   type MetadataUpdateMode
-} from '../../../contracts/collection-metadata';
+} from '../../../contracts/rom-metadata';
 import type { ProviderMetadata } from '../../../contracts/plugins/metadata';
-import type { CollectionMetadataRepository } from '../../contracts/collection-metadata';
+import type { RomMetadataRepository } from '../../contracts/rom-metadata';
 import type { MetadataProvider } from '../../plugins/capabilities';
 import { isProviderRecordId } from '../../components/validation/provider-record-id';
 import { throwIfCancelled } from '../../utils/cancellation';
 import { providerMetadataPatch } from './provider-metadata';
 
 /** Retrieve provider values outside transactions and apply only requested, available fields. */
-export class CollectionMetadataService {
-  constructor(private readonly repository: CollectionMetadataRepository) {}
+export class RomMetadataService {
+  constructor(private readonly repository: RomMetadataRepository) {}
 
   public async applyCandidate(
     romId: string,
@@ -22,13 +22,13 @@ export class CollectionMetadataService {
     fields: readonly MetadataField[] = METADATA_FIELDS,
     mode: MetadataUpdateMode = 'replace',
     signal?: AbortSignal
-  ): Promise<CollectionMetadata> {
+  ): Promise<RomMetadataDetails> {
     throwIfCancelled(signal);
     if (!isProviderRecordId(candidateId)) {
       throw new Error('Invalid metadata candidate.');
     }
     if (!this.repository.find(romId)) {
-      throw new Error('ROM not found in the collection.');
+      throw new Error('ROM not found in the library.');
     }
     const candidate = await provider.getMetadata(candidateId);
     throwIfCancelled(signal);
@@ -43,7 +43,7 @@ export class CollectionMetadataService {
     candidate: ProviderMetadata,
     fields: readonly MetadataField[] = METADATA_FIELDS,
     mode: MetadataUpdateMode = 'replace'
-  ): CollectionMetadata {
+  ): RomMetadataDetails {
     const patch = providerMetadataPatch(candidate, this.repository.referenceCatalogues(), fields);
     return this.repository.update(romId, patch, mode);
   }

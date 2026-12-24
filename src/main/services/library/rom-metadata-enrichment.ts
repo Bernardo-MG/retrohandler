@@ -1,28 +1,25 @@
-import type {
-  CollectionEnrichmentProgress,
-  CollectionEnrichmentResult
-} from '../../../contracts/collection-api';
+import type { RomEnrichmentProgress, RomEnrichmentResult } from '../../../contracts/library-api';
 import { setImmediate } from 'node:timers/promises';
-import { METADATA_FIELDS, type CollectionMetadata } from '../../../contracts/collection-metadata';
+import { METADATA_FIELDS, type RomMetadataDetails } from '../../../contracts/rom-metadata';
 import { type ArtworkType } from '../../../domain/model/rom-artwork';
-import type { ReferenceCatalogues } from '../../../contracts/collection-metadata';
+import type { ReferenceCatalogues } from '../../../contracts/rom-metadata';
 import type { CoverLookup } from '../../../contracts/plugins/artwork';
 import { romTitleTags } from '../../../rom/rom-search-identity';
-import type { CollectionMetadataRepository } from '../../contracts/collection-metadata';
+import type { RomMetadataRepository } from '../../contracts/rom-metadata';
 import type { ArtworkProvider, MetadataProvider } from '../../plugins/capabilities';
 import { throwIfCancelled } from '../../utils/cancellation';
-import type { CollectionArtworkService } from './collection-artwork-service';
+import type { RomArtworkService } from './rom-artwork-service';
 import { providerMetadataPatch } from './provider-metadata';
 
-export interface CollectionMetadataEnrichmentOptions {
+export interface RomMetadataEnrichmentOptions {
   metadata?: MetadataProvider;
   artwork?: ArtworkProvider;
   artworkTypes?: readonly ArtworkType[];
   signal?: AbortSignal;
-  onProgress?: (progress: CollectionEnrichmentProgress) => void;
+  onProgress?: (progress: RomEnrichmentProgress) => void;
 }
 
-function lookupIdentity(metadata: CollectionMetadata, references: ReferenceCatalogues): CoverLookup {
+function lookupIdentity(metadata: RomMetadataDetails, references: ReferenceCatalogues): CoverLookup {
   const taggedTitle = romTitleTags(metadata.title);
   const entry = romTitleTags(metadata.entryName.replace(/\.[^.]+$/, ''));
   const region = metadata.regions
@@ -50,18 +47,18 @@ function titleMatches(left: string, right: string): boolean {
   return left.trim().toLowerCase() === right.trim().toLowerCase();
 }
 
-/** Enrich a stable selection by ROM identity, without replacing existing collection values. */
-export class CollectionMetadataEnrichment {
+/** Enrich a stable selection by ROM identity, without replacing existing ROM metadata values. */
+export class RomMetadataEnrichment {
   constructor(
-    private readonly repository: CollectionMetadataRepository,
-    private readonly artwork: CollectionArtworkService
+    private readonly repository: RomMetadataRepository,
+    private readonly artwork: RomArtworkService
   ) {}
 
   public async run(
     systemId: string | null,
-    options: CollectionMetadataEnrichmentOptions
-  ): Promise<CollectionEnrichmentResult> {
-    const result: CollectionEnrichmentResult = {
+    options: RomMetadataEnrichmentOptions
+  ): Promise<RomEnrichmentResult> {
+    const result: RomEnrichmentResult = {
       processed: 0,
       metadataUpdated: 0,
       artworksAdded: 0,
@@ -144,14 +141,14 @@ export class CollectionMetadataEnrichment {
     return result;
   }
 
-  private hasMissingMetadata(metadata: CollectionMetadata): boolean {
+  private hasMissingMetadata(metadata: RomMetadataDetails): boolean {
     return METADATA_FIELDS.some(
       (field) => metadata[field] === null || (Array.isArray(metadata[field]) && metadata[field].length === 0)
     );
   }
 
   private async enrichMetadata(
-    initial: CollectionMetadata,
+    initial: RomMetadataDetails,
     provider: MetadataProvider,
     references: ReferenceCatalogues,
     signal?: AbortSignal

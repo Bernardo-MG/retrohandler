@@ -8,8 +8,8 @@ import { childOf, resolveSafeDirectorySync } from '../../components/filesystem/p
 import type { QueryExecutor } from '../../components/sqlite';
 import { RomFile, type RomFileData, type FileAvailability } from '../../../domain/model/rom-file';
 import { Rom, type RomData } from '../../../domain/model/rom';
-import type { CollectionFileDetails } from '../../../contracts/collection';
-import type { CollectionRegistration, DiscoveredRom } from '../../contracts/collection-registration';
+import type { RomFileDetails } from '../../../contracts/rom-file-details';
+import type { RomRegistration, DiscoveredRom } from '../../contracts/rom-registration';
 
 type ObservedFile = Pick<RomFileData, 'relativePath' | 'filename' | 'bytes'> & {
   modifiedAt: number;
@@ -18,7 +18,7 @@ type ObservedFile = Pick<RomFileData, 'relativePath' | 'filename' | 'bytes'> & {
 type ObservedRom = Omit<DiscoveredRom, 'files'> & { files: ObservedFile[] };
 
 /** Persist logical ROMs and their physical file inventory without writing to ROM locations. */
-export class SqliteRomRepository implements CollectionRegistration {
+export class SqliteRomRepository implements RomRegistration {
   constructor(private readonly executor: QueryExecutor) {}
 
   public register(discoveries: readonly DiscoveredRom[]): RomData[] {
@@ -81,7 +81,7 @@ export class SqliteRomRepository implements CollectionRegistration {
     return this.executor.findAll<RomFileData>('rom.filesForRom', id).map((row) => new RomFile(row).toData());
   }
 
-  public fileDetails(id: string): CollectionFileDetails[] {
+  public fileDetails(id: string): RomFileDetails[] {
     const rom = this.requireRom(id);
     return this.filesForRom(id).map((file) => ({
       ...file,

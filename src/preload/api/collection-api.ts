@@ -1,7 +1,7 @@
-import type { CollectionApi } from '../../desktop-api';
+import type { LibraryApi } from '../../desktop-api';
 import type { IpcClient } from '../ipc/ipc-client';
 
-export function createCollectionApi(client: IpcClient): CollectionApi {
+export function createCollectionApi(client: IpcClient): LibraryApi {
   return {
     queryCollection: (query, jobId) => client.invoke('queryCollection', query, jobId),
     cancelCollectionQuery: (jobId) => client.invoke('cancelCollectionQuery', jobId),

@@ -1,19 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SettingsSnapshot, AppSettings } from '../../shared';
+import type { LibraryBrowseQuery, LibraryEntry, GameGroup } from '../../contracts/library-browse';
+import type { DatCatalogueReceipt } from '../../contracts/identification';
 import type {
-  CollectionBrowseQuery,
-  CollectionLibraryEntry,
-  GameGroup
-} from '../../contracts/collection-library';
-import type { DatCatalogueReceipt } from '../../contracts/collection-identification';
-import type {
-  CollectionMetadata,
+  RomMetadataDetails,
   ReferenceCatalogues,
   ArtworkType,
   ArtworkCandidate
-} from '../../contracts/collection-metadata';
-import type { CollectionEnrichmentRequest } from '../../contracts/collection-api';
-import type { MetadataField } from '../../contracts/collection-metadata';
+} from '../../contracts/rom-metadata';
+import type { RomEnrichmentRequest } from '../../contracts/library-api';
+import type { MetadataField } from '../../contracts/rom-metadata';
 import { collectionApi } from '../api/desktop-api';
 import { watchTheme } from './theme';
 import { CollectionJob } from './collection-job';
@@ -22,7 +18,7 @@ import { CollectionSelection } from './collection-selection';
 export function useCollectionApp(initial: SettingsSnapshot) {
   const api = collectionApi();
   const [settings, setSettings] = useState(initial.settings);
-  const [query, setQuery] = useState<CollectionBrowseQuery>({
+  const [query, setQuery] = useState<LibraryBrowseQuery>({
     search: '',
     systemId: null,
     sort: 'title',
@@ -30,7 +26,7 @@ export function useCollectionApp(initial: SettingsSnapshot) {
     offset: 0,
     limit: 50
   });
-  const [rows, setRows] = useState<CollectionLibraryEntry[]>([]);
+  const [rows, setRows] = useState<LibraryEntry[]>([]);
   const [total, setTotal] = useState(0);
   const [systems, setSystems] = useState<readonly { id: string; name: string }[]>([]);
   const [groups, setGroups] = useState<GameGroup[]>([]);
@@ -39,7 +35,7 @@ export function useCollectionApp(initial: SettingsSnapshot) {
   const [selected, setSelected] = useState<string[]>([]);
   const [detailState, setDetailState] = useState(CollectionSelection.emptyDetail);
   const { detail, files, identity, artworks, candidates } = detailState;
-  function setDetail(value: CollectionMetadata | null) {
+  function setDetail(value: RomMetadataDetails | null) {
     setDetailState((old) =>
       value ? CollectionSelection.withMetadata(old, value) : CollectionSelection.emptyDetail()
     );
@@ -89,7 +85,7 @@ export function useCollectionApp(initial: SettingsSnapshot) {
   }, [api, job]);
   useEffect(() => watchTheme(settings.appearance.theme), [settings.appearance.theme]);
   const refresh = useCallback(
-    async (next: CollectionBrowseQuery) => {
+    async (next: LibraryBrowseQuery) => {
       const id = crypto.randomUUID();
       const page = await executeJob(
         id,
@@ -245,7 +241,7 @@ export function useCollectionApp(initial: SettingsSnapshot) {
       }),
     applyMetadata: (provider: string, candidate: string, fields: readonly MetadataField[]) =>
       void updateDetail(() => api.applyCollectionMetadata(provider, detail!.romId, candidate, fields)),
-    enrich: (request: CollectionEnrichmentRequest) =>
+    enrich: (request: RomEnrichmentRequest) =>
       void run(async () => {
         const id = crypto.randomUUID();
         const result = await executeJob(

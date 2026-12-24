@@ -3,15 +3,15 @@ import { isSystemId } from '../../../contracts/system-id';
 import { isIntegerInRange, isText } from '../../../contracts/validation';
 import type { QueryExecutor } from '../../components/sqlite';
 import type {
-  CollectionCounts,
-  CollectionLibraryPage,
-  CollectionLibraryQuery,
-  CollectionLibraryRecord,
-  CollectionLibraryStatistics,
-  CollectionSystemCounts,
+  LibraryCounts,
+  LibraryPage,
+  LibraryQuery,
+  LibraryRecord,
+  LibraryStatistics,
+  LibrarySystemCounts,
   GameGroup
-} from '../../../contracts/collection-library';
-import type { CollectionLibraryReader } from '../../contracts/collection-library';
+} from '../../../contracts/library-browse';
+import type { LibraryReader } from '../../contracts/library';
 import { Game } from '../../../domain/model/game';
 
 const NAMESPACE = 'library';
@@ -22,10 +22,10 @@ const SORTS = {
 } as const;
 
 /** Browse logical releases and maintain their optional game relationships. */
-export class SqliteLibraryRepository implements CollectionLibraryReader {
+export class SqliteLibraryRepository implements LibraryReader {
   constructor(private readonly executor: QueryExecutor) {}
 
-  public queryLibrary(query: CollectionLibraryQuery): CollectionLibraryPage<CollectionLibraryRecord> {
+  public queryLibrary(query: LibraryQuery): LibraryPage<LibraryRecord> {
     const { source, where, params, order, direction } = this.selection(query);
     const count = this.executor.queries.render(`${NAMESPACE}.count`, { source, where });
     const page = this.executor.queries.render(`${NAMESPACE}.page`, {
@@ -39,16 +39,11 @@ export class SqliteLibraryRepository implements CollectionLibraryReader {
     });
     return this.executor.transaction(() => ({
       total: this.executor.findRequired<{ total: number }>({ sql: count }, ...params).total,
-      items: this.executor.findAll<CollectionLibraryRecord>(
-        { sql: page },
-        ...params,
-        query.limit,
-        query.offset
-      )
+      items: this.executor.findAll<LibraryRecord>({ sql: page }, ...params, query.limit, query.offset)
     }));
   }
 
-  public matchingRomIds(query: CollectionLibraryQuery): string[] {
+  public matchingRomIds(query: LibraryQuery): string[] {
     const { source, where, params, order, direction } = this.selection(query);
     const sql = this.executor.queries.render(`${NAMESPACE}.matchingIds`, {
       source,
@@ -60,17 +55,17 @@ export class SqliteLibraryRepository implements CollectionLibraryReader {
     return this.executor.findAll<{ id: string }>({ sql }, ...params).map(({ id }) => id);
   }
 
-  public findEntry(romId: string): CollectionLibraryRecord | null {
+  public findEntry(romId: string): LibraryRecord | null {
     const sql = this.executor.queries.render(`${NAMESPACE}.findEntry`, {
       source: this.executor.queries.sql(`${NAMESPACE}.source`),
       columns: this.executor.queries.sql(`${NAMESPACE}.columns`),
       details: this.executor.queries.sql(`${NAMESPACE}.details`),
       files: this.fileTotals('WHERE rom_id = ?')
     });
-    return this.executor.findOne<CollectionLibraryRecord>({ sql }, romId, romId);
+    return this.executor.findOne<LibraryRecord>({ sql }, romId, romId);
   }
 
-  public statistics(): CollectionLibraryStatistics {
+  public statistics(): LibraryStatistics {
     const source = this.executor.queries.sql(`${NAMESPACE}.source`);
     const files = this.fileTotals();
     const totals = this.executor.queries.render(`${NAMESPACE}.statistics`, {
@@ -86,8 +81,8 @@ export class SqliteLibraryRepository implements CollectionLibraryReader {
       grouping: 'GROUP BY r.system_id ORDER BY r.system_id'
     });
     return this.executor.transaction(() => ({
-      total: this.executor.findRequired<CollectionCounts>({ sql: totals }),
-      systems: this.executor.findAll<CollectionSystemCounts>({ sql: systems })
+      total: this.executor.findRequired<LibraryCounts>({ sql: totals }),
+      systems: this.executor.findAll<LibrarySystemCounts>({ sql: systems })
     }));
   }
 
@@ -193,7 +188,7 @@ export class SqliteLibraryRepository implements CollectionLibraryReader {
     return this.executor.queries.render(`${NAMESPACE}.files`, { scope });
   }
 
-  private selection(query: CollectionLibraryQuery): {
+  private selection(query: LibraryQuery): {
     source: string;
     where: string;
     params: unknown[];
@@ -235,7 +230,7 @@ export class SqliteLibraryRepository implements CollectionLibraryReader {
     };
   }
 
-  private validateQuery(query: CollectionLibraryQuery): void {
+  private validateQuery(query: LibraryQuery): void {
     if (
       !isText(query.search, 256) ||
       query.search.includes('\0') ||

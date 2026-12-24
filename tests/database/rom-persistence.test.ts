@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { QueryExecutor, SqlQueryRegistry } from '../../src/main/components/sqlite';
 import { SqliteRomRepository } from '../../src/main/database/repositories/rom';
 import { LogicalRomScanner } from '../../src/main/scanner';
-import { CollectionScanService } from '../../src/main/services/library/collection-scan-service';
+import { RomScanService } from '../../src/main/services/library/rom-scan-service';
 import { sqliteTestAdapter } from '../helpers/sqlite-test-adapter';
 import { withTestDirectory } from '../helpers/test-directory';
 
@@ -240,7 +240,7 @@ test('scan a playlist with nested disc descriptors and register a single logical
     await writeFile(path.join(root, 'Disc2.chd'), 'disc');
     await writeFile(path.join(root, 'readme.txt'), 'ignored');
     await withCollection(async (repository) => {
-      const service = new CollectionScanService(repository, new LogicalRomScanner());
+      const service = new RomScanService(repository, new LogicalRomScanner());
       const result = await service.scanFolder(root, 'psx');
       assert.equal(result.roms.length, 1);
       assert.equal(result.ignored, 1);
@@ -273,7 +273,7 @@ test('scan folder-based releases, discover additions, relocate and remove withou
     await mkdir(path.join(folder, 'DATA'), { recursive: true });
     await writeFile(path.join(folder, 'DOOM.EXE'), 'exe');
     await withCollection(async (repository, executor) => {
-      const service = new CollectionScanService(repository, new LogicalRomScanner());
+      const service = new RomScanService(repository, new LogicalRomScanner());
       const [rom] = (await service.scanFolder(original, 'dos')).roms;
       assert.equal(rom.entryName, 'Doom');
       await writeFile(path.join(folder, 'DATA', 'LEVEL.DAT'), 'level');
@@ -319,7 +319,7 @@ test('reject circular and escaping descriptor references without committing a sc
     await writeFile(first, 'b.m3u\n');
     await writeFile(second, 'a.m3u\n');
     await withCollection(async (repository, executor) => {
-      const service = new CollectionScanService(repository, new LogicalRomScanner());
+      const service = new RomScanService(repository, new LogicalRomScanner());
       await assert.rejects(service.scanFolder(root, 'psx'), /Circular/);
       await writeFile(first, '../outside.chd\n');
       await assert.rejects(service.scanFolder(root, 'psx'), /escapes directory boundary/);
@@ -333,7 +333,7 @@ test('reject a shared track across releases and leave the collection unchanged',
     await writeFile(path.join(root, 'b.cue'), 'FILE "track.bin" BINARY\n');
     await writeFile(path.join(root, 'track.bin'), 'track');
     await withCollection(async (repository, executor) => {
-      const service = new CollectionScanService(repository, new LogicalRomScanner());
+      const service = new RomScanService(repository, new LogicalRomScanner());
       await assert.rejects(service.scanFolder(root, 'psx'), /multiple discovered ROMs/);
       assert.deepEqual(executor.findAll({ sql: 'SELECT * FROM roms' }), []);
     });
@@ -344,7 +344,7 @@ test('cancel a logical scan before committing its ROMs', () =>
     await writeFile(path.join(root, 'game.nes'), 'rom');
     await withCollection(async (repository, executor) => {
       const controller = new AbortController();
-      const service = new CollectionScanService(repository, new LogicalRomScanner());
+      const service = new RomScanService(repository, new LogicalRomScanner());
       await assert.rejects(
         service.scanFolder(root, 'nes', {
           signal: controller.signal,
@@ -362,7 +362,7 @@ test('discover standalone cartridge files and archives as individual releases', 
     await writeFile(path.join(root, 'Game (Japan).zip'), 'archive');
     await writeFile(path.join(root, 'notes.txt'), 'notes');
     await withCollection(async (repository) => {
-      const service = new CollectionScanService(repository, new LogicalRomScanner());
+      const service = new RomScanService(repository, new LogicalRomScanner());
       const result = await service.scanFolder(root, 'nes');
       assert.equal(result.ignored, 1);
       assert.deepEqual(result.roms.map((rom) => rom.entryName).sort(), [
@@ -383,7 +383,7 @@ test('reject relocation onto another registered release and keep both original r
     await writeFile(path.join(root, 'a.nes'), 'a');
     await writeFile(path.join(root, 'b.nes'), 'b');
     await withCollection(async (repository) => {
-      const service = new CollectionScanService(repository, new LogicalRomScanner());
+      const service = new RomScanService(repository, new LogicalRomScanner());
       const [a, b] = (await service.scanFolder(root, 'nes')).roms;
       assert.throws(() => repository.relocate(a.id, root, b.entryName), /already belongs/);
       assert.equal(repository.findRom(a.id)?.entryName, a.entryName);

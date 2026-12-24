@@ -1,7 +1,7 @@
 import type { Dialog, IpcMain, IpcMainInvokeEvent } from 'electron';
 import { channels } from '../../ipc-channels';
-import type { FileInspectionReceipt } from '../../contracts/collection-identification';
-import type { CollectionIdentificationService } from '../identification';
+import type { FileInspectionReceipt } from '../../contracts/identification';
+import type { IdentificationService } from '../identification';
 import type { LibraryOperations } from '../services/library';
 import { RendererJobs, sendProgress } from './renderer-jobs';
 import {
@@ -13,7 +13,7 @@ import {
 
 export function registerCollectionIdentificationIpc(
   identification: Pick<
-    CollectionIdentificationService,
+    IdentificationService,
     'listDats' | 'importDat' | 'removeDat' | 'inspectRom' | 'inspectSystem' | 'evaluateRom' | 'compareRom'
   >,
   ipcMain: Pick<IpcMain, 'handle'>,

@@ -1,41 +1,35 @@
 import { isOneOf } from '../../../contracts/validation';
-import {
-  IDENTIFICATION_STATUSES,
-  type Identification
-} from '../../../domain/model/identification';
+import { IDENTIFICATION_STATUSES, type Identification } from '../../../domain/model/identification';
 import { COMPLETENESS_STATUSES } from '../../../domain/model/completeness';
 import type {
-  CollectionBrowseQuery,
-  CollectionLibraryEntry,
-  CollectionLibraryPage,
-  CollectionLibraryRecord
-} from '../../../contracts/collection-library';
-import type {
-  CollectionIdentificationReader,
-  CollectionLibraryReader
-} from '../../contracts/collection-library';
+  LibraryBrowseQuery,
+  LibraryEntry,
+  LibraryPage,
+  LibraryRecord
+} from '../../../contracts/library-browse';
+import type { IdentificationReader, LibraryReader } from '../../contracts/library';
 import { throwIfCancelled } from '../../utils/cancellation';
 
 /** Calculate identification from current observations rather than storing a second status. */
-export class CollectionLibraryService {
+export class LibraryService {
   constructor(
-    private readonly library: CollectionLibraryReader,
-    private readonly identification: CollectionIdentificationReader
+    private readonly library: LibraryReader,
+    private readonly identification: IdentificationReader
   ) {}
 
   public async queryLibrary(
-    query: CollectionBrowseQuery,
+    query: LibraryBrowseQuery,
     signal?: AbortSignal
-  ): Promise<CollectionLibraryPage<CollectionLibraryEntry>> {
+  ): Promise<LibraryPage<LibraryEntry>> {
     const { identification, completeness, ...selection } = query;
     if (
       (identification != null && !isOneOf(identification, IDENTIFICATION_STATUSES)) ||
       (completeness != null && !isOneOf(completeness, COMPLETENESS_STATUSES))
     ) {
-      throw new Error('Invalid collection identification filter.');
+      throw new Error('Invalid library identification filter.');
     }
     throwIfCancelled(signal);
-    const items: CollectionLibraryEntry[] = [];
+    const items: LibraryEntry[] = [];
     if (identification == null && completeness == null) {
       const page = this.library.queryLibrary(selection);
       for (const record of page.items) {
@@ -74,7 +68,7 @@ export class CollectionLibraryService {
     return result;
   }
 
-  private entry(record: CollectionLibraryRecord, result: Identification): CollectionLibraryEntry {
+  private entry(record: LibraryRecord, result: Identification): LibraryEntry {
     return { ...record, identificationStatus: result.status, completeness: result.completeness };
   }
 }

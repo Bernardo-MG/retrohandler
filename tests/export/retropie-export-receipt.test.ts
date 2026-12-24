@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { protectedRoots } from '../helpers/protected-roots';
 import { createTestImageCache } from '../helpers/image-cache';
 import { exportConfiguration, retroPieExportService } from '../helpers/export-configuration';
-import type { CollectionExportEntry } from '../../src/main/contracts/collection-export';
+import type { RomExportEntry } from '../../src/main/contracts/library-export';
 import { exportEntry } from '../helpers/export-entry';
 import type { ImageCache } from '../../src/main/components/images';
 import { FileDestination } from '../../src/main/components/file-operations/file-destination';
@@ -18,7 +18,7 @@ const secondId = `${'b'.repeat(64)}.png`;
 const thirdId = `${'c'.repeat(64)}.png`;
 const body = Buffer.from('cached artwork');
 
-function entry(source: string, filename: string, artworkId: string, systemId = 'nes'): CollectionExportEntry {
+function entry(source: string, filename: string, artworkId: string, systemId = 'nes'): RomExportEntry {
   return {
     ...exportEntry(source, filename, filename, systemId),
     artworks: [{ type: 'boxart', filename: artworkId }]
@@ -26,7 +26,7 @@ function entry(source: string, filename: string, artworkId: string, systemId = '
 }
 
 function createService(
-  entries: CollectionExportEntry[],
+  entries: RomExportEntry[],
   read: ImageCache['read'] = async () => ({ body, mime: 'image/png' })
 ): ExportService {
   return retroPieExportService(

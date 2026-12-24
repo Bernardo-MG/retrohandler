@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { test } from 'node:test';
-import type { CollectionApi } from '../../src/contracts/collection-api';
+import type { LibraryApi } from '../../src/contracts/library-api';
 import { channels } from '../../src/ipc-channels';
 import { createCollectionDesktopApi } from '../../src/preload/desktop-api';
 import type { IpcTransport } from '../../src/preload/ipc/ipc-client';
@@ -58,7 +58,7 @@ const requests = {
     'enrich'
   ],
   cancelCollectionEnrichment: ['enrich']
-} satisfies { [K in Exclude<keyof CollectionApi, `on${string}`>]: Parameters<CollectionApi[K]> };
+} satisfies { [K in Exclude<keyof LibraryApi, `on${string}`>]: Parameters<LibraryApi[K]> };
 
 test('collection bridge forwards every collection request without exposing legacy model operations', async () => {
   const transport = new Transport();

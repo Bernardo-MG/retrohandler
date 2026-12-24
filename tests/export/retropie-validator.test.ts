@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { CollectionExportEntry } from '../../src/main/contracts/collection-export';
+import type { RomExportEntry } from '../../src/main/contracts/library-export';
 import { exportEntry } from '../helpers/export-entry';
 import { RetroPieValidator } from '../../src/main/plugins/implementations/retropie/retropie-validator';
 
-const entry = (systemId: string): CollectionExportEntry =>
+const entry = (systemId: string): RomExportEntry =>
   exportEntry('/source', `${systemId}.zip`, systemId, systemId);
 
 test('RetroPie resolves default mappings and own overrides', () => {

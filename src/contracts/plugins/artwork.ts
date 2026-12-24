@@ -1,5 +1,5 @@
 import type { RegistryIdentity } from '../registry-identity';
-import type { ArtworkType } from '../collection-metadata';
+import type { ArtworkType } from '../rom-metadata';
 
 export interface CoverChoice {
   title: string;

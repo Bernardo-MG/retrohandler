@@ -1,4 +1,4 @@
-import type { CollectionApi } from './contracts/collection-api';
+import type { LibraryApi } from './contracts/library-api';
 import type {
   AppSettings,
   CacheCleanupReceipt,
@@ -29,7 +29,7 @@ export interface SettingsApi {
 
 /** The desktop bridge composed from collection and plugin capabilities. */
 export interface CollectionDesktopApi
-  extends CollectionApi,
+  extends LibraryApi,
     SystemsApi,
     SettingsApi,
     MetadataProviderApi,
@@ -39,4 +39,4 @@ export interface CollectionDesktopApi
   searchMetadata(providerId: string, query: string, system: string): Promise<MetadataCandidate[]>;
 }
 
-export type { CollectionApi } from './contracts/collection-api';
+export type { LibraryApi } from './contracts/library-api';

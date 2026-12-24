@@ -1,18 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type {
-  CollectionMetadataFields,
-  MetadataPatch,
-  MetadataUpdateMode
-} from '../../src/contracts/collection-metadata';
+import type { RomMetadataFields, MetadataPatch, MetadataUpdateMode } from '../../src/contracts/rom-metadata';
 import { resolveMetadataScalars, shouldUpdateMetadata } from '../../src/domain/services/metadata-values';
 
-import { validateMetadataUpdate } from '../../src/main/contracts/collection-metadata';
+import { validateMetadataUpdate } from '../../src/contracts/rom-metadata';
 import { Rom } from '../../src/domain/model/rom';
 import { Company } from '../../src/domain/model/company';
 import { RomMetadata } from '../../src/domain/model/rom-metadata';
 
-const current: CollectionMetadataFields = {
+const current: RomMetadataFields = {
   title: 'Original',
   version: null,
   description: 'Existing',

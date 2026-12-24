@@ -7,10 +7,10 @@ import {
   type ArtworkType,
   type MetadataField,
   type MetadataPatch
-} from '../../contracts/collection-metadata';
-import type { CollectionBrowseQuery } from '../../contracts/collection-library';
+} from '../../contracts/rom-metadata';
+import type { LibraryBrowseQuery } from '../../contracts/library-browse';
 import type { CoverLookup, CoverSearch } from '../../contracts/plugins/artwork';
-import type { CollectionEnrichmentRequest } from '../../contracts/collection-api';
+import type { RomEnrichmentRequest } from '../../contracts/library-api';
 import { isJobId, parseRegistryId } from './validation';
 
 const MAX_BATCH = 250_000;
@@ -59,11 +59,11 @@ export function parseCollectionJob(value: unknown): string {
 }
 
 /** The collection reader owns filter and page validation, including semantic status values. */
-export function parseCollectionQuery(value: unknown): CollectionBrowseQuery {
+export function parseCollectionQuery(value: unknown): LibraryBrowseQuery {
   if (!isRecord(value)) {
     throw new Error('Invalid collection query.');
   }
-  return value as unknown as CollectionBrowseQuery;
+  return value as unknown as LibraryBrowseQuery;
 }
 
 function isMetadataText(value: unknown, limit: number): value is string {
@@ -158,7 +158,7 @@ export function parseCollectionArtworkSearch(value: unknown): CoverSearch & { ty
   };
 }
 
-export function parseCollectionEnrichment(value: unknown): CollectionEnrichmentRequest {
+export function parseCollectionEnrichment(value: unknown): RomEnrichmentRequest {
   if (!isRecord(value) || (value.systemId !== null && !isSystemId(value.systemId))) {
     throw new Error('Invalid collection enrichment request.');
   }

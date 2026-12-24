@@ -10,7 +10,7 @@ import type { DatCatalogueDefinition } from '../../src/domain/services/dat-defin
 import type { ContentMatch } from '../../src/domain/model/dat-match';
 import { SqliteRomRepository } from '../../src/main/database/repositories/rom';
 import { SqliteIdentificationRepository } from '../../src/main/database/repositories/identification';
-import { CollectionIdentificationService, CollectionContentInspector } from '../../src/main/identification';
+import { IdentificationService, RomContentInspector } from '../../src/main/identification';
 import { assignContents } from '../../src/domain/services/content-assignment';
 import { DatCatalogueReader } from '../../src/main/identification/dat/dat-catalogue-reader';
 import { createArchiveFixture } from '../helpers/archive-fixtures';
@@ -32,7 +32,7 @@ async function withCollection<T>(
   run: (fixture: {
     collection: SqliteRomRepository;
     repository: SqliteIdentificationRepository;
-    service: CollectionIdentificationService;
+    service: IdentificationService;
     executor: QueryExecutor;
   }) => Promise<T> | T,
   archives: ArchiveReader = new ZipArchiveReader({
@@ -55,7 +55,7 @@ async function withCollection<T>(
     });
     const collection = new SqliteRomRepository(executor);
     const repository = new SqliteIdentificationRepository(executor);
-    const service = new CollectionIdentificationService(repository, new CollectionContentInspector(archives));
+    const service = new IdentificationService(repository, new RomContentInspector(archives));
     return await run({ collection, repository, service, executor });
   } finally {
     handle.close();

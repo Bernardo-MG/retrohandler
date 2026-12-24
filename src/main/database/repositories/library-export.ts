@@ -2,17 +2,16 @@ import { MAX_EXPORT_ENTRIES } from '../../../contracts/plugins/export';
 import { isSystemId } from '../../../contracts/system-id';
 import type { RomArtworkData } from '../../../domain/model/rom-artwork';
 import type { QueryExecutor } from '../../components/sqlite';
-import type { CollectionExportEntry, CollectionExportLibrary } from '../../contracts/collection-export';
+import type { RomExportEntry, LibraryExportReader } from '../../contracts/library-export';
 import type { RomData } from '../../../domain/model/rom';
 
-type ExportRow = RomData &
-  Pick<CollectionExportEntry['metadata'], 'description' | 'releaseDate' | 'maxPlayers'>;
+type ExportRow = RomData & Pick<RomExportEntry['metadata'], 'description' | 'releaseDate' | 'maxPlayers'>;
 
 /** Read one coherent selection from the normalized catalogue, without inspecting ROM files. */
-export class SqliteLibraryExportRepository implements CollectionExportLibrary {
+export class SqliteLibraryExportRepository implements LibraryExportReader {
   constructor(private readonly executor: QueryExecutor) {}
 
-  public selectExportEntries(systemId: string | null): CollectionExportEntry[] {
+  public selectExportEntries(systemId: string | null): RomExportEntry[] {
     if (systemId !== null && !isSystemId(systemId)) {
       throw new Error('Invalid export system.');
     }
@@ -37,7 +36,7 @@ export class SqliteLibraryExportRepository implements CollectionExportLibrary {
           publishers: this.names('rom-metadata.romPublishers', rom.id)
         },
         files: this.executor
-          .findAll<CollectionExportEntry['files'][number]>('rom.filesForRom', rom.id)
+          .findAll<RomExportEntry['files'][number]>('rom.filesForRom', rom.id)
           .map(({ relativePath, filename }) => ({ relativePath, filename })),
         artworks: this.executor
           .findAll<RomArtworkData>('rom-artwork.list', rom.id)

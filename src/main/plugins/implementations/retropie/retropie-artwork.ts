@@ -1,12 +1,12 @@
 import type { ArtworkType } from '../../../../domain/model/rom-artwork';
-import type { CollectionExportEntry } from '../../../contracts/collection-export';
+import type { RomExportEntry } from '../../../contracts/library-export';
 
 /** Map the supported artwork roles to EmulationStation fields without inventing image types. */
 export class RetroPieArtwork {
   public readonly imageCandidates: readonly string[];
   public readonly marquee: string | null;
 
-  constructor(entry: CollectionExportEntry) {
+  constructor(entry: RomExportEntry) {
     const files = new Map(entry.artworks.map(({ type, filename }) => [type, filename]));
     const priority: readonly ArtworkType[] = ['boxart', 'mix', 'screenshot', 'title_screen'];
     this.imageCandidates = [

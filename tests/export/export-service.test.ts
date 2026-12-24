@@ -4,18 +4,18 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { protectedRoots } from '../helpers/protected-roots';
 import type { ExportOptions } from '../../src/contracts/plugins/export';
-import type { CollectionExportEntry } from '../../src/main/contracts/collection-export';
+import type { RomExportEntry } from '../../src/main/contracts/library-export';
 import { exportEntry } from '../helpers/export-entry';
 import { FolderExportError, type Exporter } from '../../src/main/plugins/capabilities';
 import { ExportInputPreparer, ExportService } from '../../src/main/plugins/export';
 import { RetroPieValidator } from '../../src/main/plugins/implementations/retropie/retropie-validator';
 import { withTestDirectory } from '../helpers/test-directory';
 
-function entry(source: string, id: string, filename: string, systemId = 'nes'): CollectionExportEntry {
+function entry(source: string, id: string, filename: string, systemId = 'nes'): RomExportEntry {
   return exportEntry(source, filename, id, systemId);
 }
 
-function service(entries: readonly CollectionExportEntry[], run: Exporter['export']): ExportService {
+function service(entries: readonly RomExportEntry[], run: Exporter['export']): ExportService {
   const input = new ExportInputPreparer(
     {
       selectExportEntries: (systemId) =>

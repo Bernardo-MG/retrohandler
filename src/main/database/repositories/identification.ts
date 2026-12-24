@@ -4,7 +4,7 @@ import {
   type DatGameComparisonInput,
   normalizeDat
 } from '../../../domain/services/dat-definition';
-import type { DatCatalogueReceipt } from '../../../contracts/collection-identification';
+import type { DatCatalogueReceipt } from '../../../contracts/identification';
 import type { ContentMatch } from '../../../domain/model/dat-match';
 import { RomFile, type FileInspection } from '../../../domain/model/rom-file';
 import {
@@ -16,7 +16,7 @@ import type { FingerprintData, FingerprintAlgorithm } from '../../../domain/mode
 import { RomContent } from '../../../domain/model/rom-content';
 import { DatGame } from '../../../domain/model/dat-game';
 import { DatEntry } from '../../../domain/model/dat-entry';
-import type { CollectionIdentificationRepository } from '../../contracts/collection-identification';
+import type { IdentificationRepository } from '../../contracts/identification';
 
 interface DigestRow {
   algorithm: FingerprintAlgorithm | null;
@@ -33,7 +33,7 @@ type DefinitionRow = Omit<DatGameComparisonInput, 'id' | 'entries'> &
   };
 
 /** The match relation is maintained in the transactions that change either side. */
-export class SqliteIdentificationRepository implements CollectionIdentificationRepository {
+export class SqliteIdentificationRepository implements IdentificationRepository {
   constructor(private readonly executor: QueryExecutor) {}
 
   public importDat(input: DatCatalogueDefinition, replaceExisting: boolean): DatCatalogueReceipt | null {

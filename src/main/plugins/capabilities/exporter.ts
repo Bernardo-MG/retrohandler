@@ -1,12 +1,12 @@
 import type { RegistryIdentity } from '../../../contracts/registry-identity';
 import type { ExportReceipt, ExportValidation } from '../../../contracts/plugins/export';
-import type { CollectionExportEntry } from '../../contracts/collection-export';
+import type { RomExportEntry } from '../../contracts/library-export';
 import type { FileDestination } from '../../components/file-operations/file-destination';
 
 export interface FolderExport {
   readonly destination: FileDestination;
   readonly folder: string;
-  readonly entries: readonly CollectionExportEntry[];
+  readonly entries: readonly RomExportEntry[];
   readonly includeArtwork: boolean;
 }
 
@@ -16,10 +16,10 @@ export interface Exporter extends RegistryIdentity {
 
 export interface ExportValidator {
   validate(
-    entries: readonly CollectionExportEntry[],
+    entries: readonly RomExportEntry[],
     overrides: Readonly<Record<string, string>>
   ): {
-    references: ReadonlyMap<string, { folder: string; entries: readonly CollectionExportEntry[] }>;
+    references: ReadonlyMap<string, { folder: string; entries: readonly RomExportEntry[] }>;
     validation: ExportValidation;
   };
   validateFolderExport(folderExport: FolderExport): void;

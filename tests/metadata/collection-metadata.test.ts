@@ -5,16 +5,16 @@ import { QueryExecutor, SqlQueryRegistry } from '../../src/main/components/sqlit
 import { SqliteRomMetadataRepository } from '../../src/main/database/repositories/rom-metadata';
 import { SqliteRomArtworkRepository } from '../../src/main/database/repositories/rom-artwork';
 import { SqliteRomRepository } from '../../src/main/database/repositories/rom';
-import { CollectionMetadataService } from '../../src/main/services/library/collection-metadata-service';
-import { CollectionArtworkService } from '../../src/main/services/library/collection-artwork-service';
-import { CollectionMetadataEnrichment } from '../../src/main/services/library/collection-metadata-enrichment';
+import { RomMetadataService } from '../../src/main/services/library/rom-metadata-service';
+import { RomArtworkService } from '../../src/main/services/library/rom-artwork-service';
+import { RomMetadataEnrichment } from '../../src/main/services/library/rom-metadata-enrichment';
 import { launchBoxMetadata } from '../../src/main/plugins/implementations/launchbox/launchbox-metadata';
 import { Libretro } from '../../src/main/plugins/implementations/libretro/libretro';
 import { HttpClient } from '../../src/main/components/http/http-client';
 import type { MetadataProvider } from '../../src/main/plugins/capabilities/metadata-provider';
 import type { ArtworkProvider } from '../../src/main/plugins/capabilities/artwork-provider';
 import type { ProviderMetadata } from '../../src/contracts/plugins/metadata';
-import type { MetadataPatch } from '../../src/contracts/collection-metadata';
+import type { MetadataPatch } from '../../src/contracts/rom-metadata';
 import { sqliteTestAdapter } from '../helpers/sqlite-test-adapter';
 import { withTestDirectory } from '../helpers/test-directory';
 import { createTestImageCache } from '../helpers/image-cache';
@@ -182,7 +182,7 @@ test('provider selection ignores unavailable and unknown fields and fills only m
       maxPlayers: 2,
       regions: ['US']
     });
-    const service = new CollectionMetadataService(metadata);
+    const service = new RomMetadataService(metadata);
     const candidate = providerMetadata({
       title: 'Imported',
       description: '',
@@ -230,7 +230,7 @@ test('LaunchBox maps multiple values to collection references without splitting 
       publisher: 'Publisher; Studio A',
       genre: 'Action & Adventure; Role-Playing; Platformer; Unknown label'
     });
-    const service = new CollectionMetadataService(metadata);
+    const service = new RomMetadataService(metadata);
     const applied = service.applyProvider('a', candidate);
     assert.deepEqual(applied.genres, ['action', 'adventure', 'platform', 'rpg']);
     assert.deepEqual(applied.developers, ['Co., Ltd.', 'Studio A']);
@@ -242,7 +242,7 @@ test('artwork types have independent assignments and shared cache references', (
   withTestDirectory('collection-artwork-', async (root) =>
     withCollection(async ({ executor, artwork, collection }) => {
       const cache = createTestImageCache(root);
-      const service = new CollectionArtworkService(artwork, cache);
+      const service = new RomArtworkService(artwork, cache);
       const first = await cache.store(PNG);
       const second = await cache.store(Buffer.concat([PNG, Buffer.from('different')]));
       assert.equal(await service.assign('a', 'boxart', first), true);
@@ -312,8 +312,8 @@ test('enrichment uses stable ROM IDs, preserves curated fields and refuses ambig
       metadata.update('a', { description: 'Custom', genres: ['puzzle'], regions: ['JP'], version: 'Rev A' });
       const cache = createTestImageCache(root);
       const filename = await cache.store(PNG);
-      const art = new CollectionArtworkService(artwork, cache);
-      const enrichment = new CollectionMetadataEnrichment(metadata, art);
+      const art = new RomArtworkService(artwork, cache);
+      const enrichment = new RomMetadataEnrichment(metadata, art);
       const lookupCalls: string[] = [];
       const meta = provider(
         providerMetadata({ description: 'Do not replace', languages: ['ja'], regions: ['US'] })
@@ -362,9 +362,9 @@ test('enrichment uses stable ROM IDs, preserves curated fields and refuses ambig
 test('enrichment cancellation prevents a fetched candidate from being written', () =>
   withTestDirectory('collection-cancel-', async (root) =>
     withCollection(async ({ metadata, artwork }) => {
-      const service = new CollectionMetadataEnrichment(
+      const service = new RomMetadataEnrichment(
         metadata,
-        new CollectionArtworkService(artwork, createTestImageCache(root))
+        new RomArtworkService(artwork, createTestImageCache(root))
       );
       const signal = new AbortController();
       const meta = provider(providerMetadata());
@@ -382,9 +382,9 @@ test('enrichment cancellation prevents a fetched candidate from being written', 
 test('enrichment does not apply metadata fetched for an identity that changed during lookup', () =>
   withTestDirectory('collection-identity-', async (root) =>
     withCollection(async ({ metadata, artwork }) => {
-      const service = new CollectionMetadataEnrichment(
+      const service = new RomMetadataEnrichment(
         metadata,
-        new CollectionArtworkService(artwork, createTestImageCache(root))
+        new RomArtworkService(artwork, createTestImageCache(root))
       );
       const meta = provider(providerMetadata());
       meta.getMetadata = () => {
@@ -404,7 +404,7 @@ test('typed provider search results can be assigned independently of the metadat
     withCollection(async ({ artwork, executor }) => {
       const cache = createTestImageCache(root);
       const filename = await cache.store(PNG);
-      const service = new CollectionArtworkService(artwork, cache);
+      const service = new RomArtworkService(artwork, cache);
       const source: ArtworkProvider = {
         id: 'art',
         name: 'Art',

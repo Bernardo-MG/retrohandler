@@ -9,6 +9,6 @@ export interface DiscoveredRom {
   files: readonly string[];
 }
 
-export interface CollectionRegistration {
+export interface RomRegistration {
   register(discoveries: readonly DiscoveredRom[]): RomData[];
 }

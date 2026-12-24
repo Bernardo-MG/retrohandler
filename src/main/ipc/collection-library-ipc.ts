@@ -1,10 +1,10 @@
 import type { Dialog, IpcMain } from 'electron';
 import { channels } from '../../ipc-channels';
 import type { RomData } from '../../domain/model/rom';
-import type { CollectionFileDetails } from '../../contracts/collection';
-import type { CollectionLibraryStatistics, GameGroup } from '../../contracts/collection-library';
+import type { RomFileDetails } from '../../contracts/rom-file-details';
+import type { LibraryStatistics, GameGroup } from '../../contracts/library-browse';
 import { isFilenameSegment } from '../components/filesystem/filename';
-import type { CollectionLibraryService, CollectionScanService, LibraryOperations } from '../services/library';
+import type { LibraryService, RomScanService, LibraryOperations } from '../services/library';
 import { RendererJobs, sendProgress } from './renderer-jobs';
 import { isAbsoluteDirectoryPath } from './validation';
 import {
@@ -18,15 +18,15 @@ import {
 } from './collection-validation';
 
 interface CollectionLibraryIpcDependencies {
-  library: Pick<CollectionLibraryService, 'queryLibrary'>;
-  scanner: Pick<CollectionScanService, 'scanFolder'>;
+  library: Pick<LibraryService, 'queryLibrary'>;
+  scanner: Pick<RomScanService, 'scanFolder'>;
   roms: {
-    fileDetails(romId: string): CollectionFileDetails[];
+    fileDetails(romId: string): RomFileDetails[];
     relocate(romId: string, directory: string, entryName: string): RomData;
     remove(romIds: readonly string[]): number;
   };
   groups: {
-    statistics(): CollectionLibraryStatistics;
+    statistics(): LibraryStatistics;
     assignSystem(systemId: string, romIds: readonly string[]): number;
     listGames(): GameGroup[];
     createGame(title: string, romIds: readonly string[]): GameGroup;

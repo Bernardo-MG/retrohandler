@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import type { ExportOptions } from '../../src/contracts/plugins/export';
 import { FileDestination } from '../../src/main/components/file-operations/file-destination';
 import { QueryExecutor, SqlQueryRegistry } from '../../src/main/components/sqlite';
-import type { CollectionExportEntry } from '../../src/main/contracts/collection-export';
+import type { RomExportEntry } from '../../src/main/contracts/library-export';
 import { SqliteRomArtworkRepository } from '../../src/main/database/repositories/rom-artwork';
 import { SqliteLibraryExportRepository } from '../../src/main/database/repositories/library-export';
 import { SqliteRomMetadataRepository } from '../../src/main/database/repositories/rom-metadata';
@@ -35,7 +35,7 @@ async function withCollection<T>(
   }
 }
 
-function entry(root: string, id: string, entryName: string, systemId = 'psx'): CollectionExportEntry {
+function entry(root: string, id: string, entryName: string, systemId = 'psx'): RomExportEntry {
   return {
     id,
     title: id,
@@ -61,7 +61,7 @@ function options(destination: string, overrides: Partial<ExportOptions> = {}): E
   return { systemId: null, destination, includeArtwork: false, overrides: {}, ...overrides };
 }
 
-function workflow(entries: CollectionExportEntry[]) {
+function workflow(entries: RomExportEntry[]) {
   const validator = new RetroPieValidator();
   const library = {
     selectExportEntries: () => entries,

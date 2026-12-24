@@ -1,28 +1,28 @@
 import type { Identification, DatComparison } from '../../../domain/model/identification';
-import type { DatCatalogueReceipt } from '../../../contracts/collection-identification';
+import type { DatCatalogueReceipt } from '../../../contracts/identification';
 import {
   type FileObservation,
   type InspectionTarget,
   sameInspectionTarget
 } from '../../../domain/services/inspection-evidence';
-import type { FileInspectionReceipt } from '../../../contracts/collection-identification';
-import type { CollectionIdentificationRepository } from '../../contracts/collection-identification';
+import type { FileInspectionReceipt } from '../../../contracts/identification';
+import type { IdentificationRepository } from '../../contracts/identification';
 import { throwIfCancelled } from '../../utils/cancellation';
 import { DatCatalogueReader } from '../dat/dat-catalogue-reader';
 import { CompletenessEvaluator } from '../../../domain/services/completeness';
-import type { CollectionContentInspector, InspectionObservation } from './content-inspector';
+import type { RomContentInspector, InspectionObservation } from './content-inspector';
 import { DescriptorInventoryReader } from './descriptor-inventory';
 
-export interface CollectionIdentificationOptions {
+export interface IdentificationOptions {
   signal?: AbortSignal;
   onProgress?: (receipt: FileInspectionReceipt, processed: number, total: number) => void;
 }
 
 /** Orchestrate reads outside write transactions, publishing each complete file inspection atomically. */
-export class CollectionIdentificationService {
+export class IdentificationService {
   constructor(
-    private readonly repository: CollectionIdentificationRepository,
-    private readonly inspector: CollectionContentInspector,
+    private readonly repository: IdentificationRepository,
+    private readonly inspector: RomContentInspector,
     private readonly datReader = new DatCatalogueReader(),
     private readonly evaluator = new CompletenessEvaluator(),
     private readonly descriptors = new DescriptorInventoryReader()
@@ -62,14 +62,14 @@ export class CollectionIdentificationService {
 
   public async inspectRom(
     romId: string,
-    options: CollectionIdentificationOptions = {}
+    options: IdentificationOptions = {}
   ): Promise<FileInspectionReceipt[]> {
     return this.inspectTargets(this.romTargets(romId), options);
   }
 
   public async inspectSystem(
     systemId: string,
-    options: CollectionIdentificationOptions = {}
+    options: IdentificationOptions = {}
   ): Promise<FileInspectionReceipt[]> {
     return this.inspectTargets(this.repository.targetsForSystem(systemId), options);
   }
@@ -108,7 +108,7 @@ export class CollectionIdentificationService {
 
   private async inspectTargets(
     targets: readonly InspectionTarget[],
-    options: CollectionIdentificationOptions
+    options: IdentificationOptions
   ): Promise<FileInspectionReceipt[]> {
     throwIfCancelled(options.signal);
     const receipts: FileInspectionReceipt[] = [];

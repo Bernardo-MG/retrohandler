@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { protectedRoots } from '../helpers/protected-roots';
 import { withTestDirectory } from '../helpers/test-directory';
 import type { ExportOptions } from '../../src/contracts/plugins/export';
-import type { CollectionExportEntry } from '../../src/main/contracts/collection-export';
+import type { RomExportEntry } from '../../src/main/contracts/library-export';
 import { exportEntry } from '../helpers/export-entry';
 import { ExportInputPreparer, type ExportLibrary } from '../../src/main/plugins/export';
 
@@ -13,7 +13,7 @@ function optionsFor(destination: string): ExportOptions {
   return { systemId: null, destination, includeArtwork: false, overrides: {} };
 }
 
-function game(source: string): CollectionExportEntry {
+function game(source: string): RomExportEntry {
   return exportEntry(source, 'Game.zip', source, 'nes', 'Game');
 }
 
@@ -44,7 +44,7 @@ test('one input preparer reads current library contents for every preparation', 
     const source = path.join(root, 'source');
     await mkdir(source);
     const entry = game(source);
-    let entries: CollectionExportEntry[] = [];
+    let entries: RomExportEntry[] = [];
     const preparer = new ExportInputPreparer(
       {
         selectExportEntries: async () => [...entries]
@@ -93,7 +93,7 @@ test('export input rejects an oversized selection from any library implementatio
   withTestDirectory('rh-export-input-', async (root) => {
     const source = path.join(root, 'source');
     const library: ExportLibrary = {
-      selectExportEntries: () => Array<CollectionExportEntry>(250_001).fill(game(source))
+      selectExportEntries: () => Array<RomExportEntry>(250_001).fill(game(source))
     };
     await assert.rejects(
       new ExportInputPreparer(library, protectedRoots()).prepare(optionsFor(path.join(root, 'export'))),

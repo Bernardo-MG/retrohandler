@@ -1,6 +1,6 @@
 export { LibraryOperations } from './library-operations';
-export { CollectionLibraryService } from './collection-library-service';
-export { CollectionScanService } from './collection-scan-service';
-export { CollectionMetadataService } from './collection-metadata-service';
-export { CollectionArtworkService } from './collection-artwork-service';
-export { CollectionMetadataEnrichment } from './collection-metadata-enrichment';
+export { LibraryService } from './library-service';
+export { RomScanService } from './rom-scan-service';
+export { RomMetadataService } from './rom-metadata-service';
+export { RomArtworkService } from './rom-artwork-service';
+export { RomMetadataEnrichment } from './rom-metadata-enrichment';
