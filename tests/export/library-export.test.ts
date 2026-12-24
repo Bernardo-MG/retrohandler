@@ -41,9 +41,7 @@ function entry(root: string, id: string, entryName: string, systemId = 'psx'): R
   return {
     id,
     title: id,
-    gameId: null,
     systemId,
-    version: null,
     path: root,
     entryName,
     files: [{ relativePath: '.', filename: entryName }],
@@ -116,7 +114,6 @@ test('export selection reads each logical release once with its own normalized m
       assert.deepEqual(selection[0], {
         ...entry(first, 'a', 'Game.m3u'),
         title: 'Disc release',
-        gameId: 1,
         files: [
           { relativePath: '.', filename: 'Game.m3u' },
           { relativePath: 'Disc 1', filename: 'Track.bin' }

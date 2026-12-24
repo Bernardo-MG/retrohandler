@@ -1,5 +1,3 @@
-import { LibraryMetadataEditor } from '../services/library/rom-metadata-editor';
-import { SqliteReferenceCatalogueReader } from '../database/repositories/reference-catalogues';
 import path from 'node:path';
 import { dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { IpcLifecycle } from '../ipc/ipc-lifecycle';
@@ -10,6 +8,8 @@ import type { ArtworkReferences } from '../contracts/persistence';
 import {
   RomArtworkService,
   LibraryService,
+  GameGroupService,
+  LibraryMetadataEditor,
   RomMetadataEnrichment,
   RomMetadataService,
   RomScanService,
@@ -24,6 +24,7 @@ import {
   SqliteIdentificationReader,
   SqliteDatCatalogueRepository,
   SqliteRomMetadataRepository,
+  SqliteReferenceCatalogueReader,
   SqliteRomArtworkRepository,
   SqliteLibraryExportRepository
 } from '../database';
@@ -171,7 +172,13 @@ export function createDesktop(root: string) {
     exportServices.register(
       new ExportService(new ExportInputPreparer(exportLibrary, exportLibrary), retroPie, retroPie)
     );
-    registerLibraryIpc({ library, scanner, roms, reader, games }, ipc, dialog, operations, ipc.signal);
+    registerLibraryIpc(
+      { library, scanner, roms, files: roms, reader, games, groups: new GameGroupService(games, reader) },
+      ipc,
+      dialog,
+      operations,
+      ipc.signal
+    );
     registerIdentificationIpc(identification, ipc, dialog, operations, ipc.signal);
     registerMetadataProviderIpc(metadataProviders, ipc);
     registerRomMetadataIpc(

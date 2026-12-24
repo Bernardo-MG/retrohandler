@@ -1,5 +1,4 @@
 import type { ScanProgress, ScanWarning } from './rom-scan';
-import type { RomData } from '../domain/model/rom';
 import type { RomFileDetails } from './rom-file-details';
 import type {
   Identification,
@@ -8,6 +7,7 @@ import type {
   FileInspectionReceipt
 } from './identification';
 import type {
+  RomSummary,
   LibraryBrowseQuery,
   LibraryEntry,
   LibraryPage,
@@ -29,7 +29,7 @@ import type { RegistryIdentity } from './registry-identity';
 export interface RomScanReceipt {
   root: string;
   systemId: string;
-  roms: RomData[];
+  roms: RomSummary[];
   ignored: number;
   warnings: ScanWarning[];
 }
@@ -76,7 +76,7 @@ export interface LibraryApi {
   scanRoms(folder: string, systemId: string, jobId: string): Promise<RomScanReceipt>;
   cancelRomScan(jobId: string): Promise<boolean>;
   onRomScanProgress(listener: (update: { jobId: string; progress: ScanProgress }) => void): () => void;
-  relocateRom(romId: string, directory: string, entryName: string): Promise<RomData>;
+  relocateRom(romId: string, directory: string, entryName: string): Promise<RomSummary>;
   removeRoms(romIds: readonly string[]): Promise<number>;
   assignRomSystem(systemId: string, romIds: readonly string[]): Promise<number>;
   listGameGroups(): Promise<GameGroup[]>;

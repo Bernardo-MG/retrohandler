@@ -8,6 +8,7 @@ export { SqliteLibraryExportRepository } from './repositories/library-export';
 export { SqliteRomRepository } from './repositories/rom';
 export { SqliteGameRepository } from './repositories/game';
 export { SqliteLibraryRepository } from './repositories/library';
+export { SqliteReferenceCatalogueReader } from './repositories/reference-catalogues';
 export { SqliteRomMetadataRepository } from './repositories/rom-metadata';
 export { SqliteRomArtworkRepository } from './repositories/rom-artwork';
 

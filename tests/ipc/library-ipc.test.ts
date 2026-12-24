@@ -1,3 +1,4 @@
+import { GameGroupService } from '../../src/main/services/library/game-group-service';
 import { LibraryMetadataEditor } from '../../src/main/services/library/rom-metadata-editor';
 import { SqliteReferenceCatalogueReader } from '../../src/main/database/repositories/reference-catalogues';
 import assert from 'node:assert/strict';
@@ -185,7 +186,7 @@ async function libraryFixture(
     }
   });
   registerLibraryIpc(
-    { library, scanner, roms, reader, games },
+    { library, scanner, roms, files: roms, reader, games, groups: new GameGroupService(games, reader) },
     lifecycle,
     { showOpenDialog: async () => ({ canceled: false, filePaths: [romDirectory] }) },
     operations,

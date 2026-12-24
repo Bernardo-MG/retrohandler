@@ -1,5 +1,13 @@
-import type { FileAvailability, RomFileData } from '../domain/model/rom-file';
+import type { FileAvailability, InspectionStatus } from '../domain/model/rom-file';
 
-export interface RomFileDetails extends RomFileData {
+/** Registered file information combined with current filesystem availability. */
+export interface RomFileDetails {
+  id: number;
+  romId: string;
+  relativePath: string;
+  filename: string;
+  bytes: number;
+  modifiedAt: number | null;
+  inspectionStatus: InspectionStatus;
   availability: FileAvailability;
 }

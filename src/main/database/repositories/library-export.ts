@@ -1,11 +1,10 @@
 import { MAX_EXPORT_ENTRIES } from '../../../contracts/plugins/export';
 import { isSystemId } from '../../../contracts/system-id';
-import type { RomArtworkData } from '../../../domain/model/rom-artwork';
 import type { QueryExecutor } from '../../components/sqlite';
 import type { RomExportEntry, LibraryExportReader } from '../../contracts/library-export';
-import type { RomData } from '../../../domain/model/rom';
 
-type ExportRow = RomData & Pick<RomExportEntry['metadata'], 'description' | 'releaseDate' | 'maxPlayers'>;
+type ExportRow = Omit<RomExportEntry, 'metadata' | 'files' | 'artworks'> &
+  Pick<RomExportEntry['metadata'], 'description' | 'releaseDate' | 'maxPlayers'>;
 
 /** Read one coherent selection from the normalized catalogue, without inspecting ROM files. */
 export class SqliteLibraryExportRepository implements LibraryExportReader {
@@ -39,7 +38,7 @@ export class SqliteLibraryExportRepository implements LibraryExportReader {
           .findAll<RomExportEntry['files'][number]>('rom.filesForRom', rom.id)
           .map(({ relativePath, filename }) => ({ relativePath, filename })),
         artworks: this.executor
-          .findAll<RomArtworkData>('rom-artwork.list', rom.id)
+          .findAll<RomExportEntry['artworks'][number]>('rom-artwork.list', rom.id)
           .map(({ type, filename }) => ({ type, filename }))
       }));
     });

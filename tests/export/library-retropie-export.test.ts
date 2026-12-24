@@ -18,10 +18,8 @@ const MISSING = `${'a'.repeat(64)}.png`;
 function release(root: string, entryName: string, systemId = 'psx'): RomExportEntry {
   return {
     id: `${systemId}/${entryName}`,
-    gameId: 1,
     systemId,
     title: 'Logical & <Title>',
-    version: 'Rev 1',
     path: root,
     entryName,
     files: [{ relativePath: '.', filename: entryName }],

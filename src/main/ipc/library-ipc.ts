@@ -2,9 +2,15 @@ import type { Dialog, IpcMain } from 'electron';
 import { channels } from '../../ipc-channels';
 import type { RomRepository } from '../../domain/repositories/rom';
 import type { GameRepository } from '../../domain/repositories/game';
-import type { LibraryReader, RomFileReader } from '../contracts/library';
 import { isFilenameSegment } from '../components/filesystem/filename';
-import type { LibraryService, RomScanService, LibraryOperations } from '../services/library';
+import type {
+  LibraryService,
+  RomScanService,
+  LibraryOperations,
+  GameGroupService,
+  LibraryReader,
+  RomFileReader
+} from '../services/library';
 import { RendererJobs, sendProgress } from './renderer-jobs';
 import { isAbsoluteDirectoryPath } from './validation';
 import {
@@ -20,13 +26,15 @@ import {
 interface LibraryIpcDependencies {
   library: Pick<LibraryService, 'queryLibrary'>;
   scanner: Pick<RomScanService, 'scanFolder'>;
-  roms: RomRepository & RomFileReader;
-  reader: Pick<LibraryReader, 'statistics' | 'listGames' | 'findGame'>;
-  games: GameRepository;
+  roms: Pick<RomRepository, 'relocate' | 'remove' | 'assignSystem'>;
+  files: RomFileReader;
+  reader: Pick<LibraryReader, 'statistics' | 'listGames'>;
+  games: Pick<GameRepository, 'setGame' | 'removeGame'>;
+  groups: Pick<GameGroupService, 'create' | 'rename'>;
 }
 
 export function registerLibraryIpc(
-  { library, scanner, roms, reader, games }: LibraryIpcDependencies,
+  { library, scanner, roms, files, reader, games, groups }: LibraryIpcDependencies,
   ipcMain: Pick<IpcMain, 'handle'>,
   dialog: Pick<Dialog, 'showOpenDialog'>,
   operations: LibraryOperations,
@@ -51,7 +59,7 @@ export function registerLibraryIpc(
     queries.cancel(event.sender.id, jobId)
   );
   ipcMain.handle(channels.getLibraryStatistics, () => reader.statistics());
-  ipcMain.handle(channels.getRomFiles, (_event, romId: unknown) => roms.fileDetails(parseRomId(romId)));
+  ipcMain.handle(channels.getRomFiles, (_event, romId: unknown) => files.fileDetails(parseRomId(romId)));
   ipcMain.handle(channels.chooseRomFolder, async () => {
     const result = await dialog.showOpenDialog({ properties: ['openDirectory'] });
     return result.canceled ? null : (result.filePaths[0] ?? null);
@@ -100,21 +108,11 @@ export function registerLibraryIpc(
   ipcMain.handle(channels.listGameGroups, () => reader.listGames());
   ipcMain.handle(channels.createGameGroup, (_event, title: unknown, ids: unknown) => {
     operations.assertIdle();
-    const game = games.createGame(parseGameTitle(title), parseRomIds(ids));
-    const group = reader.findGame(game.id);
-    if (!group) {
-      throw new Error('Game group not found.');
-    }
-    return group;
+    return groups.create(parseGameTitle(title), parseRomIds(ids));
   });
   ipcMain.handle(channels.renameGameGroup, (_event, id: unknown, title: unknown) => {
     operations.assertIdle();
-    const game = games.renameGame(parseRecordId(id), parseGameTitle(title));
-    const group = reader.findGame(game.id);
-    if (!group) {
-      throw new Error('Game group not found.');
-    }
-    return group;
+    return groups.rename(parseRecordId(id), parseGameTitle(title));
   });
   ipcMain.handle(channels.setGameGroup, (_event, id: unknown, ids: unknown) => {
     operations.assertIdle();

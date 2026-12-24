@@ -9,10 +9,8 @@ export function exportEntry(
 ): RomExportEntry {
   return {
     id,
-    gameId: null,
     systemId,
     title,
-    version: null,
     path,
     entryName,
     files: [{ relativePath: '.', filename: entryName }],

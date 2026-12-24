@@ -1,5 +1,4 @@
 import type { LibrarySort } from './library';
-import type { RomData } from '../domain/model/rom';
 import type { IdentificationStatus, Completeness, CompletenessStatus } from './identification';
 
 export interface GameGroup {
@@ -27,8 +26,19 @@ export interface LibraryBrowseQuery extends LibraryQuery {
   completeness?: CompletenessStatus | null;
 }
 
+/** Serializable release summary used by scanning, relocation and library browsing. */
+export interface RomSummary {
+  id: string;
+  gameId: number | null;
+  systemId: string;
+  title: string;
+  version: string | null;
+  path: string;
+  entryName: string;
+}
+
 /** One row per logical ROM, regardless of its physical file or archive content count. */
-export interface LibraryRecord extends RomData {
+export interface LibraryRecord extends RomSummary {
   gameTitle: string | null;
   fileCount: number;
   bytes: number;

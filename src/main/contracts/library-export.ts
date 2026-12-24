@@ -1,16 +1,22 @@
-import type { RomMetadataData } from '../../domain/model/rom-metadata';
-import type { RomArtworkData } from '../../domain/model/rom-artwork';
-import type { RomFileData } from '../../domain/model/rom-file';
-import type { RomData } from '../../domain/model/rom';
+import type { ArtworkType } from '../../domain/model/rom-artwork';
 
 /** A catalogue snapshot for metadata export. File paths are relative to the ROM's path. */
-export interface RomExportEntry extends RomData {
-  metadata: Pick<
-    RomMetadataData,
-    'description' | 'releaseDate' | 'maxPlayers' | 'developers' | 'publishers'
-  > & { genreNames: readonly string[] };
-  files: readonly Pick<RomFileData, 'relativePath' | 'filename'>[];
-  artworks: readonly RomArtworkData[];
+export interface RomExportEntry {
+  id: string;
+  systemId: string;
+  title: string;
+  path: string;
+  entryName: string;
+  metadata: {
+    description: string | null;
+    releaseDate: string | null;
+    maxPlayers: number | null;
+    developers: readonly string[];
+    publishers: readonly string[];
+    genreNames: readonly string[];
+  };
+  files: readonly { relativePath: string; filename: string }[];
+  artworks: readonly { type: ArtworkType; filename: string }[];
 }
 
 export interface LibraryExportReader {
