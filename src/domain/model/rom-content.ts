@@ -6,10 +6,7 @@ export interface InspectedContent {
   fingerprints: readonly FingerprintData[];
 }
 
-export interface RomContentData {
-  entryPath: string | null;
-  bytes: number;
-  fingerprints: readonly FingerprintData[];
+export interface RomContentData extends InspectedContent {
   id: number;
   fileId: number;
 }

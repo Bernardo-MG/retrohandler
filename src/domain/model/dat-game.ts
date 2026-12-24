@@ -13,6 +13,9 @@ export class DatGame {
     if (!name.trim() || name.includes('\0')) {
       throw new Error(`Invalid or duplicate DAT game: ${name}`);
     }
+    if (id !== null && parentId === id) {
+      throw new Error(`Circular DAT parent relationship: ${name}`);
+    }
     const names = new Set<string>();
     for (const entry of entries) {
       if (names.has(entry.filename)) {

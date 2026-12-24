@@ -53,3 +53,15 @@ test('DAT definitions preserve parent names and normalize fingerprints', () => {
   assert.equal(result.games[1].parent, 'Parent');
   assert.equal(result.games[1].entries[0].fingerprints[0].hash, 'abcdef12');
 });
+
+test('persisted DAT games cannot be their own parent', () => {
+  assert.throws(() => new DatGame(1, 2, 'Game', 1, []), /Circular DAT parent/);
+  assert.equal(new DatGame(1, 2, 'Game', 3, []).parentId, 3);
+  assert.equal(new DatGame(null, null, 'Game', null, []).parentId, null);
+});
+
+test('DAT imports reject duplicate games and invalid game names', () => {
+  const game = { name: 'Game', parent: null, entries: [] };
+  assert.throws(() => normalizeDat({ name: 'Catalogue', games: [game, game] }), /duplicate DAT game/);
+  assert.throws(() => normalizeDat({ name: 'Catalogue', games: [{ ...game, name: ' ' }] }), /DAT game/);
+});

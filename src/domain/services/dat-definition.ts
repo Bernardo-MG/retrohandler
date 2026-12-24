@@ -35,12 +35,12 @@ export function normalizeDat(dat: DatCatalogueDefinition): DatCatalogueDefinitio
   const parents = new Map<string, string | null>();
   let hasFingerprints = false;
   const games = dat.games.map((game) => {
-    if (!game.name.trim() || game.name.includes('\0') || parents.has(game.name)) {
+    if (parents.has(game.name)) {
       throw new Error(`Invalid or duplicate DAT game: ${game.name}`);
     }
-    parents.set(game.name, game.parent);
     const entries = game.entries.map((entry) => new DatEntry(null, entry.filename, entry.fingerprints));
     const validated = new DatGame(null, null, game.name, null, entries);
+    parents.set(validated.name, game.parent);
     hasFingerprints ||= validated.entries.some((entry) => entry.fingerprints.length > 0);
     return {
       name: validated.name,
