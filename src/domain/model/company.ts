@@ -15,7 +15,10 @@ export class Company {
     this.name = name;
   }
 
-  public static selection(values: readonly (string | Company)[], role: 'developers' | 'publishers'): Company[] {
+  public static selection(
+    values: readonly (string | Company)[],
+    role: 'developers' | 'publishers'
+  ): Company[] {
     if (!Array.isArray(values)) {
       throw new Error(`Invalid ${role}.`);
     }

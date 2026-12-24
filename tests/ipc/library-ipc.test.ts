@@ -448,7 +448,9 @@ test('ROM identifier parsing accepts only bounded nonempty strings and deduplica
   assert.deepEqual(parseRomIds(['rom-1', 'rom-2', 'rom-1']), ['rom-1', 'rom-2']);
 });
 
-function createMetadataEditor(executor: ConstructorParameters<typeof SqliteRomMetadataRepository>[0]): LibraryMetadataEditor {
+function createMetadataEditor(
+  executor: ConstructorParameters<typeof SqliteRomMetadataRepository>[0]
+): LibraryMetadataEditor {
   const references = new SqliteReferenceCatalogueReader(executor);
   const repository = new SqliteRomMetadataRepository(executor, undefined, references);
   return new LibraryMetadataEditor(repository, repository, references);

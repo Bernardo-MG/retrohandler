@@ -53,9 +53,7 @@ export class CompletenessEvaluator {
     if (pending || !candidates.length) {
       return { status: pending ? 'pending' : 'unknown', completeness: null, comparisons };
     }
-    const archivePlaylist = context.contents.some(
-      (content) => content.archivedPlaylist
-    );
+    const archivePlaylist = context.contents.some((content) => content.archivedPlaylist);
     const coherent =
       descriptors.playlist && descriptors.known && !archivePlaylist
         ? candidates.filter((candidate) => this.coversPlaylist(candidate, context))
@@ -164,9 +162,7 @@ export class CompletenessEvaluator {
     const conclusive = expected > 0 && !uncertain && comparable && !unverifiedDisk;
     const missing = conclusive ? expected - assignment.length : null;
     const extra = conclusive
-      ? available.filter(
-          (content) => !assigned.has(content.id) && !content.auxiliary
-        ).length
+      ? available.filter((content) => !assigned.has(content.id) && !content.auxiliary).length
       : null;
     const status =
       missing === null
@@ -229,9 +225,7 @@ export class CompletenessEvaluator {
     );
     return (
       context.files.every(({ file, auxiliary }) => auxiliary || matchedFiles.has(file.id)) &&
-      context.contents.every(
-        (content) => content.auxiliary || matchedContents.has(content.id)
-      )
+      context.contents.every((content) => content.auxiliary || matchedContents.has(content.id))
     );
   }
 

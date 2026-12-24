@@ -12,7 +12,17 @@ test('artwork requires a supported type and a canonical content address', () => 
 
 test('reference selections preserve distinct known codes and reject unknown codes', () => {
   const catalogues = { genres: [{ code: 'action', name: 'Action' }], regions: [], languages: [] };
-  const data = { description: null, releaseDate: null, maxPlayers: null, regions: [], languages: [], developers: [], publishers: [] };
-  assert.deepEqual(new RomMetadata({ ...data, genres: ['action', 'action'] }, catalogues).toData().genres, ['action']);
+  const data = {
+    description: null,
+    releaseDate: null,
+    maxPlayers: null,
+    regions: [],
+    languages: [],
+    developers: [],
+    publishers: []
+  };
+  assert.deepEqual(new RomMetadata({ ...data, genres: ['action', 'action'] }, catalogues).toData().genres, [
+    'action'
+  ]);
   assert.throws(() => new RomMetadata({ ...data, genres: ['unknown'] }, catalogues), /Unknown genres code/);
 });

@@ -402,22 +402,24 @@ test('reject relocation when a secondary file belongs to another ROM without cha
       await writeFile(path.join(directory, 'track.bin'), 'track');
     }
     await withLibrary((repository) => {
-      const [rom, owner] = repository.register([
-        {
-          path: source,
-          entryName: 'game.cue',
-          title: 'Game',
-          systemId: 'psx',
-          files: [path.join(source, 'game.cue'), path.join(source, 'track.bin')]
-        },
-        {
-          path: target,
-          entryName: 'track.bin',
-          title: 'Track',
-          systemId: 'psx',
-          files: [path.join(target, 'track.bin')]
-        }
-      ]).map((rom) => rom.toData());
+      const [rom, owner] = repository
+        .register([
+          {
+            path: source,
+            entryName: 'game.cue',
+            title: 'Game',
+            systemId: 'psx',
+            files: [path.join(source, 'game.cue'), path.join(source, 'track.bin')]
+          },
+          {
+            path: target,
+            entryName: 'track.bin',
+            title: 'Track',
+            systemId: 'psx',
+            files: [path.join(target, 'track.bin')]
+          }
+        ])
+        .map((rom) => rom.toData());
       const originalFiles = repository.filesForRom(rom.id);
       const ownerFiles = repository.filesForRom(owner.id);
       assert.throws(() => repository.relocate(rom.id, target, 'game.cue'), /already registered/);

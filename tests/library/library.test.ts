@@ -18,7 +18,11 @@ import { sqliteTestAdapter } from '../helpers/sqlite-test-adapter';
 const COVER = `${'a'.repeat(64)}.png`;
 
 async function withLibrary<T>(
-  run: (repository: SqliteLibraryRepository, executor: QueryExecutor, games: SqliteGameRepository) => T | Promise<T>
+  run: (
+    repository: SqliteLibraryRepository,
+    executor: QueryExecutor,
+    games: SqliteGameRepository
+  ) => T | Promise<T>
 ): Promise<T> {
   const registry = new SqlQueryRegistry();
   const database = path.resolve(__dirname, '../../src/main/database');
@@ -31,11 +35,7 @@ async function withLibrary<T>(
     handle.pragma('foreign_keys = ON');
     const executor = new QueryExecutor(handle, registry);
     executor.executeBatch('librarySchema.create');
-    return await run(
-      new SqliteLibraryRepository(executor),
-      executor,
-      new SqliteGameRepository(executor)
-    );
+    return await run(new SqliteLibraryRepository(executor), executor, new SqliteGameRepository(executor));
   } finally {
     handle.close();
   }
@@ -196,7 +196,10 @@ test('create and rename a cross-system group without merging individual ROM iden
     seed(executor);
     const group = games.createGame('  Shared game  ', ['a', 'c', 'a']);
     assert.ok(group instanceof Game);
-    assert.deepEqual({ ...repository.findGame(group.id) }, { id: group.id, title: 'Shared game', romCount: 2 });
+    assert.deepEqual(
+      { ...repository.findGame(group.id) },
+      { id: group.id, title: 'Shared game', romCount: 2 }
+    );
     assert.deepEqual(repository.matchingRomIds(query({ gameId: group.id })), ['a', 'c']);
     assert.deepEqual(repository.matchingRomIds(query({ gameId: null })), ['d', 'b']);
     assert.equal(repository.findEntry('a')?.title, 'Mario');

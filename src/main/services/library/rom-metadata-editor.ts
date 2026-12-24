@@ -27,7 +27,10 @@ export class LibraryMetadataEditor implements RomMetadataEditor {
     return this.references.referenceCatalogues();
   }
 
-  private details({ rom, metadata }: NonNullable<ReturnType<RomMetadataRepository['find']>>): RomMetadataDetails {
+  private details({
+    rom,
+    metadata
+  }: NonNullable<ReturnType<RomMetadataRepository['find']>>): RomMetadataDetails {
     const { id, systemId, entryName, title, version } = rom.toData();
     return { romId: id, systemId, entryName, title, version, ...metadata.toData() };
   }

@@ -1,7 +1,12 @@
 import { Rom, type RomData } from '../../../domain/model/rom';
 import { Company } from '../../../domain/model/company';
 import type { RomMetadataRepository } from '../../../domain/repositories/rom-metadata';
-import { RomMetadata, type MetadataPatch, type MetadataUpdateMode, type MetadataValues } from '../../../domain/model/rom-metadata';
+import {
+  RomMetadata,
+  type MetadataPatch,
+  type MetadataUpdateMode,
+  type MetadataValues
+} from '../../../domain/model/rom-metadata';
 import { SqliteCompanyRepository } from './company';
 import { SqliteReferenceCatalogueReader } from './reference-catalogues';
 import type { CompanyRepository } from '../../../domain/repositories/company';
@@ -39,14 +44,17 @@ export class SqliteRomMetadataRepository implements RomMetadataRepository {
       return null;
     }
     const rom = new Rom(this.executor.findRequired<RomData>('rom.findRom', romId));
-    const metadata = new RomMetadata({
-      ...row,
-      genres: this.codes('romGenres', romId),
-      regions: this.codes('romRegions', romId),
-      languages: this.codes('romLanguages', romId),
-      developers: this.companySelection('romDevelopers', romId),
-      publishers: this.companySelection('romPublishers', romId)
-    }, this.references.referenceCatalogues());
+    const metadata = new RomMetadata(
+      {
+        ...row,
+        genres: this.codes('romGenres', romId),
+        regions: this.codes('romRegions', romId),
+        languages: this.codes('romLanguages', romId),
+        developers: this.companySelection('romDevelopers', romId),
+        publishers: this.companySelection('romPublishers', romId)
+      },
+      this.references.referenceCatalogues()
+    );
     return { rom, metadata };
   }
 

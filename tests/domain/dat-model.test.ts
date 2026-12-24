@@ -61,6 +61,12 @@ test('persisted DAT games cannot be their own parent', () => {
 
 test('DAT imports reject duplicate games and invalid game names', () => {
   const game = { name: 'Game', parent: null, entries: [] };
-  assert.throws(() => DatCatalogue.normalize({ name: 'Catalogue', games: [game, game] }), /duplicate DAT game/);
-  assert.throws(() => DatCatalogue.normalize({ name: 'Catalogue', games: [{ ...game, name: ' ' }] }), /DAT game/);
+  assert.throws(
+    () => DatCatalogue.normalize({ name: 'Catalogue', games: [game, game] }),
+    /duplicate DAT game/
+  );
+  assert.throws(
+    () => DatCatalogue.normalize({ name: 'Catalogue', games: [{ ...game, name: ' ' }] }),
+    /DAT game/
+  );
 });

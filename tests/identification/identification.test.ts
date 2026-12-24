@@ -77,15 +77,17 @@ function register(
   files = [entryName],
   systemId = 'nes'
 ): string {
-  return romRepository.register([
-    {
-      path: root,
-      entryName,
-      title: 'User title',
-      systemId,
-      files: files.map((name) => path.join(root, name))
-    }
-  ])[0].toData().id;
+  return romRepository
+    .register([
+      {
+        path: root,
+        entryName,
+        title: 'User title',
+        systemId,
+        files: files.map((name) => path.join(root, name))
+      }
+    ])[0]
+    .toData().id;
 }
 
 /** Combine single-entry fixtures into one actual ZIP without depending on the production reader. */

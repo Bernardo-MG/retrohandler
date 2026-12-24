@@ -456,7 +456,9 @@ test('typed provider search results can be assigned independently of the metadat
     })
   ));
 
-function createMetadataEditor(executor: ConstructorParameters<typeof SqliteRomMetadataRepository>[0]): LibraryMetadataEditor {
+function createMetadataEditor(
+  executor: ConstructorParameters<typeof SqliteRomMetadataRepository>[0]
+): LibraryMetadataEditor {
   const references = new SqliteReferenceCatalogueReader(executor);
   const repository = new SqliteRomMetadataRepository(executor, undefined, references);
   return new LibraryMetadataEditor(repository, repository, references);

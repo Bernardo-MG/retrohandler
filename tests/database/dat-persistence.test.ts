@@ -11,7 +11,11 @@ const hash = 'a'.repeat(40);
 const definition = {
   name: 'Catalogue',
   games: [
-    { name: 'Release', parent: null, entries: [{ filename: 'a', fingerprints: [{ algorithm: 'sha1' as const, hash }] }] }
+    {
+      name: 'Release',
+      parent: null,
+      entries: [{ filename: 'a', fingerprints: [{ algorithm: 'sha1' as const, hash }] }]
+    }
   ]
 };
 

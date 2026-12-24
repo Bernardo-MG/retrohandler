@@ -33,7 +33,9 @@ export class RomContent {
     return { ...this.state, fingerprints: this.state.fingerprints.map((value) => ({ ...value })) };
   }
 
-  public static validate(content: Omit<RomContentData, 'id' | 'fileId'>): Omit<RomContentData, 'id' | 'fileId'> {
+  public static validate(
+    content: Omit<RomContentData, 'id' | 'fileId'>
+  ): Omit<RomContentData, 'id' | 'fileId'> {
     const entryPath = content.entryPath === null ? null : archiveEntryPath(content.entryPath);
     const fingerprints = normalizeFingerprints(content.fingerprints);
     if (!Number.isSafeInteger(content.bytes) || content.bytes < 0) {

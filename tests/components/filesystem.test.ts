@@ -344,7 +344,10 @@ test('atomic asynchronous publication preserves a destination changed during cre
         return identity;
       });
       try {
-        await assert.rejects(FileWriter.writeAtomic(file, Buffer.from('new'), 'temporary'), /changed before replacement/);
+        await assert.rejects(
+          FileWriter.writeAtomic(file, Buffer.from('new'), 'temporary'),
+          /changed before replacement/
+        );
         assert.equal(await readFile(file, 'utf8'), 'concurrent update');
         assert.equal(statIfExistsSync(temporary), null);
       } finally {

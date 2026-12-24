@@ -1,5 +1,9 @@
 export type { Completeness, CompletenessStatus } from '../domain/services/completeness-result';
-export type { DatComparison, Identification, IdentificationStatus } from '../domain/services/identification-result';
+export type {
+  DatComparison,
+  Identification,
+  IdentificationStatus
+} from '../domain/services/identification-result';
 export { IDENTIFICATION_STATUSES } from '../domain/services/identification-result';
 export { COMPLETENESS_STATUSES } from '../domain/services/completeness-result';
 

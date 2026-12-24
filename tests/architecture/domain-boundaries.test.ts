@@ -61,10 +61,13 @@ function forbiddenTransportImports(file: string, contents?: string): string[] {
   return imports(file, contents).filter((reference) => {
     if (!reference.startsWith('.')) return true;
     const target = path.resolve(path.dirname(file), reference);
-    return !inside(contracts, target) && !inside(models, target) &&
+    return (
+      !inside(contracts, target) &&
+      !inside(models, target) &&
       !['identification-result', 'completeness-result', 'inspection-evidence'].some(
         (name) => target === path.join(root, 'services', name)
-      );
+      )
+    );
   });
 }
 
@@ -135,7 +138,6 @@ test('transport contracts distinguish domain behavior from shared data', () => {
     /interface ReferenceCatalogues\b/
   );
   assert.doesNotMatch(metadata, /interface ReferenceCatalogues\b/);
-
 });
 
 test('coverage exclusions reference existing application sources', () => {
