@@ -1,7 +1,7 @@
 import type { InspectionTarget } from '../../domain/repositories/rom';
 import type { RomContentComparisonInput } from '../../domain/services/inspection-evidence';
 import type { DatGameComparisonInput } from '../../domain/services/dat-definition';
-import type { ContentMatch } from '../../domain/model/dat-match';
+import type { ContentMatch } from '../../domain/services/inspection-evidence';
 
 export interface IdentificationReader {
   targetsForRom(romId: string): InspectionTarget[];

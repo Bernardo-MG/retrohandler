@@ -1,4 +1,4 @@
-import type { Identification, DatComparison } from '../../../domain/model/identification';
+import type { Identification, DatComparison } from '../../../domain/services/identification-result';
 import type { DatCatalogueReceipt } from '../../../contracts/identification';
 import {
   sameInspectionTarget,
@@ -13,6 +13,7 @@ import { throwIfCancelled } from '../../utils/cancellation';
 import { DatCatalogueReader } from '../dat/dat-catalogue-reader';
 import { CompletenessEvaluator } from '../../../domain/services/completeness';
 import type { RomContentInspector, InspectionObservation } from './content-inspector';
+import { DiscDescriptorReader } from '../../rom/disc-descriptor-reader';
 import { DescriptorInventoryReader } from './descriptor-inventory';
 
 export interface IdentificationOptions {
@@ -29,7 +30,8 @@ export class IdentificationService {
     private readonly inspector: RomContentInspector,
     private readonly datReader = new DatCatalogueReader(),
     private readonly evaluator = new CompletenessEvaluator(),
-    private readonly descriptors = new DescriptorInventoryReader()
+    private readonly descriptors = new DescriptorInventoryReader(),
+    private readonly descriptorFormats = new DiscDescriptorReader()
   ) {}
 
   public async importDat(
@@ -85,11 +87,7 @@ export class IdentificationService {
     throwIfCancelled(signal);
     return this.evaluator.evaluate(
       this.reader.definitionsForRom(romId),
-      {
-        files,
-        contents: this.reader.contentsForRom(romId),
-        matches: this.reader.matchesForRom(romId)
-      },
+      this.comparisonContext(romId, files),
       descriptors
     );
   }
@@ -103,11 +101,25 @@ export class IdentificationService {
     if (!game) {
       throw new Error('DAT game definition not found.');
     }
-    return this.evaluator.compare(game, {
-      files,
-      contents: this.reader.contentsForRom(romId),
+    return this.evaluator.compare(game, this.comparisonContext(romId, files));
+  }
+
+  private comparisonContext(romId: string, files: readonly FileObservation[]) {
+    const auxiliary = (name: string) =>
+      this.descriptorFormats.supports(name) || this.descriptorFormats.isPlaylist(name);
+    return {
+      files: files.map(({ file, availability }) => ({
+        file,
+        availability,
+        auxiliary: auxiliary(file.filename)
+      })),
+      contents: this.reader.contentsForRom(romId).map(({ filename, ...content }) => ({
+        ...content,
+        auxiliary: auxiliary(content.entryPath ?? filename),
+        archivedPlaylist: content.entryPath !== null && this.descriptorFormats.isPlaylist(content.entryPath)
+      })),
       matches: this.reader.matchesForRom(romId)
-    });
+    };
   }
 
   private async inspectTargets(

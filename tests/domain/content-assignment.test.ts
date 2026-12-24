@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { ContentMatch } from '../../src/domain/model/dat-match';
+import type { ContentMatch } from '../../src/domain/services/inspection-evidence';
 import { bestAssignment } from '../../src/domain/services/content-assignment';
 
 test('assignment prefers recomputed evidence without sacrificing matched entries', () => {

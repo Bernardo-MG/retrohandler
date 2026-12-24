@@ -8,12 +8,8 @@ import { isFilenameSegment } from '../../components/filesystem/filename';
 import { statIfExistsSync } from '../../components/filesystem/file-reader';
 import { childOf, resolveSafeDirectorySync } from '../../components/filesystem/paths';
 import type { QueryExecutor } from '../../components/sqlite';
-import {
-  RomFile,
-  type RomFileData,
-  type FileAvailability,
-  type FileInspection
-} from '../../../domain/model/rom-file';
+import { RomFile, type RomFileData, type FileInspection } from '../../../domain/model/rom-file';
+import type { FileAvailability } from '../../../domain/services/inspection-evidence';
 import { Rom, type RomData } from '../../../domain/model/rom';
 import type { RomFileDetails } from '../../../contracts/rom-file-details';
 import {

@@ -1,7 +1,7 @@
-import type { Identification, DatComparison } from '../model/identification';
-import type { Completeness } from '../model/completeness';
-import type { ContentMatch } from '../model/dat-match';
-import type { FileObservation, RomContentComparisonInput } from './inspection-evidence';
+import type { Identification, DatComparison } from './identification-result';
+import type { Completeness } from './completeness-result';
+import type { ContentMatch } from './inspection-evidence';
+import type { FileObservation, ClassifiedContent } from './inspection-evidence';
 import { type FingerprintAlgorithm, isStrongFingerprint } from '../model/fingerprint';
 import type { DatGameComparisonInput } from './dat-definition';
 import { bestAssignment, fingerprintStrength } from './content-assignment';
@@ -9,12 +9,12 @@ import type { DescriptorInventory } from './descriptor-inventory';
 
 interface ComparisonContext {
   files: readonly FileObservation[];
-  contents: readonly RomContentComparisonInput[];
+  contents: readonly ClassifiedContent[];
   matches: readonly ContentMatch[];
 }
 
 interface PreparedContext {
-  available: RomContentComparisonInput[];
+  available: ClassifiedContent[];
   currentIds: Set<number>;
   algorithms: Set<FingerprintAlgorithm>;
   uncertain: boolean;
@@ -54,7 +54,7 @@ export class CompletenessEvaluator {
       return { status: pending ? 'pending' : 'unknown', completeness: null, comparisons };
     }
     const archivePlaylist = context.contents.some(
-      (content) => content.entryPath !== null && /\.m3u8?$/i.test(content.entryPath)
+      (content) => content.archivedPlaylist
     );
     const coherent =
       descriptors.playlist && descriptors.known && !archivePlaylist
@@ -165,7 +165,7 @@ export class CompletenessEvaluator {
     const missing = conclusive ? expected - assignment.length : null;
     const extra = conclusive
       ? available.filter(
-          (content) => !assigned.has(content.id) && !this.isAuxiliary(this.contentName(content))
+          (content) => !assigned.has(content.id) && !content.auxiliary
         ).length
       : null;
     const status =
@@ -228,9 +228,9 @@ export class CompletenessEvaluator {
       context.contents.filter((content) => matchedContents.has(content.id)).map((content) => content.fileId)
     );
     return (
-      context.files.every(({ file }) => this.isAuxiliary(file.filename) || matchedFiles.has(file.id)) &&
+      context.files.every(({ file, auxiliary }) => auxiliary || matchedFiles.has(file.id)) &&
       context.contents.every(
-        (content) => this.isAuxiliary(this.contentName(content)) || matchedContents.has(content.id)
+        (content) => content.auxiliary || matchedContents.has(content.id)
       )
     );
   }
@@ -250,14 +250,6 @@ export class CompletenessEvaluator {
       return null;
     }
     return result;
-  }
-
-  private isAuxiliary(filename: string): boolean {
-    return /\.(?:cue|gdi|m3u8?)$/i.test(filename);
-  }
-
-  private contentName(content: RomContentComparisonInput): string {
-    return content.entryPath ?? content.filename;
   }
 
   private ids(matches: readonly ContentMatch[]): Set<number> {

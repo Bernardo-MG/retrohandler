@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { ZipArchiveReader, type ArchiveReader } from '../../src/main/components/archives';
 import { QueryExecutor, SqlQueryRegistry } from '../../src/main/components/sqlite';
 import type { DatCatalogueDefinition } from '../../src/domain/model/dat-catalogue';
-import type { ContentMatch } from '../../src/domain/model/dat-match';
+import type { ContentMatch } from '../../src/domain/services/inspection-evidence';
 import { SqliteRomRepository } from '../../src/main/database/repositories/rom';
 import { SqliteDatCatalogueRepository } from '../../src/main/database/repositories/dat-catalogue';
 import { SqliteIdentificationReader } from '../../src/main/database/repositories/identification-reader';

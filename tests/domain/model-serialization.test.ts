@@ -63,3 +63,14 @@ test('domain snapshots survive structured cloning and validated reconstruction',
   assert.equal(rom.toData().title, 'Game');
   assert.equal(content.toData().fingerprints[0].hash, 'abcdef12');
 });
+
+test('ROM identity and registered file location reject invalid intrinsic values', () => {
+  const rom = { id: 'rom', gameId: null, systemId: 'nes', title: 'Game', version: null, path: '/roms', entryName: 'game.nes' };
+  assert.throws(() => new Rom({ ...rom, id: '' }), /Invalid ROM identity/);
+  assert.throws(() => new Rom({ ...rom, gameId: 0 }), /Invalid ROM identity/);
+  assert.throws(() => new Rom({ ...rom, entryName: '../game.nes' }), /Invalid ROM identity/);
+  const file = new RomFile({ id: 1, romId: 'rom', relativePath: '.', filename: 'game.nes', bytes: 4, modifiedAt: 1, inspectionStatus: 'inspected' });
+  const before = file.toData();
+  assert.throws(() => file.relocate('.', '../game.nes', 4, 1, true), /Invalid registered physical file/);
+  assert.deepEqual(file.toData(), before);
+});

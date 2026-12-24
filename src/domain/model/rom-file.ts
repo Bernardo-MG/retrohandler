@@ -12,9 +12,6 @@ export interface RomFileData {
   inspectionStatus: InspectionStatus;
 }
 
-/** Availability is checked against the filesystem, never stored as catalogue data. */
-export type FileAvailability = 'available' | 'missing' | 'changed' | 'unavailable';
-
 export interface FileInspection {
   bytes: number;
   modifiedAt: number | null;
@@ -55,6 +52,15 @@ export class RomFile {
 
   constructor(data: RomFileData) {
     if (
+      !Number.isSafeInteger(data.id) ||
+      data.id <= 0 ||
+      !data.romId ||
+      data.romId.includes('\0') ||
+      !data.filename ||
+      data.filename === '.' ||
+      data.filename === '..' ||
+      /[/\\\0]/.test(data.filename) ||
+      /\0/.test(data.relativePath) ||
       !Number.isSafeInteger(data.bytes) ||
       data.bytes < 0 ||
       (data.modifiedAt !== null && !Number.isFinite(data.modifiedAt)) ||

@@ -1,4 +1,4 @@
-import type { Identification } from '../../domain/model/identification';
+import type { Identification } from '../../domain/services/identification-result';
 import type {
   LibraryQuery,
   LibraryRecord,

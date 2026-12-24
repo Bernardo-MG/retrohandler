@@ -1,6 +1,6 @@
 import { isOneOf } from '../../../contracts/validation';
-import { IDENTIFICATION_STATUSES, type Identification } from '../../../domain/model/identification';
-import { COMPLETENESS_STATUSES } from '../../../domain/model/completeness';
+import { IDENTIFICATION_STATUSES, type Identification } from '../../../domain/services/identification-result';
+import { COMPLETENESS_STATUSES } from '../../../domain/services/completeness-result';
 import type {
   LibraryBrowseQuery,
   LibraryEntry,

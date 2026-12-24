@@ -14,6 +14,21 @@ export class Rom {
   private state: RomData;
 
   constructor(data: RomData) {
+    if (
+      !data.id ||
+      data.id.includes('\0') ||
+      !data.systemId ||
+      data.systemId.includes('\0') ||
+      (data.gameId !== null && (!Number.isSafeInteger(data.gameId) || data.gameId <= 0)) ||
+      !data.path ||
+      data.path.includes('\0') ||
+      !data.entryName ||
+      data.entryName === '.' ||
+      data.entryName === '..' ||
+      /[/\\\0]/.test(data.entryName)
+    ) {
+      throw new Error('Invalid ROM identity or location.');
+    }
     this.state = { ...data, title: Rom.validTitle(data.title), version: Rom.optionalVersion(data.version) };
   }
 

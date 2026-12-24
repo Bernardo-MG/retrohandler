@@ -1,4 +1,4 @@
-import type { ContentMatch } from '../model/dat-match';
+import type { ContentMatch } from './inspection-evidence';
 import type { FingerprintAlgorithm } from '../model/fingerprint';
 
 export function fingerprintStrength(algorithm: FingerprintAlgorithm): number {

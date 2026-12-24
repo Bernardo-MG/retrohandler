@@ -1,4 +1,4 @@
-import type { Completeness } from './completeness';
+import type { Completeness } from './completeness-result';
 
 export interface DatComparison {
   gameId: number;

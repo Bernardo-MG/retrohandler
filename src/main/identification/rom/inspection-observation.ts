@@ -1,4 +1,4 @@
-import type { FileAvailability } from '../../../domain/model/rom-file';
+import type { FileAvailability } from '../../../domain/services/inspection-evidence';
 import type { InspectionTarget } from '../../../domain/repositories/rom';
 
 export interface FileObservation {

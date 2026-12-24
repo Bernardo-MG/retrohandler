@@ -1,4 +1,5 @@
-import type { FileAvailability, InspectionStatus } from '../domain/model/rom-file';
+import type { InspectionStatus } from '../domain/model/rom-file';
+import type { FileAvailability } from '../domain/services/inspection-evidence';
 
 /** Registered file information combined with current filesystem availability. */
 export interface RomFileDetails {
