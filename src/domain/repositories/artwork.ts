@@ -5,5 +5,4 @@ export interface RomArtworkRepository {
   list(romId: string): RomArtworkData[];
   assign(romId: string, type: ArtworkType, filename: string, mode?: MetadataUpdateMode): boolean;
   remove(romId: string, type: ArtworkType): boolean;
-  getReferencedArtworkIds(): Set<string>;
 }
