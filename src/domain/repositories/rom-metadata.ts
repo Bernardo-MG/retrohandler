@@ -1,5 +1,6 @@
 import type { Rom } from '../model/rom';
-import type { RomMetadata, MetadataPatch, MetadataUpdateMode } from '../model/rom-metadata';
+import type { RomMetadata } from '../model/rom-metadata';
+import type { MetadataPatch, MetadataUpdateMode } from '../services/metadata-update-data';
 
 export interface RomMetadataRepository {
   find(romId: string): { rom: Rom; metadata: RomMetadata } | null;

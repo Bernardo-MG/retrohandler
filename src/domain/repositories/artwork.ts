@@ -1,4 +1,4 @@
-import type { MetadataUpdateMode } from '../model/rom-metadata';
+import type { MetadataUpdateMode } from '../services/metadata-update-data';
 import type { RomArtwork, ArtworkType } from '../model/rom-artwork';
 
 export interface RomArtworkRepository {

@@ -1,12 +1,12 @@
 import { Rom, type RomData } from '../../../domain/model/rom';
 import { Company } from '../../../domain/model/company';
 import type { RomMetadataRepository } from '../../../domain/repositories/rom-metadata';
-import {
-  RomMetadata,
-  type MetadataPatch,
-  type MetadataUpdateMode,
-  type MetadataValues
-} from '../../../domain/model/rom-metadata';
+import { RomMetadata } from '../../../domain/model/rom-metadata';
+import type {
+  MetadataPatch,
+  MetadataUpdateMode,
+  MetadataValues
+} from '../../../domain/services/metadata-update-data';
 import { SqliteCompanyRepository } from './company';
 import { SqliteReferenceCatalogueReader } from './reference-catalogues';
 import type { CompanyRepository } from '../../../domain/repositories/company';

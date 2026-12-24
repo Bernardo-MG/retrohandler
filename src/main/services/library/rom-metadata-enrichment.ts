@@ -1,8 +1,9 @@
 import type { RomEnrichmentProgress, RomEnrichmentResult } from '../../../contracts/library-api';
 import { setImmediate } from 'node:timers/promises';
-import { METADATA_FIELDS, type RomMetadataDetails } from '../../../contracts/rom-metadata';
-import { type ArtworkType } from '../../../domain/model/rom-artwork';
-import type { ReferenceCatalogues } from '../../../contracts/rom-metadata';
+import { METADATA_FIELDS } from '../../../domain/services/metadata-update-data';
+import type { RomMetadataDetails } from '../../../contracts/rom-metadata';
+import type { ArtworkType } from '../../../domain/model/rom-artwork';
+import type { ReferenceCatalogues } from '../../../domain/model/reference-catalogues';
 import type { CoverLookup } from '../../../contracts/plugins/artwork';
 import { romTitleTags } from '../../../rom/rom-search-identity';
 import type { RomMetadataEditor } from '../../contracts/rom-metadata';

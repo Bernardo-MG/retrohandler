@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { RomMetadataFields, MetadataPatch, MetadataUpdateMode } from '../../src/contracts/rom-metadata';
+import type {
+  MetadataValues,
+  MetadataPatch,
+  MetadataUpdateMode
+} from '../../src/domain/services/metadata-update-data';
 import { resolveMetadataUpdate, shouldUpdateMetadata } from '../../src/domain/services/metadata-values';
 
 import { validateMetadataUpdate } from '../../src/domain/services/metadata-values';
@@ -10,7 +14,7 @@ import { RomMetadata } from '../../src/domain/model/rom-metadata';
 
 const catalogues = { genres: [{ code: 'action', name: 'Action' }], regions: [], languages: [] };
 
-const current: RomMetadataFields = {
+const current: MetadataValues = {
   title: 'Original',
   version: null,
   description: 'Existing',

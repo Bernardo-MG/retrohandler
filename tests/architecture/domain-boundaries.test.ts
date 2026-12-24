@@ -64,7 +64,7 @@ function forbiddenTransportImports(file: string, contents?: string): string[] {
     return (
       !inside(contracts, target) &&
       !inside(models, target) &&
-      !['identification-result', 'completeness-result', 'inspection-evidence'].some(
+      !['identification-result', 'completeness-result', 'inspection-evidence', 'metadata-update-data'].some(
         (name) => target === path.join(root, 'services', name)
       )
     );
@@ -126,18 +126,6 @@ test('metadata persistence implements the domain repository port', () => {
 test('identification persistence uses the application port', () => {
   const file = path.resolve(root, '../main/database/repositories/identification-reader.ts');
   assert.ok(imports(file).includes('../../contracts/identification'));
-});
-
-test('transport contracts distinguish domain behavior from shared data', () => {
-  const contracts = path.resolve(root, '../contracts');
-  const metadata = readFileSync(path.join(contracts, 'rom-metadata.ts'), 'utf8');
-  assert.match(metadata, /interface ArtworkCandidate extends RomArtworkData\b/);
-  assert.match(metadata, /export type \{ ReferenceCatalogues \} from '..\/domain\/model\/rom-metadata'/);
-  assert.match(
-    readFileSync(path.join(root, 'model', 'rom-metadata.ts'), 'utf8'),
-    /interface ReferenceCatalogues\b/
-  );
-  assert.doesNotMatch(metadata, /interface ReferenceCatalogues\b/);
 });
 
 test('coverage exclusions reference existing application sources', () => {

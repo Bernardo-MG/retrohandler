@@ -1,13 +1,12 @@
 import { isRomId } from '../../contracts/library';
 import { isSystemId } from '../../contracts/system-id';
 import { isIntegerInRange, isOneOf, isRecord, isText } from '../../contracts/validation';
+import { ARTWORK_TYPES, type ArtworkType } from '../../contracts/rom-metadata';
 import {
-  ARTWORK_TYPES,
   METADATA_FIELDS,
-  type ArtworkType,
   type MetadataField,
   type MetadataPatch
-} from '../../contracts/rom-metadata';
+} from '../../domain/services/metadata-update-data';
 import type { LibraryBrowseQuery } from '../../contracts/library-browse';
 import type { CoverLookup, CoverSearch } from '../../contracts/plugins/artwork';
 import type { RomEnrichmentRequest } from '../../contracts/library-api';

@@ -1,9 +1,6 @@
-import type {
-  MetadataPatch,
-  MetadataUpdateMode,
-  RomMetadataDetails,
-  ReferenceCatalogues
-} from '../../contracts/rom-metadata';
+import type { MetadataPatch, MetadataUpdateMode } from '../../domain/services/metadata-update-data';
+import type { RomMetadataDetails } from '../../contracts/rom-metadata';
+import type { ReferenceCatalogues } from '../../domain/model/reference-catalogues';
 
 export interface RomMetadataEditor {
   find(romId: string): RomMetadataDetails | null;

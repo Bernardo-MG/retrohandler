@@ -1,5 +1,5 @@
 import type { ReferenceCatalogueReader } from '../../../domain/repositories/reference-catalogues';
-import type { ReferenceCatalogues } from '../../../domain/model/rom-metadata';
+import type { ReferenceCatalogues } from '../../../domain/model/reference-catalogues';
 import type { Genre } from '../../../domain/model/genre';
 import type { Region } from '../../../domain/model/region';
 import type { Language } from '../../../domain/model/language';

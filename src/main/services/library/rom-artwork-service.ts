@@ -4,7 +4,7 @@ import {
   type ArtworkType,
   type RomArtworkData
 } from '../../../domain/model/rom-artwork';
-import { type MetadataUpdateMode } from '../../../domain/model/rom-metadata';
+import type { MetadataUpdateMode } from '../../../domain/services/metadata-update-data';
 import type { ArtworkCandidate } from '../../../contracts/rom-metadata';
 import type { CoverLookup, CoverSearch } from '../../../contracts/plugins/artwork';
 import type { ImageCache } from '../../components/images';

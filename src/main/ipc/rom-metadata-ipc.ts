@@ -1,6 +1,8 @@
 import type { IpcMain } from 'electron';
 import { channels } from '../../ipc-channels';
-import type { RomMetadataDetails, MetadataPatch, ReferenceCatalogues } from '../../contracts/rom-metadata';
+import type { RomMetadataDetails } from '../../contracts/rom-metadata';
+import type { MetadataPatch } from '../../domain/services/metadata-update-data';
+import type { ReferenceCatalogues } from '../../domain/model/reference-catalogues';
 import type { RegistryView } from '../components/registry';
 import { isImageId } from '../components/images';
 import type { ArtworkProvider, MetadataCatalogueManager, MetadataProvider } from '../plugins/capabilities';

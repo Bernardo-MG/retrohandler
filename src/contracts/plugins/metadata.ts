@@ -1,6 +1,4 @@
 import type { RegistryIdentity } from '../registry-identity';
-import type { MetadataFields } from '../metadata';
-import type { RomMetadataFields } from '../rom-metadata';
 
 export interface MetadataCandidate {
   id: string;
@@ -14,14 +12,20 @@ export interface MetadataCandidate {
 export type MetadataSearch = { query: string; system: string; exact?: boolean };
 
 /** Metadata returned by a provider, independent of local library assignments. */
-export interface ProviderMetadata extends MetadataFields {
+export interface ProviderMetadata {
+  title: string;
+  description: string;
+  released: string;
+  developer: string;
+  publisher: string;
+  genre: string;
   providerSlug: string | null;
   /** Normalized reference values and additional fields when known by this provider. */
-  genres?: RomMetadataFields['genres'];
-  developers?: RomMetadataFields['developers'];
-  publishers?: RomMetadataFields['publishers'];
-  regions?: RomMetadataFields['regions'];
-  languages?: RomMetadataFields['languages'];
+  genres?: readonly string[];
+  developers?: readonly string[];
+  publishers?: readonly string[];
+  regions?: readonly string[];
+  languages?: readonly string[];
   maxPlayers?: number | null;
   version?: string | null;
 }

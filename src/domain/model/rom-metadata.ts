@@ -1,13 +1,5 @@
+import type { ReferenceCatalogues } from './reference-catalogues';
 import { Company } from './company';
-import type { Genre } from './genre';
-import type { Region } from './region';
-import type { Language } from './language';
-
-export interface ReferenceCatalogues {
-  genres: readonly Genre[];
-  regions: readonly Region[];
-  languages: readonly Language[];
-}
 
 /** Metadata owned by a ROM, independent of its title, version and physical files. */
 export interface RomMetadataData {
@@ -95,8 +87,6 @@ export class RomMetadata {
   }
 }
 
-export type MetadataUpdateMode = 'replace' | 'fill-missing';
-
 /** Null is the only persisted representation of unknown optional text. */
 export function optionalMetadataText(value: string | null): string | null {
   if (value === null) {
@@ -126,22 +116,3 @@ function referenceCodes(
   }
   return codes;
 }
-
-export type MetadataValues = RomMetadataData & { title: string; version: string | null };
-
-export const METADATA_FIELDS = [
-  'title',
-  'version',
-  'description',
-  'releaseDate',
-  'maxPlayers',
-  'genres',
-  'regions',
-  'languages',
-  'developers',
-  'publishers'
-] as const satisfies readonly (keyof MetadataValues)[];
-
-export type MetadataField = (typeof METADATA_FIELDS)[number];
-
-export type MetadataPatch = Partial<MetadataValues>;

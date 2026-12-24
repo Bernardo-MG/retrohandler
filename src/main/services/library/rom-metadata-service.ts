@@ -1,9 +1,9 @@
 import {
   METADATA_FIELDS,
-  type RomMetadataDetails,
   type MetadataField,
   type MetadataUpdateMode
-} from '../../../contracts/rom-metadata';
+} from '../../../domain/services/metadata-update-data';
+import type { RomMetadataDetails } from '../../../contracts/rom-metadata';
 import type { ProviderMetadata } from '../../../contracts/plugins/metadata';
 import type { RomMetadataEditor } from '../../contracts/rom-metadata';
 import type { MetadataProvider } from '../../plugins/capabilities';

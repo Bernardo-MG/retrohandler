@@ -55,11 +55,7 @@ test('plugin contracts are separate from implementation packages', () => {
     if (path.basename(file) === 'metadata.ts') {
       assert.deepEqual(
         imports.map((statement) => statement.getText(tree)),
-        [
-          "import type { RegistryIdentity } from '../registry-identity';",
-          "import type { MetadataFields } from '../metadata';",
-          "import type { RomMetadataFields } from '../rom-metadata';"
-        ]
+        ["import type { RegistryIdentity } from '../registry-identity';"]
       );
     } else if (path.basename(file) === 'export.ts') {
       assert.deepEqual(

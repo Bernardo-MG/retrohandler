@@ -1,13 +1,11 @@
+import { type RomMetadataData, optionalMetadataText, RomMetadata } from '../model/rom-metadata';
 import {
-  type RomMetadataData,
   type MetadataValues,
   type MetadataPatch,
   METADATA_FIELDS,
-  type ReferenceCatalogues,
-  type MetadataUpdateMode,
-  optionalMetadataText,
-  RomMetadata
-} from '../model/rom-metadata';
+  type MetadataUpdateMode
+} from './metadata-update-data';
+import type { ReferenceCatalogues } from '../model/reference-catalogues';
 import { Rom } from '../model/rom';
 
 type AssociationField = 'genres' | 'regions' | 'languages' | 'developers' | 'publishers';
