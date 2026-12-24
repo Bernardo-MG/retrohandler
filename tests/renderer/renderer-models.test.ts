@@ -8,7 +8,7 @@ import {
   normalizedOverrides,
   validPreferences
 } from '../../src/renderer/features/export/export-model';
-import { formatBytes, formatSize } from '../../src/renderer/utils/format-size';
+import { formatSize } from '../../src/renderer/utils/format-size';
 
 test('export preferences drop empty overrides and reject invalid transport values', () => {
   const initial = defaultSettings().export;
@@ -43,9 +43,7 @@ test('system mapping respects empty draft edits, overrides and default mappings'
   );
 });
 
-test('display formatting preserves existing library and settings units', () => {
-  assert.equal(formatBytes(1024), '1.0 KB');
-  assert.equal(formatBytes(1073741824), '1.00 GB');
+test('display formatting uses binary units', () => {
   assert.equal(formatSize(1024), '1.0 KiB');
   assert.equal(formatSize(1048576), '1.00 MiB');
 });

@@ -57,18 +57,14 @@ function absolute(value: unknown, allowEmpty = false): string {
   }
   return name;
 }
-function library(value: unknown, persisted = false): LibraryPreferences {
+function library(value: unknown): LibraryPreferences {
   const v = record(value, ['search', 'systemId', 'sort', 'descending', 'identification', 'view']);
   return {
     search: text(v.search, 256),
     systemId: v.systemId === null || isSystemId(v.systemId) ? v.systemId : invalid(),
-    sort: persisted && v.sort === 'name' ? 'title' : oneOf(v.sort, LIBRARY_SORTS),
+    sort: oneOf(v.sort, LIBRARY_SORTS),
     descending: bool(v.descending),
-    identification:
-      v.identification === null ||
-      (persisted && (v.identification === 'unsupported' || v.identification === 'error'))
-        ? null
-        : oneOf(v.identification, IDENTIFICATION_STATUSES),
+    identification: v.identification === null ? null : oneOf(v.identification, IDENTIFICATION_STATUSES),
     view: oneOf(v.view, ['list', 'grid'])
   };
 }
@@ -128,7 +124,7 @@ export function validateSettings(value: unknown): AppSettings {
   }
   return {
     version: 1,
-    library: library(v.library, true),
+    library: library(v.library),
     export: exportPreferences(v.export),
     metadata: metadata(v.metadata),
     appearance: appearance(v.appearance),

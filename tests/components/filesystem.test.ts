@@ -327,3 +327,28 @@ test('backed-up replacement refuses to overwrite a file if its backup was substi
     assert.equal(await readFile(backup, 'utf8'), 'unrelated');
     assert.equal((await readdir(root)).filter((name) => name.endsWith('.tmp')).length, 0);
   }));
+
+test('atomic asynchronous publication preserves a destination changed during creation', async (t) =>
+  withTestDirectory('rh-filesystem-', async (root) => {
+    const file = path.join(root, 'data');
+    const temporary = path.join(root, 'temporary');
+    const create = FileWriter.createExclusive.bind(FileWriter);
+    for (const existing of [false, true]) {
+      await rm(file, { force: true });
+      if (existing) {
+        await writeFile(file, 'old');
+      }
+      const mock = t.mock.method(FileWriter, 'createExclusive', async (filename: string, content: Buffer) => {
+        const identity = await create(filename, content);
+        await writeFile(file, 'concurrent update');
+        return identity;
+      });
+      try {
+        await assert.rejects(FileWriter.writeAtomic(file, Buffer.from('new'), 'temporary'), /changed before replacement/);
+        assert.equal(await readFile(file, 'utf8'), 'concurrent update');
+        assert.equal(statIfExistsSync(temporary), null);
+      } finally {
+        mock.mock.restore();
+      }
+    }
+  }));

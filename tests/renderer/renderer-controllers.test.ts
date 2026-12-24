@@ -6,7 +6,6 @@ import type { ExportOptions } from '../../src/contracts/plugins/export';
 import { defaultSettings } from '../../src/settings/default-settings';
 import { ExportController } from '../../src/renderer/features/export/ExportController';
 import { SettingsController } from '../../src/renderer/features/settings/SettingsController';
-import { PreferencesController } from '../../src/renderer/features/settings/PreferencesController';
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -116,28 +115,4 @@ test('settings failure releases busy and stale storage responses are ignored', a
   await controller.save(() => assert.fail('saved'));
   assert.equal(controller.getSnapshot().busy, false);
   assert.match(controller.getSnapshot().error, /disk error/);
-});
-
-test('preferences keep library state separate and surface persistence failures', async () => {
-  const errors: string[] = [];
-  const controller = new PreferencesController(
-    {
-      getSettings: async () => assert.fail('Unexpected settings read'),
-      resetSettings: async () => assert.fail('Unexpected settings reset'),
-      getStorageInfo: async () => assert.fail('Unexpected storage read'),
-      cleanupArtworkCache: async () => assert.fail('Unexpected artwork cleanup'),
-      saveSettings: async () => {
-        throw new Error('disk error');
-      }
-    },
-    defaultSettings(),
-    (error) => errors.push(error)
-  );
-  assert.equal(Object.hasOwn(controller.getSnapshot(), 'library'), false);
-  await controller.persistLibrary(defaultSettings().library);
-  assert.match(errors[0], /Could not save library preferences/);
-  controller.rememberExport({ ...defaultSettings().export, destination: '/export' });
-  assert.equal(controller.getSnapshot().export.destination, '/export');
-  await Promise.resolve();
-  assert.match(errors[1], /Could not save export preferences/);
 });

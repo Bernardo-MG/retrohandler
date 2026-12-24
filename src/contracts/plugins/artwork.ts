@@ -1,4 +1,3 @@
-import type { RegistryIdentity } from '../registry-identity';
 import type { ArtworkType } from '../rom-metadata';
 
 export interface CoverChoice {
@@ -20,7 +19,3 @@ export type CoverSearch = {
   query: string;
   region?: string;
 };
-
-export interface ArtworkProviderApi {
-  listArtworkProviders(): Promise<RegistryIdentity[]>;
-}
