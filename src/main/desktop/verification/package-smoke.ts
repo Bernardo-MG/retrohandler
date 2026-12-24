@@ -5,10 +5,9 @@ import os from 'node:os';
 import { createDesktop } from '../composition';
 import { verifyPackagedRenderer } from './renderer-verifier';
 
-async function runPackageSmoke(root: string): Promise<void> {
+async function runPackageSmoke(root: string, fixture: string): Promise<void> {
   const core = createDesktop(root);
   try {
-    const fixture = path.join(root, 'acceptance-roms');
     mkdirSync(fixture);
     writeFileSync(path.join(fixture, 'Acceptance.nes'), Buffer.from([1, 2, 3, 4]));
     await verifyPackagedRenderer(fixture);
@@ -16,26 +15,41 @@ async function runPackageSmoke(root: string): Promise<void> {
       throw new Error('Packaged ROM lifecycle modified the original ROM.');
     }
   } finally {
-    await core.ipc.stop();
-    core.database.close();
+    try {
+      await core.ipc.stop();
+    } finally {
+      core.database.close();
+    }
   }
-  app.exit(0);
 }
 
-export function preparePackageSmoke(failStartup: (error: unknown) => void): void {
-  // Never open or migrate the real library during release verification.
-  const temp = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-package-'));
-  app.setPath('userData', temp);
-  app.setPath('sessionData', temp);
-  process.once('exit', () => {
-    try {
-      rmSync(temp, { recursive: true, force: true });
-    } catch {
-      /* Windows may still hold Chromium files. */
+export async function preparePackageSmoke(): Promise<void> {
+  // Keep the ROM fixture outside both application data and Chromium session data.
+  let temp: string | undefined;
+  let exitCode = 1;
+  try {
+    temp = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-package-'));
+    const root = path.join(temp, 'user-data');
+    const session = path.join(temp, 'session-data');
+    const fixture = path.join(temp, 'acceptance-roms');
+    mkdirSync(root);
+    mkdirSync(session);
+    app.setPath('userData', root);
+    app.setPath('sessionData', session);
+    await app.whenReady();
+    await runPackageSmoke(root, fixture);
+    exitCode = 0;
+  } catch (error) {
+    // Release verification is unattended: never open a blocking error dialog.
+    console.error(error);
+  } finally {
+    if (temp) {
+      try {
+        rmSync(temp, { recursive: true, force: true });
+      } catch {
+        /* Windows may still hold Chromium files. */
+      }
     }
-  });
-  app
-    .whenReady()
-    .then(() => runPackageSmoke(temp))
-    .catch(failStartup);
+    app.exit(exitCode);
+  }
 }

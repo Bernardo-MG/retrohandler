@@ -68,7 +68,7 @@ export function startApplication(): void {
 
   // A single instance owns settings, artwork cleanup and catalogue recovery.
   if (app.isPackaged && process.argv.includes('--retrohandler-package-smoke')) {
-    preparePackageSmoke(failStartup);
+    void preparePackageSmoke();
   } else if (!app.requestSingleInstanceLock()) {
     app.quit();
   } else {
