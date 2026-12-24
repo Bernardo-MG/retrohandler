@@ -132,3 +132,72 @@ test('a library database with invalid foreign keys is rejected without modifying
       reopened.close();
     }
   }));
+
+test('deleting a game ungroups its ROMs while deleting a ROM removes only its owned records', () =>
+  withTestDirectory('library-schema-', (root) => {
+    const database = openLibraryDatabase(path.join(root, 'library.sqlite'), sqliteTestAdapter);
+    try {
+      const executor = database.executor;
+      for (const sql of [
+        "INSERT INTO games VALUES (1, 'Group')",
+        "INSERT INTO roms VALUES ('r', 1, 'nes', 'ROM', NULL, '/games', 'r.nes')",
+        "INSERT INTO rom_files (id, rom_id, relative_path, filename, bytes) VALUES (1, 'r', '.', 'r.nes', 1)",
+        'INSERT INTO rom_contents VALUES (1, 1, NULL, 1)',
+        "INSERT INTO rom_fingerprints VALUES (1, 'crc32', '12345678')",
+        "INSERT INTO rom_metadata (rom_id, description) VALUES ('r', 'Description')",
+        "INSERT INTO rom_artworks VALUES ('r', 'cover', 'image.png')",
+        "INSERT INTO companies VALUES (1, 'Company')",
+        "INSERT INTO rom_developers VALUES ('r', 1)",
+        "INSERT INTO rom_publishers VALUES ('r', 1)",
+        "INSERT INTO rom_genres VALUES ('r', 'action')",
+        "INSERT INTO rom_languages VALUES ('r', 'en')",
+        "INSERT INTO rom_regions VALUES ('r', 'US')"
+      ]) {
+        executor.execute({ sql });
+      }
+      for (const sql of [
+        'DELETE FROM companies WHERE id = 1',
+        "DELETE FROM genres WHERE code = 'action'",
+        "DELETE FROM languages WHERE code = 'en'",
+        "DELETE FROM regions WHERE code = 'US'"
+      ]) {
+        assert.throws(() => executor.execute({ sql }), /FOREIGN KEY/i);
+      }
+      executor.execute({ sql: 'DELETE FROM games WHERE id = 1' });
+      assert.equal(
+        executor.findRequired<{ game_id: number | null }>({ sql: "SELECT game_id FROM roms WHERE id = 'r'" })
+          .game_id,
+        null
+      );
+      assert.equal(
+        executor.findRequired<{ count: number }>({ sql: 'SELECT count(*) AS count FROM rom_contents' }).count,
+        1
+      );
+      executor.execute({ sql: "DELETE FROM roms WHERE id = 'r'" });
+      for (const table of [
+        'rom_files',
+        'rom_contents',
+        'rom_fingerprints',
+        'rom_metadata',
+        'rom_artworks',
+        'rom_developers',
+        'rom_publishers',
+        'rom_genres',
+        'rom_languages',
+        'rom_regions'
+      ]) {
+        assert.equal(
+          executor.findRequired<{ count: number }>({ sql: `SELECT count(*) AS count FROM ${table}` }).count,
+          0,
+          table
+        );
+      }
+      assert.equal(
+        executor.findRequired<{ count: number }>({ sql: 'SELECT count(*) AS count FROM companies' }).count,
+        1
+      );
+      assert.deepEqual(executor.findAll({ sql: 'PRAGMA foreign_key_check' }), []);
+    } finally {
+      database.close();
+    }
+  }));
