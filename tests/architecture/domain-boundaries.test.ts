@@ -71,19 +71,47 @@ test('application services use domain repository ports without backend contract 
   assert.deepEqual(violations, []);
 });
 
-test('transport contracts expose domain data without importing domain services or repository ports', () => {
+function forbiddenTransportImports(file: string, contents?: string): string[] {
   const contracts = path.resolve(root, '../contracts');
   const models = path.join(root, 'model');
+  return imports(file, contents).filter((reference) => {
+    if (!reference.startsWith('.')) return true;
+    const target = path.resolve(path.dirname(file), reference);
+    return !inside(contracts, target) && !inside(models, target);
+  });
+}
+
+test('transport contracts depend only on other contracts and domain models', () => {
+  const contracts = path.resolve(root, '../contracts');
   const violations = sourceFiles(contracts).flatMap((file) =>
-    imports(file)
-      .filter((reference) => {
-        if (!reference.startsWith('.')) return false;
-        const target = path.resolve(path.dirname(file), reference).replace(/\.[cm]?[jt]s$/, '');
-        return inside(root, target) && !inside(models, target);
-      })
-      .map((reference) => `${path.relative(contracts, file)}: ${reference}`)
+    forbiddenTransportImports(file).map((reference) => `${path.relative(contracts, file)}: ${reference}`)
   );
   assert.deepEqual(violations, []);
+});
+
+test('transport boundary rejects implementation dependencies even in type imports and reexports', () => {
+  const file = path.resolve(root, '../contracts/example.ts');
+  assert.deepEqual(
+    forbiddenTransportImports(
+      file,
+      `
+      import type { RomData } from '../domain/model/rom';
+      export type { LibrarySort } from './library';
+      import type { Port } from '../domain/repositories/artwork';
+      export type { Service } from '../main/services/library';
+      type View = import('../renderer/app/LibraryApp').View;
+      import type { BrowserWindow } from 'electron';
+      const runtime = import('node:fs');
+    `
+    ),
+    [
+      '../domain/repositories/artwork',
+      '../main/services/library',
+      '../renderer/app/LibraryApp',
+      'electron',
+      'node:fs'
+    ]
+  );
 });
 
 test('domain models do not depend on services or repository ports', () => {
