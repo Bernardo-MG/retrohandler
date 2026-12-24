@@ -16,6 +16,7 @@ async function withLibrary<T>(
   const database = path.resolve(__dirname, '../../src/main/database');
   registry.load('librarySchema', path.join(database, 'schema/library.sql'));
   registry.load('rom', path.join(database, 'queries/rom.sql'));
+  registry.load('company', path.join(database, 'queries/company.sql'));
   const handle = sqliteTestAdapter(':memory:');
   try {
     handle.pragma('foreign_keys = ON');
