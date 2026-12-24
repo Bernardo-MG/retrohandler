@@ -1,10 +1,16 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import { mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { Rom } from '../../src/domain/model/rom';
+import { Game } from '../../src/domain/model/game';
 import { test } from 'node:test';
 import { QueryExecutor, SqlQueryRegistry } from '../../src/main/components/sqlite';
 import type { Identification, CompletenessStatus } from '../../src/contracts/identification';
 import type { LibraryBrowseQuery, LibraryQuery } from '../../src/contracts/library-browse';
 import type { IdentificationReader } from '../../src/main/contracts/library';
+import { SqliteRomRepository } from '../../src/main/database/repositories/rom';
+import { SqliteGameRepository } from '../../src/main/database/repositories/game';
 import { SqliteLibraryRepository } from '../../src/main/database/repositories/library';
 import { LibraryService } from '../../src/main/services/library/library-service';
 import { sqliteTestAdapter } from '../helpers/sqlite-test-adapter';
@@ -12,19 +18,24 @@ import { sqliteTestAdapter } from '../helpers/sqlite-test-adapter';
 const COVER = `${'a'.repeat(64)}.png`;
 
 async function withLibrary<T>(
-  run: (repository: SqliteLibraryRepository, executor: QueryExecutor) => T | Promise<T>
+  run: (repository: SqliteLibraryRepository, executor: QueryExecutor, games: SqliteGameRepository) => T | Promise<T>
 ): Promise<T> {
   const registry = new SqlQueryRegistry();
   const database = path.resolve(__dirname, '../../src/main/database');
   registry.load('librarySchema', path.join(database, 'schema/library.sql'));
   registry.load('rom', path.join(database, 'queries/rom.sql'));
+  registry.load('game', path.join(database, 'queries/game.sql'));
   registry.load('library', path.join(database, 'queries/library.sql'));
   const handle = sqliteTestAdapter(':memory:');
   try {
     handle.pragma('foreign_keys = ON');
     const executor = new QueryExecutor(handle, registry);
     executor.executeBatch('librarySchema.create');
-    return await run(new SqliteLibraryRepository(executor), executor);
+    return await run(
+      new SqliteLibraryRepository(executor),
+      executor,
+      new SqliteGameRepository(executor)
+    );
   } finally {
     handle.close();
   }
@@ -160,9 +171,9 @@ test('title, system and byte ordering have deterministic pagination for duplicat
   }));
 
 test('literal search and reference filters intersect without duplicating matching releases', () =>
-  withLibrary((repository, executor) => {
+  withLibrary((repository, executor, games) => {
     seed(executor);
-    repository.createGame('Super Mario Bros.', ['a', 'b']);
+    games.createGame('Super Mario Bros.', ['a', 'b']);
     assert.deepEqual(repository.matchingRomIds(query({ search: 'mario bros' })), ['a', 'b']);
     assert.deepEqual(repository.matchingRomIds(query({ search: 'japan' })), ['b']);
     assert.deepEqual(repository.matchingRomIds(query({ search: ' REV 1 ' })), ['a']);
@@ -181,43 +192,44 @@ test('literal search and reference filters intersect without duplicating matchin
   }));
 
 test('create and rename a cross-system group without merging individual ROM identities', () =>
-  withLibrary((repository, executor) => {
+  withLibrary((repository, executor, games) => {
     seed(executor);
-    const group = repository.createGame('  Shared game  ', ['a', 'c', 'a']);
-    assert.deepEqual({ ...group }, { id: group.id, title: 'Shared game', romCount: 2 });
+    const group = games.createGame('  Shared game  ', ['a', 'c', 'a']);
+    assert.ok(group instanceof Game);
+    assert.deepEqual({ ...repository.findGame(group.id) }, { id: group.id, title: 'Shared game', romCount: 2 });
     assert.deepEqual(repository.matchingRomIds(query({ gameId: group.id })), ['a', 'c']);
     assert.deepEqual(repository.matchingRomIds(query({ gameId: null })), ['d', 'b']);
     assert.equal(repository.findEntry('a')?.title, 'Mario');
     assert.equal(repository.findEntry('c')?.systemId, 'snes');
-    assert.equal(repository.renameGame(group.id, 'Another title').title, 'Another title');
+    assert.equal(games.renameGame(group.id, 'Another title').title, 'Another title');
     assert.equal(repository.findEntry('a')?.gameTitle, 'Another title');
     assert.equal(repository.findEntry('a')?.title, 'Mario');
     assert.equal(repository.listGames()[0].romCount, 2);
   }));
 
 test('reassign and ungroup releases transactionally, pruning empty game groups', () =>
-  withLibrary((repository, executor) => {
+  withLibrary((repository, executor, games) => {
     seed(executor);
-    const first = repository.createGame('First', ['a', 'b']);
-    const second = repository.createGame('Second', ['c']);
-    assert.equal(repository.setGame(first.id, ['c', 'c']), 1);
+    const first = games.createGame('First', ['a', 'b']);
+    const second = games.createGame('Second', ['c']);
+    assert.equal(games.setGame(first.id, ['c', 'c']), 1);
     assert.deepEqual(
       repository.listGames().map(({ id, romCount }) => [id, romCount]),
       [[first.id, 3]]
     );
-    assert.equal(repository.removeGame(second.id), false);
-    assert.equal(repository.setGame(null, ['a', 'b']), 2);
+    assert.equal(games.removeGame(second.id), false);
+    assert.equal(games.setGame(null, ['a', 'b']), 2);
     assert.equal(repository.listGames()[0].romCount, 1);
     assert.equal(repository.findEntry('a')?.gameId, null);
-    repository.setGame(null, ['c']);
+    games.setGame(null, ['c']);
     assert.deepEqual(repository.listGames(), []);
     assert.equal(repository.queryLibrary(query({ gameId: null })).total, 4);
   }));
 
 test('deleting a group unsets membership without deleting metadata, artwork or file records', () =>
-  withLibrary((repository, executor) => {
+  withLibrary((repository, executor, games) => {
     seed(executor);
-    const group = repository.createGame('Game', ['a', 'b']);
+    const group = games.createGame('Game', ['a', 'b']);
     executor.execute({ sql: 'INSERT INTO rom_contents (id, file_id, bytes) VALUES (1, 1, 10)' });
     executor.execute({ sql: "INSERT INTO rom_fingerprints VALUES (1, 'crc32', '01234567')" });
     executor.execute({ sql: "INSERT INTO dat_sets VALUES (1, 'Example')" });
@@ -226,7 +238,7 @@ test('deleting a group unsets membership without deleting metadata, artwork or f
     executor.execute({ sql: "INSERT INTO dat_fingerprints VALUES (1, 'crc32', '01234567')" });
     executor.execute({ sql: 'INSERT INTO rom_dat_matches VALUES (1, 1)' });
     const before = repository.findEntry('a');
-    assert.equal(repository.removeGame(group.id), true);
+    assert.equal(games.removeGame(group.id), true);
     assert.deepEqual(repository.listGames(), []);
     assert.deepEqual({ ...repository.findEntry('a') }, { ...before, gameId: null, gameTitle: null });
     assert.equal(executor.findAll({ sql: "SELECT * FROM rom_artworks WHERE rom_id = 'a'" }).length, 2);
@@ -238,36 +250,36 @@ test('deleting a group unsets membership without deleting metadata, artwork or f
   }));
 
 test('a missing ROM rolls back group creation and multi-ROM reassignment completely', () =>
-  withLibrary((repository, executor) => {
+  withLibrary((repository, executor, games) => {
     seed(executor);
-    const first = repository.createGame('First', ['a']);
-    const second = repository.createGame('Second', ['b']);
+    const first = games.createGame('First', ['a']);
+    const second = games.createGame('Second', ['b']);
     const before = repository.listGames().map((group) => ({ ...group }));
-    assert.throws(() => repository.createGame('Invalid', ['a', 'missing']), /ROM not found/);
-    assert.throws(() => repository.setGame(second.id, ['a', 'missing']), /ROM not found/);
-    assert.throws(() => repository.setGame(null, ['b', 'missing']), /ROM not found/);
+    assert.throws(() => games.createGame('Invalid', ['a', 'missing']), /ROM not found/);
+    assert.throws(() => games.setGame(second.id, ['a', 'missing']), /ROM not found/);
+    assert.throws(() => games.setGame(null, ['b', 'missing']), /ROM not found/);
     assert.deepEqual(
       repository.listGames().map((group) => ({ ...group })),
       before
     );
     assert.equal(repository.findEntry('a')?.gameId, first.id);
     assert.equal(repository.findEntry('b')?.gameId, second.id);
-    assert.throws(() => repository.setGame(9999, ['a']), /Game group not found/);
-    assert.throws(() => repository.renameGame(9999, 'No group'), /Game group not found/);
-    assert.equal(repository.removeGame(9999), false);
+    assert.throws(() => games.setGame(9999, ['a']), /Game group not found/);
+    assert.throws(() => games.renameGame(9999, 'No group'), /Game group not found/);
+    assert.equal(games.removeGame(9999), false);
   }));
 
 test('reject empty group selections, invalid group titles and malformed browsing options', () =>
-  withLibrary((repository, executor) => {
+  withLibrary((repository, executor, games) => {
     seed(executor);
-    assert.throws(() => repository.createGame('  ', ['a']), /Game title/);
-    assert.throws(() => repository.createGame('Nul\0title', ['a']), /Invalid metadata text/);
-    assert.throws(() => repository.createGame('Empty', []), /valid ROM/);
-    assert.throws(() => repository.createGame('Empty', ['']), /valid ROM/);
-    assert.throws(() => repository.createGame('Sparse selection', new Array<string>(2)), /valid ROM/);
-    assert.throws(() => repository.setGame(0, ['a']), /Invalid game group ID/);
-    assert.throws(() => repository.renameGame(-1, 'Invalid'), /Invalid game group ID/);
-    assert.throws(() => repository.removeGame(1.5), /Invalid game group ID/);
+    assert.throws(() => games.createGame('  ', ['a']), /Game title/);
+    assert.throws(() => games.createGame('Nul\0title', ['a']), /Invalid metadata text/);
+    assert.throws(() => games.createGame('Empty', []), /valid ROM/);
+    assert.throws(() => games.createGame('Empty', ['']), /valid ROM/);
+    assert.throws(() => games.createGame('Sparse selection', new Array<string>(2)), /valid ROM/);
+    assert.throws(() => games.setGame(0, ['a']), /Invalid game group ID/);
+    assert.throws(() => games.renameGame(-1, 'Invalid'), /Invalid game group ID/);
+    assert.throws(() => games.removeGame(1.5), /Invalid game group ID/);
     assert.deepEqual(repository.listGames(), []);
     for (const invalid of [
       { systemId: '../nes' },
@@ -288,9 +300,9 @@ test('reject empty group selections, invalid group titles and malformed browsing
   }));
 
 test('statistics count releases, unique groups and physical bytes across systems', () =>
-  withLibrary((repository, executor) => {
+  withLibrary((repository, executor, games) => {
     seed(executor);
-    repository.createGame('Cross-system', ['a', 'c']);
+    games.createGame('Cross-system', ['a', 'c']);
     const statistics = repository.statistics();
     assert.deepEqual(
       { ...statistics.total },
@@ -428,4 +440,42 @@ test('unknown completeness includes inconclusive comparisons and absent definiti
       items: [],
       total: 0
     });
+  }));
+
+test('ROM system assignment preserves physical inventory and rolls back a missing release', () =>
+  withLibrary((repository, executor) => {
+    seed(executor);
+    const roms = new SqliteRomRepository(executor);
+    const files = roms.filesForRom('a');
+    assert.throws(() => roms.assignSystem('snes', ['a', 'missing']), /ROM not found/);
+    assert.equal(repository.findEntry('a')?.systemId, 'nes');
+    assert.equal(roms.assignSystem('snes', ['a', 'a']), 1);
+    assert.equal(repository.findEntry('a')?.systemId, 'snes');
+    assert.deepEqual(roms.filesForRom('a'), files);
+    assert.throws(() => roms.assignSystem('../nes', ['a']), /Invalid system ID/);
+    assert.throws(() => roms.assignSystem('nes', []), /valid ROM/);
+  }));
+
+test('ROM registration and relocation return domain entities without moving physical files', () =>
+  withLibrary((_repository, executor) => {
+    const root = mkdtempSync(path.join(tmpdir(), 'retrohandler-rom-'));
+    try {
+      const filename = path.join(root, 'game.nes');
+      writeFileSync(filename, 'rom');
+      const roms = new SqliteRomRepository(executor);
+      const [rom] = roms.register([
+        { systemId: 'nes', title: ' Game ', path: root, entryName: 'game.nes', files: [filename] }
+      ]);
+      assert.ok(rom instanceof Rom);
+      const { id } = rom.toData();
+      assert.equal(rom.toData().title, 'Game');
+      assert.deepEqual(roms.findRom(id)?.toData(), rom.toData());
+      renameSync(filename, path.join(root, 'renamed.nes'));
+      const moved = roms.relocate(id, root, 'renamed.nes');
+      assert.ok(moved instanceof Rom);
+      assert.equal(moved.toData().entryName, 'renamed.nes');
+      assert.equal(roms.fileDetails(id)[0].availability, 'available');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   }));

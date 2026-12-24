@@ -1,8 +1,8 @@
 import type { Dialog, IpcMain } from 'electron';
 import { channels } from '../../ipc-channels';
-import type { RomData } from '../../domain/model/rom';
-import type { RomFileDetails } from '../../contracts/rom-file-details';
-import type { LibraryStatistics, GameGroup } from '../../contracts/library-browse';
+import type { RomRepository } from '../../domain/repositories/rom';
+import type { GameRepository } from '../../domain/repositories/game';
+import type { LibraryReader, RomFileReader } from '../contracts/library';
 import { isFilenameSegment } from '../components/filesystem/filename';
 import type { LibraryService, RomScanService, LibraryOperations } from '../services/library';
 import { RendererJobs, sendProgress } from './renderer-jobs';
@@ -20,24 +20,13 @@ import {
 interface LibraryIpcDependencies {
   library: Pick<LibraryService, 'queryLibrary'>;
   scanner: Pick<RomScanService, 'scanFolder'>;
-  roms: {
-    fileDetails(romId: string): RomFileDetails[];
-    relocate(romId: string, directory: string, entryName: string): RomData;
-    remove(romIds: readonly string[]): number;
-  };
-  groups: {
-    statistics(): LibraryStatistics;
-    assignSystem(systemId: string, romIds: readonly string[]): number;
-    listGames(): GameGroup[];
-    createGame(title: string, romIds: readonly string[]): GameGroup;
-    renameGame(id: number, title: string): GameGroup;
-    setGame(id: number | null, romIds: readonly string[]): number;
-    removeGame(id: number): boolean;
-  };
+  roms: RomRepository & RomFileReader;
+  reader: Pick<LibraryReader, 'statistics' | 'listGames' | 'findGame'>;
+  games: GameRepository;
 }
 
 export function registerLibraryIpc(
-  { library, scanner, roms, groups }: LibraryIpcDependencies,
+  { library, scanner, roms, reader, games }: LibraryIpcDependencies,
   ipcMain: Pick<IpcMain, 'handle'>,
   dialog: Pick<Dialog, 'showOpenDialog'>,
   operations: LibraryOperations,
@@ -61,7 +50,7 @@ export function registerLibraryIpc(
   ipcMain.handle(channels.cancelLibraryQuery, (event, jobId: unknown) =>
     queries.cancel(event.sender.id, jobId)
   );
-  ipcMain.handle(channels.getLibraryStatistics, () => groups.statistics());
+  ipcMain.handle(channels.getLibraryStatistics, () => reader.statistics());
   ipcMain.handle(channels.getRomFiles, (_event, romId: unknown) => roms.fileDetails(parseRomId(romId)));
   ipcMain.handle(channels.chooseRomFolder, async () => {
     const result = await dialog.showOpenDialog({ properties: ['openDirectory'] });
@@ -97,7 +86,7 @@ export function registerLibraryIpc(
         throw new Error('Invalid ROM relocation target.');
       }
       operations.assertIdle();
-      return roms.relocate(romId, directory, entryName);
+      return roms.relocate(romId, directory, entryName).toData();
     }
   );
   ipcMain.handle(channels.removeRoms, (_event, ids: unknown) => {
@@ -106,23 +95,33 @@ export function registerLibraryIpc(
   });
   ipcMain.handle(channels.assignRomSystem, (_event, systemId: unknown, ids: unknown) => {
     operations.assertIdle();
-    return groups.assignSystem(parseSystemId(systemId), parseRomIds(ids));
+    return roms.assignSystem(parseSystemId(systemId), parseRomIds(ids));
   });
-  ipcMain.handle(channels.listGameGroups, () => groups.listGames());
+  ipcMain.handle(channels.listGameGroups, () => reader.listGames());
   ipcMain.handle(channels.createGameGroup, (_event, title: unknown, ids: unknown) => {
     operations.assertIdle();
-    return groups.createGame(parseGameTitle(title), parseRomIds(ids));
+    const game = games.createGame(parseGameTitle(title), parseRomIds(ids));
+    const group = reader.findGame(game.id);
+    if (!group) {
+      throw new Error('Game group not found.');
+    }
+    return group;
   });
   ipcMain.handle(channels.renameGameGroup, (_event, id: unknown, title: unknown) => {
     operations.assertIdle();
-    return groups.renameGame(parseRecordId(id), parseGameTitle(title));
+    const game = games.renameGame(parseRecordId(id), parseGameTitle(title));
+    const group = reader.findGame(game.id);
+    if (!group) {
+      throw new Error('Game group not found.');
+    }
+    return group;
   });
   ipcMain.handle(channels.setGameGroup, (_event, id: unknown, ids: unknown) => {
     operations.assertIdle();
-    return groups.setGame(id === null ? null : parseRecordId(id), parseRomIds(ids));
+    return games.setGame(id === null ? null : parseRecordId(id), parseRomIds(ids));
   });
   ipcMain.handle(channels.removeGameGroup, (_event, id: unknown) => {
     operations.assertIdle();
-    return groups.removeGame(parseRecordId(id));
+    return games.removeGame(parseRecordId(id));
   });
 }

@@ -1,7 +1,6 @@
 import path from 'node:path';
 import type { SystemDefinition } from '../../contracts/systems';
 import type { ScanProgress, ScanWarning } from '../../contracts/rom-scan';
-import type { DiscoveredRom } from '../contracts/rom-registration';
 import { isArchiveExtension } from '../components/archives';
 import { DirectoryWalker } from '../components/filesystem/directory-walker';
 import { assertUnredirectedPath, childOf } from '../components/filesystem/paths';
@@ -13,6 +12,15 @@ import type { ScanOptions } from './scan-options';
 const MAX_FILES = 250_000;
 const MAX_WARNINGS = 10_000;
 const FOLDER_SYSTEMS = new Set(['dos', 'scummvm']);
+
+/** A discovered release and its absolute physical file paths. */
+export interface DiscoveredRom {
+  systemId: string;
+  title: string;
+  path: string;
+  entryName: string;
+  files: readonly string[];
+}
 
 export interface RomScanResult {
   root: string;

@@ -77,7 +77,7 @@ function register(
       systemId,
       files: files.map((name) => path.join(root, name))
     }
-  ])[0].id;
+  ])[0].toData().id;
 }
 
 /** Combine single-entry fixtures into one actual ZIP without depending on the production reader. */
@@ -253,7 +253,7 @@ test('direct inspection caches normalized fingerprints and rejects every contrad
         exact: true
       });
       assert.equal((await service.inspectRom(id))[0].status, 'cached');
-      assert.equal(romRepository.findRom(id)?.title, 'User title');
+      assert.equal(romRepository.findRom(id)?.toData().title, 'User title');
     });
   }));
 

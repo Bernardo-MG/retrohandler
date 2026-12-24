@@ -13,7 +13,7 @@ import { throwIfCancelled } from '../../utils/cancellation';
 /** Calculate identification from current observations rather than storing a second status. */
 export class LibraryService {
   constructor(
-    private readonly library: LibraryReader,
+    private readonly library: Pick<LibraryReader, 'queryLibrary' | 'matchingRomIds' | 'findEntry'>,
     private readonly identification: IdentificationReader
   ) {}
 

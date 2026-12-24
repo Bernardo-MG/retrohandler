@@ -46,7 +46,7 @@ test('domain models and rules have no dependencies outside the domain', () => {
 
 test('ROM persistence adapters implement domain repository ports directly', () => {
   const repositories = path.resolve(root, '../main/database/repositories');
-  for (const name of ['rom-artwork']) {
+  for (const name of ['rom-artwork', 'rom', 'game']) {
     const file = path.join(repositories, `${name}.ts`);
     assert.ok(
       imports(file).some((reference) => reference.startsWith('../../../domain/repositories/')),
@@ -120,11 +120,6 @@ test('metadata editing is an application port, not a canonical domain model', ()
 test('identification persistence uses the application port', () => {
   const file = path.resolve(root, '../main/database/repositories/identification.ts');
   assert.ok(imports(file).includes('../../contracts/identification'));
-});
-
-test('registration persistence uses the application port', () => {
-  const file = path.resolve(root, '../main/database/repositories/rom.ts');
-  assert.ok(imports(file).includes('../../contracts/rom-registration'));
 });
 
 test('transport contracts distinguish domain behavior from shared data', () => {

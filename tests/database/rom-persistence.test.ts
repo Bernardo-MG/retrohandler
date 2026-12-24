@@ -86,7 +86,7 @@ test('register a folder release with relative file paths and preserve its identi
         systemId: 'dos',
         files: [executable, level]
       };
-      const [rom] = repository.register([discovery]);
+      const [rom] = repository.register([discovery]).map((rom) => rom.toData());
       assert.match(rom.id, /^[0-9a-f-]{36}$/);
       assert.deepEqual(
         repository.filesForRom(rom.id).map((file) => [file.relativePath, file.filename]),
@@ -101,7 +101,7 @@ test('register a folder release with relative file paths and preserve its identi
         'pc',
         rom.id
       );
-      const [again] = repository.register([discovery]);
+      const [again] = repository.register([discovery]).map((rom) => rom.toData());
       assert.equal(again.id, rom.id);
       assert.equal(again.title, 'My Doom');
       assert.equal(again.systemId, 'pc');
@@ -128,7 +128,7 @@ test('register only valid normalized ROM titles and reject invalid batches atomi
           0
         );
       }
-      const [rom] = repository.register([discovery]);
+      const [rom] = repository.register([discovery]).map((rom) => rom.toData());
       assert.equal(rom.title, 'Game');
     });
   }));
@@ -153,7 +153,7 @@ test('reject overlapping physical file ownership atomically', () =>
         executor.findRequired<{ total: number }>({ sql: 'SELECT count(*) AS total FROM roms' }).total,
         0
       );
-      const [rom] = repository.register([standalone]);
+      const [rom] = repository.register([standalone]).map((rom) => rom.toData());
       assert.equal(repository.filesForRom(rom.id)[0].relativePath, '.');
     });
   }));
@@ -181,7 +181,7 @@ test('file changes invalidate contents and fingerprints and reset inspection sta
     await writeFile(file, 'old');
     const discovery = { path: root, entryName: 'game.bin', title: 'Game', systemId: 'psx', files: [file] };
     await withLibrary(async (repository, executor) => {
-      const [rom] = repository.register([discovery]);
+      const [rom] = repository.register([discovery]).map((rom) => rom.toData());
       const [physical] = repository.filesForRom(rom.id);
       executor.execute(
         { sql: "UPDATE rom_files SET inspection_status = 'inspected' WHERE id = ?" },
@@ -294,7 +294,7 @@ test('scan folder-based releases, discover additions, relocate and remove withou
       const relocatedFolder = path.join(destination, 'Renamed');
       await rename(folder, relocatedFolder);
       assert.ok(repository.fileDetails(rom.id).every((file) => file.availability === 'missing'));
-      const moved = repository.relocate(rom.id, destination, 'Renamed');
+      const moved = repository.relocate(rom.id, destination, 'Renamed').toData();
       assert.equal(moved.id, rom.id);
       assert.equal(moved.title, 'Custom Doom');
       assert.equal(moved.gameId, 1);
@@ -386,8 +386,8 @@ test('reject relocation onto another registered release and keep both original r
       const service = new RomScanService(repository, new RomScanner());
       const [a, b] = (await service.scanFolder(root, 'nes')).roms;
       assert.throws(() => repository.relocate(a.id, root, b.entryName), /already belongs/);
-      assert.equal(repository.findRom(a.id)?.entryName, a.entryName);
-      assert.equal(repository.findRom(b.id)?.entryName, b.entryName);
+      assert.equal(repository.findRom(a.id)?.toData().entryName, a.entryName);
+      assert.equal(repository.findRom(b.id)?.toData().entryName, b.entryName);
     });
   }));
 
@@ -417,12 +417,12 @@ test('reject relocation when a secondary file belongs to another ROM without cha
           systemId: 'psx',
           files: [path.join(target, 'track.bin')]
         }
-      ]);
+      ]).map((rom) => rom.toData());
       const originalFiles = repository.filesForRom(rom.id);
       const ownerFiles = repository.filesForRom(owner.id);
       assert.throws(() => repository.relocate(rom.id, target, 'game.cue'), /already registered/);
-      assert.deepEqual(repository.findRom(rom.id), rom);
-      assert.deepEqual(repository.findRom(owner.id), owner);
+      assert.deepEqual(repository.findRom(rom.id)?.toData(), rom);
+      assert.deepEqual(repository.findRom(owner.id)?.toData(), owner);
       assert.deepEqual(repository.filesForRom(rom.id), originalFiles);
       assert.deepEqual(repository.filesForRom(owner.id), ownerFiles);
     });
@@ -438,7 +438,7 @@ test('failed registration and removal batches preserve existing ROM inspection e
     await writeFile(file, 'old');
     const discovery = { path: root, entryName: 'game.bin', title: 'Game', systemId: 'psx', files: [file] };
     await withLibrary(async (repository, executor) => {
-      const [rom] = repository.register([discovery]);
+      const [rom] = repository.register([discovery]).map((rom) => rom.toData());
       const [physical] = repository.filesForRom(rom.id);
       executor.execute(
         { sql: "UPDATE rom_files SET inspection_status = 'inspected' WHERE id = ?" },
@@ -462,11 +462,11 @@ test('failed registration and removal batches preserve existing ROM inspection e
       const originalEvidence = evidence();
       await writeFile(file, 'changed contents');
       assert.throws(() => repository.register([discovery, { ...discovery, title: ' ' }]), /Invalid/);
-      assert.deepEqual(repository.findRom(rom.id), rom);
+      assert.deepEqual(repository.findRom(rom.id)?.toData(), rom);
       assert.deepEqual(repository.filesForRom(rom.id), originalFiles);
       assert.deepEqual(evidence(), originalEvidence);
       assert.throws(() => repository.remove([rom.id, 'missing']));
-      assert.deepEqual(repository.findRom(rom.id), rom);
+      assert.deepEqual(repository.findRom(rom.id)?.toData(), rom);
       assert.deepEqual(repository.filesForRom(rom.id), originalFiles);
       assert.deepEqual(evidence(), originalEvidence);
       assert.deepEqual(executor.findAll({ sql: 'PRAGMA foreign_key_check' }), []);

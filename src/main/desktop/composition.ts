@@ -18,6 +18,7 @@ import {
   openLibraryDatabase,
   SqliteRomRepository,
   SqliteLibraryRepository,
+  SqliteGameRepository,
   SqliteIdentificationRepository,
   SqliteRomMetadataRepository,
   SqliteRomArtworkRepository,
@@ -147,14 +148,15 @@ export function createDesktop(root: string) {
       ipc
     } = dependencies;
     const roms = new SqliteRomRepository(database.executor);
-    const groups = new SqliteLibraryRepository(database.executor);
+    const reader = new SqliteLibraryRepository(database.executor);
+    const games = new SqliteGameRepository(database.executor);
     const metadata = new SqliteRomMetadataRepository(database.executor);
     const artworkReferences = new SqliteRomArtworkRepository(database.executor);
     const identification = new IdentificationService(
       new SqliteIdentificationRepository(database.executor),
       new RomContentInspector(createArchiveReader())
     );
-    const library = new LibraryService(groups, identification);
+    const library = new LibraryService(reader, identification);
     const scanner = new RomScanService(roms, new RomScanner(catalogue));
     const artworkService = new RomArtworkService(artworkReferences, artwork);
     const metadataService = new RomMetadataService(metadata);
@@ -164,7 +166,7 @@ export function createDesktop(root: string) {
     exportServices.register(
       new ExportService(new ExportInputPreparer(exportLibrary, exportLibrary), retroPie, retroPie)
     );
-    registerLibraryIpc({ library, scanner, roms, groups }, ipc, dialog, operations, ipc.signal);
+    registerLibraryIpc({ library, scanner, roms, reader, games }, ipc, dialog, operations, ipc.signal);
     registerIdentificationIpc(identification, ipc, dialog, operations, ipc.signal);
     registerMetadataProviderIpc(metadataProviders, ipc);
     registerRomMetadataIpc(

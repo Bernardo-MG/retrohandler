@@ -1,8 +1,8 @@
-export class Game {
+export class Game<Id extends number | null = number | null> {
   private _title: string;
 
   constructor(
-    public readonly id: number | null,
+    public readonly id: Id,
     title: string
   ) {
     this._title = Game.validTitle(title);

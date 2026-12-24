@@ -15,6 +15,7 @@ import {
   SqliteLibraryExportRepository,
   SqliteIdentificationRepository,
   SqliteLibraryRepository,
+  SqliteGameRepository,
   SqliteRomMetadataRepository,
   SqliteRomRepository
 } from '../../src/main/database';
@@ -128,7 +129,8 @@ async function libraryFixture(
   const filename = path.join(romDirectory, 'Game.nes');
   await writeFile(filename, 'rom');
   const roms = new SqliteRomRepository(database.executor);
-  const groups = new SqliteLibraryRepository(database.executor);
+  const reader = new SqliteLibraryRepository(database.executor);
+  const games = new SqliteGameRepository(database.executor);
   const metadata = new SqliteRomMetadataRepository(database.executor);
   const artworkReferences = new SqliteRomArtworkRepository(database.executor);
   const dats = new SqliteIdentificationRepository(database.executor);
@@ -160,7 +162,7 @@ async function libraryFixture(
     getCover: async () => imageId,
     search: async ({ query: title }) => [{ title, artworkId: imageId }]
   });
-  const library = new LibraryService(groups, { evaluateRom: async () => pending });
+  const library = new LibraryService(reader, { evaluateRom: async () => pending });
   const scanner = new RomScanService(roms, {
     scan: async (folder, systemId, options) => {
       options?.onProgress?.({
@@ -181,7 +183,7 @@ async function libraryFixture(
     }
   });
   registerLibraryIpc(
-    { library, scanner, roms, groups },
+    { library, scanner, roms, reader, games },
     lifecycle,
     { showOpenDialog: async () => ({ canceled: false, filePaths: [romDirectory] }) },
     operations,

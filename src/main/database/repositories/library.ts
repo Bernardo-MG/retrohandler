@@ -1,4 +1,3 @@
-import { isRomId } from '../../../contracts/library';
 import { isSystemId } from '../../../contracts/system-id';
 import { isIntegerInRange, isText } from '../../../contracts/validation';
 import type { QueryExecutor } from '../../components/sqlite';
@@ -12,7 +11,6 @@ import type {
   GameGroup
 } from '../../../contracts/library-browse';
 import type { LibraryReader } from '../../contracts/library';
-import { Game } from '../../../domain/model/game';
 
 const NAMESPACE = 'library';
 const SORTS = {
@@ -21,7 +19,7 @@ const SORTS = {
   bytes: 'sortBytes'
 } as const;
 
-/** Browse logical releases and maintain their optional game relationships. */
+/** Read logical releases and their optional game relationships. */
 export class SqliteLibraryRepository implements LibraryReader {
   constructor(private readonly executor: QueryExecutor) {}
 
@@ -90,98 +88,8 @@ export class SqliteLibraryRepository implements LibraryReader {
     return this.executor.findAll<GameGroup>(`${NAMESPACE}.listGames`);
   }
 
-  public createGame(title: string, romIds: readonly string[]): GameGroup {
-    const name = new Game(null, title).title;
-    const ids = this.romIds(romIds);
-    return this.executor.transaction(() => {
-      const { id } = this.executor.findRequired<{ id: number }>(`${NAMESPACE}.insertGame`, name);
-      this.assign(id, ids);
-      return this.requireGame(id);
-    });
-  }
-
-  public renameGame(id: number, title: string): GameGroup {
-    this.validateGameId(id);
-    return this.executor.transaction(() => {
-      const current = this.requireGame(id);
-      const game = new Game(current.id, current.title);
-      game.rename(title);
-      if (!this.executor.execute(`${NAMESPACE}.renameGame`, game.title, id)) {
-        throw new Error('Game group not found.');
-      }
-      return this.requireGame(id);
-    });
-  }
-
-  /** A null group removes the selected relationships without modifying ROM metadata or files. */
-  public setGame(gameId: number | null, romIds: readonly string[]): number {
-    const ids = this.romIds(romIds);
-    if (gameId !== null) {
-      this.validateGameId(gameId);
-    }
-    return this.executor.transaction(() => {
-      if (gameId !== null) {
-        this.requireGame(gameId);
-      }
-      this.assign(gameId, ids);
-      return ids.length;
-    });
-  }
-
-  /** System changes affect the logical release, not its physical inventory or fingerprints. */
-  public assignSystem(systemId: string, romIds: readonly string[]): number {
-    if (!isSystemId(systemId)) {
-      throw new Error('Invalid system ID.');
-    }
-    const ids = this.romIds(romIds);
-    return this.executor.transaction(() => {
-      for (const id of ids) {
-        if (!this.executor.execute(`${NAMESPACE}.assignSystem`, systemId, id)) {
-          throw new Error(`ROM not found in the library: ${id}`);
-        }
-      }
-      return ids.length;
-    });
-  }
-
-  /** The foreign key unsets membership; releases and their dependent records remain intact. */
-  public removeGame(id: number): boolean {
-    this.validateGameId(id);
-    return this.executor.execute(`${NAMESPACE}.removeGame`, id) > 0;
-  }
-
-  private assign(gameId: number | null, ids: readonly string[]): void {
-    for (const id of ids) {
-      if (!this.executor.execute(`${NAMESPACE}.assignGame`, gameId, id)) {
-        throw new Error(`ROM not found in the library: ${id}`);
-      }
-    }
-    this.executor.execute('rom.deleteUnusedGames');
-  }
-
-  private requireGame(id: number): GameGroup {
-    const game = this.executor.findOne<GameGroup>(`${NAMESPACE}.findGame`, id);
-    if (!game) {
-      throw new Error('Game group not found.');
-    }
-    return game;
-  }
-
-  private romIds(romIds: readonly string[]): string[] {
-    if (!Array.isArray(romIds) || !romIds.length) {
-      throw new Error('Select at least one valid ROM.');
-    }
-    const ids = [...new Set(romIds)];
-    if (ids.some((romId) => !isRomId(romId))) {
-      throw new Error('Select at least one valid ROM.');
-    }
-    return ids;
-  }
-
-  private validateGameId(id: number): void {
-    if (!isIntegerInRange(id, 1, Number.MAX_SAFE_INTEGER)) {
-      throw new Error('Invalid game group ID.');
-    }
+  public findGame(id: number): GameGroup | null {
+    return this.executor.findOne<GameGroup>(`${NAMESPACE}.findGame`, id);
   }
 
   private fileTotals(scope: '' | 'WHERE rom_id = ?' = ''): string {

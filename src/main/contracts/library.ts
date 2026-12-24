@@ -1,7 +1,17 @@
 import type { Identification } from '../../domain/model/identification';
-import type { LibraryQuery, LibraryRecord, LibraryPage } from '../../contracts/library-browse';
+import type {
+  LibraryQuery,
+  LibraryRecord,
+  LibraryPage,
+  LibraryStatistics,
+  GameGroup
+} from '../../contracts/library-browse';
+import type { RomFileDetails } from '../../contracts/rom-file-details';
 
 export interface LibraryReader {
+  statistics(): LibraryStatistics;
+  listGames(): GameGroup[];
+  findGame(id: number): GameGroup | null;
   queryLibrary(query: LibraryQuery): LibraryPage<LibraryRecord>;
   /** Return all matching IDs in the requested order, before pagination. */
   matchingRomIds(query: LibraryQuery): string[];
@@ -10,4 +20,8 @@ export interface LibraryReader {
 
 export interface IdentificationReader {
   evaluateRom(romId: string, signal?: AbortSignal): Promise<Identification>;
+}
+
+export interface RomFileReader {
+  fileDetails(romId: string): RomFileDetails[];
 }

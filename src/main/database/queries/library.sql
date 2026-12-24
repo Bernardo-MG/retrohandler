@@ -85,9 +85,6 @@ SELECT {{system}} COUNT(*) AS romCount, COUNT(r.game_id) AS groupedRomCount,
 {{files}}
 {{grouping}};
 
--- name: insertGame
-INSERT INTO games (title) VALUES (?) RETURNING id;
-
 -- name: findGame
 SELECT g.id, g.title, COUNT(r.id) AS romCount
 FROM games g LEFT JOIN roms r ON r.game_id = g.id
@@ -97,15 +94,3 @@ WHERE g.id = ? GROUP BY g.id;
 SELECT g.id, g.title, COUNT(r.id) AS romCount
 FROM games g LEFT JOIN roms r ON r.game_id = g.id
 GROUP BY g.id ORDER BY g.title COLLATE NOCASE, g.id;
-
--- name: renameGame
-UPDATE games SET title = ? WHERE id = ?;
-
--- name: assignGame
-UPDATE roms SET game_id = ? WHERE id = ?;
-
--- name: removeGame
-DELETE FROM games WHERE id = ?;
-
--- name: assignSystem
-UPDATE roms SET system_id = ? WHERE id = ?;
