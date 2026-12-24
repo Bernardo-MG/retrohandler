@@ -124,7 +124,12 @@ test('transport contracts distinguish domain behavior from shared data', () => {
   const metadata = readFileSync(path.join(contracts, 'rom-metadata.ts'), 'utf8');
   assert.doesNotMatch(fileDetails, /\bas Rom(?:File)?\b/);
   assert.match(metadata, /interface ArtworkCandidate extends RomArtworkData\b/);
-  assert.match(metadata, /interface ReferenceCatalogues\b/);
+  assert.match(metadata, /export type \{ ReferenceCatalogues \} from '..\/domain\/model\/rom-metadata'/);
+  assert.match(
+    readFileSync(path.join(root, 'model', 'rom-metadata.ts'), 'utf8'),
+    /interface ReferenceCatalogues\b/
+  );
+  assert.doesNotMatch(metadata, /interface ReferenceCatalogues\b/);
   assert.doesNotMatch(
     readFileSync(path.join(root, 'model', 'reference-value.ts'), 'utf8'),
     /interface ReferenceCatalogues\b/

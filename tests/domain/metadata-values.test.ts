@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { RomMetadataFields, MetadataPatch, MetadataUpdateMode } from '../../src/contracts/rom-metadata';
-import { resolveMetadataScalars, shouldUpdateMetadata } from '../../src/domain/services/metadata-values';
+import { resolveMetadataUpdate, shouldUpdateMetadata } from '../../src/domain/services/metadata-values';
 
 import { validateMetadataUpdate } from '../../src/contracts/rom-metadata';
 import { Rom } from '../../src/domain/model/rom';
 import { Company } from '../../src/domain/model/company';
 import { RomMetadata } from '../../src/domain/model/rom-metadata';
+
+const catalogues = { genres: [{ code: 'action', name: 'Action' }], regions: [], languages: [] };
 
 const current: RomMetadataFields = {
   title: 'Original',
@@ -35,25 +37,32 @@ function rom(): Rom {
 
 test('fill-missing preserves existing values and normalizes new metadata', () => {
   assert.deepEqual(
-    resolveMetadataScalars(
+    resolveMetadataUpdate(
       rom(),
       current,
       { title: 'Other', description: 'Other', version: ' 1.0 ', releaseDate: '2000-02-29', maxPlayers: 2 },
-      'fill-missing'
-    ),
-    { title: 'Original', description: 'Existing', version: '1.0', releaseDate: '2000-02-29', maxPlayers: 2 }
+      'fill-missing',
+      catalogues
+    ).values,
+    { ...current, version: '1.0', releaseDate: '2000-02-29', maxPlayers: 2 }
   );
 });
 
 test('replacement supports clearing optional values but rejects invalid scalars', () => {
-  assert.equal(resolveMetadataScalars(rom(), current, { description: ' ' }, 'replace').description, null);
-  assert.throws(() => resolveMetadataScalars(rom(), current, { title: ' ' }, 'replace'), /ROM title/);
+  assert.equal(
+    resolveMetadataUpdate(rom(), current, { description: ' ' }, 'replace', catalogues).values.description,
+    null
+  );
   assert.throws(
-    () => resolveMetadataScalars(rom(), current, { releaseDate: '1900-02-29' }, 'replace'),
+    () => resolveMetadataUpdate(rom(), current, { title: ' ' }, 'replace', catalogues),
+    /ROM title/
+  );
+  assert.throws(
+    () => resolveMetadataUpdate(rom(), current, { releaseDate: '1900-02-29' }, 'replace', catalogues),
     /release date/
   );
   assert.throws(
-    () => resolveMetadataScalars(rom(), current, { maxPlayers: 0 }, 'replace'),
+    () => resolveMetadataUpdate(rom(), current, { maxPlayers: 0 }, 'replace', catalogues),
     /positive integer/
   );
 });
@@ -61,7 +70,7 @@ test('replacement supports clearing optional values but rejects invalid scalars'
 test('metadata updates reject unknown fields and modes', () => {
   assert.doesNotThrow(() => validateMetadataUpdate({ title: 'New' }, 'replace'));
   assert.throws(
-    () => validateMetadataUpdate({ provider: 'x' } as MetadataPatch, 'replace'),
+    () => validateMetadataUpdate({ provider: 'x' } as MetadataPatch, 'replace', catalogues),
     /Unknown metadata/
   );
   assert.throws(
@@ -89,10 +98,28 @@ test('company construction preserves normalized display names and comparison key
 });
 
 test('metadata construction rejects invalid values and preserves date precision', () => {
-  const metadata = new RomMetadata({ description: ' ', releaseDate: '2000-02', maxPlayers: 2 });
-  assert.deepEqual(metadata.toData(), { description: null, releaseDate: '2000-02', maxPlayers: 2 });
-  assert.throws(() => new RomMetadata({ ...metadata.toData(), releaseDate: '1900-02-29' }), /release date/);
-  assert.throws(() => new RomMetadata({ ...metadata.toData(), maxPlayers: 0 }), /positive integer/);
+  const metadata = new RomMetadata(
+    { ...current, description: ' ', releaseDate: '2000-02', maxPlayers: 2 },
+    catalogues
+  );
+  assert.deepEqual(metadata.toData(), {
+    description: null,
+    releaseDate: '2000-02',
+    maxPlayers: 2,
+    genres: [],
+    regions: [],
+    languages: [],
+    developers: [],
+    publishers: []
+  });
+  assert.throws(
+    () => new RomMetadata({ ...metadata.toData(), releaseDate: '1900-02-29' }, catalogues),
+    /release date/
+  );
+  assert.throws(
+    () => new RomMetadata({ ...metadata.toData(), maxPlayers: 0 }, catalogues),
+    /positive integer/
+  );
 });
 
 test('metadata policy distinguishes omission, explicit clearing and missing associations', () => {
@@ -115,4 +142,44 @@ test('company selections preserve first normalized names and keep roles independ
   assert.deepEqual(Company.selection([], 'developers'), []);
   assert.throws(() => Company.selection(['Valid', ' '], 'publishers'), /Company name/);
   assert.throws(() => Company.selection(null as unknown as string[], 'developers'), /Invalid developers/);
+});
+
+test('metadata owns independent validated associations and detached snapshots', () => {
+  const input = ['action', 'action'];
+  const metadata = new RomMetadata(
+    { ...current, genres: input, developers: [' Studio ', 'studio'], publishers: ['Studio'] },
+    catalogues
+  );
+  input.push('unknown');
+  const snapshot = metadata.toData();
+  assert.deepEqual(snapshot.genres, ['action']);
+  assert.deepEqual(snapshot.developers, ['Studio']);
+  assert.deepEqual(snapshot.publishers, ['Studio']);
+  (snapshot.genres as string[]).push('unknown');
+  assert.deepEqual(metadata.toData().genres, ['action']);
+  assert.throws(() => new RomMetadata({ ...current, genres: ['unknown'] }, catalogues), /Unknown genres/);
+});
+test('metadata updates select only applicable associations and validate before changing ROM identity', () => {
+  const release = rom();
+  const existing = { ...current, genres: ['action'], developers: ['Studio'] };
+  const result = resolveMetadataUpdate(
+    release,
+    existing,
+    { genres: ['unknown'], developers: [], publishers: [' Publisher '] },
+    'fill-missing',
+    catalogues
+  );
+  assert.deepEqual(result.associations, { publishers: ['Publisher'] });
+  assert.deepEqual(result.values.genres, ['action']);
+  assert.deepEqual(result.values.developers, ['Studio']);
+  assert.deepEqual(
+    resolveMetadataUpdate(release, existing, { developers: [] }, 'replace', catalogues).associations,
+    { developers: [] }
+  );
+  assert.throws(
+    () =>
+      resolveMetadataUpdate(release, existing, { title: 'New', genres: ['unknown'] }, 'replace', catalogues),
+    /Unknown genres/
+  );
+  assert.equal(release.toData().title, current.title);
 });

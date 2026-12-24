@@ -31,7 +31,20 @@ test('domain snapshots survive structured cloning and validated reconstruction',
     bytes: 4,
     fingerprints: [{ algorithm: 'crc32', hash: 'ABCDEF12' }]
   });
-  const metadata = new RomMetadata({ description: null, releaseDate: '2000-02', maxPlayers: 2 });
+  const catalogues = { genres: [], regions: [], languages: [] };
+  const metadata = new RomMetadata(
+    {
+      description: null,
+      releaseDate: '2000-02',
+      maxPlayers: 2,
+      genres: [],
+      regions: [],
+      languages: [],
+      developers: ['Studio'],
+      publishers: []
+    },
+    catalogues
+  );
   const snapshot = structuredClone({
     rom: rom.toData(),
     file: file.toData(),
@@ -41,7 +54,7 @@ test('domain snapshots survive structured cloning and validated reconstruction',
   assert.deepEqual(new Rom(snapshot.rom).toData(), rom.toData());
   assert.deepEqual(new RomFile(snapshot.file).toData(), file.toData());
   assert.deepEqual(new RomContent(snapshot.content).toData(), content.toData());
-  assert.deepEqual(new RomMetadata(snapshot.metadata).toData(), metadata.toData());
+  assert.deepEqual(new RomMetadata(snapshot.metadata, catalogues).toData(), metadata.toData());
   assert.equal(snapshot.file.romId, snapshot.rom.id);
   assert.equal(snapshot.content.fileId, snapshot.file.id);
   assert.equal(snapshot.content.fingerprints[0].hash, 'abcdef12');

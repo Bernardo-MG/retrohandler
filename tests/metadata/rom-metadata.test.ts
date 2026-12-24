@@ -173,6 +173,30 @@ test('company identities are normalized across roles and ROMs and unused compani
     assert.deepEqual(executor.findAll({ sql: 'PRAGMA foreign_key_check' }), []);
   }));
 
+test('association-only metadata survives scalar clearing and preserves independent roles', () =>
+  withLibrary(({ metadata, executor }) => {
+    metadata.update('a', {
+      description: 'Text',
+      genres: ['action'],
+      developers: ['Studio'],
+      publishers: ['Studio']
+    });
+    const cleared = metadata.update('a', { description: null, developers: [] });
+    assert.equal(executor.findOne({ sql: "SELECT * FROM rom_metadata WHERE rom_id = 'a'" }), null);
+    assert.deepEqual(cleared.genres, ['action']);
+    assert.deepEqual(cleared.developers, []);
+    assert.deepEqual(cleared.publishers, ['Studio']);
+    const filled = metadata.update(
+      'a',
+      { genres: ['unknown'], developers: ['Studio'], publishers: [] },
+      'fill-missing'
+    );
+    assert.deepEqual(filled.genres, ['action']);
+    assert.deepEqual(filled.developers, ['Studio']);
+    assert.deepEqual(filled.publishers, ['Studio']);
+    assert.equal(executor.findAll({ sql: 'SELECT * FROM companies' }).length, 1);
+  }));
+
 test('provider selection ignores unavailable and unknown fields and fills only missing values', async () =>
   withLibrary(async ({ metadata }) => {
     metadata.update('a', {

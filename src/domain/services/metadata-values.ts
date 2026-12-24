@@ -1,24 +1,27 @@
 import {
   type RomMetadataData,
+  type ReferenceCatalogues,
   type MetadataUpdateMode,
   optionalMetadataText,
   RomMetadata
 } from '../model/rom-metadata';
 import { Rom, type RomData } from '../model/rom';
 
-type MetadataScalars = RomMetadataData & Pick<RomData, 'title' | 'version'>;
+type MetadataValues = RomMetadataData & Pick<RomData, 'title' | 'version'>;
+type AssociationField = 'genres' | 'regions' | 'languages' | 'developers' | 'publishers';
 
 /** Select an explicitly supplied value according to the metadata update policy. */
 export function shouldUpdateMetadata(input: unknown, missing: boolean, mode: MetadataUpdateMode): boolean {
   return input !== undefined && (mode === 'replace' || missing);
 }
 
-export function resolveMetadataScalars(
+export function resolveMetadataUpdate(
   rom: Rom,
-  current: MetadataScalars,
-  patch: Partial<MetadataScalars>,
-  mode: MetadataUpdateMode
-): MetadataScalars {
+  current: MetadataValues,
+  patch: Partial<MetadataValues>,
+  mode: MetadataUpdateMode,
+  catalogues: ReferenceCatalogues
+): { values: MetadataValues; associations: Partial<Pick<RomMetadataData, AssociationField>> } {
   const title =
     patch.title !== undefined && shouldUpdateMetadata(patch.title, false, mode)
       ? optionalMetadataText(patch.title)
@@ -31,10 +34,36 @@ export function resolveMetadataScalars(
     shouldUpdateMetadata(patch.maxPlayers, current.maxPlayers === null, mode)
       ? patch.maxPlayers
       : current.maxPlayers;
-  const metadata = new RomMetadata({ description, releaseDate, maxPlayers });
+  const selected: AssociationField[] = [];
+  const association = (field: AssociationField): readonly string[] => {
+    const input = patch[field];
+    if (input !== undefined && shouldUpdateMetadata(input, current[field].length === 0, mode)) {
+      selected.push(field);
+      return input;
+    }
+    return current[field];
+  };
+  const metadata = new RomMetadata(
+    {
+      description,
+      releaseDate,
+      maxPlayers,
+      genres: association('genres'),
+      regions: association('regions'),
+      languages: association('languages'),
+      developers: association('developers'),
+      publishers: association('publishers')
+    },
+    catalogues
+  );
   rom.updateTitleAndVersion(title ?? '', version);
   const updated = rom.toData();
-  return { title: updated.title, version: updated.version, ...metadata.toData() };
+  const values = { title: updated.title, version: updated.version, ...metadata.toData() };
+  const associations: Partial<Pick<RomMetadataData, AssociationField>> = {};
+  for (const field of selected) {
+    associations[field] = values[field];
+  }
+  return { values, associations };
 }
 
 function textValue(

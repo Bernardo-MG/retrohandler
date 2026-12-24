@@ -1,28 +1,14 @@
 import type { RomArtworkData } from '../domain/model/rom-artwork';
 import type { MetadataUpdateMode, RomMetadataData } from '../domain/model/rom-metadata';
 import type { RomData } from '../domain/model/rom';
-import type { Genre } from '../domain/model/genre';
-import type { Region } from '../domain/model/region';
-import type { Language } from '../domain/model/language';
-
 export type { RomArtworkData, ArtworkType } from '../domain/model/rom-artwork';
 export { ARTWORK_TYPES } from '../domain/model/rom-artwork';
 export type { MetadataUpdateMode } from '../domain/model/rom-metadata';
 
-export interface ReferenceCatalogues {
-  genres: readonly Genre[];
-  regions: readonly Region[];
-  languages: readonly Language[];
-}
+export type { ReferenceCatalogues } from '../domain/model/rom-metadata';
 
 /** Editable metadata projection, including ROM properties and reference codes/names. */
-export interface RomMetadataFields extends RomMetadataData, Pick<RomData, 'title' | 'version'> {
-  genres: readonly string[];
-  regions: readonly string[];
-  languages: readonly string[];
-  developers: readonly string[];
-  publishers: readonly string[];
-}
+export type RomMetadataFields = RomMetadataData & Pick<RomData, 'title' | 'version'>;
 
 export const METADATA_FIELDS = [
   'title',

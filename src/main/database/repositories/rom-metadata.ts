@@ -1,22 +1,23 @@
 import {
   validateMetadataUpdate,
   type RomMetadataDetails,
+  type RomMetadataFields,
   type MetadataPatch,
   type MetadataUpdateMode,
   type ReferenceCatalogues
 } from '../../../contracts/rom-metadata';
 import { Rom, type RomData } from '../../../domain/model/rom';
 import { Company } from '../../../domain/model/company';
-import { referenceCodes, type ReferenceValue } from '../../../domain/model/reference-value';
+import { type ReferenceValue } from '../../../domain/model/reference-value';
 import type { RomMetadataRepository } from '../../contracts/rom-metadata';
-import { resolveMetadataScalars, shouldUpdateMetadata } from '../../../domain/services/metadata-values';
+import { resolveMetadataUpdate } from '../../../domain/services/metadata-values';
 import type { QueryExecutor } from '../../components/sqlite';
 
 const NAMESPACE = 'rom-metadata';
 const REFERENCES = [
-  { field: 'genres', list: 'listGenres', clear: 'clearGenres', insert: 'addGenre' },
-  { field: 'regions', list: 'listRegions', clear: 'clearRegions', insert: 'addRegion' },
-  { field: 'languages', list: 'listLanguages', clear: 'clearLanguages', insert: 'addLanguage' }
+  { field: 'genres', clear: 'clearGenres', insert: 'addGenre' },
+  { field: 'regions', clear: 'clearRegions', insert: 'addRegion' },
+  { field: 'languages', clear: 'clearLanguages', insert: 'addLanguage' }
 ] as const;
 const COMPANIES = [
   { field: 'developers', clear: 'clearDevelopers', insert: 'addDeveloper' },
@@ -69,17 +70,21 @@ export class SqliteRomMetadataRepository implements RomMetadataRepository {
     validateMetadataUpdate(patch, mode);
     return this.executor.transaction(() => {
       const current = this.requireMetadata(romId);
-      this.updateScalars(current, patch, mode);
+      const { values: updated, associations } = resolveMetadataUpdate(
+        new Rom(this.executor.findRequired<RomData>('rom.findRom', current.romId)),
+        current,
+        patch,
+        mode,
+        this.referenceCatalogues()
+      );
+      this.updateScalars(current, updated);
       for (const reference of REFERENCES) {
-        const values = patch[reference.field];
-        if (
-          values !== undefined &&
-          shouldUpdateMetadata(values, current[reference.field].length === 0, mode)
-        ) {
+        const values = associations[reference.field];
+        if (values !== undefined) {
           this.replaceReferences(romId, reference, values);
         }
       }
-      this.updateCompanies(current, patch, mode);
+      this.updateCompanies(romId, associations);
       return this.requireMetadata(romId);
     });
   }
@@ -92,13 +97,8 @@ export class SqliteRomMetadataRepository implements RomMetadataRepository {
     return metadata;
   }
 
-  private updateScalars(current: RomMetadataDetails, patch: MetadataPatch, mode: MetadataUpdateMode): void {
-    const { title, version, description, releaseDate, maxPlayers } = resolveMetadataScalars(
-      new Rom(this.executor.findRequired<RomData>('rom.findRom', current.romId)),
-      current,
-      patch,
-      mode
-    );
+  private updateScalars(current: RomMetadataDetails, updated: RomMetadataFields): void {
+    const { title, version, description, releaseDate, maxPlayers } = updated;
     if (title !== current.title || version !== current.version) {
       this.executor.execute(`${NAMESPACE}.updateRom`, title, version, current.romId);
     }
@@ -118,17 +118,20 @@ export class SqliteRomMetadataRepository implements RomMetadataRepository {
     reference: (typeof REFERENCES)[number],
     values: readonly string[]
   ): void {
-    const codes = referenceCodes(reference.field, values, this.references(reference.list));
     this.executor.execute(`${NAMESPACE}.${reference.clear}`, romId);
-    for (const code of codes) {
+    for (const code of values) {
       this.executor.execute(`${NAMESPACE}.${reference.insert}`, romId, code);
     }
   }
 
-  private updateCompanies(current: RomMetadataDetails, patch: MetadataPatch, mode: MetadataUpdateMode): void {
-    const selected = COMPANIES.filter(({ field }) =>
-      shouldUpdateMetadata(patch[field], current[field].length === 0, mode)
-    );
+  private updateCompanies(
+    romId: string,
+    associations: Partial<Pick<RomMetadataFields, 'developers' | 'publishers'>>
+  ): void {
+    const selected = COMPANIES.flatMap((association) => {
+      const names = associations[association.field];
+      return names === undefined ? [] : [{ ...association, names }];
+    });
     if (!selected.length) {
       return;
     }
@@ -138,16 +141,10 @@ export class SqliteRomMetadataRepository implements RomMetadataRepository {
         .map((company) => [new Company(company.id, company.name).key, company.id])
     );
     for (const association of selected) {
-      const values = patch[association.field];
-      if (values === undefined) {
-        throw new Error(`Invalid ${association.field}.`);
-      }
-      const ids = Company.selection(values, association.field).map((company) =>
-        this.companyId(company, known)
-      );
-      this.executor.execute(`${NAMESPACE}.${association.clear}`, current.romId);
+      const ids = association.names.map((name) => this.companyId(new Company(null, name), known));
+      this.executor.execute(`${NAMESPACE}.${association.clear}`, romId);
       for (const id of ids) {
-        this.executor.execute(`${NAMESPACE}.${association.insert}`, current.romId, id);
+        this.executor.execute(`${NAMESPACE}.${association.insert}`, romId, id);
       }
     }
     this.executor.execute('rom.deleteUnusedCompanies');

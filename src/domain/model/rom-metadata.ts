@@ -1,14 +1,31 @@
-/** Descriptive metadata independent of ROM identity and reference associations. */
+import { Company } from './company';
+import { referenceCodes } from './reference-value';
+import type { Genre } from './genre';
+import type { Region } from './region';
+import type { Language } from './language';
+
+export interface ReferenceCatalogues {
+  genres: readonly Genre[];
+  regions: readonly Region[];
+  languages: readonly Language[];
+}
+
+/** Metadata owned by a ROM, independent of its title, version and physical files. */
 export interface RomMetadataData {
   description: string | null;
   releaseDate: string | null;
   maxPlayers: number | null;
+  genres: readonly string[];
+  regions: readonly string[];
+  languages: readonly string[];
+  developers: readonly string[];
+  publishers: readonly string[];
 }
 
 export class RomMetadata {
   private readonly data: RomMetadataData;
 
-  constructor(data: RomMetadataData) {
+  constructor(data: RomMetadataData, catalogues: ReferenceCatalogues) {
     const description = optionalMetadataText(data.description);
     const releaseDate = optionalMetadataText(data.releaseDate);
     if (releaseDate !== null && !RomMetadata.isReleaseDate(releaseDate)) {
@@ -17,11 +34,27 @@ export class RomMetadata {
     if (data.maxPlayers !== null && !RomMetadata.isMaxPlayers(data.maxPlayers)) {
       throw new Error('Maximum players must be a positive integer.');
     }
-    this.data = { description, releaseDate, maxPlayers: data.maxPlayers };
+    this.data = {
+      description,
+      releaseDate,
+      maxPlayers: data.maxPlayers,
+      genres: referenceCodes('genres', data.genres, catalogues.genres),
+      regions: referenceCodes('regions', data.regions, catalogues.regions),
+      languages: referenceCodes('languages', data.languages, catalogues.languages),
+      developers: Company.selection(data.developers, 'developers').map(({ name }) => name),
+      publishers: Company.selection(data.publishers, 'publishers').map(({ name }) => name)
+    };
   }
 
   public toData(): RomMetadataData {
-    return { ...this.data };
+    return {
+      ...this.data,
+      genres: [...this.data.genres],
+      regions: [...this.data.regions],
+      languages: [...this.data.languages],
+      developers: [...this.data.developers],
+      publishers: [...this.data.publishers]
+    };
   }
 
   /** Validate calendar dates without silently converting an invalid day or losing precision. */
