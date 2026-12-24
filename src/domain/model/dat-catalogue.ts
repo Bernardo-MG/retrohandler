@@ -1,3 +1,4 @@
+import { isNumericId } from './numeric-identity';
 import { DatEntry } from './dat-entry';
 import { DatGame } from './dat-game';
 import type { FingerprintData } from './fingerprint';
@@ -25,6 +26,9 @@ export class DatCatalogue {
     public readonly id: number | null,
     name: string
   ) {
+    if (id !== null && !isNumericId(id)) {
+      throw new Error('Invalid dat catalogue identity.');
+    }
     this.name = name.trim();
     if (!this.name || this.name.length > 250 || this.name.includes('\0')) {
       throw new Error('Invalid DAT catalogue name.');

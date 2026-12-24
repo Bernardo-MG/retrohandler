@@ -1,3 +1,5 @@
+import { isNumericId } from './numeric-identity';
+
 export class Game<Id extends number | null = number | null> {
   private _title: string;
 
@@ -5,6 +7,9 @@ export class Game<Id extends number | null = number | null> {
     public readonly id: Id,
     title: string
   ) {
+    if (id !== null && !isNumericId(id)) {
+      throw new Error('Invalid game identity.');
+    }
     this._title = Game.validTitle(title);
   }
 

@@ -1,3 +1,4 @@
+import { isNumericId } from './numeric-identity';
 import { isRomId } from './rom-identity';
 import { isSystemId } from './system-identity';
 
@@ -20,7 +21,7 @@ export class Rom {
     if (
       !isRomId(data.id) ||
       !isSystemId(data.systemId) ||
-      (data.gameId !== null && (!Number.isSafeInteger(data.gameId) || data.gameId <= 0)) ||
+      (data.gameId !== null && !isNumericId(data.gameId)) ||
       !data.path ||
       data.path.includes('\0') ||
       !data.entryName ||

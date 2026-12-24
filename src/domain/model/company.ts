@@ -1,3 +1,5 @@
+import { isNumericId } from './numeric-identity';
+
 export class Company {
   public readonly name: string;
 
@@ -5,6 +7,9 @@ export class Company {
     public readonly id: number | null,
     value: string
   ) {
+    if (id !== null && !isNumericId(id)) {
+      throw new Error('Invalid company identity.');
+    }
     if (typeof value !== 'string' || value.includes('\0')) {
       throw new Error('Invalid metadata text.');
     }

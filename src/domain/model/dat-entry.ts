@@ -1,3 +1,4 @@
+import { isNumericId } from './numeric-identity';
 import { normalizeFingerprints, type FingerprintData } from './fingerprint';
 
 export class DatEntry {
@@ -8,6 +9,9 @@ export class DatEntry {
     public readonly filename: string,
     fingerprints: readonly FingerprintData[]
   ) {
+    if (id !== null && !isNumericId(id)) {
+      throw new Error('Invalid dat entry identity.');
+    }
     if (!filename.trim() || filename.includes('\0')) {
       throw new Error(`Invalid DAT entry: ${filename}`);
     }

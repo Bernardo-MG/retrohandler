@@ -1,3 +1,4 @@
+import { isNumericId } from './numeric-identity';
 import { normalizeFingerprints, type FingerprintData } from './fingerprint';
 
 export interface RomContentData {
@@ -26,6 +27,9 @@ export class RomContent {
   private readonly state: RomContentData;
 
   constructor(data: RomContentData) {
+    if (!isNumericId(data.id) || !isNumericId(data.fileId)) {
+      throw new Error('Invalid rom content identity.');
+    }
     this.state = { ...data, ...RomContent.validate(data) };
   }
 

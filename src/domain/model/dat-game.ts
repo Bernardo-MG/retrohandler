@@ -1,3 +1,4 @@
+import { isNumericId } from './numeric-identity';
 import type { DatEntry } from './dat-entry';
 
 export class DatGame {
@@ -10,6 +11,9 @@ export class DatGame {
     public readonly parentId: number | null,
     entries: readonly DatEntry[]
   ) {
+    if ([id, datId, parentId].some((value) => value !== null && !isNumericId(value))) {
+      throw new Error('Invalid dat game identity.');
+    }
     if (!name.trim() || name.includes('\0')) {
       throw new Error(`Invalid or duplicate DAT game: ${name}`);
     }

@@ -1,3 +1,4 @@
+import { isNumericId } from './numeric-identity';
 import { isRomId } from './rom-identity';
 import { RomContent, type RomContentData } from './rom-content';
 
@@ -53,8 +54,7 @@ export class RomFile {
 
   constructor(data: RomFileData) {
     if (
-      !Number.isSafeInteger(data.id) ||
-      data.id <= 0 ||
+      !isNumericId(data.id) ||
       !isRomId(data.romId) ||
       !data.filename ||
       data.filename === '.' ||
