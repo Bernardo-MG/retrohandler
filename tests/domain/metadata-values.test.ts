@@ -70,7 +70,7 @@ test('replacement supports clearing optional values but rejects invalid scalars'
 test('metadata updates reject unknown fields and modes', () => {
   assert.doesNotThrow(() => validateMetadataUpdate({ title: 'New' }, 'replace'));
   assert.throws(
-    () => validateMetadataUpdate({ provider: 'x' } as MetadataPatch, 'replace', catalogues),
+    () => validateMetadataUpdate({ provider: 'x' } as MetadataPatch, 'replace'),
     /Unknown metadata/
   );
   assert.throws(
