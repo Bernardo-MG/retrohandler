@@ -29,7 +29,7 @@ async function withLibrary<T>(
     executor: QueryExecutor;
     metadata: SqliteRomMetadataRepository;
     artwork: SqliteRomArtworkRepository;
-    collection: SqliteRomRepository;
+    romRepository: SqliteRomRepository;
   }) => T | Promise<T>
 ): Promise<T> {
   const database = path.resolve(__dirname, '../../src/main/database');
@@ -62,7 +62,7 @@ async function withLibrary<T>(
       executor,
       metadata: new SqliteRomMetadataRepository(executor),
       artwork: new SqliteRomArtworkRepository(executor),
-      collection: new SqliteRomRepository(executor)
+      romRepository: new SqliteRomRepository(executor)
     });
   } finally {
     handle.close();
@@ -150,7 +150,7 @@ test('metadata updates validate all written values and roll back invalid associa
   }));
 
 test('company identities are normalized across roles and ROMs and unused companies are removed', () =>
-  withLibrary(({ metadata, collection, executor }) => {
+  withLibrary(({ metadata, romRepository, executor }) => {
     const first = metadata.update('a', {
       genres: ['action', 'rpg', 'action'],
       regions: ['JP', 'EU'],
@@ -167,7 +167,7 @@ test('company identities are normalized across roles and ROMs and unused compani
     metadata.update('a', { developers: [], publishers: [] });
     assert.equal(executor.findAll({ sql: 'SELECT * FROM companies' }).length, 1);
     assert.deepEqual(metadata.find('b')?.publishers, ['École Studio']);
-    collection.remove(['b']);
+    romRepository.remove(['b']);
     assert.equal(executor.findAll({ sql: 'SELECT * FROM companies' }).length, 0);
     assert.ok(metadata.referenceCatalogues().genres.length > 0);
     assert.deepEqual(executor.findAll({ sql: 'PRAGMA foreign_key_check' }), []);
@@ -242,7 +242,7 @@ test('provider selection ignores unavailable and unknown fields and fills only m
     await assert.rejects(service.applyCandidate('a', provider(candidate), ' '), /Invalid metadata candidate/);
   }));
 
-test('LaunchBox maps multiple values to collection references without splitting company punctuation', () =>
+test('LaunchBox maps multiple values to metadata references without splitting company punctuation', () =>
   withLibrary(({ metadata }) => {
     const candidate = launchBoxMetadata({
       id: 1,
@@ -263,8 +263,8 @@ test('LaunchBox maps multiple values to collection references without splitting 
   }));
 
 test('artwork types have independent assignments and shared cache references', () =>
-  withTestDirectory('collection-artwork-', async (root) =>
-    withLibrary(async ({ executor, artwork, collection }) => {
+  withTestDirectory('library-artwork-', async (root) =>
+    withLibrary(async ({ executor, artwork, romRepository }) => {
       const cache = createTestImageCache(root);
       const service = new RomArtworkService(artwork, cache);
       const first = await cache.store(PNG);
@@ -283,7 +283,7 @@ test('artwork types have independent assignments and shared cache references', (
       assert.equal(service.remove('a', 'screenshot'), true);
       assert.deepEqual(artwork.getReferencedArtworkIds(), new Set([first, second]));
       assert.equal(executor.findAll({ sql: 'SELECT * FROM rom_metadata' }).length, 0);
-      collection.remove(['b']);
+      romRepository.remove(['b']);
       assert.deepEqual(artwork.getReferencedArtworkIds(), new Set([second]));
       assert.equal((await cache.read(first)).mime, 'image/png');
       await assert.rejects(service.assign('a', 'logo', 'a'.repeat(64) + '.png'), /Invalid cached image/);
@@ -331,7 +331,7 @@ test('Libretro selects and caches catalogues by artwork type and rejects unsuppo
   }));
 
 test('enrichment uses stable ROM IDs, preserves curated fields and refuses ambiguous candidates', () =>
-  withTestDirectory('collection-enrichment-', async (root) =>
+  withTestDirectory('library-enrichment-', async (root) =>
     withLibrary(async ({ metadata, artwork }) => {
       metadata.update('a', { description: 'Custom', genres: ['puzzle'], regions: ['JP'], version: 'Rev A' });
       const cache = createTestImageCache(root);
@@ -384,7 +384,7 @@ test('enrichment uses stable ROM IDs, preserves curated fields and refuses ambig
   ));
 
 test('enrichment cancellation prevents a fetched candidate from being written', () =>
-  withTestDirectory('collection-cancel-', async (root) =>
+  withTestDirectory('library-cancel-', async (root) =>
     withLibrary(async ({ metadata, artwork }) => {
       const service = new RomMetadataEnrichment(
         metadata,
@@ -404,7 +404,7 @@ test('enrichment cancellation prevents a fetched candidate from being written', 
   ));
 
 test('enrichment does not apply metadata fetched for an identity that changed during lookup', () =>
-  withTestDirectory('collection-identity-', async (root) =>
+  withTestDirectory('library-identity-', async (root) =>
     withLibrary(async ({ metadata, artwork }) => {
       const service = new RomMetadataEnrichment(
         metadata,

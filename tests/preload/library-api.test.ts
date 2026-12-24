@@ -8,7 +8,7 @@ import type { IpcTransport } from '../../src/preload/ipc/ipc-client';
 
 class Transport extends EventEmitter implements IpcTransport {
   readonly requests: { channel: string; args: unknown[] }[] = [];
-  readonly response = { collection: true };
+  readonly response = { library: true };
 
   public async invoke(channel: string, ...args: unknown[]): Promise<unknown> {
     this.requests.push({ channel, args });

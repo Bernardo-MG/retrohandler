@@ -75,7 +75,7 @@ function workflow(entries: RomExportEntry[]) {
 }
 
 test('export selection reads each logical release once with its own normalized metadata, artwork and files', () =>
-  withTestDirectory('rh-collection-export-', async (root) =>
+  withTestDirectory('rh-library-export-', async (root) =>
     withLibrary((repository, executor) => {
       const first = path.join(root, 'first');
       const second = path.join(root, 'second');
@@ -145,7 +145,7 @@ test('export selection reads each logical release once with its own normalized m
   ));
 
 test('export selection includes releases beyond the visible library page', () =>
-  withTestDirectory('rh-collection-export-', (root) =>
+  withTestDirectory('rh-library-export-', (root) =>
     withLibrary((repository, executor) => {
       executor.transaction(() => {
         for (let index = 0; index < 205; index++) {
@@ -159,7 +159,7 @@ test('export selection includes releases beyond the visible library page', () =>
   ));
 
 test('destination protection includes offline and unselected ROM roots, including roots registered later', () =>
-  withTestDirectory('rh-collection-export-', async (root) =>
+  withTestDirectory('rh-library-export-', async (root) =>
     withLibrary(async (repository, executor) => {
       const selected = path.join(root, 'offline');
       const unselected = path.join(root, 'other');
@@ -185,7 +185,7 @@ test('destination protection includes offline and unselected ROM roots, includin
   ));
 
 test('logical entry collisions across systems require an explicit release selection', () =>
-  withTestDirectory('rh-collection-export-', async (root) => {
+  withTestDirectory('rh-library-export-', async (root) => {
     const first = entry(path.join(root, 'one'), 'a', 'Game.zip', 'nes');
     const second = entry(path.join(root, 'two'), 'b', 'GAME.ZIP', 'snes');
     const service = workflow([first, second]);
@@ -210,7 +210,7 @@ test('logical entry collisions across systems require an explicit release select
   }));
 
 test('selected multi-file releases cannot claim the same companion file in a shared destination', () =>
-  withTestDirectory('rh-collection-export-', async (root) => {
+  withTestDirectory('rh-library-export-', async (root) => {
     const first = entry(path.join(root, 'one'), 'a', 'First.cue');
     const second = entry(path.join(root, 'two'), 'b', 'Second.m3u');
     first.files = [...first.files, { relativePath: 'Tracks', filename: 'Disc.bin' }];
@@ -227,7 +227,7 @@ test('selected multi-file releases cannot claim the same companion file in a sha
   }));
 
 test('directory releases reserve their subtree while distinct companions can share a directory', () =>
-  withTestDirectory('rh-collection-export-', async (root) => {
+  withTestDirectory('rh-library-export-', async (root) => {
     const validator = new RetroPieValidator();
     const destination = new FileDestination(path.join(root, 'export'));
     const first = entry(root, 'a', 'First.m3u');
@@ -250,7 +250,7 @@ test('directory releases reserve their subtree while distinct companions can sha
   }));
 
 test('companion paths may not collide with gamelist or the selected artwork namespace', () =>
-  withTestDirectory('rh-collection-export-', async (root) => {
+  withTestDirectory('rh-library-export-', async (root) => {
     const validator = new RetroPieValidator();
     const destination = new FileDestination(path.join(root, 'export'));
     const rom = entry(root, 'a', 'Game.m3u');
@@ -267,7 +267,7 @@ test('companion paths may not collide with gamelist or the selected artwork name
   }));
 
 test('invalid physical inventories are reported and not silently reduced to an entry filename', () =>
-  withTestDirectory('rh-collection-export-', (root) => {
+  withTestDirectory('rh-library-export-', (root) => {
     const validator = new RetroPieValidator();
     const valid = entry(root, 'valid', 'Game.zip');
     const invalid = entry(root, 'invalid', 'Bad.m3u');

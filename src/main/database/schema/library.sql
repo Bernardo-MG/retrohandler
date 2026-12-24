@@ -23,7 +23,7 @@ CREATE TABLE regions (
   name TEXT NOT NULL
 ) STRICT;
 
--- Collection and physical files.
+-- Library and physical files.
 
 CREATE TABLE games (
   id INTEGER PRIMARY KEY,

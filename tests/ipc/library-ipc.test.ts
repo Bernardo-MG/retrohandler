@@ -96,7 +96,7 @@ function waitForCancellation(signal: AbortSignal): Promise<never> {
 }
 
 async function withLibrary<T>(
-  run: (fixture: Awaited<ReturnType<typeof collectionFixture>>) => Promise<T>
+  run: (fixture: Awaited<ReturnType<typeof libraryFixture>>) => Promise<T>
 ): Promise<T> {
   return withTestDirectory('library-ipc-', async (root) => {
     const database = openLibraryDatabase(path.join(root, 'library.sqlite'), sqliteTestAdapter);
@@ -108,7 +108,7 @@ async function withLibrary<T>(
       }
     });
     try {
-      return await run(await collectionFixture(root, database, lifecycle, handlers));
+      return await run(await libraryFixture(root, database, lifecycle, handlers));
     } finally {
       await lifecycle.stop();
       database.close();
@@ -116,7 +116,7 @@ async function withLibrary<T>(
   });
 }
 
-async function collectionFixture(
+async function libraryFixture(
   root: string,
   database: ReturnType<typeof openLibraryDatabase>,
   lifecycle: IpcLifecycle<IpcMainInvokeEvent>,
@@ -296,7 +296,7 @@ async function collectionFixture(
   };
 }
 
-test('collection IPC scans, browses, groups, assigns systems, relocates and removes logical releases', () =>
+test('library IPC scans, browses, groups, assigns systems, relocates and removes logical releases', () =>
   withLibrary(async ({ api, root, filename, romDirectory }) => {
     const progress: unknown[] = [];
     const unsubscribe = api.onRomScanProgress((update) => progress.push(update));
@@ -328,7 +328,7 @@ test('collection IPC scans, browses, groups, assigns systems, relocates and remo
     assert.equal(await readFile(path.join(moved, 'Moved.nes'), 'utf8'), 'rom');
   }));
 
-test('collection IPC applies selected metadata and independent artwork types, and rejects unsafe input', () =>
+test('library IPC applies selected metadata and independent artwork types, and rejects unsafe input', () =>
   withLibrary(async ({ api, transport, romDirectory, imageId }) => {
     const [rom] = (await api.scanRoms(romDirectory, 'nes', 'scan')).roms;
     const id = rom.id;
@@ -380,7 +380,7 @@ test('collection IPC applies selected metadata and independent artwork types, an
     );
   }));
 
-test('collection DAT replacement is confirmed and inspection cancellation is sender-owned', () =>
+test('library DAT replacement is confirmed and inspection cancellation is sender-owned', () =>
   withLibrary(async ({ api, other, romDirectory, started, allowReplacement }) => {
     const [rom] = (await api.scanRoms(romDirectory, 'nes', 'scan')).roms;
     const imported = await api.importDatCatalogue();
@@ -406,7 +406,7 @@ test('collection DAT replacement is confirmed and inspection cancellation is sen
     assert.deepEqual(await api.listDatCatalogues(), []);
   }));
 
-test('collection export IPC receives the normalized selection and protects the registered ROM directory', () =>
+test('library export IPC receives the normalized selection and protects the registered ROM directory', () =>
   withLibrary(async ({ api, romDirectory, destination, exported }) => {
     const [rom] = (await api.scanRoms(romDirectory, 'nes', 'scan')).roms;
     await api.updateRomMetadata(rom.id, { releaseDate: '2000', genres: ['action'] });

@@ -13,7 +13,7 @@ export function assertArchiveEntrySize(
   }
 }
 
-/** Accept a count rather than a collection so streaming parsers can check incrementally. */
+/** Accept a count rather than an array so streaming parsers can check incrementally. */
 export function assertArchiveEntryCount(count: number, maxEntries: number): void {
   if (!Number.isSafeInteger(count) || count < 0 || count > maxEntries) {
     throw new Error('Too many archive entries.');

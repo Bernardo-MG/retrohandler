@@ -38,7 +38,7 @@ function release(root: string, entryName: string, systemId = 'psx'): RomExportEn
 }
 
 test('export emits a single record for a multi-disc release, archive and directory without copying ROMs', () =>
-  withTestDirectory('rh-collection-retropie-', async (root) => {
+  withTestDirectory('rh-library-retropie-', async (root) => {
     const source = path.join(root, 'roms');
     const destination = path.join(root, 'export');
     await mkdir(path.join(source, 'Disc 1'), { recursive: true });

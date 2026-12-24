@@ -2,7 +2,7 @@
   "name": "retrohandler",
   "version": "0.1.0",
   "private": true,
-  "description": "A Windows desktop retro game collection and RetroPie setup manager",
+  "description": "A Windows desktop retro game library and RetroPie setup manager",
   "main": "dist-electron/main/main.js",
   "scripts": {
     "dev": "npm run build:electron && concurrently -k \"vite --host 127.0.0.1\" \"wait-on http://127.0.0.1:5173 && cross-env VITE_DEV_SERVER_URL=http://127.0.0.1:5173 electron .\"",

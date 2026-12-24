@@ -30,7 +30,7 @@ async function withLibrary<T>(
   }
 }
 
-test('collection schema contains the 21 v1 tables with valid foreign keys', async () => {
+test('library schema contains the 21 v1 tables with valid foreign keys', async () => {
   await withLibrary((_repository, executor) => {
     const tables = executor.findAll<{ name: string }>({
       sql: "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT GLOB 'sqlite_*' ORDER BY name"
@@ -70,7 +70,7 @@ test('collection schema contains the 21 v1 tables with valid foreign keys', asyn
 });
 
 test('register a folder release with relative file paths and preserve its identity on rediscovery', () =>
-  withTestDirectory('collection-', async (root) => {
+  withTestDirectory('library-', async (root) => {
     const folder = path.join(root, 'Doom');
     const data = path.join(folder, 'DATA');
     await mkdir(data, { recursive: true });
@@ -110,7 +110,7 @@ test('register a folder release with relative file paths and preserve its identi
   }));
 
 test('register only valid normalized ROM titles and reject invalid batches atomically', () =>
-  withTestDirectory('collection-', async (root) => {
+  withTestDirectory('library-', async (root) => {
     const file = path.join(root, 'game.nes');
     await writeFile(file, 'data');
     await withLibrary((repository, executor) => {
@@ -134,7 +134,7 @@ test('register only valid normalized ROM titles and reject invalid batches atomi
   }));
 
 test('reject overlapping physical file ownership atomically', () =>
-  withTestDirectory('collection-', async (root) => {
+  withTestDirectory('library-', async (root) => {
     const folder = path.join(root, 'Game');
     await mkdir(folder);
     const file = path.join(folder, 'game.bin');
@@ -159,7 +159,7 @@ test('reject overlapping physical file ownership atomically', () =>
   }));
 
 test('reject a physical file outside a directory release boundary', () =>
-  withTestDirectory('collection-', async (root) => {
+  withTestDirectory('library-', async (root) => {
     const folder = path.join(root, 'Game');
     await mkdir(folder);
     const outside = path.join(root, 'outside.bin');
@@ -176,7 +176,7 @@ test('reject a physical file outside a directory release boundary', () =>
   }));
 
 test('file changes invalidate contents and fingerprints and reset inspection status', () =>
-  withTestDirectory('collection-', async (root) => {
+  withTestDirectory('library-', async (root) => {
     const file = path.join(root, 'game.bin');
     await writeFile(file, 'old');
     const discovery = { path: root, entryName: 'game.bin', title: 'Game', systemId: 'psx', files: [file] };
@@ -231,7 +231,7 @@ test('removing a ROM removes its fingerprints and DAT matches but preserves the 
 });
 
 test('scan a playlist with nested disc descriptors and register a single logical ROM', () =>
-  withTestDirectory('collection-', async (root) => {
+  withTestDirectory('library-', async (root) => {
     const disc = path.join(root, 'Disc 1');
     await mkdir(disc);
     await writeFile(path.join(root, 'Game (USA).m3u'), '#EXTM3U\nDisc 1\\game.cue\nDisc2.chd\n');
@@ -267,7 +267,7 @@ test('scan a playlist with nested disc descriptors and register a single logical
   }));
 
 test('scan folder-based releases, discover additions, relocate and remove without deleting physical files', () =>
-  withTestDirectory('collection-', async (root) => {
+  withTestDirectory('library-', async (root) => {
     const original = path.join(root, 'original');
     const folder = path.join(original, 'Doom');
     await mkdir(path.join(folder, 'DATA'), { recursive: true });
@@ -313,7 +313,7 @@ test('scan folder-based releases, discover additions, relocate and remove withou
   }));
 
 test('reject circular and escaping descriptor references without committing a scan', () =>
-  withTestDirectory('collection-', async (root) => {
+  withTestDirectory('library-', async (root) => {
     const first = path.join(root, 'a.m3u');
     const second = path.join(root, 'b.m3u');
     await writeFile(first, 'b.m3u\n');
@@ -327,8 +327,8 @@ test('reject circular and escaping descriptor references without committing a sc
     });
   }));
 
-test('reject a shared track across releases and leave the collection unchanged', () =>
-  withTestDirectory('collection-', async (root) => {
+test('reject a shared track across releases and leave the library unchanged', () =>
+  withTestDirectory('library-', async (root) => {
     await writeFile(path.join(root, 'a.cue'), 'FILE "track.bin" BINARY\n');
     await writeFile(path.join(root, 'b.cue'), 'FILE "track.bin" BINARY\n');
     await writeFile(path.join(root, 'track.bin'), 'track');
@@ -340,7 +340,7 @@ test('reject a shared track across releases and leave the collection unchanged',
   }));
 
 test('cancel a logical scan before committing its ROMs', () =>
-  withTestDirectory('collection-', async (root) => {
+  withTestDirectory('library-', async (root) => {
     await writeFile(path.join(root, 'game.nes'), 'rom');
     await withLibrary(async (repository, executor) => {
       const controller = new AbortController();
@@ -357,7 +357,7 @@ test('cancel a logical scan before committing its ROMs', () =>
   }));
 
 test('discover standalone cartridge files and archives as individual releases', () =>
-  withTestDirectory('collection-', async (root) => {
+  withTestDirectory('library-', async (root) => {
     await writeFile(path.join(root, 'Game (USA).nes'), 'rom');
     await writeFile(path.join(root, 'Game (Japan).zip'), 'archive');
     await writeFile(path.join(root, 'notes.txt'), 'notes');
@@ -379,7 +379,7 @@ test('discover standalone cartridge files and archives as individual releases', 
   }));
 
 test('reject relocation onto another registered release and keep both original records', () =>
-  withTestDirectory('collection-', async (root) => {
+  withTestDirectory('library-', async (root) => {
     await writeFile(path.join(root, 'a.nes'), 'a');
     await writeFile(path.join(root, 'b.nes'), 'b');
     await withLibrary(async (repository) => {
@@ -392,7 +392,7 @@ test('reject relocation onto another registered release and keep both original r
   }));
 
 test('reject relocation when a secondary file belongs to another ROM without changing records or files', () =>
-  withTestDirectory('collection-', async (root) => {
+  withTestDirectory('library-', async (root) => {
     const source = path.join(root, 'source');
     const target = path.join(root, 'target');
     await mkdir(source);
@@ -433,7 +433,7 @@ test('reject relocation when a secondary file belongs to another ROM without cha
   }));
 
 test('failed registration and removal batches preserve existing ROM inspection evidence', () =>
-  withTestDirectory('collection-', async (root) => {
+  withTestDirectory('library-', async (root) => {
     const file = path.join(root, 'game.bin');
     await writeFile(file, 'old');
     const discovery = { path: root, entryName: 'game.bin', title: 'Game', systemId: 'psx', files: [file] };

@@ -91,7 +91,7 @@ test('metadata catalogue operations use explicit transport without concrete inte
   assert.equal(channels.onMetadataCatalogueProgress, 'metadata:catalogue-progress');
 });
 
-test('collection metadata presentation uses explicit provider operations', () => {
+test('library metadata presentation uses explicit provider operations', () => {
   const source = readFileSync(path.join(root, 'renderer/app/RomProviderPanel.tsx'), 'utf8');
   assert.doesNotMatch(source, /\b(?:runPluginAction|cancelPluginAction)\b/);
   assert.match(source, /useRomProvider/);
