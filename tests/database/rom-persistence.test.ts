@@ -431,3 +431,45 @@ test('reject relocation when a secondary file belongs to another ROM without cha
       assert.equal(await readFile(path.join(directory, 'track.bin'), 'utf8'), 'track');
     }
   }));
+
+test('failed registration and removal batches preserve existing ROM inspection evidence', () =>
+  withTestDirectory('collection-', async (root) => {
+    const file = path.join(root, 'game.bin');
+    await writeFile(file, 'old');
+    const discovery = { path: root, entryName: 'game.bin', title: 'Game', systemId: 'psx', files: [file] };
+    await withLibrary(async (repository, executor) => {
+      const [rom] = repository.register([discovery]);
+      const [physical] = repository.filesForRom(rom.id);
+      executor.execute(
+        { sql: "UPDATE rom_files SET inspection_status = 'inspected' WHERE id = ?" },
+        physical.id
+      );
+      executor.execute(
+        { sql: 'INSERT INTO rom_contents (id, file_id, bytes) VALUES (1, ?, 3)' },
+        physical.id
+      );
+      executor.execute({ sql: "INSERT INTO rom_fingerprints VALUES (1, 'crc32', '01234567')" });
+      executor.execute({ sql: "INSERT INTO dat_sets VALUES (1, 'Example')" });
+      executor.execute({ sql: "INSERT INTO dat_games (id, dat_id, name) VALUES (1, 1, 'Game')" });
+      executor.execute({ sql: "INSERT INTO dat_entries VALUES (1, 1, 'game.bin')" });
+      executor.execute({ sql: 'INSERT INTO rom_dat_matches VALUES (1, 1)' });
+      const originalFiles = repository.filesForRom(rom.id);
+      const evidence = () => [
+        executor.findAll({ sql: 'SELECT * FROM rom_contents' }),
+        executor.findAll({ sql: 'SELECT * FROM rom_fingerprints' }),
+        executor.findAll({ sql: 'SELECT * FROM rom_dat_matches' })
+      ];
+      const originalEvidence = evidence();
+      await writeFile(file, 'changed contents');
+      assert.throws(() => repository.register([discovery, { ...discovery, title: ' ' }]), /Invalid/);
+      assert.deepEqual(repository.findRom(rom.id), rom);
+      assert.deepEqual(repository.filesForRom(rom.id), originalFiles);
+      assert.deepEqual(evidence(), originalEvidence);
+      assert.throws(() => repository.remove([rom.id, 'missing']));
+      assert.deepEqual(repository.findRom(rom.id), rom);
+      assert.deepEqual(repository.filesForRom(rom.id), originalFiles);
+      assert.deepEqual(evidence(), originalEvidence);
+      assert.deepEqual(executor.findAll({ sql: 'PRAGMA foreign_key_check' }), []);
+      assert.equal(await readFile(file, 'utf8'), 'changed contents');
+    });
+  }));
