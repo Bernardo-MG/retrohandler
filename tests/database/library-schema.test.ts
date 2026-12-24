@@ -201,3 +201,70 @@ test('deleting a game ungroups its ROMs while deleting a ROM removes only its ow
       database.close();
     }
   }));
+
+test('DAT ownership permits multiple match candidates and rolls back cross-catalogue parents', () =>
+  withTestDirectory('library-schema-', (root) => {
+    const database = openLibraryDatabase(path.join(root, 'library.sqlite'), sqliteTestAdapter);
+    try {
+      const executor = database.executor;
+      for (const sql of [
+        "INSERT INTO roms VALUES ('r', NULL, 'nes', 'ROM', NULL, '/games', 'r.nes')",
+        "INSERT INTO rom_files (id, rom_id, relative_path, filename, bytes) VALUES (1, 'r', '.', 'r.nes', 1)",
+        'INSERT INTO rom_contents VALUES (1, 1, NULL, 1)',
+        "INSERT INTO rom_fingerprints VALUES (1, 'crc32', '12345678')",
+        "INSERT INTO dat_sets VALUES (1, 'First'), (2, 'Second')",
+        "INSERT INTO dat_games VALUES (1, 1, 'Parent', NULL), (2, 1, 'Child', 1), (3, 2, 'Parent', NULL)",
+        "INSERT INTO dat_entries VALUES (1, 1, 'a'), (2, 2, 'a'), (3, 3, 'a')",
+        "INSERT INTO dat_fingerprints VALUES (1, 'crc32', '12345678'), (2, 'crc32', '12345678'), (3, 'crc32', '12345678')",
+        'INSERT INTO rom_dat_matches VALUES (1, 1), (1, 2), (1, 3)'
+      ]) {
+        executor.execute({ sql });
+      }
+      assert.throws(() => executor.execute({ sql: 'INSERT INTO rom_dat_matches VALUES (1, 1)' }), /UNIQUE/i);
+      assert.throws(
+        () => executor.execute({ sql: "INSERT INTO dat_games VALUES (4, 2, 'Invalid', 1)" }),
+        /FOREIGN KEY/i
+      );
+      assert.throws(
+        () =>
+          executor.transaction(() => {
+            executor.execute({ sql: 'DELETE FROM dat_sets WHERE id = 1' });
+            executor.execute({ sql: "INSERT INTO dat_games VALUES (4, 2, 'Invalid', 1)" });
+          }),
+        /FOREIGN KEY/i
+      );
+      assert.deepEqual(
+        executor
+          .findAll<{
+            dat_entry_id: number;
+          }>({ sql: 'SELECT dat_entry_id FROM rom_dat_matches ORDER BY dat_entry_id' })
+          .map((row) => row.dat_entry_id),
+        [1, 2, 3]
+      );
+      executor.execute({ sql: 'DELETE FROM dat_sets WHERE id = 1' });
+      for (const table of [
+        'dat_sets',
+        'dat_games',
+        'dat_entries',
+        'dat_fingerprints',
+        'rom_dat_matches',
+        'rom_contents',
+        'rom_fingerprints'
+      ]) {
+        assert.equal(
+          executor.findRequired<{ count: number }>({ sql: `SELECT count(*) AS count FROM ${table}` }).count,
+          1,
+          table
+        );
+      }
+      assert.deepEqual(
+        executor
+          .findAll<{ dat_entry_id: number }>({ sql: 'SELECT dat_entry_id FROM rom_dat_matches' })
+          .map((row) => row.dat_entry_id),
+        [3]
+      );
+      assert.deepEqual(executor.findAll({ sql: 'PRAGMA foreign_key_check' }), []);
+    } finally {
+      database.close();
+    }
+  }));
