@@ -106,12 +106,16 @@ async function withLibrary<T>(
   return withTestDirectory('library-ipc-', async (root) => {
     const database = openLibraryDatabase(path.join(root, 'library.sqlite'), sqliteTestAdapter);
     const handlers = new Map<string, Handler>();
-    const lifecycle = new IpcLifecycle<IpcMainInvokeEvent>({
-      handle: (channel, handler) => {
-        assert.equal(handlers.has(channel), false, `Duplicate channel: ${channel}`);
-        handlers.set(channel, handler);
-      }
-    });
+    const lifecycle = new IpcLifecycle<IpcMainInvokeEvent>(
+      {
+        handle: (channel, handler) => {
+          assert.equal(handlers.has(channel), false, `Duplicate channel: ${channel}`);
+          handlers.set(channel, handler);
+        },
+        removeHandler: (channel) => void handlers.delete(channel)
+      },
+      () => true
+    );
     try {
       return await run(await libraryFixture(root, database, lifecycle, handlers));
     } finally {

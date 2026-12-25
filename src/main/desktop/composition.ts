@@ -1,6 +1,8 @@
 import { ExportWorkflowService } from '../services/export-workflow-service';
 import path from 'node:path';
-import { dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
+import { pathToFileURL } from 'node:url';
+import { developmentRendererUrl, packagedRendererPath } from './window/renderer-paths';
 import { IpcLifecycle } from '../ipc/ipc-lifecycle';
 import { RomContentInspector, IdentificationService } from '../identification';
 import { CompositeArchiveReader, SevenZipArchiveReader, ZipArchiveReader } from '../components/archives';
@@ -107,7 +109,7 @@ function createDesktopDependencies(root: string) {
   );
   const retroPie = new RetroPie(artwork, catalogue, () => pluginConfigurations.retropie.mappings);
   const operations = new LibraryOperations();
-  const ipc = new IpcLifecycle<IpcMainInvokeEvent>(ipcMain);
+
   return {
     systems,
     catalogue,
@@ -118,13 +120,12 @@ function createDesktopDependencies(root: string) {
     artworkProviders,
     metadataCatalogues,
     retroPie,
-    operations,
-    ipc
+    operations
   };
 }
 
 function registerCommonDesktopIpc(
-  dependencies: ReturnType<typeof createDesktopDependencies>,
+  dependencies: ReturnType<typeof createDesktopDependencies> & { ipc: IpcLifecycle<IpcMainInvokeEvent> },
   databasePath: string,
   artworkReferences: ArtworkReferences
 ): void {
@@ -144,6 +145,19 @@ function registerCommonDesktopIpc(
 export function createDesktop(root: string) {
   const databasePath = resolveLibraryDatabasePath(root);
   const database = openLibraryDatabase(databasePath);
+  const rendererUrl =
+    developmentRendererUrl(app.isPackaged, process.env.VITE_DEV_SERVER_URL) ??
+    pathToFileURL(packagedRendererPath(path.join(__dirname, 'window'))).href;
+  const ipc = new IpcLifecycle<IpcMainInvokeEvent>(ipcMain, (event) => {
+    const frame = event.senderFrame;
+    return (
+      !event.sender.isDestroyed() &&
+      BrowserWindow.fromWebContents(event.sender) !== null &&
+      frame !== null &&
+      frame === event.sender.mainFrame &&
+      frame.url === new URL(rendererUrl).href
+    );
+  });
   try {
     const dependencies = createDesktopDependencies(root);
     const {
@@ -154,8 +168,7 @@ export function createDesktop(root: string) {
       metadataProviders,
       metadataCatalogues,
       retroPie,
-      operations,
-      ipc
+      operations
     } = dependencies;
     const roms = new SqliteRomRepository(database.executor);
     const reader = new SqliteLibraryRepository(database.executor);
@@ -202,9 +215,10 @@ export function createDesktop(root: string) {
       ipc.signal
     );
     registerExportIpc(new ExportWorkflowService(exportServices), ipc, dialog, operations);
-    registerCommonDesktopIpc(dependencies, databasePath, artworkReferences);
+    registerCommonDesktopIpc({ ...dependencies, ipc }, databasePath, artworkReferences);
     return { database, settings, ipc };
   } catch (error) {
+    void ipc.stop();
     database.close();
     throw error;
   }

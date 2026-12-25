@@ -4,9 +4,13 @@ import { IpcLifecycle } from '../../src/main/ipc/ipc-lifecycle';
 
 test('shutdown rejects new IPC work and drains admitted operations, including failures', async () => {
   const handlers = new Map<string, (event: object, ...args: unknown[]) => unknown>();
-  const lifecycle = new IpcLifecycle<object>({
-    handle: (channel, listener) => void handlers.set(channel, listener)
-  });
+  const lifecycle = new IpcLifecycle<object>(
+    {
+      handle: (channel, listener) => void handlers.set(channel, listener),
+      removeHandler: (channel) => void handlers.delete(channel)
+    },
+    () => true
+  );
   let finish!: () => void;
   const writing = new Promise<void>((resolve) => {
     finish = resolve;
@@ -46,4 +50,25 @@ test('shutdown rejects new IPC work and drains admitted operations, including fa
   await stopping;
   assert.equal(stopped, true);
   await lifecycle.stop();
+  assert.equal(handlers.size, 0);
+});
+
+test('IPC rejects unauthorized senders before invoking application work', async () => {
+  const handlers = new Map<string, (event: boolean) => unknown>();
+  const lifecycle = new IpcLifecycle<boolean>(
+    {
+      handle: (channel, listener) => void handlers.set(channel, listener),
+      removeHandler: (channel) => void handlers.delete(channel)
+    },
+    (allowed) => allowed
+  );
+  let calls = 0;
+  lifecycle.handle('read', () => ++calls);
+  const invoke = handlers.get('read');
+  assert.ok(invoke);
+  await assert.rejects(async () => invoke(false), /Unauthorized IPC sender/);
+  assert.equal(calls, 0);
+  assert.equal(await invoke(true), 1);
+  await lifecycle.stop();
+  assert.equal(handlers.size, 0);
 });
