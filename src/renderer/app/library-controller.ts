@@ -12,6 +12,7 @@ import { RomDetailController } from './rom-detail-controller';
 interface LibraryState {
   settings: AppSettings;
   query: LibraryBrowseQuery;
+  appliedQuery: LibraryBrowseQuery;
   rows: LibraryEntry[];
   total: number;
   systems: readonly { id: string; name: string }[];
@@ -36,17 +37,19 @@ export class LibraryController extends ControllerState<LibraryState> {
     private readonly api: DesktopApi,
     initial: SettingsSnapshot
   ) {
+    const query: LibraryBrowseQuery = {
+      search: initial.settings.library.search,
+      systemId: initial.settings.library.systemId,
+      sort: initial.settings.library.sort,
+      descending: initial.settings.library.descending,
+      identification: initial.settings.library.identification,
+      offset: 0,
+      limit: 50
+    };
     super({
       settings: initial.settings,
-      query: {
-        search: initial.settings.library.search,
-        systemId: initial.settings.library.systemId,
-        sort: initial.settings.library.sort,
-        descending: initial.settings.library.descending,
-        identification: initial.settings.library.identification,
-        offset: 0,
-        limit: 50
-      },
+      query,
+      appliedQuery: query,
       rows: [],
       total: 0,
       systems: [],
@@ -65,7 +68,8 @@ export class LibraryController extends ControllerState<LibraryState> {
     this.romDetail = new RomDetailController(api);
   }
   private readonly setSettings = (value: AppSettings) => this.update({ settings: value });
-  public readonly setQuery = (value: LibraryBrowseQuery) => this.update({ query: value });
+  public readonly changeFilters = (patch: Partial<Omit<LibraryBrowseQuery, 'offset' | 'limit'>>) =>
+    this.update({ query: { ...this.getSnapshot().query, ...patch } });
   public readonly setGroupTitle = (value: string) => this.update({ groupTitle: value });
   private setSelected(value: string[] | ((old: string[]) => string[])) {
     this.update({ selected: typeof value === 'function' ? value(this.getSnapshot().selected) : value });
@@ -148,7 +152,7 @@ export class LibraryController extends ControllerState<LibraryState> {
     this.update({
       rows: page.items,
       total: page.total,
-      query: next,
+      appliedQuery: next,
       selected: [],
       systems: configuration.catalogue.systems,
       groups: games,
@@ -159,7 +163,7 @@ export class LibraryController extends ControllerState<LibraryState> {
   private mutate(action: () => Promise<unknown>) {
     return this.run(async () => {
       await action();
-      await this.refresh({ ...this.getSnapshot().query, offset: 0 });
+      await this.refresh({ ...this.getSnapshot().appliedQuery, offset: 0 });
     });
   }
   private updateDetail(action: () => Promise<unknown>) {
@@ -171,28 +175,43 @@ export class LibraryController extends ControllerState<LibraryState> {
         if (revision === this.romDetail.generation) {
           await this.romDetail.open(detail.romId);
         }
-        await this.refresh(this.getSnapshot().query);
+        await this.refresh(this.getSnapshot().appliedQuery);
       }
     });
   }
   public actions() {
-    const { query, selected } = this.getSnapshot();
+    const { query, appliedQuery, selected, total } = this.getSnapshot();
     const { detail } = this.romDetail.getSnapshot();
     const detailRevision = this.romDetail.generation;
     return {
       setPanel: this.setPanel,
-      setQuery: this.setQuery,
+      changeFilters: this.changeFilters,
+      canPrevious: appliedQuery.offset > 0,
+      canNext: appliedQuery.offset + appliedQuery.limit < total,
       setDetail: this.romDetail.setDetail,
       setError: this.setError,
       setGroupTitle: this.setGroupTitle,
       saveSettings: (value: AppSettings) => {
         this.setSettings(value);
         this.setPanel(null);
-        void this.run(() => this.refresh(query));
+        void this.run(() => this.refresh(appliedQuery));
       },
       rememberExport: this.rememberExport,
-      search: () => void this.run(() => this.refresh({ ...query, offset: 0 })),
-      page: (offset: number) => void this.run(() => this.refresh({ ...query, offset })),
+      search: () => this.run(() => this.refresh({ ...query, offset: 0 })),
+      previous: () => {
+        if (appliedQuery.offset > 0) {
+          return this.run(() =>
+            this.refresh({ ...appliedQuery, offset: Math.max(0, appliedQuery.offset - appliedQuery.limit) })
+          );
+        }
+      },
+      next: () => {
+        if (appliedQuery.offset + appliedQuery.limit < total) {
+          return this.run(() =>
+            this.refresh({ ...appliedQuery, offset: appliedQuery.offset + appliedQuery.limit })
+          );
+        }
+      },
       toggle: (id: string) =>
         this.setSelected((old) => (old.includes(id) ? old.filter((x) => x !== id) : [...old, id])),
       cancel: () => {
@@ -211,7 +230,8 @@ export class LibraryController extends ControllerState<LibraryState> {
             this.setNotice(
               `${receipt.roms.length} releases registered; ${receipt.warnings.length} warnings.`
             );
-            await this.refresh({ ...query, systemId: system, offset: 0 });
+            this.changeFilters({ systemId: system });
+            await this.refresh({ ...appliedQuery, systemId: system, offset: 0 });
           }
         }),
       inspect: (id: string) =>
@@ -248,7 +268,7 @@ export class LibraryController extends ControllerState<LibraryState> {
           if (detail && detailRevision === this.romDetail.generation) {
             await this.romDetail.open(detail.romId);
           }
-          await this.refresh(query);
+          await this.refresh(appliedQuery);
         }),
       importDat: () => void this.mutate(() => this.api.importDatCatalogue()),
       removeDat: (id: number) => void this.mutate(() => this.api.removeDatCatalogue(id)),

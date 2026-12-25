@@ -37,3 +37,28 @@ test('provider controller ignores results from an invalidated search', async () 
   assert.deepEqual(controller.getSnapshot().results, []);
   assert.equal(controller.getSnapshot().searching, false);
 });
+
+test('paging uses applied filters without discarding pending edits', async () => {
+  const requests: { search: string; offset: number }[] = [];
+  const api = {
+    queryLibrary: async (query: { search: string; offset: number }) => {
+      requests.push(query);
+      return { items: [], total: 120 };
+    },
+    getSystemConfiguration: async () => ({ catalogue: { systems: [] } }),
+    listGameGroups: async () => [],
+    listDatCatalogues: async () => [],
+    getReferenceCatalogues: async () => ({})
+  } as unknown as DesktopApi;
+  const controller = new LibraryController(api, { settings: defaultSettings(), warning: null });
+  await controller.load();
+  controller.changeFilters({ search: 'Mario' });
+  await controller.actions().next();
+  assert.equal(requests[1].search, requests[0].search);
+  assert.equal(requests[1].offset, 50);
+  assert.equal(controller.getSnapshot().query.search, 'Mario');
+  await controller.actions().search();
+  assert.equal(requests[2].search, 'Mario');
+  assert.equal(requests[2].offset, 0);
+  assert.equal(controller.actions().canPrevious, false);
+});

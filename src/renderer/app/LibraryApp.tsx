@@ -30,7 +30,7 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
             System{' '}
             <select
               value={query.systemId ?? ''}
-              onChange={(e) => m.setQuery({ ...query, systemId: e.target.value || null })}
+              onChange={(e) => m.changeFilters({ systemId: e.target.value || null })}
             >
               <option value="">All systems</option>
               {m.systems.map((s) => (
@@ -50,15 +50,14 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
           <button onClick={() => m.setPanel('export')}>Export</button>
           <label>
             Search{' '}
-            <input value={query.search} onChange={(e) => m.setQuery({ ...query, search: e.target.value })} />
+            <input value={query.search} onChange={(e) => m.changeFilters({ search: e.target.value })} />
           </label>
           <label>
             Identification{' '}
             <select
               value={query.identification ?? ''}
               onChange={(e) =>
-                m.setQuery({
-                  ...query,
+                m.changeFilters({
                   identification: IDENTIFICATION_STATUSES.find((s) => s === e.target.value) ?? null
                 })
               }
@@ -74,8 +73,7 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
             <select
               value={query.completeness ?? ''}
               onChange={(e) =>
-                m.setQuery({
-                  ...query,
+                m.changeFilters({
                   completeness: COMPLETENESS_STATUSES.find((s) => s === e.target.value) ?? null
                 })
               }
@@ -91,8 +89,7 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
             <select
               value={query.sort}
               onChange={(e) =>
-                m.setQuery({
-                  ...query,
+                m.changeFilters({
                   sort:
                     e.target.value === 'bytes' ? 'bytes' : e.target.value === 'system' ? 'system' : 'title'
                 })
@@ -107,7 +104,7 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
             <input
               type="checkbox"
               checked={query.descending}
-              onChange={(e) => m.setQuery({ ...query, descending: e.target.checked })}
+              onChange={(e) => m.changeFilters({ descending: e.target.checked })}
             />{' '}
             Descending
           </label>
@@ -146,7 +143,7 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
                 <button disabled={!m.selected.length} onClick={() => m.assignGroup(g.id)}>
                   Assign selected
                 </button>
-                <button onClick={() => m.setQuery({ ...query, gameId: g.id })}>Filter</button>
+                <button onClick={() => m.changeFilters({ gameId: g.id })}>Filter</button>
                 <button disabled={!m.groupTitle.trim()} onClick={() => m.renameGroup(g.id, m.groupTitle)}>
                   Rename using group title
                 </button>
@@ -155,7 +152,7 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
                 </button>
               </div>
             ))}
-            <button onClick={() => m.setQuery({ ...query, gameId: undefined })}>Clear group filter</button>
+            <button onClick={() => m.changeFilters({ gameId: undefined })}>Clear group filter</button>
           </details>
           <details>
             <summary>DAT catalogues</summary>
@@ -204,16 +201,10 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
               ))}
             </tbody>
           </table>
-          <button
-            disabled={query.offset === 0}
-            onClick={() => m.page(Math.max(0, query.offset - query.limit))}
-          >
+          <button disabled={!m.canPrevious} onClick={m.previous}>
             Previous
           </button>
-          <button
-            disabled={query.offset + query.limit >= m.total}
-            onClick={() => m.page(query.offset + query.limit)}
-          >
+          <button disabled={!m.canNext} onClick={m.next}>
             Next
           </button>
         </fieldset>
