@@ -8,6 +8,14 @@ import { ExportController } from '../../src/renderer/features/export/ExportContr
 import { SettingsController } from '../../src/renderer/features/settings/SettingsController';
 import { PreferencesController } from '../../src/renderer/features/settings/PreferencesController';
 
+function statistics(...ids: string[]) {
+  const counts = { romCount: 1, groupedRomCount: 0, gameCount: 0, fileCount: 1, bytes: 1 };
+  return {
+    total: { ...counts, romCount: ids.length, fileCount: ids.length, bytes: ids.length },
+    systems: ids.map((systemId) => ({ ...counts, systemId }))
+  };
+}
+
 function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (reason: unknown) => void;
@@ -22,7 +30,7 @@ test('export prepares current options automatically and reports completion', asy
   const generated: ExportOptions[] = [];
   const controller = new ExportController(
     {
-      listSystems: async () => [{ systemId: 'nes', count: 1 }],
+      getLibraryStatistics: async () => statistics('nes'),
       listExporters: async () => assert.fail('Unexpected exporter listing'),
       chooseExportFolder: async () => '/export',
       prepareExport: async (exporterId, options) => {

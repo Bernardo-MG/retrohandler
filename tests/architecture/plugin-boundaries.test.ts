@@ -20,7 +20,8 @@ test('application contracts have explicit owners', () => {
     settings: ['AppSettings', 'SettingsPatch', 'SettingsSnapshot', 'LibraryPreferences'],
     systems: ['SystemDefinition', 'SystemCatalogueDefinition', 'SystemConfigurationSnapshot'],
     storage: ['StorageInfo', 'CacheCleanupReceipt'],
-    library: ['SystemCount']
+    library: ['LibrarySort'],
+    'library-browse': ['LibraryStatistics', 'LibrarySystemCounts']
   })) {
     const source = readFileSync(path.join(root, 'contracts', `${file}.ts`), 'utf8');
     const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
