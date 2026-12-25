@@ -8,7 +8,7 @@ import { loadRenderer } from './renderer-loader';
 export class WindowManager {
   constructor(private readonly settings: SettingsStore) {}
 
-  public open(): void {
+  public async open(): Promise<void> {
     const saved = this.settings.snapshot().settings.window;
     const bounds = restoreWindowBounds(
       saved.bounds,
@@ -24,12 +24,19 @@ export class WindowManager {
     });
     this.bindPreferences(win, saved.maximized);
     restrictNavigation(win);
-    void loadRenderer(win);
+    try {
+      await loadRenderer(win);
+    } catch (error) {
+      if (!win.isDestroyed()) {
+        win.destroy();
+      }
+      throw error;
+    }
   }
 
-  public openIfAbsent(): void {
+  public async openIfAbsent(): Promise<void> {
     if (BrowserWindow.getAllWindows().length === 0) {
-      this.open();
+      await this.open();
     }
   }
 

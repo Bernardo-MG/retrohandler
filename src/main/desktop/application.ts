@@ -4,34 +4,45 @@ import { WindowManager } from './window/window-manager';
 import { preparePackageSmoke } from './verification/package-smoke';
 import { registerImageScheme } from './protocols/image-protocol';
 
-function startDesktop(): void {
-  const core = createDesktop(app.getPath('userData'));
+async function startDesktop(): Promise<void> {
+  const core = await createDesktop(app.getPath('userData'));
+  let stopping = false;
+  let stopped = false;
+  async function stop(): Promise<void> {
+    stopping = true;
+    await core.close();
+    stopped = true;
+  }
   try {
     nativeTheme.themeSource = core.settings.snapshot().settings.appearance.theme;
     const windows = new WindowManager(core.settings);
-    windows.open();
-    app.on('activate', () => windows.openIfAbsent());
-    let stopping = false;
-    let stopped = false;
     app.on('before-quit', (event) => {
-      if (stopped) {
-        return;
+      if (!stopped) {
+        event.preventDefault();
+        if (!stopping) {
+          void stop()
+            .then(() => app.quit())
+            .catch(failStartup);
+        }
       }
-      event.preventDefault();
+    });
+    await windows.open();
+    app.on('activate', () => {
       if (!stopping) {
-        stopping = true;
-        void core.ipc
-          .stop()
-          .then(() => {
-            core.database.close();
-            stopped = true;
-            app.quit();
+        void windows
+          .openIfAbsent()
+          .catch(async (error: unknown) => {
+            try {
+              await stop();
+            } finally {
+              failStartup(error);
+            }
           })
           .catch(failStartup);
       }
     });
   } catch (error) {
-    core.database.close();
+    await stop();
     throw error;
   }
 }

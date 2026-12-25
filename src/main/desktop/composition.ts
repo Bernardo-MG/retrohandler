@@ -138,13 +138,11 @@ function registerCommonDesktopIpc(
   );
   registerPluginConfigurationsIpc(configurations, ipc);
   registerMetadataCatalogueIpc(metadataCatalogues, ipc, ipc.signal);
-  registerImageProtocol(artwork, ARTWORK_PROTOCOL_OPTIONS);
 }
 
 /** Desktop composition and IPC registration. */
-export function createDesktop(root: string) {
+export async function createDesktop(root: string) {
   const databasePath = resolveLibraryDatabasePath(root);
-  const database = openLibraryDatabase(databasePath);
   const rendererUrl =
     developmentRendererUrl(app.isPackaged, process.env.VITE_DEV_SERVER_URL) ??
     pathToFileURL(packagedRendererPath(path.join(__dirname, 'window'))).href;
@@ -158,6 +156,7 @@ export function createDesktop(root: string) {
       frame.url === new URL(rendererUrl).href
     );
   });
+  const database = openLibraryDatabase(databasePath);
   try {
     const dependencies = createDesktopDependencies(root);
     const {
@@ -216,10 +215,25 @@ export function createDesktop(root: string) {
     );
     registerExportIpc(new ExportWorkflowService(exportServices), ipc, dialog, operations);
     registerCommonDesktopIpc({ ...dependencies, ipc }, databasePath, artworkReferences);
-    return { database, settings, ipc };
+    const unregisterImages = registerImageProtocol(artwork, ARTWORK_PROTOCOL_OPTIONS);
+    let closing: Promise<void> | undefined;
+    function close(): Promise<void> {
+      closing ??= ipc.stop().finally(() => {
+        try {
+          unregisterImages();
+        } finally {
+          database.close();
+        }
+      });
+      return closing;
+    }
+    return { settings, close };
   } catch (error) {
-    void ipc.stop();
-    database.close();
+    try {
+      await ipc.stop();
+    } finally {
+      database.close();
+    }
     throw error;
   }
 }
