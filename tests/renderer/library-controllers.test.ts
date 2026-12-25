@@ -40,7 +40,13 @@ test('provider controller ignores results from an invalidated search', async () 
 
 test('paging uses applied filters without discarding pending edits', async () => {
   const requests: { search: string; offset: number }[] = [];
+  const settings = defaultSettings();
+  const writes: unknown[] = [];
   const api = {
+    saveSettings: async (patch: Partial<typeof settings>) => {
+      writes.push(patch);
+      return { ...settings, ...patch };
+    },
     queryLibrary: async (query: { search: string; offset: number }) => {
       requests.push(query);
       return { items: [], total: 120 };
@@ -57,7 +63,11 @@ test('paging uses applied filters without discarding pending edits', async () =>
   assert.equal(requests[1].search, requests[0].search);
   assert.equal(requests[1].offset, 50);
   assert.equal(controller.getSnapshot().query.search, 'Mario');
+  assert.deepEqual(writes, []);
   await controller.actions().search();
+  await controller.preferences.settled();
+  assert.deepEqual(writes, [{ library: { ...settings.library, search: 'Mario' } }]);
+  assert.equal(controller.preferences.getSnapshot().library.search, 'Mario');
   assert.equal(requests[2].search, 'Mario');
   assert.equal(requests[2].offset, 0);
   assert.equal(controller.actions().canPrevious, false);

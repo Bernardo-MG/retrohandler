@@ -1,4 +1,9 @@
-import type { AppSettings, ExportPreferences } from '../../../contracts/settings';
+import type {
+  AppSettings,
+  ExportPreferences,
+  LibraryPreferences,
+  SettingsPatch
+} from '../../../contracts/settings';
 import type { SettingsApi } from '../../../desktop-api';
 import { ControllerState } from '../../controllers/controller-state';
 
@@ -15,17 +20,25 @@ export class PreferencesController extends ControllerState<AppSettings> {
   }
 
   public readonly rememberExport = (value: ExportPreferences): void => {
+    this.remember('export', value);
+  };
+
+  public rememberLibrary(value: LibraryPreferences): void {
+    this.remember('library', value);
+  }
+
+  private remember<K extends 'export' | 'library'>(key: K, value: AppSettings[K]): void {
     this.pending = this.pending.then(async () => {
-      if (JSON.stringify(value) === JSON.stringify(this.getSnapshot().export)) {
+      if (JSON.stringify(value) === JSON.stringify(this.getSnapshot()[key])) {
         return;
       }
       try {
-        this.update(await this.api.saveSettings({ export: value }));
+        this.update(await this.api.saveSettings({ [key]: value } as SettingsPatch));
       } catch (reason) {
-        this.reportError(`Could not save export preferences: ${String(reason)}`);
+        this.reportError(`Could not save ${key} preferences: ${String(reason)}`);
       }
     });
-  };
+  }
 
   public settled(): Promise<void> {
     return this.pending;

@@ -222,7 +222,19 @@ export class LibraryController extends ControllerState<LibraryState> {
         void this.run(() => this.refresh(next));
       },
       rememberExport: this.preferences.rememberExport,
-      search: () => this.run(() => this.refresh({ ...query, offset: 0 })),
+      search: () =>
+        this.run(async () => {
+          await this.refresh({ ...query, offset: 0 });
+          const { search, systemId, sort, descending, identification } = query;
+          this.preferences.rememberLibrary({
+            ...this.preferences.getSnapshot().library,
+            search,
+            systemId,
+            sort,
+            descending,
+            identification: identification ?? null
+          });
+        }),
       previous: () => {
         if (appliedQuery.offset > 0) {
           return this.run(() =>
