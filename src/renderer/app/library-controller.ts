@@ -3,16 +3,11 @@ import { ControllerState } from '../controllers/controller-state';
 import type { SettingsSnapshot, AppSettings } from '../../contracts/settings';
 import type { LibraryBrowseQuery, LibraryEntry, GameGroup } from '../../contracts/library-browse';
 import type { DatCatalogueReceipt } from '../../contracts/identification';
-import type {
-  RomMetadataDetails,
-  ReferenceCatalogues,
-  ArtworkType,
-  ArtworkCandidate
-} from '../../contracts/rom-metadata';
+import type { ReferenceCatalogues, ArtworkType, ArtworkCandidate } from '../../contracts/rom-metadata';
 import type { RomEnrichmentRequest } from '../../contracts/library-api';
 import type { MetadataField } from '../../contracts/rom-metadata';
 import { LibraryJob } from './library-job';
-import { LibrarySelection, type RomDetailState } from './library-selection';
+import { RomDetailController } from './rom-detail-controller';
 
 interface LibraryState {
   settings: AppSettings;
@@ -24,7 +19,6 @@ interface LibraryState {
   dats: DatCatalogueReceipt[];
   groupTitle: string;
   selected: string[];
-  detailState: RomDetailState;
   references: ReferenceCatalogues | null;
   error: string;
   notice: string;
@@ -37,7 +31,7 @@ interface LibraryState {
 export class LibraryController extends ControllerState<LibraryState> {
   private readonly job = new LibraryJob();
   private active = false;
-  private detailRevision = 0;
+  public readonly romDetail: RomDetailController;
   constructor(
     private readonly api: DesktopApi,
     initial: SettingsSnapshot
@@ -60,7 +54,6 @@ export class LibraryController extends ControllerState<LibraryState> {
       dats: [],
       groupTitle: '',
       selected: [],
-      detailState: LibrarySelection.emptyDetail(),
       references: null,
       error: initial.warning ?? '',
       notice: '',
@@ -69,6 +62,7 @@ export class LibraryController extends ControllerState<LibraryState> {
       busy: false,
       panel: null
     });
+    this.romDetail = new RomDetailController(api);
   }
   private readonly setSettings = (value: AppSettings) => this.update({ settings: value });
   public readonly setQuery = (value: LibraryBrowseQuery) => this.update({ query: value });
@@ -76,20 +70,12 @@ export class LibraryController extends ControllerState<LibraryState> {
   private setSelected(value: string[] | ((old: string[]) => string[])) {
     this.update({ selected: typeof value === 'function' ? value(this.getSnapshot().selected) : value });
   }
-  private setDetailState(value: RomDetailState | ((old: RomDetailState) => RomDetailState)) {
-    this.update({ detailState: typeof value === 'function' ? value(this.getSnapshot().detailState) : value });
-  }
   public readonly setError = (value: string) => this.update({ error: value });
   private readonly setNotice = (value: string) => this.update({ notice: value });
   private readonly setProgress = (value: string) => this.update({ progress: value });
   private readonly setCanCancel = (value: boolean) => this.update({ canCancel: value });
 
   public readonly setPanel = (value: 'settings' | 'export' | null) => this.update({ panel: value });
-  public readonly setDetail = (value: RomMetadataDetails | null) => {
-    this.setDetailState((old) =>
-      value ? LibrarySelection.withMetadata(old, value) : LibrarySelection.emptyDetail()
-    );
-  };
   public readonly rememberExport = (value: AppSettings['export']) => {
     void this.api
       .saveSettings({ export: value })
@@ -170,29 +156,6 @@ export class LibraryController extends ControllerState<LibraryState> {
       references: refs
     });
   }
-  private async open(id: string) {
-    const revision = ++this.detailRevision;
-    const [metadata, physical, identification, images] = await Promise.all([
-      this.api.getRomMetadata(id),
-      this.api.getRomFiles(id),
-      this.api.getRomIdentification(id),
-      this.api.listRomArtworks(id)
-    ]);
-    if (revision !== this.detailRevision) {
-      return;
-    }
-    this.setDetailState({
-      detail: metadata,
-      files: physical,
-      identity: identification,
-      artworks: images,
-      candidates: []
-    });
-  }
-  private closeDetail() {
-    this.detailRevision++;
-    this.setDetailState(LibrarySelection.emptyDetail());
-  }
   private mutate(action: () => Promise<unknown>) {
     return this.run(async () => {
       await action();
@@ -201,24 +164,25 @@ export class LibraryController extends ControllerState<LibraryState> {
   }
   private updateDetail(action: () => Promise<unknown>) {
     return this.run(async () => {
-      const { detail } = this.getSnapshot().detailState;
+      const { detail } = this.romDetail.getSnapshot();
       if (detail) {
-        const revision = this.detailRevision;
+        const revision = this.romDetail.generation;
         await action();
-        if (revision === this.detailRevision) {
-          await this.open(detail.romId);
+        if (revision === this.romDetail.generation) {
+          await this.romDetail.open(detail.romId);
         }
         await this.refresh(this.getSnapshot().query);
       }
     });
   }
   public actions() {
-    const { query, selected, detailState } = this.getSnapshot();
-    const { detail, candidates } = detailState;
+    const { query, selected } = this.getSnapshot();
+    const { detail } = this.romDetail.getSnapshot();
+    const detailRevision = this.romDetail.generation;
     return {
       setPanel: this.setPanel,
       setQuery: this.setQuery,
-      setDetail: this.setDetail,
+      setDetail: this.romDetail.setDetail,
       setError: this.setError,
       setGroupTitle: this.setGroupTitle,
       saveSettings: (value: AppSettings) => {
@@ -269,8 +233,7 @@ export class LibraryController extends ControllerState<LibraryState> {
           );
         }),
       applyMetadata: (provider: string, candidate: string, fields: readonly MetadataField[]) =>
-        detail &&
-        void this.updateDetail(() => this.api.applyRomMetadata(provider, detail.romId, candidate, fields)),
+        detail && void this.updateDetail(() => this.romDetail.applyMetadata(provider, candidate, fields)),
       enrich: (request: RomEnrichmentRequest) =>
         void this.run(async () => {
           const id = crypto.randomUUID();
@@ -282,8 +245,8 @@ export class LibraryController extends ControllerState<LibraryState> {
           this.setNotice(
             `${result.cancelled ? 'Cancelled' : 'Finished'}: ${result.processed} releases; ${result.metadataUpdated} metadata updates; ${result.artworksAdded} artworks; ${result.unresolved} unresolved; ${result.errors} errors.`
           );
-          if (detail) {
-            await this.open(detail.romId);
+          if (detail && detailRevision === this.romDetail.generation) {
+            await this.romDetail.open(detail.romId);
           }
           await this.refresh(query);
         }),
@@ -292,38 +255,22 @@ export class LibraryController extends ControllerState<LibraryState> {
       remove: () =>
         void this.mutate(async () => {
           await this.api.removeRoms(selected);
-          this.setDetailState((old) => LibrarySelection.afterRemoval(old, selected));
+          this.romDetail.afterRemoval(selected);
         }),
-      closeDetail: () => this.closeDetail(),
+      closeDetail: () => this.romDetail.close(),
       assignSystem: (id: string) =>
         void this.mutate(async () => {
           await this.api.assignRomSystem(id, selected);
-          if (detail && selected.includes(detail.romId)) {
-            await this.open(detail.romId);
+          if (detail && detailRevision === this.romDetail.generation && selected.includes(detail.romId)) {
+            await this.romDetail.open(detail.romId);
           }
         }),
       createGroup: (title: string) => void this.mutate(() => this.api.createGameGroup(title, selected)),
       assignGroup: (id: number | null) => void this.mutate(() => this.api.setGameGroup(id, selected)),
       renameGroup: (id: number, title: string) => void this.mutate(() => this.api.renameGameGroup(id, title)),
       removeGroup: (id: number) => void this.mutate(() => this.api.removeGameGroup(id)),
-      open: (id: string) => void this.run(() => this.open(id)),
-      saveMetadata: () =>
-        void this.updateDetail(() =>
-          detail
-            ? this.api.updateRomMetadata(detail.romId, {
-                title: detail.title,
-                version: detail.version,
-                description: detail.description,
-                releaseDate: detail.releaseDate,
-                maxPlayers: detail.maxPlayers,
-                genres: detail.genres,
-                regions: detail.regions,
-                languages: detail.languages,
-                developers: detail.developers,
-                publishers: detail.publishers
-              })
-            : Promise.resolve()
-        ),
+      open: (id: string) => void this.run(() => this.romDetail.open(id)),
+      saveMetadata: () => void this.updateDetail(() => this.romDetail.save()),
       relocate: (id: string, entry: string) =>
         void this.updateDetail(async () => {
           const folder = await this.api.chooseRomFolder();
@@ -331,33 +278,10 @@ export class LibraryController extends ControllerState<LibraryState> {
             await this.api.relocateRom(id, folder, entry);
           }
         }),
-      findArtwork: (type: ArtworkType) =>
-        void this.run(async () => {
-          if (detail) {
-            const providers = await this.api.listArtworkProviders();
-            const provider = providers.find((p) => p.artworkTypes.includes(type));
-            if (!provider) {
-              throw new Error('No provider supports this artwork type.');
-            }
-            const found = await this.api.searchRomArtwork(provider.id, {
-              type,
-              system: detail.systemId,
-              query: detail.title
-            });
-            this.setDetailState((old) => LibrarySelection.withCandidates(old, detail, found));
-          }
-        }),
+      findArtwork: (type: ArtworkType) => void this.run(() => this.romDetail.findArtwork(type)),
       assignArtwork: (candidate: ArtworkCandidate) =>
-        void this.updateDetail(async () => {
-          if (
-            detail &&
-            candidates.some((c) => c.type === candidate.type && c.filename === candidate.filename)
-          ) {
-            await this.api.assignRomArtwork(detail.romId, candidate.type, candidate.filename);
-          }
-        }),
-      removeArtwork: (type: ArtworkType) =>
-        detail && void this.updateDetail(() => this.api.removeRomArtwork(detail.romId, type))
+        void this.updateDetail(() => this.romDetail.assignArtwork(candidate)),
+      removeArtwork: (type: ArtworkType) => void this.updateDetail(() => this.romDetail.removeArtwork(type))
     };
   }
 }
