@@ -121,6 +121,16 @@ export class ExportController extends ControllerState<ExportState> {
     }
   };
 
+  public canExport(configurationReady: boolean): boolean {
+    const { busy, destination, review, collisionSelections } = this.getSnapshot();
+    return (
+      configurationReady &&
+      !busy &&
+      !!destination &&
+      !review?.collisions.some((collision) => !collisionSelections[collision.path])
+    );
+  }
+
   public run(systemId: string | null, exporterId = this.getSnapshot().exporterId): Promise<void> | undefined {
     if (systemId !== this.systemId || exporterId !== this.getSnapshot().exporterId) {
       return;

@@ -105,6 +105,7 @@ export function useExport({ systemId, onClose, preferences, onPreferencesChange 
     destination,
     includeArtwork,
     configurationReady,
+    canExport: controller.canExport(configurationReady),
     configurationLoading,
     configurationError: configurationMatches ? configuration.error : '',
     configurationWarning: configurationMatches ? configuration.warning : null,

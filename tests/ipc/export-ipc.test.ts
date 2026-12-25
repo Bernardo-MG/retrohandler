@@ -1,3 +1,4 @@
+import { ExportWorkflowService } from '../../src/main/services/export-workflow-service';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import path from 'node:path';
@@ -82,7 +83,7 @@ function fixture(...entries: ExportWorkflow[]) {
   const handlers = new Map<string, Parameters<IpcMain['handle']>[1]>();
   const operations = new LibraryOperations();
   registerExportIpc(
-    registry,
+    new ExportWorkflowService(registry),
     { handle: (channel, handler) => void handlers.set(channel, handler) },
     { showOpenDialog: async () => ({ canceled: false, filePaths: [options.destination] }) },
     operations
@@ -256,4 +257,22 @@ test('export execution cannot overlap a library mutation and retains its prepara
     await assert.rejects(invoke(channels.runExport, preparationId, {}), /already running: ROM scan/);
   });
   assert.deepEqual(await invoke(channels.runExport, preparationId, {}), { copied: 1 });
+});
+
+test('export IPC consumes a preparation when planning fails and permits a fresh preparation', async () => {
+  let fail = true;
+  const entry = workflow('first', 1);
+  const { invoke, prepare } = fixture({
+    ...entry,
+    plan(selection, selections) {
+      if (fail) throw new Error('Planning failed');
+      return entry.plan(selection, selections);
+    }
+  });
+  const first = await prepare('first');
+  await assert.rejects(invoke(channels.runExport, first.preparationId, {}), /Planning failed/);
+  await assert.rejects(invoke(channels.runExport, first.preparationId, {}), /preparation is missing/);
+  fail = false;
+  const second = await prepare('first');
+  assert.deepEqual(await invoke(channels.runExport, second.preparationId, {}), { copied: 1 });
 });

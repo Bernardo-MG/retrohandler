@@ -9,7 +9,11 @@ const exportRoot = path.join(mainRoot, 'plugins', 'export');
 const retropieRoot = path.join(mainRoot, 'plugins', 'implementations', 'retropie');
 
 test('export infrastructure does not depend on Electron, IPC or the RetroPie strategy', () => {
-  const files = [...sourceFiles(exportRoot), ...sourceFiles(retropieRoot)];
+  const files = [
+    ...sourceFiles(exportRoot),
+    ...sourceFiles(retropieRoot),
+    path.join(mainRoot, 'services', 'export-workflow-service.ts')
+  ];
   const exporter = path.join(retropieRoot, 'retropie.ts');
   assert.ok(files.includes(exporter));
   assert.doesNotMatch(readFileSync(exporter, 'utf8'), /ExclusiveOperation|Mutex/);
@@ -31,12 +35,16 @@ test('export infrastructure does not depend on Electron, IPC or the RetroPie str
 
 test('export IPC uses the public export workflow without selecting plugin implementations', () => {
   const file = path.join(mainRoot, 'ipc', 'export-ipc.ts');
-  const references = imports(file).filter(
-    (reference) =>
-      reference.startsWith('.') && inside(exportRoot, path.resolve(path.dirname(file), reference))
+  const references = imports(file);
+  assert.ok(references.includes('../services/export-workflow-service'));
+  assert.deepEqual(
+    references.filter(
+      (reference) =>
+        reference.startsWith('.') &&
+        inside(path.join(mainRoot, 'plugins'), path.resolve(path.dirname(file), reference))
+    ),
+    []
   );
-  assert.deepEqual(references, ['../plugins/export']);
-  assert.match(readFileSync(file, 'utf8'), /ExportService/);
 });
 
 test('export capability exposes only single-folder execution', () => {

@@ -1,3 +1,4 @@
+import { ExportWorkflowService } from '../services/export-workflow-service';
 import path from 'node:path';
 import { dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { IpcLifecycle } from '../ipc/ipc-lifecycle';
@@ -195,7 +196,7 @@ export function createDesktop(root: string) {
       operations,
       ipc.signal
     );
-    registerExportIpc(exportServices, ipc, dialog, operations);
+    registerExportIpc(new ExportWorkflowService(exportServices), ipc, dialog, operations);
     registerCommonDesktopIpc(dependencies, databasePath, artworkReferences);
     return { database, settings, ipc };
   } catch (error) {

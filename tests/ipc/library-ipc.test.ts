@@ -1,3 +1,4 @@
+import { ExportWorkflowService } from '../../src/main/services/export-workflow-service';
 import { GameGroupService } from '../../src/main/services/library/game-group-service';
 import { LibraryMetadataEditor } from '../../src/main/services/library/rom-metadata-editor';
 import { SqliteReferenceCatalogueReader } from '../../src/main/database/repositories/reference-catalogues';
@@ -275,7 +276,7 @@ async function libraryFixture(
     })
   );
   registerExportIpc(
-    exporters,
+    new ExportWorkflowService(exporters),
     lifecycle,
     { showOpenDialog: async () => ({ canceled: false, filePaths: [destination] }) },
     operations
