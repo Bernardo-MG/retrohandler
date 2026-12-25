@@ -108,3 +108,22 @@ test('restarting library initialization waits for cancellation and ignores the o
   assert.equal(controller.getSnapshot().total, 2);
   assert.equal(controller.getSnapshot().busy, false);
 });
+
+test('provider discovery selects available saved preferences without starting a search', async () => {
+  const api = {
+    listMetadataProviders: async () => [{ id: 'metadata', name: 'Metadata' }],
+    listArtworkProviders: async () => [{ id: 'art', name: 'Art', artworkTypes: ['boxart'] }]
+  } as unknown as DesktopApi;
+  const controller = new RomProviderController(api, 'Mario', { startWith: 'metadata', artwork: 'art' });
+  await controller.load();
+  assert.equal(controller.getSnapshot().provider, 'metadata');
+  assert.equal(controller.getSnapshot().artworkProvider, 'art');
+  assert.equal(controller.getSnapshot().searching, false);
+  const unavailable = new RomProviderController(api, 'Mario', {
+    startWith: 'missing',
+    artwork: 'saved-only'
+  });
+  await unavailable.load();
+  assert.equal(unavailable.getSnapshot().provider, '');
+  assert.equal(unavailable.getSnapshot().artworkProvider, '');
+});

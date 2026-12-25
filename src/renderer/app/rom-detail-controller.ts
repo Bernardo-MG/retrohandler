@@ -83,12 +83,14 @@ export class RomDetailController extends ControllerState<RomDetailState> {
     }
   }
 
-  public async findArtwork(type: ArtworkType) {
+  public async findArtwork(type: ArtworkType, preferredProvider?: string) {
     const { detail } = this.getSnapshot();
     const revision = this.revision;
     if (detail) {
       const providers = await this.api.listArtworkProviders();
-      const provider = providers.find((p) => p.artworkTypes.includes(type));
+      const provider = preferredProvider
+        ? providers.find((p) => p.id === preferredProvider && p.artworkTypes.includes(type))
+        : providers.find((p) => p.artworkTypes.includes(type));
       if (!provider) {
         throw new Error('No provider supports this artwork type.');
       }

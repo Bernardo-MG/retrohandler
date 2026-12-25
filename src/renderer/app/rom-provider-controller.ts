@@ -1,3 +1,4 @@
+import type { MetadataPreferences } from '../../contracts/settings';
 import type { DesktopApi } from '../../desktop-api';
 import { ControllerState } from '../controllers/controller-state';
 import type { ArtworkType, RomMetadataDetails, MetadataField } from '../../contracts/rom-metadata';
@@ -7,6 +8,7 @@ import { ProviderSearch } from './provider-search';
 import type { RegistryIdentity } from '../../contracts/registry-identity';
 
 export interface RomProviderProps {
+  preferences: MetadataPreferences;
   detail: RomMetadataDetails | null;
   systemId: string | null;
   busy: boolean;
@@ -34,7 +36,8 @@ export class RomProviderController extends ControllerState<ProviderState> {
 
   constructor(
     private readonly api: DesktopApi,
-    title: string
+    title: string,
+    private readonly preferences?: MetadataPreferences
   ) {
     super({
       providers: [],
@@ -59,7 +62,13 @@ export class RomProviderController extends ControllerState<ProviderState> {
         this.api.listArtworkProviders()
       ]);
       if (revision === this.discovery) {
-        this.update({ providers, artworkProviders });
+        const provider = providers.some((item) => item.id === this.preferences?.startWith)
+          ? (this.preferences?.startWith ?? '')
+          : '';
+        const artworkProvider = artworkProviders.some((item) => item.id === this.preferences?.artwork)
+          ? (this.preferences?.artwork ?? '')
+          : '';
+        this.update({ providers, artworkProviders, provider, artworkProvider });
       }
     } catch (reason) {
       if (revision === this.discovery) {

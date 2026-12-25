@@ -323,7 +323,10 @@ export class LibraryController extends ControllerState<LibraryState> {
             await this.api.relocateRom(id, folder, entry);
           }
         }),
-      findArtwork: (type: ArtworkType) => void this.run(() => this.romDetail.findArtwork(type)),
+      findArtwork: (type: ArtworkType) =>
+        void this.run(() =>
+          this.romDetail.findArtwork(type, this.preferences.getSnapshot().metadata.artwork)
+        ),
       assignArtwork: (candidate: ArtworkCandidate) =>
         void this.updateDetail(() => this.romDetail.assignArtwork(candidate)),
       removeArtwork: (type: ArtworkType) => void this.updateDetail(() => this.romDetail.removeArtwork(type))

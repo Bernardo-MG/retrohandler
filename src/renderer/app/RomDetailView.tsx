@@ -95,7 +95,10 @@ export function RomDetailView({ model: m }: { model: ReturnType<typeof useLibrar
       <h3>Artwork</h3>
       {ARTWORK_TYPES.map((type) => (
         <div key={type}>
-          {type} <button onClick={() => m.findArtwork(type)}>Search</button>
+          {type}{' '}
+          {m.settings.metadata.artwork !== 'saved-only' && (
+            <button onClick={() => m.findArtwork(type)}>Search</button>
+          )}
           {m.artworks
             .filter((a) => a.type === type)
             .map((a) => (

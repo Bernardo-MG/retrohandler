@@ -6,7 +6,7 @@ export type { RomProviderProps } from './rom-provider-controller';
 
 export function useRomProvider(props: RomProviderProps) {
   const [controller, state] = useControllerState(
-    () => new RomProviderController(desktopApi(), props.detail?.title ?? '')
+    () => new RomProviderController(desktopApi(), props.detail?.title ?? '', props.preferences)
   );
   useEffect(() => {
     void controller.load();

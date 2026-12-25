@@ -1100,3 +1100,25 @@ td:first-child {
 .artwork-cover-choice button {
   margin-top: auto;
 }
+
+.library-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.library-card-grid li {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid currentColor;
+}
+
+.library-card-grid img {
+  width: 100%;
+  height: 140px;
+  object-fit: contain;
+}

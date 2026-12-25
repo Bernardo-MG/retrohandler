@@ -166,41 +166,66 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
               </div>
             ))}
           </details>
-          <table>
-            <thead>
-              <tr>
-                <th>Select</th>
-                <th>Title</th>
-                <th>System</th>
-                <th>Group</th>
-                <th>Files</th>
-                <th>Identification</th>
-                <th>Completeness</th>
-              </tr>
-            </thead>
-            <tbody>
+          {m.settings.library.view === 'grid' ? (
+            <ul className="library-card-grid">
               {m.rows.map((r) => (
-                <tr key={r.id}>
-                  <td>
+                <li key={r.id}>
+                  <label>
                     <input
-                      aria-label={`Select ${r.title}`}
                       type="checkbox"
                       checked={m.selected.includes(r.id)}
                       onChange={() => m.toggle(r.id)}
                     />
-                  </td>
-                  <td>
-                    <button onClick={() => m.open(r.id)}>{r.title}</button>
-                  </td>
-                  <td>{r.systemId}</td>
-                  <td>{r.gameTitle ?? '—'}</td>
-                  <td>{r.fileCount}</td>
-                  <td>{r.identificationStatus}</td>
-                  <td>{r.completeness?.status ?? 'unknown'}</td>
-                </tr>
+                    Select {r.title}
+                  </label>
+                  {r.boxartFilename && <img src={`retro-art://cover/${r.boxartFilename}`} alt="" />}
+                  <button onClick={() => m.open(r.id)}>{r.title}</button>
+                  <span>
+                    {r.systemId} · {r.gameTitle ?? '—'} · {r.fileCount} files
+                  </span>
+                  <span>
+                    {r.identificationStatus} · {r.completeness?.status ?? 'unknown'}
+                  </span>
+                </li>
               ))}
-            </tbody>
-          </table>
+            </ul>
+          ) : (
+            <table>
+              <thead>
+                <tr>
+                  <th>Select</th>
+                  <th>Title</th>
+                  <th>System</th>
+                  <th>Group</th>
+                  <th>Files</th>
+                  <th>Identification</th>
+                  <th>Completeness</th>
+                </tr>
+              </thead>
+              <tbody>
+                {m.rows.map((r) => (
+                  <tr key={r.id}>
+                    <td>
+                      <input
+                        aria-label={`Select ${r.title}`}
+                        type="checkbox"
+                        checked={m.selected.includes(r.id)}
+                        onChange={() => m.toggle(r.id)}
+                      />
+                    </td>
+                    <td>
+                      <button onClick={() => m.open(r.id)}>{r.title}</button>
+                    </td>
+                    <td>{r.systemId}</td>
+                    <td>{r.gameTitle ?? '—'}</td>
+                    <td>{r.fileCount}</td>
+                    <td>{r.identificationStatus}</td>
+                    <td>{r.completeness?.status ?? 'unknown'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
           <button disabled={!m.canPrevious} onClick={m.previous}>
             Previous
           </button>
@@ -212,6 +237,7 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
         {m.panel === null && (
           <RomProviderPanel
             key={JSON.stringify([detail?.romId ?? null, detail?.systemId ?? null])}
+            preferences={m.settings.metadata}
             detail={detail}
             systemId={query.systemId}
             busy={busy}
