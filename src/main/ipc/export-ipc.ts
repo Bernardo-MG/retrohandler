@@ -50,26 +50,28 @@ export function registerExportIpc(
   ipcMain.handle(channels.listExporters, () => workflow.listExporters());
   ipcMain.handle(channels.chooseExportFolder, chooseDestination);
   ipcMain.handle(channels.prepareExport, (event, exporterId: unknown, raw: unknown) =>
-    exclusive(async () => {
-      const id = parseRegistryId(exporterId);
-      const options = parseExportOptions(raw);
-      clearPending();
-      const review = await workflow.prepare(id, options);
-      const sender = event.sender;
-      if (sender.isDestroyed()) {
-        workflow.discard(review.preparationId);
-        throw new Error('Export window is unavailable.');
-      }
-      const { preparationId } = review;
-      const onDestroyed = () => {
-        if (pending?.id === preparationId) {
-          clearPending();
+    exclusive(() =>
+      operations.run('configuration export preparation', async () => {
+        const id = parseRegistryId(exporterId);
+        const options = parseExportOptions(raw);
+        clearPending();
+        const review = await workflow.prepare(id, options);
+        const sender = event.sender;
+        if (sender.isDestroyed()) {
+          workflow.discard(review.preparationId);
+          throw new Error('Export window is unavailable.');
         }
-      };
-      pending = { id: preparationId, sender, onDestroyed };
-      sender.once('destroyed', onDestroyed);
-      return review;
-    })
+        const { preparationId } = review;
+        const onDestroyed = () => {
+          if (pending?.id === preparationId) {
+            clearPending();
+          }
+        };
+        pending = { id: preparationId, sender, onDestroyed };
+        sender.once('destroyed', onDestroyed);
+        return review;
+      })
+    )
   );
   ipcMain.handle(channels.runExport, (event, id: unknown, raw: unknown) =>
     exclusive(() =>

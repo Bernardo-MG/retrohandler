@@ -276,3 +276,34 @@ test('export IPC consumes a preparation when planning fails and permits a fresh 
   const second = await prepare('first');
   assert.deepEqual(await invoke(channels.runExport, second.preparationId, {}), { copied: 1 });
 });
+
+test('export preparation holds the library lock while capturing and validating its selection', async () => {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const entry = workflow('first', 1);
+  const { prepare, operations, invoke } = fixture({
+    ...entry,
+    async prepare(input) {
+      await gate;
+      return entry.prepare(input);
+    }
+  });
+  await operations.run('ROM scan', async () => {
+    await assert.rejects(prepare('first'), /already running: ROM scan/);
+  });
+  const preparing = prepare('first');
+  try {
+    assert.throws(() => operations.assertIdle(), /configuration export preparation/);
+    await assert.rejects(
+      operations.run('ROM scan', async () => {}),
+      /configuration export preparation/
+    );
+  } finally {
+    release();
+  }
+  const review = await preparing;
+  operations.assertIdle();
+  assert.deepEqual(await invoke(channels.runExport, review.preparationId, {}), { copied: 1 });
+});
