@@ -58,3 +58,25 @@ test('failed writes retain the draft and aborted loads do not publish state', as
   assert.match(controller.getSnapshot().error, /write failed/);
   assert.equal(controller.getSnapshot().busy, false);
 });
+
+test('older system loads cannot replace a newer snapshot or an edited draft', async () => {
+  const pending: Array<(value: typeof snapshot) => void> = [];
+  const controller = new SystemManagementController({
+    getSystemConfiguration: () => new Promise((resolve) => pending.push(resolve)),
+    saveSystemConfiguration: async (catalogue) => ({ catalogue, warning: null }),
+    resetSystemConfiguration: async () => snapshot
+  });
+  const older = controller.load();
+  const newer = controller.load();
+  pending[1](snapshot);
+  await newer;
+  pending[0]({ catalogue: { systems: [] }, warning: null });
+  await older;
+  assert.equal(controller.getSnapshot().selected, 'nes');
+  const refresh = controller.load();
+  controller.add();
+  pending[2](snapshot);
+  await refresh;
+  assert.equal(controller.isDirty(), true);
+  assert.equal(controller.getSnapshot().draft?.systems.length, 2);
+});

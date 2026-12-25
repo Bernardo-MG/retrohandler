@@ -50,6 +50,7 @@ import { registerPluginConfigurationsIpc } from '../ipc/plugins-ipc';
 import { registerMetadataCatalogueIpc } from '../ipc/metadata-catalogue-ipc';
 import { JsonConfigurationFile } from '../components/filesystem/json-configuration-file';
 import { SettingsStore } from '../settings/settings-store';
+import { StorageService } from '../services/storage-service';
 import { registerSettingsIpc } from '../settings/settings-ipc';
 import { SystemConfigurationStore } from '../systems/system-configuration-store';
 import { registerSystemsIpc } from '../ipc/systems-ipc';
@@ -129,7 +130,11 @@ function registerCommonDesktopIpc(
 ): void {
   const { systems, settings, artwork, configurations, metadataCatalogues, ipc } = dependencies;
   registerSystemsIpc(systems, ipc);
-  registerSettingsIpc(settings, databasePath, artwork, artworkReferences, ipc);
+  registerSettingsIpc(
+    settings,
+    new StorageService(databasePath, settings.filePath, artwork, artworkReferences),
+    ipc
+  );
   registerPluginConfigurationsIpc(configurations, ipc);
   registerMetadataCatalogueIpc(metadataCatalogues, ipc, ipc.signal);
   registerImageProtocol(artwork, ARTWORK_PROTOCOL_OPTIONS);

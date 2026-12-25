@@ -19,6 +19,8 @@ interface SystemsState {
 }
 
 export class SystemManagementController extends ControllerState<SystemsState> {
+  private loadRevision = 0;
+
   constructor(private readonly api: SystemsApi) {
     super({
       saved: null,
@@ -47,14 +49,24 @@ export class SystemManagementController extends ControllerState<SystemsState> {
     });
   }
 
+  public isDirty(): boolean {
+    const { draft, saved } = this.getSnapshot();
+    return JSON.stringify(draft) !== JSON.stringify(saved);
+  }
+
   public readonly load = async (signal?: AbortSignal): Promise<void> => {
+    if (signal?.aborted || this.getSnapshot().busy || this.isDirty()) {
+      return;
+    }
+    const revision = ++this.loadRevision;
+    const active = () => revision === this.loadRevision && !signal?.aborted && !this.isDirty();
     try {
       const snapshot = await this.api.getSystemConfiguration();
-      if (!signal?.aborted) {
+      if (active()) {
         this.accept(snapshot);
       }
     } catch (reason) {
-      if (!signal?.aborted) {
+      if (active()) {
         this.update({ error: String(reason) });
       }
     }
@@ -106,6 +118,7 @@ export class SystemManagementController extends ControllerState<SystemsState> {
     if (!draft || busy || warning) {
       return;
     }
+    this.loadRevision++;
     this.update({ busy: true, error: '', notice: '' });
     try {
       const snapshot = reset
