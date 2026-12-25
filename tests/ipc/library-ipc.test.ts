@@ -165,7 +165,7 @@ async function libraryFixture(
     getCover: async () => imageId,
     search: async ({ query: title }) => [{ title, artworkId: imageId }]
   });
-  const library = new LibraryService(reader, { evaluateRom: async () => pending });
+  const library = new LibraryService(reader, { evaluateRom: async () => pending }, roms);
   const scanner = new RomScanService(roms, {
     scan: async (folder, systemId, options) => {
       options?.onProgress?.({
@@ -186,7 +186,7 @@ async function libraryFixture(
     }
   });
   registerLibraryIpc(
-    { library, scanner, roms, files: roms, reader, games, groups: new GameGroupService(games, reader) },
+    { library, scanner, groups: new GameGroupService(games, reader) },
     lifecycle,
     { showOpenDialog: async () => ({ canceled: false, filePaths: [romDirectory] }) },
     operations,

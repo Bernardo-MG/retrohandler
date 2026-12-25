@@ -7,13 +7,14 @@ import type { ReferenceCatalogues } from '../../../domain/model/reference-catalo
 import type { CoverLookup } from '../../../contracts/plugins/artwork';
 import { romTitleTags } from '../../../rom/rom-search-identity';
 import type { RomMetadataEditor } from '../../contracts/rom-metadata';
-import type { ArtworkProvider, MetadataProvider } from '../../plugins/capabilities';
+import type { ArtworkProvider, MetadataProvider, MetadataCatalogueManager } from '../../plugins/capabilities';
 import { throwIfCancelled } from '../../utils/cancellation';
 import type { RomArtworkService } from './rom-artwork-service';
 import { providerMetadataPatch } from './provider-metadata';
 
 export interface RomMetadataEnrichmentOptions {
   metadata?: MetadataProvider;
+  catalogue?: MetadataCatalogueManager;
   artwork?: ArtworkProvider;
   artworkTypes?: readonly ArtworkType[];
   signal?: AbortSignal;
@@ -59,6 +60,17 @@ export class RomMetadataEnrichment {
     systemId: string | null,
     options: RomMetadataEnrichmentOptions
   ): Promise<RomEnrichmentResult> {
+    if (
+      options.artwork &&
+      (options.artworkTypes ?? (['boxart'] as const)).some(
+        (type) => !options.artwork?.artworkTypes?.includes(type)
+      )
+    ) {
+      throw new Error('The artwork provider does not support the selected types.');
+    }
+    if (options.catalogue && (await options.catalogue.getCatalogueStatus()) !== 'available') {
+      throw new Error('Refresh the metadata catalogue before enriching ROM metadata.');
+    }
     const result: RomEnrichmentResult = {
       processed: 0,
       metadataUpdated: 0,

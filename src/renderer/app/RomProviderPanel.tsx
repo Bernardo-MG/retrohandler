@@ -9,9 +9,9 @@ export function RomProviderPanel(props: RomProviderProps) {
     provider,
     artworkProvider,
     types,
-    setTypes,
+    toggleType,
     fields,
-    setFields,
+    toggleField,
     query,
     results,
     candidate,
@@ -25,8 +25,15 @@ export function RomProviderPanel(props: RomProviderProps) {
     changeArtworkProvider,
     enrich,
     apply,
-    busy
+    busy,
+    canApply,
+    canEnrich
   } = useRomProvider(props);
+  function confirmEnrichment() {
+    if (window.confirm(`Enrich ${systemId ?? 'all systems'}?`)) {
+      enrich();
+    }
+  }
   return (
     <fieldset disabled={busy || searching}>
       <legend>Provider metadata and enrichment</legend>
@@ -67,14 +74,12 @@ export function RomProviderPanel(props: RomProviderProps) {
               <input
                 type="checkbox"
                 checked={fields.includes(field)}
-                onChange={(e) =>
-                  setFields((old) => (e.target.checked ? [...old, field] : old.filter((f) => f !== field)))
-                }
+                onChange={(e) => toggleField(field, e.target.checked)}
               />
               {field}
             </label>
           ))}
-          <button disabled={!candidate || !fields.length} onClick={apply}>
+          <button disabled={!canApply} onClick={apply}>
             Apply selected fields
           </button>
         </div>
@@ -95,17 +100,12 @@ export function RomProviderPanel(props: RomProviderProps) {
           <input
             type="checkbox"
             checked={types.includes(type)}
-            onChange={(e) =>
-              setTypes((old) => (e.target.checked ? [...old, type] : old.filter((t) => t !== type)))
-            }
+            onChange={(e) => toggleType(type, e.target.checked)}
           />
           {type}
         </label>
       ))}
-      <button
-        disabled={(!provider && !types.length) || (!!artworkProvider && !types.length)}
-        onClick={enrich}
-      >
+      <button disabled={!canEnrich} onClick={confirmEnrichment}>
         Enrich {systemId ?? 'all systems'}
       </button>
     </fieldset>

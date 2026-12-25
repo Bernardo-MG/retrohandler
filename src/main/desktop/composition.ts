@@ -162,7 +162,7 @@ export function createDesktop(root: string) {
       roms,
       new RomContentInspector(createArchiveReader())
     );
-    const library = new LibraryService(reader, identification);
+    const library = new LibraryService(reader, identification, roms);
     const scanner = new RomScanService(roms, new RomScanner(catalogue));
     const artworkService = new RomArtworkService(artworkReferences, artwork);
     const metadataService = new RomMetadataService(metadata);
@@ -173,7 +173,7 @@ export function createDesktop(root: string) {
       new ExportService(new ExportInputPreparer(exportLibrary, exportLibrary), retroPie, retroPie)
     );
     registerLibraryIpc(
-      { library, scanner, roms, files: roms, reader, games, groups: new GameGroupService(games, reader) },
+      { library, scanner, groups: new GameGroupService(games, reader) },
       ipc,
       dialog,
       operations,

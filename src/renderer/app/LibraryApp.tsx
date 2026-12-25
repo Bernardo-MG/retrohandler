@@ -218,7 +218,7 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
           </button>
         </fieldset>
         {detail && (
-          <fieldset disabled={busy}>
+          <fieldset disabled={busy || m.panel !== null}>
             <legend>Release details</legend>
             <button onClick={m.closeDetail}>Close</button>
             <p>
