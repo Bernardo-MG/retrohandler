@@ -32,6 +32,7 @@ interface LibraryState {
 export class LibraryController extends ControllerState<LibraryState> {
   private readonly job = new LibraryJob();
   private active = false;
+  private initialLoad: Promise<void> = Promise.resolve();
   public readonly romDetail: RomDetailController;
   constructor(
     private readonly api: DesktopApi,
@@ -86,8 +87,18 @@ export class LibraryController extends ControllerState<LibraryState> {
       .then((settings) => this.setSettings(settings))
       .catch((reason) => this.setError(String(reason)));
   };
-  public load() {
-    return this.run(() => this.refresh(this.getSnapshot().query));
+  public load(signal?: AbortSignal): Promise<void> {
+    // StrictMode can restart the effect before the cancelled query has settled.
+    const pending = this.initialLoad.then(async () => {
+      if (!signal?.aborted) {
+        await this.run(() => this.refresh(this.getSnapshot().query, signal), signal);
+      }
+    });
+    this.initialLoad = pending;
+    return pending;
+  }
+  public cancelLoad() {
+    void this.job.cancel().catch(() => undefined);
   }
   public subscribeProgress() {
     const subscriptions = [
@@ -121,7 +132,7 @@ export class LibraryController extends ControllerState<LibraryState> {
       this.update({ canCancel: false, progress: '' });
     }
   }
-  private async run(action: () => Promise<void>) {
+  private async run(action: () => Promise<void>, signal?: AbortSignal) {
     if (this.active) {
       return;
     }
@@ -130,25 +141,33 @@ export class LibraryController extends ControllerState<LibraryState> {
     try {
       await action();
     } catch (reason) {
-      this.setError(String(reason));
+      if (!signal?.aborted) {
+        this.setError(String(reason));
+      }
     } finally {
       this.active = false;
       this.update({ busy: false, canCancel: false, progress: '' });
     }
   }
-  private async refresh(next: LibraryBrowseQuery) {
+  private async refresh(next: LibraryBrowseQuery, signal?: AbortSignal) {
     const id = crypto.randomUUID();
     const page = await this.executeJob(
       id,
       () => this.api.cancelLibraryQuery(id),
       () => this.api.queryLibrary(next, id)
     );
+    if (signal?.aborted) {
+      return;
+    }
     const [configuration, games, catalogues, refs] = await Promise.all([
       this.api.getSystemConfiguration(),
       this.api.listGameGroups(),
       this.api.listDatCatalogues(),
       this.api.getReferenceCatalogues()
     ]);
+    if (signal?.aborted) {
+      return;
+    }
     this.update({
       rows: page.items,
       total: page.total,
@@ -188,7 +207,7 @@ export class LibraryController extends ControllerState<LibraryState> {
       changeFilters: this.changeFilters,
       canPrevious: appliedQuery.offset > 0,
       canNext: appliedQuery.offset + appliedQuery.limit < total,
-      setDetail: this.romDetail.setDetail,
+      changeMetadata: this.romDetail.changeMetadata,
       setError: this.setError,
       setGroupTitle: this.setGroupTitle,
       saveSettings: (value: AppSettings) => {

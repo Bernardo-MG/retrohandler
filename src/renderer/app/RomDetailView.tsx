@@ -31,21 +31,20 @@ export function RomDetailView({ model: m }: { model: ReturnType<typeof useLibrar
         </p>
       ))}
       <label>
-        Title{' '}
-        <input value={detail.title} onChange={(e) => m.setDetail({ ...detail, title: e.target.value })} />
+        Title <input value={detail.title} onChange={(e) => m.changeMetadata({ title: e.target.value })} />
       </label>
       <label>
         Version{' '}
         <input
           value={detail.version ?? ''}
-          onChange={(e) => m.setDetail({ ...detail, version: e.target.value || null })}
+          onChange={(e) => m.changeMetadata({ version: e.target.value || null })}
         />
       </label>
       <label>
         Description{' '}
         <textarea
           value={detail.description ?? ''}
-          onChange={(e) => m.setDetail({ ...detail, description: e.target.value || null })}
+          onChange={(e) => m.changeMetadata({ description: e.target.value || null })}
         />
       </label>
       <label>
@@ -53,7 +52,7 @@ export function RomDetailView({ model: m }: { model: ReturnType<typeof useLibrar
         <input
           type="date"
           value={detail.releaseDate ?? ''}
-          onChange={(e) => m.setDetail({ ...detail, releaseDate: e.target.value || null })}
+          onChange={(e) => m.changeMetadata({ releaseDate: e.target.value || null })}
         />
       </label>
       <label>
@@ -62,9 +61,7 @@ export function RomDetailView({ model: m }: { model: ReturnType<typeof useLibrar
           type="number"
           min="1"
           value={detail.maxPlayers ?? ''}
-          onChange={(e) =>
-            m.setDetail({ ...detail, maxPlayers: e.target.value ? Number(e.target.value) : null })
-          }
+          onChange={(e) => m.changeMetadata({ maxPlayers: e.target.value ? Number(e.target.value) : null })}
         />
       </label>
       {(['genres', 'regions', 'languages'] as const).map((field) => (
@@ -74,7 +71,7 @@ export function RomDetailView({ model: m }: { model: ReturnType<typeof useLibrar
             multiple
             value={[...detail[field]]}
             onChange={(e) =>
-              m.setDetail({ ...detail, [field]: Array.from(e.target.selectedOptions, (o) => o.value) })
+              m.changeMetadata({ [field]: Array.from(e.target.selectedOptions, (o) => o.value) })
             }
           >
             {m.references?.[field].map((r) => (
@@ -90,7 +87,7 @@ export function RomDetailView({ model: m }: { model: ReturnType<typeof useLibrar
           {field} (semicolon separated)
           <input
             value={detail[field].join(';')}
-            onChange={(e) => m.setDetail({ ...detail, [field]: e.target.value.split(';') })}
+            onChange={(e) => m.changeMetadata({ [field]: e.target.value.split(';') })}
           />
         </label>
       ))}

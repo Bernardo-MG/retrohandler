@@ -3,7 +3,8 @@ import type {
   RomMetadataDetails,
   ArtworkType,
   ArtworkCandidate,
-  MetadataField
+  MetadataField,
+  MetadataPatch
 } from '../../contracts/rom-metadata';
 import { ControllerState } from '../controllers/controller-state';
 import { LibrarySelection, type RomDetailState } from './library-selection';
@@ -18,6 +19,13 @@ export class RomDetailController extends ControllerState<RomDetailState> {
   public get generation() {
     return this.revision;
   }
+
+  public readonly changeMetadata = (patch: MetadataPatch) => {
+    const { detail } = this.getSnapshot();
+    if (detail) {
+      this.setDetail({ ...detail, ...patch });
+    }
+  };
 
   public readonly setDetail = (value: RomMetadataDetails | null) => {
     if (value) {

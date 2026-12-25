@@ -10,7 +10,13 @@ export function useLibraryApp(initial: SettingsSnapshot) {
   const detail = useSyncExternalStore(controller.romDetail.subscribe, controller.romDetail.getSnapshot);
   useEffect(() => controller.subscribeProgress(), [controller]);
   useEffect(() => {
-    void controller.load();
+    const lifetime = new AbortController();
+    void controller.load(lifetime.signal);
+    return () => {
+      lifetime.abort();
+      controller.cancelLoad();
+      controller.romDetail.close();
+    };
   }, [controller]);
   useEffect(() => watchTheme(state.settings.appearance.theme), [state.settings.appearance.theme]);
   return { ...state, ...detail, ...controller.actions() };

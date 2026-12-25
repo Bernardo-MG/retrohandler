@@ -62,3 +62,49 @@ test('paging uses applied filters without discarding pending edits', async () =>
   assert.equal(requests[2].offset, 0);
   assert.equal(controller.actions().canPrevious, false);
 });
+
+test('restarting library initialization waits for cancellation and ignores the old page', async () => {
+  let finish!: (page: { items: []; total: number }) => void;
+  let started!: () => void;
+  const ready = new Promise<void>((resolve) => {
+    started = resolve;
+  });
+  let queries = 0;
+  let cancellations = 0;
+  const api = {
+    queryLibrary: async () => {
+      queries++;
+      if (queries === 1) {
+        return new Promise<{ items: []; total: number }>((resolve) => {
+          finish = resolve;
+          started();
+        });
+      }
+      return { items: [], total: 2 };
+    },
+    cancelLibraryQuery: async () => {
+      cancellations++;
+      return true;
+    },
+    getSystemConfiguration: async () => ({ catalogue: { systems: [] } }),
+    listGameGroups: async () => [],
+    listDatCatalogues: async () => [],
+    getReferenceCatalogues: async () => ({})
+  } as unknown as DesktopApi;
+  const controller = new LibraryController(api, { settings: defaultSettings(), warning: null });
+  const lifetime = new AbortController();
+  const first = controller.load(lifetime.signal);
+  await ready;
+  lifetime.abort();
+  controller.cancelLoad();
+  const second = controller.load();
+  assert.equal(queries, 1);
+  finish({ items: [], total: 99 });
+  await first;
+  assert.notEqual(controller.getSnapshot().total, 99);
+  await second;
+  assert.equal(cancellations, 1);
+  assert.equal(queries, 2);
+  assert.equal(controller.getSnapshot().total, 2);
+  assert.equal(controller.getSnapshot().busy, false);
+});
