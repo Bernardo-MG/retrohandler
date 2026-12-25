@@ -1,44 +1,37 @@
-import type {
-  AppSettings,
-  LibraryPreferences,
-  SettingsPatch,
-  ExportPreferences
-} from '../../../contracts/settings';
+import type { AppSettings, ExportPreferences } from '../../../contracts/settings';
 import type { SettingsApi } from '../../../desktop-api';
 import { ControllerState } from '../../controllers/controller-state';
 
-/** Library preferences remain owned by the library controller, not duplicated here. */
-function applicationPreferences({ library: _library, ...settings }: AppSettings) {
-  return settings;
-}
+/** Own the saved settings snapshot, separately from editable form and library filters. */
+export class PreferencesController extends ControllerState<AppSettings> {
+  private pending: Promise<void> = Promise.resolve();
 
-export class PreferencesController extends ControllerState<Omit<AppSettings, 'library'>> {
   constructor(
-    private readonly api: SettingsApi,
+    private readonly api: Pick<SettingsApi, 'saveSettings'>,
     initial: AppSettings,
     private readonly reportError: (message: string) => void
   ) {
-    super(applicationPreferences(initial));
-  }
-
-  public persistLibrary(library: LibraryPreferences): Promise<void> {
-    return this.persist({ library }, 'library');
+    super(initial);
   }
 
   public readonly rememberExport = (value: ExportPreferences): void => {
-    this.update({ export: value });
-    void this.persist({ export: value }, 'export');
+    this.pending = this.pending.then(async () => {
+      if (JSON.stringify(value) === JSON.stringify(this.getSnapshot().export)) {
+        return;
+      }
+      try {
+        this.update(await this.api.saveSettings({ export: value }));
+      } catch (reason) {
+        this.reportError(`Could not save export preferences: ${String(reason)}`);
+      }
+    });
   };
 
-  public readonly applyPreferences = (next: AppSettings): void => {
-    this.update(applicationPreferences(next));
-  };
+  public settled(): Promise<void> {
+    return this.pending;
+  }
 
-  private async persist(patch: SettingsPatch, section: 'library' | 'export'): Promise<void> {
-    try {
-      await this.api.saveSettings(patch);
-    } catch (reason) {
-      this.reportError(`Could not save ${section} preferences: ${String(reason)}`);
-    }
+  public applyPreferences(next: AppSettings): void {
+    this.update(next);
   }
 }

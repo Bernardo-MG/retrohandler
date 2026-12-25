@@ -7,10 +7,10 @@ import type { ReferenceCatalogues, ArtworkType, ArtworkCandidate } from '../../c
 import type { RomEnrichmentRequest } from '../../contracts/library-api';
 import type { MetadataField } from '../../contracts/rom-metadata';
 import { LibraryJob } from './library-job';
+import { PreferencesController } from '../features/settings/PreferencesController';
 import { RomDetailController } from './rom-detail-controller';
 
 interface LibraryState {
-  settings: AppSettings;
   query: LibraryBrowseQuery;
   appliedQuery: LibraryBrowseQuery;
   rows: LibraryEntry[];
@@ -33,6 +33,7 @@ export class LibraryController extends ControllerState<LibraryState> {
   private readonly job = new LibraryJob();
   private active = false;
   private initialLoad: Promise<void> = Promise.resolve();
+  public readonly preferences: PreferencesController;
   public readonly romDetail: RomDetailController;
   constructor(
     private readonly api: DesktopApi,
@@ -48,7 +49,6 @@ export class LibraryController extends ControllerState<LibraryState> {
       limit: 50
     };
     super({
-      settings: initial.settings,
       query,
       appliedQuery: query,
       rows: [],
@@ -67,8 +67,8 @@ export class LibraryController extends ControllerState<LibraryState> {
       panel: null
     });
     this.romDetail = new RomDetailController(api);
+    this.preferences = new PreferencesController(api, initial.settings, this.setError);
   }
-  private readonly setSettings = (value: AppSettings) => this.update({ settings: value });
   public readonly changeFilters = (patch: Partial<Omit<LibraryBrowseQuery, 'offset' | 'limit'>>) =>
     this.update({ query: { ...this.getSnapshot().query, ...patch } });
   public readonly setGroupTitle = (value: string) => this.update({ groupTitle: value });
@@ -80,12 +80,15 @@ export class LibraryController extends ControllerState<LibraryState> {
   private readonly setProgress = (value: string) => this.update({ progress: value });
   private readonly setCanCancel = (value: boolean) => this.update({ canCancel: value });
 
-  public readonly setPanel = (value: 'settings' | 'export' | null) => this.update({ panel: value });
-  public readonly rememberExport = (value: AppSettings['export']) => {
-    void this.api
-      .saveSettings({ export: value })
-      .then((settings) => this.setSettings(settings))
-      .catch((reason) => this.setError(String(reason)));
+  public readonly setPanel = (value: 'settings' | 'export' | null) => {
+    if (value === 'settings') {
+      void this.run(async () => {
+        await this.preferences.settled();
+        this.update({ panel: value });
+      });
+    } else {
+      this.update({ panel: value });
+    }
   };
   public load(signal?: AbortSignal): Promise<void> {
     // StrictMode can restart the effect before the cancelled query has settled.
@@ -211,11 +214,14 @@ export class LibraryController extends ControllerState<LibraryState> {
       setError: this.setError,
       setGroupTitle: this.setGroupTitle,
       saveSettings: (value: AppSettings) => {
-        this.setSettings(value);
+        this.preferences.applyPreferences(value);
+        const { search, systemId, sort, descending, identification } = value.library;
+        const next = { ...appliedQuery, search, systemId, sort, descending, identification, offset: 0 };
+        this.update({ query: next });
         this.setPanel(null);
-        void this.run(() => this.refresh(appliedQuery));
+        void this.run(() => this.refresh(next));
       },
-      rememberExport: this.rememberExport,
+      rememberExport: this.preferences.rememberExport,
       search: () => this.run(() => this.refresh({ ...query, offset: 0 })),
       previous: () => {
         if (appliedQuery.offset > 0) {

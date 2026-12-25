@@ -143,9 +143,10 @@ export class SettingsController extends ControllerState<SettingsState> {
     this.update({ busy: true, error: '' });
     try {
       onSaved(await operation());
-      // The dialog closes on success; keep it disabled until the view unmounts.
     } catch (reason) {
-      this.update({ error: String(reason), busy: false });
+      this.update({ error: String(reason) });
+    } finally {
+      this.update({ busy: false });
     }
   }
 }
