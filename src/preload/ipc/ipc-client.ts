@@ -15,7 +15,10 @@ export interface IpcTransport {
 }
 
 export class IpcClient {
+
   constructor(private readonly transport: IpcTransport) {}
+
+  // Public methods
 
   public invoke<K extends RequestMethod>(
     method: K,
@@ -37,4 +40,5 @@ export class IpcClient {
       this.transport.removeListener(channel, handler);
     };
   }
+
 }

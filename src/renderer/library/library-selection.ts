@@ -15,6 +15,9 @@ export interface RomDetailState {
 }
 
 export class LibrarySelection {
+
+  // Public methods
+
   public static afterRemoval(state: RomDetailState, removed: readonly string[]): RomDetailState {
     if (!state.detail || !removed.includes(state.detail.romId)) {
       return state;
@@ -22,12 +25,8 @@ export class LibrarySelection {
     return this.emptyDetail();
   }
 
-  public static withMetadata(state: RomDetailState, detail: RomMetadataDetails): RomDetailState {
-    if (state.detail?.romId !== detail.romId) {
-      return state;
-    }
-    const sameSearch = state.detail.title === detail.title && state.detail.systemId === detail.systemId;
-    return { ...state, detail, candidates: sameSearch ? state.candidates : [] };
+  public static emptyDetail(): RomDetailState {
+    return { detail: null, files: [], identity: null, artworks: [], candidates: [] };
   }
 
   public static withCandidates(
@@ -45,7 +44,12 @@ export class LibrarySelection {
     return { ...state, candidates };
   }
 
-  public static emptyDetail(): RomDetailState {
-    return { detail: null, files: [], identity: null, artworks: [], candidates: [] };
+  public static withMetadata(state: RomDetailState, detail: RomMetadataDetails): RomDetailState {
+    if (state.detail?.romId !== detail.romId) {
+      return state;
+    }
+    const sameSearch = state.detail.title === detail.title && state.detail.systemId === detail.systemId;
+    return { ...state, detail, candidates: sameSearch ? state.candidates : [] };
   }
+
 }

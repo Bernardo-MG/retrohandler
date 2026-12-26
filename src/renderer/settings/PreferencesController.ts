@@ -9,6 +9,7 @@ import { ControllerState } from '../controllers/controller-state';
 
 /** Own the saved settings snapshot, separately from editable form and library filters. */
 export class PreferencesController extends ControllerState<AppSettings> {
+
   private pending: Promise<void> = Promise.resolve();
 
   constructor(
@@ -19,6 +20,12 @@ export class PreferencesController extends ControllerState<AppSettings> {
     super(initial);
   }
 
+  // Public methods
+
+  public applyPreferences(next: AppSettings): void {
+    this.update(next);
+  }
+
   public readonly rememberExport = (value: ExportPreferences): void => {
     this.remember('export', value);
   };
@@ -26,6 +33,12 @@ export class PreferencesController extends ControllerState<AppSettings> {
   public rememberLibrary(value: LibraryPreferences): void {
     this.remember('library', value);
   }
+
+  public settled(): Promise<void> {
+    return this.pending;
+  }
+
+  // Private methods
 
   private remember<K extends 'export' | 'library'>(key: K, value: AppSettings[K]): void {
     this.pending = this.pending.then(async () => {
@@ -40,11 +53,4 @@ export class PreferencesController extends ControllerState<AppSettings> {
     });
   }
 
-  public settled(): Promise<void> {
-    return this.pending;
-  }
-
-  public applyPreferences(next: AppSettings): void {
-    this.update(next);
-  }
 }

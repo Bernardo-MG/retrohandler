@@ -31,6 +31,7 @@ interface ProviderState {
 }
 
 export class RomProviderController extends ControllerState<ProviderState> {
+
   private readonly lifecycle = new ProviderSearch();
   private discovery = 0;
 
@@ -53,6 +54,36 @@ export class RomProviderController extends ControllerState<ProviderState> {
       searching: false
     });
   }
+
+  // Lifecycle hooks
+
+  public dispose() {
+    this.discovery++;
+    this.lifecycle.invalidate();
+  }
+
+  // Event handlers
+
+  public readonly changeArtworkProvider = (artworkProvider: string) =>
+    this.update({ artworkProvider, types: [] });
+
+  public readonly changeProvider = (provider: string) => this.resetSearch({ provider });
+
+  public readonly changeQuery = (query: string) => this.resetSearch({ query });
+
+  public readonly setCandidate = (candidate: string) => this.update({ candidate });
+
+  public readonly toggleField = (field: MetadataField, checked: boolean) => {
+    const fields = this.getSnapshot().fields.filter((value) => value !== field);
+    this.update({ fields: checked ? [...fields, field] : fields });
+  };
+
+  public readonly toggleType = (type: ArtworkType, checked: boolean) => {
+    const types = this.getSnapshot().types.filter((value) => value !== type);
+    this.update({ types: checked ? [...types, type] : types });
+  };
+
+  // Data loading
 
   public async load() {
     const revision = ++this.discovery;
@@ -77,52 +108,7 @@ export class RomProviderController extends ControllerState<ProviderState> {
     }
   }
 
-  public dispose() {
-    this.discovery++;
-    this.lifecycle.invalidate();
-  }
-
-  public async search(detail: RomMetadataDetails | null) {
-    const { provider, query } = this.getSnapshot();
-    if (!detail || !provider || !query.trim()) {
-      return;
-    }
-    const revision = this.lifecycle.begin();
-    this.update({ searching: true, error: '', results: [], candidate: '' });
-    try {
-      const results = await this.api.searchMetadata(provider, query.trim(), detail.systemId);
-      if (this.lifecycle.matches(revision)) {
-        this.update({ results });
-      }
-    } catch (reason) {
-      if (this.lifecycle.matches(revision)) {
-        this.update({ error: String(reason) });
-      }
-    } finally {
-      if (this.lifecycle.matches(revision)) {
-        this.update({ searching: false });
-      }
-    }
-  }
-
-  private resetSearch(patch: Partial<ProviderState>) {
-    this.lifecycle.invalidate();
-    this.update({ ...patch, searching: false, results: [], candidate: '', error: '' });
-  }
-
-  public readonly changeProvider = (provider: string) => this.resetSearch({ provider });
-  public readonly changeQuery = (query: string) => this.resetSearch({ query });
-  public readonly changeArtworkProvider = (artworkProvider: string) =>
-    this.update({ artworkProvider, types: [] });
-  public readonly setCandidate = (candidate: string) => this.update({ candidate });
-  public readonly toggleField = (field: MetadataField, checked: boolean) => {
-    const fields = this.getSnapshot().fields.filter((value) => value !== field);
-    this.update({ fields: checked ? [...fields, field] : fields });
-  };
-  public readonly toggleType = (type: ArtworkType, checked: boolean) => {
-    const types = this.getSnapshot().types.filter((value) => value !== type);
-    this.update({ types: checked ? [...types, type] : types });
-  };
+  // Public methods
 
   public actions(props: RomProviderProps) {
     const { detail, systemId, busy, onApply, onEnrich } = props;
@@ -168,4 +154,35 @@ export class RomProviderController extends ControllerState<ProviderState> {
       }
     };
   }
+
+  public async search(detail: RomMetadataDetails | null) {
+    const { provider, query } = this.getSnapshot();
+    if (!detail || !provider || !query.trim()) {
+      return;
+    }
+    const revision = this.lifecycle.begin();
+    this.update({ searching: true, error: '', results: [], candidate: '' });
+    try {
+      const results = await this.api.searchMetadata(provider, query.trim(), detail.systemId);
+      if (this.lifecycle.matches(revision)) {
+        this.update({ results });
+      }
+    } catch (reason) {
+      if (this.lifecycle.matches(revision)) {
+        this.update({ error: String(reason) });
+      }
+    } finally {
+      if (this.lifecycle.matches(revision)) {
+        this.update({ searching: false });
+      }
+    }
+  }
+
+  // Private methods
+
+  private resetSearch(patch: Partial<ProviderState>) {
+    this.lifecycle.invalidate();
+    this.update({ ...patch, searching: false, results: [], candidate: '', error: '' });
+  }
+
 }

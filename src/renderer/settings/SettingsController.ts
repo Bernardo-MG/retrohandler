@@ -17,6 +17,7 @@ interface SettingsState {
 }
 
 export class SettingsController extends ControllerState<SettingsState> {
+
   private storageRequest = 0;
 
   constructor(
@@ -35,35 +36,22 @@ export class SettingsController extends ControllerState<SettingsState> {
     });
   }
 
-  private changeDraft(patch: Partial<AppSettings>): void {
-    this.update({ draft: { ...this.getSnapshot().draft, ...patch } });
-  }
-  public readonly updateLibrary = (patch: Partial<LibraryPreferences>): void => {
-    this.changeDraft({ library: { ...this.getSnapshot().draft.library, ...patch } });
-  };
-  public readonly clearFilters = (): void => this.updateLibrary({ search: '', identification: null });
+  // Event handlers
 
-  public readonly changeTheme = (theme: AppSettings['appearance']['theme']): void =>
-    this.changeDraft({ appearance: { theme } });
-  private updateExport(patch: Partial<AppSettings['export']>): void {
-    this.changeDraft({ export: { ...this.getSnapshot().draft.export, ...patch } });
-  }
-  public readonly clearDestination = (): void => this.updateExport({ destination: '' });
+  public readonly cancelReset = (): void => this.update({ confirmReset: false });
+
   public readonly changeArtwork = (includeArtwork: boolean): void => this.updateExport({ includeArtwork });
-  public readonly clearMappings = (): void => this.updateExport({ overrides: {} });
-  public readonly removeMapping = (systemId: string): void => {
-    const overrides = { ...this.getSnapshot().draft.export.overrides };
-    delete overrides[systemId];
-    this.updateExport({ overrides });
-  };
-  public readonly changeMetadataStart = (startWith: AppSettings['metadata']['startWith']): void => {
-    this.changeDraft({ metadata: { ...this.getSnapshot().draft.metadata, startWith } });
-  };
+
   public readonly changeMetadataArtwork = (artwork: AppSettings['metadata']['artwork']): void => {
     this.changeDraft({ metadata: { ...this.getSnapshot().draft.metadata, artwork } });
   };
-  public readonly requestReset = (): void => this.update({ confirmReset: true });
-  public readonly cancelReset = (): void => this.update({ confirmReset: false });
+
+  public readonly changeMetadataStart = (startWith: AppSettings['metadata']['startWith']): void => {
+    this.changeDraft({ metadata: { ...this.getSnapshot().draft.metadata, startWith } });
+  };
+
+  public readonly changeTheme = (theme: AppSettings['appearance']['theme']): void =>
+    this.changeDraft({ appearance: { theme } });
 
   public readonly chooseDestination = async (): Promise<void> => {
     if (this.getSnapshot().busy) {
@@ -81,6 +69,32 @@ export class SettingsController extends ControllerState<SettingsState> {
       this.update({ busy: false });
     }
   };
+
+  public readonly clearDestination = (): void => this.updateExport({ destination: '' });
+
+  public readonly clearFilters = (): void => this.updateLibrary({ search: '', identification: null });
+
+  public readonly clearMappings = (): void => this.updateExport({ overrides: {} });
+
+  public readonly removeMapping = (systemId: string): void => {
+    const overrides = { ...this.getSnapshot().draft.export.overrides };
+    delete overrides[systemId];
+    this.updateExport({ overrides });
+  };
+
+  public readonly requestReset = (): void => this.update({ confirmReset: true });
+
+  public reset(onSaved: (settings: AppSettings) => void): Promise<void> {
+    return this.persist(() => this.api.resetSettings(), onSaved);
+  }
+
+  public save(onSaved: (settings: AppSettings) => void): Promise<void> {
+    const { library, appearance, export: exportPreferences, metadata } = this.getSnapshot().draft;
+    const patch: SettingsPatch = { library, appearance, export: exportPreferences, metadata };
+    return this.persist(() => this.api.saveSettings(patch), onSaved);
+  }
+
+  // Data loading
 
   public readonly refreshStorage = async (signal?: AbortSignal): Promise<void> => {
     const request = ++this.storageRequest;
@@ -101,6 +115,8 @@ export class SettingsController extends ControllerState<SettingsState> {
       }
     }
   };
+
+  // Public methods
 
   public readonly cleanup = async (): Promise<void> => {
     if (this.getSnapshot().busy) {
@@ -123,14 +139,14 @@ export class SettingsController extends ControllerState<SettingsState> {
     }
   };
 
-  public save(onSaved: (settings: AppSettings) => void): Promise<void> {
-    const { library, appearance, export: exportPreferences, metadata } = this.getSnapshot().draft;
-    const patch: SettingsPatch = { library, appearance, export: exportPreferences, metadata };
-    return this.persist(() => this.api.saveSettings(patch), onSaved);
-  }
+  public readonly updateLibrary = (patch: Partial<LibraryPreferences>): void => {
+    this.changeDraft({ library: { ...this.getSnapshot().draft.library, ...patch } });
+  };
 
-  public reset(onSaved: (settings: AppSettings) => void): Promise<void> {
-    return this.persist(() => this.api.resetSettings(), onSaved);
+  // Private methods
+
+  private changeDraft(patch: Partial<AppSettings>): void {
+    this.update({ draft: { ...this.getSnapshot().draft, ...patch } });
   }
 
   private async persist(
@@ -149,4 +165,9 @@ export class SettingsController extends ControllerState<SettingsState> {
       this.update({ busy: false });
     }
   }
+
+  private updateExport(patch: Partial<AppSettings['export']>): void {
+    this.changeDraft({ export: { ...this.getSnapshot().draft.export, ...patch } });
+  }
+
 }
