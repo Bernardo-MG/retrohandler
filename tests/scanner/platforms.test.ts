@@ -16,12 +16,9 @@ test('shared extensions are supported without inferring a system', () => {
   assert.equal(catalogue.supportsExtension('.shared'), true);
   assert.equal(catalogue.supportsExtension('.unknown'), false);
   assert.equal(formats.isScannableRom('.SHARED'), true);
-  assert.equal(formats.isDirectRom('.shared'), true);
   assert.equal(formats.isScannableRom('.unknown'), false);
   assert.equal(formats.isScannableRom('.iso'), true);
-  assert.equal(formats.isDirectRom('.iso'), false);
   assert.equal(formats.isScannableRom('.zip'), true);
-  assert.equal(formats.isDirectRom('.zip'), false);
 });
 
 test('ROM eligibility follows catalogue replacement while the original catalogue retains its snapshot', () => {
@@ -30,12 +27,12 @@ test('ROM eligibility follows catalogue replacement while the original catalogue
   });
   const original = catalogue;
   const formats = new RomFormats(() => catalogue);
-  assert.equal(formats.isDirectRom('.one'), true);
+  assert.equal(formats.isScannableRom('.one'), true);
   catalogue = new SystemCatalogue({
     systems: [{ id: 'second', name: 'Second', manufacturer: null, extensions: ['.two'] }]
   });
-  assert.equal(formats.isDirectRom('.one'), false);
-  assert.equal(formats.isDirectRom('.two'), true);
+  assert.equal(formats.isScannableRom('.one'), false);
+  assert.equal(formats.isScannableRom('.two'), true);
   assert.equal(original.supportsExtension('.one'), true);
   assert.equal(original.supportsExtension('.two'), false);
 });

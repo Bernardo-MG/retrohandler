@@ -4,7 +4,7 @@ import { statIfExistsSync } from '../filesystem/file-reader';
 import { RegularFileIdentity } from '../filesystem/regular-file-identity';
 import { resolveSafeDirectorySync } from '../filesystem/paths';
 import { isTemporaryImageName } from './image-cache-files';
-import { isImageId } from './image-identifier';
+import { isImageId } from '../../../domain/model/image-identity';
 
 interface CachedFile {
   name: string;

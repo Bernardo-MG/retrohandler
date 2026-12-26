@@ -8,7 +8,7 @@ import type { MetadataUpdateMode } from '../../domain/services/metadata-update-d
 import type { ArtworkCandidate } from '../../contracts/metadata/rom-metadata';
 import type { CoverLookup, CoverSearch } from '../../contracts/plugins/artwork';
 import type { ImageCache } from '../components/images';
-import { isImageId } from '../components/images';
+import { isImageId } from '../../domain/model/image-identity';
 import type { RomArtworkRepository } from '../../domain/repositories/artwork';
 import type { ArtworkProvider } from '../plugins/capabilities';
 import { throwIfCancelled } from '../components/cancellation';

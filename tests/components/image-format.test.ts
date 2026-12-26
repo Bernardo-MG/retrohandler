@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import { detectImageFormat } from '../../src/main/components/images/image-format';
-import { createImageId, isImageId } from '../../src/main/components/images/image-identifier';
+import { createImageId } from '../../src/main/components/images/image-identifier';
+import { isImageId } from '../../src/domain/model/image-identity';
 import { ImageValidationError } from '../../src/main/components/images';
 import { validateImage } from '../../src/main/components/images/image-validation';
 

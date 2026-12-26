@@ -17,13 +17,6 @@ export class DiscDescriptorReader {
     return /\.m3u8?$/i.test(filename);
   }
 
-  public async readTracks(filename: string): Promise<Set<string>> {
-    const references = await this.readReferences(filename);
-    return new Set(
-      [...references].filter((name) => this.isLocalName(name)).map((name) => name.toLowerCase())
-    );
-  }
-
   /** Preserve reference spelling and directory components for logical ROM discovery. */
   public async readReferences(filename: string): Promise<Set<string>> {
     const info = await lstat(filename);
@@ -87,14 +80,5 @@ export class DiscDescriptorReader {
       }
     }
     return tracks;
-  }
-
-  private isLocalName(name: string): boolean {
-    return (
-      name !== '.' &&
-      name !== '..' &&
-      name === path.posix.basename(name) &&
-      name === path.win32.basename(name)
-    );
   }
 }

@@ -1,7 +1,7 @@
 import path from 'node:path';
 import type { ExportValidation } from '../../../../contracts/plugins/export';
 import { isPortableFilename } from '../../../components/filesystem/filename';
-import { isImageId } from '../../../components/images';
+import { isImageId } from '../../../../domain/model/image-identity';
 import { portablePathKey } from '../../../components/filesystem/paths';
 import type { ExportValidator, FolderExport } from '../../capabilities';
 import { isRetroPieFolder, retroPieConfiguration } from './retropie-configuration';

@@ -4,7 +4,7 @@ import type { RomMetadataDetails } from '../../contracts/metadata/rom-metadata';
 import type { MetadataPatch } from '../../domain/services/metadata-update-data';
 import type { ReferenceCatalogues } from '../../domain/model/reference-catalogues';
 import type { RegistryView } from '../components/registry';
-import { isImageId } from '../components/images';
+import { isImageId } from '../../domain/model/image-identity';
 import type { ArtworkProvider, MetadataCatalogueManager, MetadataProvider } from '../plugins/capabilities';
 import type { RomArtworkService } from './rom-artwork-service';
 import type { RomMetadataEnrichment } from './rom-metadata-enrichment';

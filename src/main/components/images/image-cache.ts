@@ -3,7 +3,8 @@ import { readRegular } from '../filesystem/file-reader';
 import { FileWriter } from '../filesystem/file-writer';
 import { assertSafeDirectory, ensureSafeDirectory } from '../filesystem/paths';
 import { temporaryImageName } from './image-cache-files';
-import { createImageId, isImageId } from './image-identifier';
+import { createImageId } from './image-identifier';
+import { isImageId } from '../../../domain/model/image-identity';
 import { validateImage } from './image-validation';
 import {
   ImageCacheMaintenance,
