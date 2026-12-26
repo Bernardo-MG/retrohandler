@@ -133,3 +133,28 @@
     padding: 14px;
   }
 }
+
+.export-panel {
+  overflow-wrap: anywhere;
+}
+
+.export-panel select {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.export-destination {
+  flex-wrap: wrap;
+}
+
+.export-destination label {
+  flex: 1 1 180px;
+}
+
+.export-mappings span {
+  min-width: 0;
+}
+
+.export-mappings input {
+  max-width: 50%;
+}

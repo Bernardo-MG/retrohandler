@@ -123,3 +123,20 @@
   flex-direction: row;
   align-items: center;
 }
+
+.release-description {
+  grid-column: 1 / -1;
+}
+
+.release-artwork-card {
+  overflow-wrap: anywhere;
+}
+
+.release-artwork-item {
+  width: 100%;
+}
+
+.release-panel > label,
+.provider-search > label {
+  max-width: 640px;
+}

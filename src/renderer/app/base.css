@@ -59,18 +59,19 @@ h1 {
   gap: 9px;
   align-items: center;
   justify-content: center;
-  border: 0;
+  border: 1px solid transparent;
   color: white;
   background: var(--primary);
   border-radius: 9px;
   font-size: 13px;
   font-weight: 750;
   padding: 13px 17px;
-  white-space: nowrap;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
-.primary:hover,
-.secondary:hover {
+.primary:not(:disabled):hover {
   background: var(--accent-hover);
 }
 
@@ -80,12 +81,21 @@ button:disabled {
 }
 
 .secondary {
-  background: var(--secondary);
+  background: var(--button-background);
+  border-color: var(--control-border);
+  color: var(--text);
+}
+
+.secondary:not(:disabled):hover {
+  background: var(--button-hover);
 }
 
 .error {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+  min-width: 0;
   gap: 10px;
   background: var(--error-background);
   color: var(--error-text);
@@ -114,6 +124,7 @@ button:disabled {
 .metadata-heading {
   display: flex;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 12px;
   align-items: center;
   margin-bottom: 16px;
@@ -127,7 +138,6 @@ button:disabled {
   color: var(--muted);
   overflow-wrap: anywhere;
 }
-
 
 :root[data-theme='light'] input:not([type='checkbox']):not([type='radio']),
 :root[data-theme='light'] select,

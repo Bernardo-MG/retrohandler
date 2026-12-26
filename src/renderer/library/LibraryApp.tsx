@@ -179,7 +179,9 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
             </details>
           </div>
           <div className="library-results">
-            {m.settings.library.view === 'grid' ? (
+            {m.rows.length === 0 ? (
+              <p className="library-empty" role="status">No releases to display.</p>
+            ) : m.settings.library.view === 'grid' ? (
               <ul className="library-card-grid">
                 {m.rows.map((r) => (
                   <li key={r.id}>
@@ -191,7 +193,13 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
                       />
                       Select {r.title}
                     </label>
-                    {r.boxartFilename && <img src={`retro-art://cover/${r.boxartFilename}`} alt="" />}
+                    <div className="library-card-artwork">
+                      {r.boxartFilename ? (
+                        <img src={`retro-art://cover/${r.boxartFilename}`} alt="" />
+                      ) : (
+                        <span>No artwork</span>
+                      )}
+                    </div>
                     <button onClick={() => m.open(r.id)}>{r.title}</button>
                     <span>
                       {r.systemId} · {r.gameTitle ?? '—'} · {r.fileCount} files

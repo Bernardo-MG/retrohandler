@@ -187,8 +187,32 @@
   }
 }
 
-
 .settings-section textarea {
   font: inherit;
   resize: vertical;
+}
+
+.settings-mapping-row {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--settings-border);
+}
+
+.settings-mapping-row button {
+  justify-self: start;
+}
+
+.settings-section textarea {
+  max-width: 100%;
+}
+
+@media (max-width: 650px) {
+  .settings-panel {
+    padding: 14px;
+  }
+
+  .settings-footer {
+    bottom: -14px;
+    margin: 10px -14px -14px;
+    padding: 12px 14px;
+  }
 }

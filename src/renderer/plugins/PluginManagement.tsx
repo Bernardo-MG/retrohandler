@@ -48,7 +48,7 @@ export function PluginManagement({ model }: { model: ReturnType<typeof usePlugin
           )}
           <fieldset className="settings-fields" disabled={!model.editable}>
             {rows.map((row) => (
-              <div className="settings-grid" key={row.key}>
+              <div className="settings-grid settings-mapping-row" key={row.key}>
                 <label>
                   System ID
                   <input

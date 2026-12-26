@@ -45,7 +45,7 @@ export function RomDetailView({ model: m }: { model: ReturnType<typeof useLibrar
             onChange={(e) => m.changeMetadata({ version: e.target.value || null })}
           />
         </label>
-        <label>
+        <label className="release-description">
           Description{' '}
           <textarea
             value={detail.description ?? ''}
@@ -97,7 +97,9 @@ export function RomDetailView({ model: m }: { model: ReturnType<typeof useLibrar
           </label>
         ))}
       </div>
-      <button className="primary" onClick={m.saveMetadata}>Save metadata</button>
+      <button className="primary" onClick={m.saveMetadata}>
+        Save metadata
+      </button>
       <h3>Artwork</h3>
       <div className="release-artwork">
         {ARTWORK_TYPES.map((type) => (
@@ -117,14 +119,23 @@ export function RomDetailView({ model: m }: { model: ReturnType<typeof useLibrar
           </div>
         ))}
       </div>
-      <div className="release-artwork">
-        {m.candidates.map((c) => (
-          <button className="release-artwork-card" key={`${c.type}-${c.filename}`} onClick={() => m.assignArtwork(c)}>
-            <img width="80" src={`retro-art://cover/${c.filename}`} alt="" />
-            {c.title}
-          </button>
-        ))}
-      </div>
+      {m.candidates.length > 0 && (
+        <>
+          <h3>Artwork candidates</h3>
+          <div className="release-artwork">
+            {m.candidates.map((c) => (
+              <button
+                className="release-artwork-card"
+                key={`${c.type}-${c.filename}`}
+                onClick={() => m.assignArtwork(c)}
+              >
+                <img src={`retro-art://cover/${c.filename}`} alt="" />
+                {c.title}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
     </fieldset>
   );
 }
