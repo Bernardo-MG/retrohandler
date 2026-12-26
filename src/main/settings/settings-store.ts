@@ -15,7 +15,7 @@ export class SettingsStore {
 
   private current = defaultSettings();
   private warning: string | null = null;
-  private writable = true;
+  private readonly writable: boolean = true;
 
   constructor(private readonly file: JsonConfigurationFile) {
     try {
