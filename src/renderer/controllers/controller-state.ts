@@ -1,8 +1,11 @@
 /** Immutable-by-replacement snapshots for framework-independent UI workflows. */
 export abstract class ControllerState<State extends object> {
+
   private readonly listeners = new Set<() => void>();
 
   protected constructor(private state: Readonly<State>) {}
+
+  // Public methods
 
   public readonly getSnapshot = (): Readonly<State> => this.state;
 
@@ -13,10 +16,13 @@ export abstract class ControllerState<State extends object> {
     };
   };
 
+  // Protected methods
+
   protected update(patch: Partial<State>): void {
     this.state = { ...this.state, ...patch };
     for (const listener of this.listeners) {
       listener();
     }
   }
+
 }

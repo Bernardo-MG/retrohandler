@@ -1,6 +1,11 @@
 import { isNumericId } from './numeric-identity';
 
 export class Game<Id extends number | null = number | null> {
+
+  public get title(): string {
+    return this._title;
+  }
+
   private _title: string;
 
   constructor(
@@ -13,13 +18,13 @@ export class Game<Id extends number | null = number | null> {
     this._title = Game.validTitle(title);
   }
 
-  public get title(): string {
-    return this._title;
-  }
+  // Public methods
 
   public rename(title: string): void {
     this._title = Game.validTitle(title);
   }
+
+  // Private methods
 
   private static validTitle(title: string): string {
     if (typeof title !== 'string' || title.includes('\0')) {
@@ -31,4 +36,5 @@ export class Game<Id extends number | null = number | null> {
     }
     return name;
   }
+
 }

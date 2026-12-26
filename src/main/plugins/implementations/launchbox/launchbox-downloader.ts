@@ -21,10 +21,13 @@ type DownloadResult = { kind: 'downloaded'; validator: LaunchBoxValidator | null
 
 /** Acquires the remote catalogue XML without accessing game records or persistence. */
 export class LaunchBoxDownloader {
+
   constructor(
     private readonly archive: ArchiveReader,
     private readonly http: HttpClient
   ) {}
+
+  // Public methods
 
   public async download(
     destination: string,
@@ -39,6 +42,30 @@ export class LaunchBoxDownloader {
       }
       return result;
     });
+  }
+
+  // Private methods
+
+  /** Never issue a redirected request to a non-LaunchBox host. */
+  private assertOfficialUrl(url: URL): void {
+    const officialHost = url.hostname === 'launchbox-app.com' || url.hostname.endsWith('.launchbox-app.com');
+    if (url.protocol !== 'https:' || !officialHost || url.username || url.password || url.port) {
+      throw new Error('Unsafe LaunchBox download redirect.');
+    }
+  }
+
+  private conditionalHeaders(url: URL, previous: LaunchBoxValidator | null): Headers {
+    const headers = new Headers();
+    if (previous?.url === url.href) {
+      const etag = this.validEtag(previous.etag);
+      const lastModified = this.validLastModified(previous.lastModified);
+      if (etag !== null) {
+        headers.set('If-None-Match', etag);
+      } else if (lastModified !== null) {
+        headers.set('If-Modified-Since', lastModified);
+      }
+    }
+    return headers;
   }
 
   private async downloadArchive(
@@ -77,38 +104,6 @@ export class LaunchBoxDownloader {
     return { kind: 'downloaded', validator: this.responseValidator(response, url) };
   }
 
-  private conditionalHeaders(url: URL, previous: LaunchBoxValidator | null): Headers {
-    const headers = new Headers();
-    if (previous?.url === url.href) {
-      const etag = this.validEtag(previous.etag);
-      const lastModified = this.validLastModified(previous.lastModified);
-      if (etag !== null) {
-        headers.set('If-None-Match', etag);
-      } else if (lastModified !== null) {
-        headers.set('If-Modified-Since', lastModified);
-      }
-    }
-    return headers;
-  }
-
-  private responseValidator(response: Response, url: string): LaunchBoxValidator | null {
-    const etag = this.validEtag(response.headers.get('etag'));
-    const lastModified = this.validLastModified(response.headers.get('last-modified'));
-    return etag !== null || lastModified !== null ? { url: response.url || url, etag, lastModified } : null;
-  }
-
-  private validEtag(value: string | null): string | null {
-    return value !== null && value.length <= 1024 && /^(?:W\/)?"[!#-~]*"$/.test(value) ? value : null;
-  }
-
-  private validLastModified(value: string | null): string | null {
-    if (value === null || value.length !== 29) {
-      return null;
-    }
-    const date = new Date(value);
-    return Number.isFinite(date.getTime()) && date.toUTCString() === value ? value : null;
-  }
-
   private async extractArchive(
     filename: string,
     xml: string,
@@ -130,11 +125,22 @@ export class LaunchBoxDownloader {
     });
   }
 
-  /** Never issue a redirected request to a non-LaunchBox host. */
-  private assertOfficialUrl(url: URL): void {
-    const officialHost = url.hostname === 'launchbox-app.com' || url.hostname.endsWith('.launchbox-app.com');
-    if (url.protocol !== 'https:' || !officialHost || url.username || url.password || url.port) {
-      throw new Error('Unsafe LaunchBox download redirect.');
-    }
+  private responseValidator(response: Response, url: string): LaunchBoxValidator | null {
+    const etag = this.validEtag(response.headers.get('etag'));
+    const lastModified = this.validLastModified(response.headers.get('last-modified'));
+    return etag !== null || lastModified !== null ? { url: response.url || url, etag, lastModified } : null;
   }
+
+  private validEtag(value: string | null): string | null {
+    return value !== null && value.length <= 1024 && /^(?:W\/)?"[!#-~]*"$/.test(value) ? value : null;
+  }
+
+  private validLastModified(value: string | null): string | null {
+    if (value === null || value.length !== 29) {
+      return null;
+    }
+    const date = new Date(value);
+    return Number.isFinite(date.getTime()) && date.toUTCString() === value ? value : null;
+  }
+
 }

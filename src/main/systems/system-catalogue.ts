@@ -3,8 +3,9 @@ import { validateSystemCatalogue } from './system-validator';
 
 /** A validated catalogue snapshot indexed by stable system ID and ROM extension. */
 export class SystemCatalogue {
-  private readonly definition: SystemCatalogueDefinition;
+
   private readonly byId: ReadonlyMap<string, SystemDefinition>;
+  private readonly definition: SystemCatalogueDefinition;
 
   private readonly extensions = new Set<string>();
 
@@ -18,12 +19,14 @@ export class SystemCatalogue {
     }
   }
 
+  // Public methods
+
   public get(id: string): SystemDefinition | undefined {
     return this.byId.get(id);
   }
 
-  public supportsExtension(extension: string): boolean {
-    return this.extensions.has(extension.toLowerCase());
+  public list(): readonly SystemDefinition[] {
+    return this.definition.systems;
   }
 
   /** Resolve stable IDs first, then unique catalogue names. */
@@ -40,18 +43,19 @@ export class SystemCatalogue {
     return matches.length === 1 ? matches[0] : undefined;
   }
 
-  public list(): readonly SystemDefinition[] {
-    return this.definition.systems;
-  }
-
-  public snapshot(): SystemCatalogueDefinition {
-    return this.definition;
-  }
-
   public static normalizeName(value: string): string {
     return value
       .trim()
       .toLowerCase()
       .replace(/[\s_-]+/g, ' ');
   }
+
+  public snapshot(): SystemCatalogueDefinition {
+    return this.definition;
+  }
+
+  public supportsExtension(extension: string): boolean {
+    return this.extensions.has(extension.toLowerCase());
+  }
+
 }

@@ -7,6 +7,7 @@ import { useSettings, type SettingsViewModel, type SettingsPanelProps } from './
 
 export function SettingsPanel(props: SettingsPanelProps) {
   const model = useSettings(props);
+
   return <SettingsPanelView model={model} />;
 }
 
@@ -45,6 +46,7 @@ function SettingsPanelView({ model }: { model: SettingsViewModel }) {
     requestReset,
     cancelReset
   } = model;
+
   return (
     <div className="settings-overlay">
       <section

@@ -15,12 +15,24 @@ interface ActiveJob {
 }
 
 export class RendererJobs {
+
   private readonly active = new Map<number, ActiveJob>();
 
   constructor(
     private readonly messages: { busy: string; destroyed: string },
     private readonly shutdown: AbortSignal
   ) {}
+
+  // Public methods
+
+  public cancel(senderId: number, id: unknown): boolean {
+    const job = this.active.get(senderId);
+    if (!job || job.id !== id) {
+      return false;
+    }
+    job.controller.abort();
+    return true;
+  }
 
   public async run<T>(sender: JobSender, id: string, work: (signal: AbortSignal) => Promise<T>): Promise<T> {
     throwIfCancelled(this.shutdown);
@@ -47,14 +59,6 @@ export class RendererJobs {
     }
   }
 
-  public cancel(senderId: number, id: unknown): boolean {
-    const job = this.active.get(senderId);
-    if (!job || job.id !== id) {
-      return false;
-    }
-    job.controller.abort();
-    return true;
-  }
 }
 
 export function sendProgress(sender: JobSender, channel: string, payload: unknown): void {

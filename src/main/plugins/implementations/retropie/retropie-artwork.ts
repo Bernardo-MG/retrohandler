@@ -3,6 +3,7 @@ import type { RomExportEntry } from '../../capabilities';
 
 /** Map the supported artwork roles to EmulationStation fields without inventing image types. */
 export class RetroPieArtwork {
+
   public readonly imageCandidates: readonly string[];
   public readonly marquee: string | null;
 
@@ -14,4 +15,5 @@ export class RetroPieArtwork {
     ];
     this.marquee = files.get('logo') ?? null;
   }
+
 }

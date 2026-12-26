@@ -22,6 +22,7 @@ interface ExportPlan {
 
 /** Coordinate validation, selection and sequential single-folder exports. */
 export class ExportService {
+
   public readonly id: string;
   public readonly name: string;
 
@@ -34,13 +35,36 @@ export class ExportService {
     this.name = exporter.name;
   }
 
-  public async prepare(options: ExportOptions): Promise<ExportSelection> {
-    const { entries, destination } = await this.input.prepare(options);
-    return {
-      ...this.validator.validate(entries, options.overrides),
-      destination,
-      includeArtwork: options.includeArtwork
-    };
+  // Public methods
+
+  public async execute(plan: ExportPlan): Promise<ExportReceipt> {
+    const receipt = { copied: 0, warnings: [...plan.warnings], skippedRoms: plan.skippedRoms };
+    const backups: string[] = [];
+    let completedFolders = 0;
+    for (const folderExport of plan.folders) {
+      try {
+        await folderExport.destination.validateProtection();
+        const result = await this.exporter.export(folderExport);
+        receipt.copied += result.copied;
+        receipt.warnings.push(...(result.warnings ?? []));
+        backups.push(...(result.backups ?? []));
+        completedFolders++;
+      } catch (error) {
+        if (error instanceof FolderExportError) {
+          receipt.copied += error.receipt.copied;
+          backups.push(...(error.receipt.backups ?? []));
+        }
+        if (completedFolders || receipt.copied || backups.length) {
+          throw new Error(
+            `Export stopped after ${receipt.copied} file(s) written and ${completedFolders} folder(s) completed. ` +
+              `Failed folder: ${folderExport.folder}. Backups: ${backups.join(', ') || 'none'}. ${String(error)}`,
+            { cause: error }
+          );
+        }
+        throw error;
+      }
+    }
+    return { ...receipt, ...(backups.length ? { backups } : {}) };
   }
 
   public plan(selection: ExportSelection, selections: Readonly<Record<string, string>>): ExportPlan {
@@ -80,33 +104,13 @@ export class ExportService {
     return { folders, warnings, skippedRoms: validation.skippedRoms };
   }
 
-  public async execute(plan: ExportPlan): Promise<ExportReceipt> {
-    const receipt = { copied: 0, warnings: [...plan.warnings], skippedRoms: plan.skippedRoms };
-    const backups: string[] = [];
-    let completedFolders = 0;
-    for (const folderExport of plan.folders) {
-      try {
-        await folderExport.destination.validateProtection();
-        const result = await this.exporter.export(folderExport);
-        receipt.copied += result.copied;
-        receipt.warnings.push(...(result.warnings ?? []));
-        backups.push(...(result.backups ?? []));
-        completedFolders++;
-      } catch (error) {
-        if (error instanceof FolderExportError) {
-          receipt.copied += error.receipt.copied;
-          backups.push(...(error.receipt.backups ?? []));
-        }
-        if (completedFolders || receipt.copied || backups.length) {
-          throw new Error(
-            `Export stopped after ${receipt.copied} file(s) written and ${completedFolders} folder(s) completed. ` +
-              `Failed folder: ${folderExport.folder}. Backups: ${backups.join(', ') || 'none'}. ${String(error)}`,
-            { cause: error }
-          );
-        }
-        throw error;
-      }
-    }
-    return { ...receipt, ...(backups.length ? { backups } : {}) };
+  public async prepare(options: ExportOptions): Promise<ExportSelection> {
+    const { entries, destination } = await this.input.prepare(options);
+    return {
+      ...this.validator.validate(entries, options.overrides),
+      destination,
+      includeArtwork: options.includeArtwork
+    };
   }
+
 }

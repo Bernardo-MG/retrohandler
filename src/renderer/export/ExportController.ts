@@ -17,8 +17,9 @@ interface ExportState extends ExportPreferences {
 }
 
 export class ExportController extends ControllerState<ExportState> {
-  private systemId: string | null;
+
   private selectionRevision = 0;
+  private systemId: string | null;
   private systemsRequest = 0;
 
   constructor(
@@ -40,40 +41,14 @@ export class ExportController extends ControllerState<ExportState> {
     this.systemId = systemId;
   }
 
-  public async loadSystems(systemId: string | null, signal: AbortSignal): Promise<void> {
-    if (systemId !== this.systemId) {
-      this.systemId = systemId;
-      this.selectionRevision++;
-      this.changeOptions({ systems: [] });
-    }
-    const request = ++this.systemsRequest;
-    const active = () => !signal.aborted && request === this.systemsRequest && systemId === this.systemId;
-    try {
-      const { systems: rows } = await this.api.getLibraryStatistics();
-      if (active()) {
-        this.update({
-          systems: rows
-            .filter((row) => systemId === null || row.systemId === systemId)
-            .map((row) => row.systemId)
-        });
-      }
-    } catch (reason) {
-      if (active()) {
-        this.update({ error: String(reason) });
-      }
-    }
-  }
+  // Lifecycle hooks
 
-  public readonly selectExporter = (exporterId: string): void => {
-    const state = this.getSnapshot();
-    if (!state.busy && exporterId !== state.exporterId) {
-      this.changeOptions({
-        exporterId,
-        // Existing preferences without an exporter ID belong to the initial selection.
-        overrides: state.exporterId ? {} : state.overrides
-      });
-    }
+  public readonly dispose = (): void => {
+    this.selectionRevision++;
+    this.discardPreparation();
   };
+
+  // Event handlers
 
   public readonly changeArtwork = (includeArtwork: boolean): void => {
     if (!this.getSnapshot().busy) {
@@ -103,11 +78,6 @@ export class ExportController extends ControllerState<ExportState> {
     }
   };
 
-  public readonly dispose = (): void => {
-    this.selectionRevision++;
-    this.discardPreparation();
-  };
-
   public readonly selectCollisionRom = (path: string, id: string): void => {
     const { busy, review, collisionSelections } = this.getSnapshot();
     const collision = review?.collisions.find((item) => item.path === path);
@@ -115,6 +85,45 @@ export class ExportController extends ControllerState<ExportState> {
       this.update({ collisionSelections: { ...collisionSelections, [path]: id }, error: '' });
     }
   };
+
+  public readonly selectExporter = (exporterId: string): void => {
+    const state = this.getSnapshot();
+    if (!state.busy && exporterId !== state.exporterId) {
+      this.changeOptions({
+        exporterId,
+        // Existing preferences without an exporter ID belong to the initial selection.
+        overrides: state.exporterId ? {} : state.overrides
+      });
+    }
+  };
+
+  // Data loading
+
+  public async loadSystems(systemId: string | null, signal: AbortSignal): Promise<void> {
+    if (systemId !== this.systemId) {
+      this.systemId = systemId;
+      this.selectionRevision++;
+      this.changeOptions({ systems: [] });
+    }
+    const request = ++this.systemsRequest;
+    const active = () => !signal.aborted && request === this.systemsRequest && systemId === this.systemId;
+    try {
+      const { systems: rows } = await this.api.getLibraryStatistics();
+      if (active()) {
+        this.update({
+          systems: rows
+            .filter((row) => systemId === null || row.systemId === systemId)
+            .map((row) => row.systemId)
+        });
+      }
+    } catch (reason) {
+      if (active()) {
+        this.update({ error: String(reason) });
+      }
+    }
+  }
+
+  // Public methods
 
   public canExport(configurationReady: boolean): boolean {
     const { busy, destination, review, collisionSelections } = this.getSnapshot();
@@ -163,12 +172,31 @@ export class ExportController extends ControllerState<ExportState> {
     });
   }
 
+  // Private methods
+
   private changeOptions(
     patch: Partial<
       Pick<ExportState, 'systems' | 'exporterId' | 'destination' | 'includeArtwork' | 'overrides'>
     >
   ): void {
     this.invalidatePreparation({ ...patch, completed: null, done: '', error: '' });
+  }
+
+  private async execute(operation: (revision: number) => Promise<void>): Promise<void> {
+    if (this.getSnapshot().busy) {
+      return;
+    }
+    const revision = this.selectionRevision;
+    this.update({ busy: true, error: '' });
+    try {
+      await operation(revision);
+    } catch (reason) {
+      if (revision === this.selectionRevision) {
+        this.update({ error: String(reason) });
+      }
+    } finally {
+      this.update({ busy: false });
+    }
   }
 
   private invalidatePreparation(patch: Partial<ExportState>): void {
@@ -190,20 +218,4 @@ export class ExportController extends ControllerState<ExportState> {
     };
   }
 
-  private async execute(operation: (revision: number) => Promise<void>): Promise<void> {
-    if (this.getSnapshot().busy) {
-      return;
-    }
-    const revision = this.selectionRevision;
-    this.update({ busy: true, error: '' });
-    try {
-      await operation(revision);
-    } catch (reason) {
-      if (revision === this.selectionRevision) {
-        this.update({ error: String(reason) });
-      }
-    } finally {
-      this.update({ busy: false });
-    }
-  }
 }

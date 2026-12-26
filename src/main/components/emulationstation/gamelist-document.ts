@@ -6,22 +6,21 @@ import type { GameListEntry } from './gamelist-entry';
 
 /** A validated gamelist, with original bytes retained for unchanged exports. */
 export class GameListDocument {
+
+  public get records(): readonly Element[] {
+    return Array.from(this.document.documentElement!.children);
+  }
+
   private constructor(
     private readonly document: Document,
     private readonly source: string
   ) {}
 
-  public static parse(xml: string): GameListDocument {
-    this.validate(xml);
-    const document = this.parseDocument(xml);
-    const result = new GameListDocument(document, xml);
-    for (const record of result.records) {
-      const paths = Array.from(record.children).filter((field) => field.tagName === 'path');
-      if (paths.length !== 1 || !paths[0].textContent?.trim()) {
-        this.invalid();
-      }
-    }
-    return result;
+  // Public methods
+
+  /** A merge must not mutate either input document. */
+  public copy(): Document {
+    return GameListDocument.parseDocument(this.source);
   }
 
   public static fromEntries(entries: readonly GameListEntry[]): GameListDocument {
@@ -36,32 +35,24 @@ export class GameListDocument {
     return new GameListDocument(document, '<?xml version="1.0" encoding="UTF-8"?>\n' + xml + '\n');
   }
 
-  public get records(): readonly Element[] {
-    return Array.from(this.document.documentElement!.children);
+  public static parse(xml: string): GameListDocument {
+    this.validate(xml);
+    const document = this.parseDocument(xml);
+    const result = new GameListDocument(document, xml);
+    for (const record of result.records) {
+      const paths = Array.from(record.children).filter((field) => field.tagName === 'path');
+      if (paths.length !== 1 || !paths[0].textContent?.trim()) {
+        this.invalid();
+      }
+    }
+    return result;
   }
 
   public toXml(): string {
     return this.source;
   }
 
-  /** A merge must not mutate either input document. */
-  public copy(): Document {
-    return GameListDocument.parseDocument(this.source);
-  }
-
-  private static parseDocument(xml: string): Document {
-    try {
-      return new DOMParser({
-        onError: (level) => {
-          if (level !== 'warning') {
-            this.invalid();
-          }
-        }
-      }).parseFromString(xml.replace(/^\ufeff/, ''), 'application/xml');
-    } catch {
-      return this.invalid();
-    }
-  }
+  // Private methods
 
   private static createRecord(document: Document, game: GameListEntry): Element {
     const element = document.createElement(game.kind ?? 'game');
@@ -87,6 +78,24 @@ export class GameListDocument {
     }
     element.appendChild(document.createTextNode('\n  '));
     return element;
+  }
+
+  private static invalid(): never {
+    throw new Error('Malformed or unsupported gamelist XML.');
+  }
+
+  private static parseDocument(xml: string): Document {
+    try {
+      return new DOMParser({
+        onError: (level) => {
+          if (level !== 'warning') {
+            this.invalid();
+          }
+        }
+      }).parseFromString(xml.replace(/^\ufeff/, ''), 'application/xml');
+    } catch {
+      return this.invalid();
+    }
   }
 
   /** Saxes checks XML syntax; this only enforces the supported gamelist schema. */
@@ -128,7 +137,4 @@ export class GameListDocument {
     parser.write(xml).close();
   }
 
-  private static invalid(): never {
-    throw new Error('Malformed or unsupported gamelist XML.');
-  }
 }

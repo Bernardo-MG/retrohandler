@@ -11,6 +11,7 @@ export interface RomArtworkData {
 
 /** An artwork value associated with a ROM by its owner and type. */
 export class RomArtwork implements RomArtworkData {
+
   constructor(
     public readonly type: ArtworkType,
     public readonly filename: string
@@ -21,9 +22,12 @@ export class RomArtwork implements RomArtworkData {
     }
   }
 
+  // Public methods
+
   public static requireType(type: ArtworkType): void {
     if (!ARTWORK_TYPES.includes(type)) {
       throw new Error('Unsupported artwork type.');
     }
   }
+
 }

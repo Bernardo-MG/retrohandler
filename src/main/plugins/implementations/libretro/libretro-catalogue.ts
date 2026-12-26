@@ -22,6 +22,7 @@ type CachedIndex = { expires: number; files: readonly string[] };
 
 /** Remote artwork access and per-instance catalogue cache. */
 export class LibretroCatalogue {
+
   private readonly cache = new Map<string, CachedIndex>();
   private readonly pending = new Map<string, Promise<readonly string[]>>();
 
@@ -30,48 +31,44 @@ export class LibretroCatalogue {
     private readonly now = Date.now
   ) {}
 
-  public async filenames(
-    platform: string,
-    directory: LibretroArtworkDirectory = 'Named_Boxarts'
-  ): Promise<readonly string[]> {
-    const cacheKey = JSON.stringify([platform, directory]);
-    const now = this.now();
-    for (const [key, entry] of this.cache) {
-      if (entry.expires <= now) {
-        this.cache.delete(key);
-      }
-    }
-    const cached = this.cache.get(cacheKey);
-    if (cached) {
-      this.cache.delete(cacheKey);
-      this.cache.set(cacheKey, cached);
-      return cached.files;
-    }
-    const pending = this.pending.get(cacheKey);
-    if (pending) {
-      return pending;
-    }
-    if (this.pending.size >= MAX_PENDING_INDEXES) {
-      throw new Error('Too many Libretro catalogue requests are running.');
-    }
-    const request = this.loadArtworkNames(platform, directory).then((names) => {
-      const files = Object.freeze(names);
-      if (this.cache.size >= MAX_CACHED_INDEXES) {
-        const oldest = this.cache.keys().next();
-        if (!oldest.done) {
-          this.cache.delete(oldest.value);
+  // Data loading
+
+  private async loadArtworkNames(platform: string, directory: LibretroArtworkDirectory): Promise<string[]> {
+    const sources = [
+      { name: '.index', read: () => this.readThumbnailIndex(platform, directory, '.index') },
+      { name: 'directory listing', read: () => this.readThumbnailIndex(platform, directory, '') },
+      { name: 'GitHub', read: () => this.readGithubArtworkNames(platform, directory) }
+    ];
+    const errors: string[] = [];
+    for (const { name, read } of sources) {
+      try {
+        const files = await read();
+        if (files.length) {
+          return files;
         }
+        errors.push(`${name}: empty catalogue`);
+      } catch (error) {
+        errors.push(`${name}: ${String(error)}`);
       }
-      this.cache.set(cacheKey, { expires: this.now() + INDEX_TTL_MS, files });
-      return files;
-    });
-    this.pending.set(cacheKey, request);
-    try {
-      return await request;
-    } finally {
-      this.pending.delete(cacheKey);
     }
+    throw new Error(`Libretro artwork catalogue unavailable for ${platform} (${errors.join('; ')}).`);
   }
+
+  private async loadGithubTree(platform: string, ref: string): Promise<GithubEntry[]> {
+    const url = `${GITHUB_API}/${this.githubRepo(platform)}/git/trees/${encodeURIComponent(ref)}`;
+    const response = await this.http.get(url, {
+      redirect: 'error',
+      signal: AbortSignal.timeout(INDEX_TIMEOUT_MS),
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Retrohandler' }
+    });
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new Error(`GitHub tree HTTP ${response.status}.`);
+    }
+    return parseGithubTree(await this.readIndexText(response, MAX_GITHUB_TREE_BYTES));
+  }
+
+  // Public methods
 
   /** Try the same filename on each source. Preview searches tolerate invalid response bodies. */
   public async download(
@@ -116,25 +113,53 @@ export class LibretroCatalogue {
     return null;
   }
 
-  private async loadArtworkNames(platform: string, directory: LibretroArtworkDirectory): Promise<string[]> {
-    const sources = [
-      { name: '.index', read: () => this.readThumbnailIndex(platform, directory, '.index') },
-      { name: 'directory listing', read: () => this.readThumbnailIndex(platform, directory, '') },
-      { name: 'GitHub', read: () => this.readGithubArtworkNames(platform, directory) }
-    ];
-    const errors: string[] = [];
-    for (const { name, read } of sources) {
-      try {
-        const files = await read();
-        if (files.length) {
-          return files;
-        }
-        errors.push(`${name}: empty catalogue`);
-      } catch (error) {
-        errors.push(`${name}: ${String(error)}`);
+  public async filenames(
+    platform: string,
+    directory: LibretroArtworkDirectory = 'Named_Boxarts'
+  ): Promise<readonly string[]> {
+    const cacheKey = JSON.stringify([platform, directory]);
+    const now = this.now();
+    for (const [key, entry] of this.cache) {
+      if (entry.expires <= now) {
+        this.cache.delete(key);
       }
     }
-    throw new Error(`Libretro artwork catalogue unavailable for ${platform} (${errors.join('; ')}).`);
+    const cached = this.cache.get(cacheKey);
+    if (cached) {
+      this.cache.delete(cacheKey);
+      this.cache.set(cacheKey, cached);
+      return cached.files;
+    }
+    const pending = this.pending.get(cacheKey);
+    if (pending) {
+      return pending;
+    }
+    if (this.pending.size >= MAX_PENDING_INDEXES) {
+      throw new Error('Too many Libretro catalogue requests are running.');
+    }
+    const request = this.loadArtworkNames(platform, directory).then((names) => {
+      const files = Object.freeze(names);
+      if (this.cache.size >= MAX_CACHED_INDEXES) {
+        const oldest = this.cache.keys().next();
+        if (!oldest.done) {
+          this.cache.delete(oldest.value);
+        }
+      }
+      this.cache.set(cacheKey, { expires: this.now() + INDEX_TTL_MS, files });
+      return files;
+    });
+    this.pending.set(cacheKey, request);
+    try {
+      return await request;
+    } finally {
+      this.pending.delete(cacheKey);
+    }
+  }
+
+  // Private methods
+
+  private githubRepo(platform: string): string {
+    return encodeURIComponent(platform.replace(/ /g, '_'));
   }
 
   private isArtworkName(value: string): boolean {
@@ -163,44 +188,6 @@ export class LibretroCatalogue {
     return [...names];
   }
 
-  private async readImage(url: string, maxBytes: number, signal?: AbortSignal): Promise<Buffer | null> {
-    const timeout = AbortSignal.timeout(ARTWORK_TIMEOUT_MS);
-    const response = await this.http.get(url, {
-      redirect: 'error',
-      signal: signal ? AbortSignal.any([signal, timeout]) : timeout
-    });
-    if (signal?.aborted || !response.ok) {
-      await response.body?.cancel().catch(() => undefined);
-      throwIfCancelled(signal);
-      if (response.status === 404) {
-        return null;
-      }
-      throw new Error(`HTTP ${response.status}`);
-    }
-    const bytes = await this.http.readBytes(response, maxBytes);
-    if (bytes.length === 0) {
-      throw new ResponseBodyError('missing');
-    }
-    return bytes;
-  }
-
-  private async readThumbnailIndex(
-    platform: string,
-    directory: LibretroArtworkDirectory,
-    relative: '.index' | ''
-  ): Promise<string[]> {
-    const url = `${THUMBNAIL_HOST}/${encodeURIComponent(platform)}/${directory}/${relative}`;
-    const response = await this.http.get(url, {
-      redirect: 'error',
-      signal: AbortSignal.timeout(INDEX_TIMEOUT_MS)
-    });
-    if (!response.ok) {
-      await response.body?.cancel();
-      throw new Error(`HTTP ${response.status}`);
-    }
-    return this.parseArtworkIndex(await this.readIndexText(response, MAX_INDEX_BYTES));
-  }
-
   private async readGithubArtworkNames(
     platform: string,
     directory: LibretroArtworkDirectory
@@ -223,22 +210,25 @@ export class LibretroCatalogue {
     return [...names];
   }
 
-  private githubRepo(platform: string): string {
-    return encodeURIComponent(platform.replace(/ /g, '_'));
-  }
-
-  private async loadGithubTree(platform: string, ref: string): Promise<GithubEntry[]> {
-    const url = `${GITHUB_API}/${this.githubRepo(platform)}/git/trees/${encodeURIComponent(ref)}`;
+  private async readImage(url: string, maxBytes: number, signal?: AbortSignal): Promise<Buffer | null> {
+    const timeout = AbortSignal.timeout(ARTWORK_TIMEOUT_MS);
     const response = await this.http.get(url, {
       redirect: 'error',
-      signal: AbortSignal.timeout(INDEX_TIMEOUT_MS),
-      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Retrohandler' }
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout
     });
-    if (!response.ok) {
-      await response.body?.cancel();
-      throw new Error(`GitHub tree HTTP ${response.status}.`);
+    if (signal?.aborted || !response.ok) {
+      await response.body?.cancel().catch(() => undefined);
+      throwIfCancelled(signal);
+      if (response.status === 404) {
+        return null;
+      }
+      throw new Error(`HTTP ${response.status}`);
     }
-    return parseGithubTree(await this.readIndexText(response, MAX_GITHUB_TREE_BYTES));
+    const bytes = await this.http.readBytes(response, maxBytes);
+    if (bytes.length === 0) {
+      throw new ResponseBodyError('missing');
+    }
+    return bytes;
   }
 
   private async readIndexText(response: Response, maxBytes: number): Promise<string> {
@@ -254,4 +244,22 @@ export class LibretroCatalogue {
       throw new Error(`Libretro artwork index exceeds ${maxBytes / (1024 * 1024)} MiB.`, { cause: error });
     }
   }
+
+  private async readThumbnailIndex(
+    platform: string,
+    directory: LibretroArtworkDirectory,
+    relative: '.index' | ''
+  ): Promise<string[]> {
+    const url = `${THUMBNAIL_HOST}/${encodeURIComponent(platform)}/${directory}/${relative}`;
+    const response = await this.http.get(url, {
+      redirect: 'error',
+      signal: AbortSignal.timeout(INDEX_TIMEOUT_MS)
+    });
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new Error(`HTTP ${response.status}`);
+    }
+    return this.parseArtworkIndex(await this.readIndexText(response, MAX_INDEX_BYTES));
+  }
+
 }

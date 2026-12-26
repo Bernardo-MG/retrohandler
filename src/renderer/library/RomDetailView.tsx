@@ -3,6 +3,7 @@ import type { useLibraryApp } from './useLibraryApp';
 
 export function RomDetailView({ model: m }: { model: ReturnType<typeof useLibraryApp> }) {
   const { detail, busy } = m;
+
   if (!detail) {
     return null;
   }

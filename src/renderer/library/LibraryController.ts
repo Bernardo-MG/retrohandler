@@ -34,11 +34,14 @@ interface LibraryState {
 }
 
 export class LibraryController extends ControllerState<LibraryState> {
+
+  public readonly preferences: PreferencesController;
+  public readonly romDetail: RomDetailController;
+
   private readonly job = new LibraryJob();
   private active = false;
   private initialLoad: Promise<void> = Promise.resolve();
-  public readonly preferences: PreferencesController;
-  public readonly romDetail: RomDetailController;
+
   constructor(
     private readonly api: DesktopApi,
     initial: SettingsSnapshot
@@ -73,40 +76,9 @@ export class LibraryController extends ControllerState<LibraryState> {
     this.romDetail = new RomDetailController(api);
     this.preferences = new PreferencesController(api, initial.settings, this.setError);
   }
-  public readonly changeFilters = (patch: Partial<Omit<LibraryBrowseQuery, 'offset' | 'limit'>>) =>
-    this.update({ query: { ...this.getSnapshot().query, ...patch } });
-  public readonly setGroupTitle = (value: string) => this.update({ groupTitle: value });
-  private setSelected(value: string[] | ((old: string[]) => string[])) {
-    this.update({ selected: typeof value === 'function' ? value(this.getSnapshot().selected) : value });
-  }
-  public readonly setError = (value: string) => this.update({ error: value });
-  private readonly setNotice = (value: string) => this.update({ notice: value });
-  private readonly setProgress = (value: string) => this.update({ progress: value });
-  private readonly setCanCancel = (value: boolean) => this.update({ canCancel: value });
 
-  public readonly setPanel = (value: 'settings' | 'export' | null) => {
-    if (value === 'settings') {
-      void this.run(async () => {
-        await this.preferences.settled();
-        this.update({ panel: value });
-      });
-    } else {
-      this.update({ panel: value });
-    }
-  };
-  public load(signal?: AbortSignal): Promise<void> {
-    // StrictMode can restart the effect before the cancelled query has settled.
-    const pending = this.initialLoad.then(async () => {
-      if (!signal?.aborted) {
-        await this.run(() => this.refresh(this.getSnapshot().query, signal), signal);
-      }
-    });
-    this.initialLoad = pending;
-    return pending;
-  }
-  public cancelLoad() {
-    void this.job.cancel().catch(() => undefined);
-  }
+  // Lifecycle hooks
+
   public subscribeProgress() {
     const subscriptions = [
       this.api.onRomScanProgress(({ jobId, progress: p }) => {
@@ -131,31 +103,44 @@ export class LibraryController extends ControllerState<LibraryState> {
     ];
     return () => subscriptions.forEach((unsubscribe) => unsubscribe());
   }
-  private async executeJob<T>(id: string, cancel: () => Promise<boolean>, action: () => Promise<T>) {
-    this.setCanCancel(true);
-    try {
-      return await this.job.execute(id, cancel, action);
-    } finally {
-      this.update({ canCancel: false, progress: '' });
-    }
+
+  // Event handlers
+
+  public cancelLoad() {
+    void this.job.cancel().catch(() => undefined);
   }
-  private async run(action: () => Promise<void>, signal?: AbortSignal) {
-    if (this.active) {
-      return;
+
+  public readonly changeFilters = (patch: Partial<Omit<LibraryBrowseQuery, 'offset' | 'limit'>>) =>
+    this.update({ query: { ...this.getSnapshot().query, ...patch } });
+
+  public readonly setError = (value: string) => this.update({ error: value });
+
+  public readonly setGroupTitle = (value: string) => this.update({ groupTitle: value });
+
+  public readonly setPanel = (value: 'settings' | 'export' | null) => {
+    if (value === 'settings') {
+      void this.run(async () => {
+        await this.preferences.settled();
+        this.update({ panel: value });
+      });
+    } else {
+      this.update({ panel: value });
     }
-    this.active = true;
-    this.update({ busy: true, error: '', notice: '' });
-    try {
-      await action();
-    } catch (reason) {
+  };
+
+  // Data loading
+
+  public load(signal?: AbortSignal): Promise<void> {
+    // StrictMode can restart the effect before the cancelled query has settled.
+    const pending = this.initialLoad.then(async () => {
       if (!signal?.aborted) {
-        this.setError(String(reason));
+        await this.run(() => this.refresh(this.getSnapshot().query, signal), signal);
       }
-    } finally {
-      this.active = false;
-      this.update({ busy: false, canCancel: false, progress: '' });
-    }
+    });
+    this.initialLoad = pending;
+    return pending;
   }
+
   private async refresh(next: LibraryBrowseQuery, signal?: AbortSignal) {
     const id = crypto.randomUUID();
     const page = await this.executeJob(
@@ -186,25 +171,9 @@ export class LibraryController extends ControllerState<LibraryState> {
       references: refs
     });
   }
-  private mutate(action: () => Promise<unknown>) {
-    return this.run(async () => {
-      await action();
-      await this.refresh({ ...this.getSnapshot().appliedQuery, offset: 0 });
-    });
-  }
-  private updateDetail(action: () => Promise<unknown>) {
-    return this.run(async () => {
-      const { detail } = this.romDetail.getSnapshot();
-      if (detail) {
-        const revision = this.romDetail.generation;
-        await action();
-        if (revision === this.romDetail.generation) {
-          await this.romDetail.open(detail.romId);
-        }
-        await this.refresh(this.getSnapshot().appliedQuery);
-      }
-    });
-  }
+
+  // Public methods
+
   public actions() {
     const { query, appliedQuery, selected, total } = this.getSnapshot();
     const { detail } = this.romDetail.getSnapshot();
@@ -348,4 +317,65 @@ export class LibraryController extends ControllerState<LibraryState> {
       removeArtwork: (type: ArtworkType) => void this.updateDetail(() => this.romDetail.removeArtwork(type))
     };
   }
+
+  // Private methods
+
+  private async executeJob<T>(id: string, cancel: () => Promise<boolean>, action: () => Promise<T>) {
+    this.setCanCancel(true);
+    try {
+      return await this.job.execute(id, cancel, action);
+    } finally {
+      this.update({ canCancel: false, progress: '' });
+    }
+  }
+
+  private mutate(action: () => Promise<unknown>) {
+    return this.run(async () => {
+      await action();
+      await this.refresh({ ...this.getSnapshot().appliedQuery, offset: 0 });
+    });
+  }
+
+  private async run(action: () => Promise<void>, signal?: AbortSignal) {
+    if (this.active) {
+      return;
+    }
+    this.active = true;
+    this.update({ busy: true, error: '', notice: '' });
+    try {
+      await action();
+    } catch (reason) {
+      if (!signal?.aborted) {
+        this.setError(String(reason));
+      }
+    } finally {
+      this.active = false;
+      this.update({ busy: false, canCancel: false, progress: '' });
+    }
+  }
+
+  private readonly setCanCancel = (value: boolean) => this.update({ canCancel: value });
+
+  private readonly setNotice = (value: string) => this.update({ notice: value });
+
+  private readonly setProgress = (value: string) => this.update({ progress: value });
+
+  private setSelected(value: string[] | ((old: string[]) => string[])) {
+    this.update({ selected: typeof value === 'function' ? value(this.getSnapshot().selected) : value });
+  }
+
+  private updateDetail(action: () => Promise<unknown>) {
+    return this.run(async () => {
+      const { detail } = this.romDetail.getSnapshot();
+      if (detail) {
+        const revision = this.romDetail.generation;
+        await action();
+        if (revision === this.romDetail.generation) {
+          await this.romDetail.open(detail.romId);
+        }
+        await this.refresh(this.getSnapshot().appliedQuery);
+      }
+    });
+  }
+
 }

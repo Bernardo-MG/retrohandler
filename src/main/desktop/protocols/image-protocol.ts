@@ -1,5 +1,6 @@
 import { protocol } from 'electron';
-import { isImageId, type ImageCache } from '../../components/images';
+import { type ImageCache } from '../../components/images';
+import { isImageId } from '../../../domain/model/image-identity';
 
 export interface ImageProtocolOptions {
   scheme: string;

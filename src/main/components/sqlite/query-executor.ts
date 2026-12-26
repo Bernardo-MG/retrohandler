@@ -6,6 +6,7 @@ type Query = string | { readonly sql: string };
 
 /** Executes parameterized queries without exposing driver-specific statements to repositories. */
 export class QueryExecutor {
+
   private readonly statements = new Map<string, Statement>();
 
   constructor(
@@ -13,21 +14,7 @@ export class QueryExecutor {
     public readonly queries: Pick<SqlQueryRegistry, 'sql' | 'render'>
   ) {}
 
-  public findOne<T>(query: Query, ...params: unknown[]): T | null {
-    return (this.prepare(query).get(...params) as T | undefined) ?? null;
-  }
-
-  public findRequired<T>(query: Query, ...params: unknown[]): T {
-    const result = this.findOne<T>(query, ...params);
-    if (result === null) {
-      throw new Error('Expected a database record.');
-    }
-    return result;
-  }
-
-  public findAll<T>(query: Query, ...params: unknown[]): T[] {
-    return this.prepare(query).all(...params) as T[];
-  }
+  // Public methods
 
   public execute(query: Query, ...params: unknown[]): number {
     return this.prepare(query).run(...params).changes;
@@ -42,6 +29,22 @@ export class QueryExecutor {
     this.db.exec(text);
   }
 
+  public findAll<T>(query: Query, ...params: unknown[]): T[] {
+    return this.prepare(query).all(...params) as T[];
+  }
+
+  public findOne<T>(query: Query, ...params: unknown[]): T | null {
+    return (this.prepare(query).get(...params) as T | undefined) ?? null;
+  }
+
+  public findRequired<T>(query: Query, ...params: unknown[]): T {
+    const result = this.findOne<T>(query, ...params);
+    if (result === null) {
+      throw new Error('Expected a database record.');
+    }
+    return result;
+  }
+
   /** Each database owner controls its own SQLite schema version. */
   public setUserVersion(version: number): void {
     if (!Number.isInteger(version) || version < 0 || version > 0x7fffffff) {
@@ -53,6 +56,8 @@ export class QueryExecutor {
   public transaction<T>(operation: () => T): T {
     return this.db.transaction(operation)();
   }
+
+  // Private methods
 
   private prepare(query: Query): Statement {
     // Dynamic statements are intentionally not cached: arbitrary filter combinations
@@ -71,4 +76,5 @@ export class QueryExecutor {
     }
     return statement;
   }
+
 }

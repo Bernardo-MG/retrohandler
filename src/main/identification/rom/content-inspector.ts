@@ -31,11 +31,26 @@ export interface InspectionObservation {
 
 /** Inspect every content member of one registered physical file without extracting or writing it. */
 export class RomContentInspector {
+
   constructor(
     private readonly archives: ArchiveReader,
     private readonly fingerprints = new FingerprintReader(),
     private readonly chd = new ChdFingerprintReader()
   ) {}
+
+  // Public methods
+
+  public async availability(target: InspectionTarget, signal?: AbortSignal): Promise<FileAvailability> {
+    throwIfCancelled(signal);
+    try {
+      const identity = await this.observe(target);
+      throwIfCancelled(signal);
+      return this.sameVersion(target, identity) ? 'available' : 'changed';
+    } catch (error) {
+      throwIfCancelled(signal);
+      return (error as NodeJS.ErrnoException).code === 'ENOENT' ? 'missing' : 'unavailable';
+    }
+  }
 
   public async inspect(target: InspectionTarget, signal?: AbortSignal): Promise<InspectionObservation> {
     throwIfCancelled(signal);
@@ -58,72 +73,7 @@ export class RomContentInspector {
     return { identity, inspection: { bytes, modifiedAt, status, contents } };
   }
 
-  public async availability(target: InspectionTarget, signal?: AbortSignal): Promise<FileAvailability> {
-    throwIfCancelled(signal);
-    try {
-      const identity = await this.observe(target);
-      throwIfCancelled(signal);
-      return this.sameVersion(target, identity) ? 'available' : 'changed';
-    } catch (error) {
-      throwIfCancelled(signal);
-      return (error as NodeJS.ErrnoException).code === 'ENOENT' ? 'missing' : 'unavailable';
-    }
-  }
-
-  private async observe(target: InspectionTarget): Promise<RegularFileIdentity> {
-    if (
-      !path.isAbsolute(target.path) ||
-      !isFilenameSegment(target.filename) ||
-      !isFilenameSegment(target.entryName) ||
-      path.isAbsolute(target.relativePath) ||
-      !!path.win32.parse(target.relativePath).root ||
-      target.relativePath.split(/[/\\]/).includes('..') ||
-      target.relativePath !== path.normalize(target.relativePath)
-    ) {
-      throw new Error('Invalid registered physical file path.');
-    }
-    const root = await resolveSafeDirectory(target.path);
-    const filename = path.resolve(root, target.relativePath, target.filename);
-    if (path.relative(root, target.path) || !childOf(root, filename)) {
-      throw new Error('Physical file is outside the registered ROM directory.');
-    }
-    const entry = path.join(root, target.entryName);
-    const entryInfo = await statIfExists(entry);
-    if (
-      entryInfo &&
-      ((!entryInfo.isDirectory() && !entryInfo.isFile()) ||
-        (entryInfo.isDirectory() && !childOf(entry, filename)))
-    ) {
-      throw new Error('Physical file is outside the ROM entry boundary.');
-    }
-    const directory = await resolveSafeDirectory(path.dirname(filename));
-    if (path.relative(directory, path.dirname(filename))) {
-      throw new Error('Physical file directory was redirected.');
-    }
-    const identity = await RegularFileIdentity.observe(filename, 'Physical file changed during inspection.');
-    await assertUnredirectedPath(root, filename);
-    return identity;
-  }
-
-  private sameVersion(target: InspectionTarget, identity: RegularFileIdentity): boolean {
-    return identity.stats.size === target.bytes && identity.stats.mtimeMs === target.modifiedAt;
-  }
-
-  private async inspectDirect(
-    identity: RegularFileIdentity,
-    extension: string,
-    signal?: AbortSignal
-  ): Promise<FileInspection['contents'][number]> {
-    if (extension === '.chd') {
-      const fingerprint = await this.chd.readFile(identity, signal);
-      return { entryPath: null, bytes: identity.stats.size, fingerprints: fingerprint ? [fingerprint] : [] };
-    }
-    const hashes = await this.fingerprints.readFile(identity.filename, signal);
-    if (hashes.size !== identity.stats.size || hashes.modifiedMs !== identity.stats.mtimeMs) {
-      throw new Error('Physical file changed during inspection.');
-    }
-    return { entryPath: null, bytes: hashes.size, fingerprints: streamFingerprints(hashes) };
-  }
+  // Private methods
 
   private async inspectArchive(
     identity: RegularFileIdentity,
@@ -167,4 +117,60 @@ export class RomContentInspector {
     }
     return contents;
   }
+
+  private async inspectDirect(
+    identity: RegularFileIdentity,
+    extension: string,
+    signal?: AbortSignal
+  ): Promise<FileInspection['contents'][number]> {
+    if (extension === '.chd') {
+      const fingerprint = await this.chd.readFile(identity, signal);
+      return { entryPath: null, bytes: identity.stats.size, fingerprints: fingerprint ? [fingerprint] : [] };
+    }
+    const hashes = await this.fingerprints.readFile(identity.filename, signal);
+    if (hashes.size !== identity.stats.size || hashes.modifiedMs !== identity.stats.mtimeMs) {
+      throw new Error('Physical file changed during inspection.');
+    }
+    return { entryPath: null, bytes: hashes.size, fingerprints: streamFingerprints(hashes) };
+  }
+
+  private async observe(target: InspectionTarget): Promise<RegularFileIdentity> {
+    if (
+      !path.isAbsolute(target.path) ||
+      !isFilenameSegment(target.filename) ||
+      !isFilenameSegment(target.entryName) ||
+      path.isAbsolute(target.relativePath) ||
+      !!path.win32.parse(target.relativePath).root ||
+      target.relativePath.split(/[/\\]/).includes('..') ||
+      target.relativePath !== path.normalize(target.relativePath)
+    ) {
+      throw new Error('Invalid registered physical file path.');
+    }
+    const root = await resolveSafeDirectory(target.path);
+    const filename = path.resolve(root, target.relativePath, target.filename);
+    if (path.relative(root, target.path) || !childOf(root, filename)) {
+      throw new Error('Physical file is outside the registered ROM directory.');
+    }
+    const entry = path.join(root, target.entryName);
+    const entryInfo = await statIfExists(entry);
+    if (
+      entryInfo &&
+      ((!entryInfo.isDirectory() && !entryInfo.isFile()) ||
+        (entryInfo.isDirectory() && !childOf(entry, filename)))
+    ) {
+      throw new Error('Physical file is outside the ROM entry boundary.');
+    }
+    const directory = await resolveSafeDirectory(path.dirname(filename));
+    if (path.relative(directory, path.dirname(filename))) {
+      throw new Error('Physical file directory was redirected.');
+    }
+    const identity = await RegularFileIdentity.observe(filename, 'Physical file changed during inspection.');
+    await assertUnredirectedPath(root, filename);
+    return identity;
+  }
+
+  private sameVersion(target: InspectionTarget, identity: RegularFileIdentity): boolean {
+    return identity.stats.size === target.bytes && identity.stats.mtimeMs === target.modifiedAt;
+  }
+
 }

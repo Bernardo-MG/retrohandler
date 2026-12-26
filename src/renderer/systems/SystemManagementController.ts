@@ -19,6 +19,7 @@ interface SystemsState {
 }
 
 export class SystemManagementController extends ControllerState<SystemsState> {
+
   private loadRevision = 0;
 
   constructor(private readonly api: SystemsApi) {
@@ -34,25 +35,53 @@ export class SystemManagementController extends ControllerState<SystemsState> {
     });
   }
 
-  private accept(snapshot: SystemConfigurationSnapshot, notice = ''): void {
-    const { catalogue, warning } = snapshot;
-    const { selected } = this.getSnapshot();
-    this.update({
-      saved: catalogue,
-      draft: catalogue,
-      selected: catalogue.systems.some((system) => system.id === selected)
-        ? selected
-        : (catalogue.systems[0]?.id ?? ''),
-      warning,
-      confirmReset: false,
-      notice
-    });
-  }
+  // Event handlers
 
-  public isDirty(): boolean {
-    const { draft, saved } = this.getSnapshot();
-    return JSON.stringify(draft) !== JSON.stringify(saved);
-  }
+  public readonly add = (): void => {
+    const { draft, busy, warning } = this.getSnapshot();
+    if (!draft || busy || warning) {
+      return;
+    }
+    const system = newSystem(draft);
+    this.update({
+      draft: { ...draft, systems: [...draft.systems, system] },
+      selected: system.id,
+      notice: ''
+    });
+  };
+
+  public readonly cancelReset = (): void => this.update({ confirmReset: false });
+
+  public readonly changeSystem = (system: SystemDefinition): void => {
+    const { draft, busy, warning } = this.getSnapshot();
+    if (draft && !busy && !warning) {
+      this.update({ draft: replaceSystem(draft, system), notice: '' });
+    }
+  };
+
+  public readonly discard = (): void => {
+    const { saved, selected, busy } = this.getSnapshot();
+    if (busy) {
+      return;
+    }
+    this.update({
+      draft: saved,
+      selected: saved?.systems.find((system) => system.id === selected)?.id ?? saved?.systems[0]?.id ?? '',
+      error: '',
+      notice: '',
+      confirmReset: false
+    });
+  };
+
+  public readonly requestReset = (): void => this.update({ confirmReset: true });
+
+  public readonly reset = (): Promise<void> => this.commit(true);
+
+  public readonly save = (): Promise<void> => this.commit(false);
+
+  public readonly select = (selected: string): void => this.update({ selected });
+
+  // Data loading
 
   public readonly load = async (signal?: AbortSignal): Promise<void> => {
     if (signal?.aborted || this.getSnapshot().busy || this.isDirty()) {
@@ -72,46 +101,29 @@ export class SystemManagementController extends ControllerState<SystemsState> {
     }
   };
 
-  public readonly select = (selected: string): void => this.update({ selected });
+  // Public methods
 
-  public readonly changeSystem = (system: SystemDefinition): void => {
-    const { draft, busy, warning } = this.getSnapshot();
-    if (draft && !busy && !warning) {
-      this.update({ draft: replaceSystem(draft, system), notice: '' });
-    }
-  };
+  public isDirty(): boolean {
+    const { draft, saved } = this.getSnapshot();
+    return JSON.stringify(draft) !== JSON.stringify(saved);
+  }
 
-  public readonly add = (): void => {
-    const { draft, busy, warning } = this.getSnapshot();
-    if (!draft || busy || warning) {
-      return;
-    }
-    const system = newSystem(draft);
+  // Private methods
+
+  private accept(snapshot: SystemConfigurationSnapshot, notice = ''): void {
+    const { catalogue, warning } = snapshot;
+    const { selected } = this.getSnapshot();
     this.update({
-      draft: { ...draft, systems: [...draft.systems, system] },
-      selected: system.id,
-      notice: ''
+      saved: catalogue,
+      draft: catalogue,
+      selected: catalogue.systems.some((system) => system.id === selected)
+        ? selected
+        : (catalogue.systems[0]?.id ?? ''),
+      warning,
+      confirmReset: false,
+      notice
     });
-  };
-
-  public readonly discard = (): void => {
-    const { saved, selected, busy } = this.getSnapshot();
-    if (busy) {
-      return;
-    }
-    this.update({
-      draft: saved,
-      selected: saved?.systems.find((system) => system.id === selected)?.id ?? saved?.systems[0]?.id ?? '',
-      error: '',
-      notice: '',
-      confirmReset: false
-    });
-  };
-
-  public readonly requestReset = (): void => this.update({ confirmReset: true });
-  public readonly cancelReset = (): void => this.update({ confirmReset: false });
-  public readonly save = (): Promise<void> => this.commit(false);
-  public readonly reset = (): Promise<void> => this.commit(true);
+  }
 
   private async commit(reset: boolean): Promise<void> {
     const { draft, busy, warning } = this.getSnapshot();
@@ -131,4 +143,5 @@ export class SystemManagementController extends ControllerState<SystemsState> {
       this.update({ busy: false });
     }
   }
+
 }

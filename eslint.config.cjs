@@ -26,8 +26,20 @@ module.exports = [
   },
   {
     files: ['src/**/*.{ts,tsx}'],
+    languageOptions: {
+      parserOptions: { project: ['./tsconfig.node.json', './tsconfig.json'], tsconfigRootDir: __dirname }
+    },
     rules: {
       curly: ['error', 'all'],
+      '@typescript-eslint/prefer-readonly': 'error',
+      '@typescript-eslint/member-ordering': [
+        'error',
+        {
+          default: 'never',
+          classes: ['field', 'constructor', 'method'],
+          classExpressions: ['field', 'constructor', 'method']
+        }
+      ],
       '@typescript-eslint/explicit-member-accessibility': [
         'error',
         { overrides: { constructors: 'no-public', parameterProperties: 'off' } }

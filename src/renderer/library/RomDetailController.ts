@@ -10,15 +10,25 @@ import { ControllerState } from '../controllers/controller-state';
 import { LibrarySelection, type RomDetailState } from './library-selection';
 
 export class RomDetailController extends ControllerState<RomDetailState> {
+
+  public get generation() {
+    return this.revision;
+  }
+
   private revision = 0;
 
   constructor(private readonly api: DesktopApi) {
     super(LibrarySelection.emptyDetail());
   }
 
-  public get generation() {
-    return this.revision;
+  // Lifecycle hooks
+
+  public close() {
+    this.revision++;
+    this.update(LibrarySelection.emptyDetail());
   }
+
+  // Event handlers
 
   public readonly changeMetadata = (patch: MetadataPatch) => {
     const { detail } = this.getSnapshot();
@@ -27,44 +37,13 @@ export class RomDetailController extends ControllerState<RomDetailState> {
     }
   };
 
-  public readonly setDetail = (value: RomMetadataDetails | null) => {
-    if (value) {
-      this.update(LibrarySelection.withMetadata(this.getSnapshot(), value));
-    } else {
-      this.close();
-    }
-  };
-
-  public afterRemoval(ids: readonly string[]) {
+  public async removeArtwork(type: ArtworkType) {
     const { detail } = this.getSnapshot();
-    if (detail && ids.includes(detail.romId)) {
-      this.close();
+    if (detail) {
+      await this.api.removeRomArtwork(detail.romId, type);
     }
   }
 
-  public async open(id: string) {
-    const revision = ++this.revision;
-    const [metadata, physical, identification, images] = await Promise.all([
-      this.api.getRomMetadata(id),
-      this.api.getRomFiles(id),
-      this.api.getRomIdentification(id),
-      this.api.listRomArtworks(id)
-    ]);
-    if (revision !== this.revision) {
-      return;
-    }
-    this.update({
-      detail: metadata,
-      files: physical,
-      identity: identification,
-      artworks: images,
-      candidates: []
-    });
-  }
-  public close() {
-    this.revision++;
-    this.update(LibrarySelection.emptyDetail());
-  }
   public async save() {
     const { detail } = this.getSnapshot();
     if (detail) {
@@ -80,6 +59,37 @@ export class RomDetailController extends ControllerState<RomDetailState> {
         developers: detail.developers,
         publishers: detail.publishers
       });
+    }
+  }
+
+  public readonly setDetail = (value: RomMetadataDetails | null) => {
+    if (value) {
+      this.update(LibrarySelection.withMetadata(this.getSnapshot(), value));
+    } else {
+      this.close();
+    }
+  };
+
+  // Public methods
+
+  public afterRemoval(ids: readonly string[]) {
+    const { detail } = this.getSnapshot();
+    if (detail && ids.includes(detail.romId)) {
+      this.close();
+    }
+  }
+
+  public async applyMetadata(provider: string, candidate: string, fields: readonly MetadataField[]) {
+    const { detail } = this.getSnapshot();
+    if (detail) {
+      await this.api.applyRomMetadata(provider, detail.romId, candidate, fields);
+    }
+  }
+
+  public async assignArtwork(candidate: ArtworkCandidate) {
+    const { detail, candidates } = this.getSnapshot();
+    if (detail && candidates.some((c) => c.type === candidate.type && c.filename === candidate.filename)) {
+      await this.api.assignRomArtwork(detail.romId, candidate.type, candidate.filename);
     }
   }
 
@@ -105,24 +115,24 @@ export class RomDetailController extends ControllerState<RomDetailState> {
     }
   }
 
-  public async assignArtwork(candidate: ArtworkCandidate) {
-    const { detail, candidates } = this.getSnapshot();
-    if (detail && candidates.some((c) => c.type === candidate.type && c.filename === candidate.filename)) {
-      await this.api.assignRomArtwork(detail.romId, candidate.type, candidate.filename);
+  public async open(id: string) {
+    const revision = ++this.revision;
+    const [metadata, physical, identification, images] = await Promise.all([
+      this.api.getRomMetadata(id),
+      this.api.getRomFiles(id),
+      this.api.getRomIdentification(id),
+      this.api.listRomArtworks(id)
+    ]);
+    if (revision !== this.revision) {
+      return;
     }
+    this.update({
+      detail: metadata,
+      files: physical,
+      identity: identification,
+      artworks: images,
+      candidates: []
+    });
   }
 
-  public async removeArtwork(type: ArtworkType) {
-    const { detail } = this.getSnapshot();
-    if (detail) {
-      await this.api.removeRomArtwork(detail.romId, type);
-    }
-  }
-
-  public async applyMetadata(provider: string, candidate: string, fields: readonly MetadataField[]) {
-    const { detail } = this.getSnapshot();
-    if (detail) {
-      await this.api.applyRomMetadata(provider, detail.romId, candidate, fields);
-    }
-  }
 }

@@ -1,7 +1,12 @@
 import { isNumericId } from './numeric-identity';
 
 export class Company {
+
   public readonly name: string;
+
+  public get key(): string {
+    return this.name.toLowerCase().normalize('NFKC');
+  }
 
   constructor(
     public readonly id: number | null,
@@ -20,6 +25,8 @@ export class Company {
     this.name = name;
   }
 
+  // Public methods
+
   public static selection(
     values: readonly (string | Company)[],
     role: 'developers' | 'publishers'
@@ -37,7 +44,4 @@ export class Company {
     return [...companies.values()];
   }
 
-  public get key(): string {
-    return this.name.toLowerCase().normalize('NFKC');
-  }
 }

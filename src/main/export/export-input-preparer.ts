@@ -11,10 +11,13 @@ export type ExportLibrary = {
 
 /** Prepare validated export options and protect ROM sources. */
 export class ExportInputPreparer {
+
   constructor(
     private readonly library: ExportLibrary,
     private readonly sources: Pick<LibraryExportReader, 'protectedRoots'>
   ) {}
+
+  // Public methods
 
   public async prepare(
     options: ExportOptions
@@ -39,6 +42,8 @@ export class ExportInputPreparer {
     return { entries, destination };
   }
 
+  // Private methods
+
   private protectedRoots(): string[] {
     const roots = this.sources.protectedRoots();
     if (roots.some((root) => !path.isAbsolute(root))) {
@@ -46,4 +51,5 @@ export class ExportInputPreparer {
     }
     return roots;
   }
+
 }

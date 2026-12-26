@@ -3,12 +3,24 @@ import type { ArtworkReferences } from './artwork-references';
 import type { ImageCache } from '../components/images';
 
 export class StorageService {
+
   constructor(
     private readonly databasePath: string,
     private readonly settingsPath: string,
     private readonly artwork: Pick<ImageCache, 'root' | 'inspect' | 'cleanup'>,
     private readonly references: ArtworkReferences
   ) {}
+
+  // Public methods
+
+  public async cleanup(confirm: (info: StorageInfo) => Promise<boolean>): Promise<CacheCleanupReceipt> {
+    const info = this.inspect();
+    if (!info.reclaimableFiles || !(await confirm(info))) {
+      return { removedFiles: 0, removedBytes: 0, failedFiles: 0 };
+    }
+    // Refresh references after confirmation without yielding before deletion.
+    return this.artwork.cleanup(this.references.getReferencedArtworkIds());
+  }
 
   public inspect(): StorageInfo {
     const { cacheFiles, cacheBytes, ...reclaimable } = this.artwork.inspect(
@@ -24,12 +36,4 @@ export class StorageService {
     };
   }
 
-  public async cleanup(confirm: (info: StorageInfo) => Promise<boolean>): Promise<CacheCleanupReceipt> {
-    const info = this.inspect();
-    if (!info.reclaimableFiles || !(await confirm(info))) {
-      return { removedFiles: 0, removedBytes: 0, failedFiles: 0 };
-    }
-    // Refresh references after confirmation without yielding before deletion.
-    return this.artwork.cleanup(this.references.getReferencedArtworkIds());
-  }
 }

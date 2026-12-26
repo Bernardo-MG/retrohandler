@@ -4,16 +4,14 @@ import path from 'node:path';
 
 /** Observe a regular file and recheck its name, canonical path and version around an operation. */
 export class RegularFileIdentity {
+
   private constructor(
     readonly filename: string,
     readonly canonicalFilename: string,
     readonly stats: Stats
   ) {}
 
-  /** Compare filesystem objects independently of their contents or type. */
-  public static sameFile(first: Stats, second: Stats): boolean {
-    return first.dev === second.dev && first.ino === second.ino;
-  }
+  // Public methods
 
   /** Check ownership before publishing or removing a named file. */
   public static assertOwnedSync(filename: string, identity: Stats, allowMissing = false): Stats | null {
@@ -27,16 +25,12 @@ export class RegularFileIdentity {
     return current;
   }
 
-  /** Stronger in-process check; not a persistent fingerprint cache key. */
-  public static sameVersion(first: Stats, second: Stats): boolean {
-    return (
-      first.isFile() &&
-      second.isFile() &&
-      RegularFileIdentity.sameFile(first, second) &&
-      first.size === second.size &&
-      first.mtimeMs === second.mtimeMs &&
-      first.ctimeMs === second.ctimeMs
-    );
+  public async assertUnchanged(message = 'File changed during reading.'): Promise<void> {
+    const canonical = await realpath(this.filename);
+    const current = await lstat(this.filename);
+    if (canonical !== this.canonicalFilename || !RegularFileIdentity.sameVersion(this.stats, current)) {
+      throw new Error(message);
+    }
   }
 
   public static async observe(
@@ -54,11 +48,21 @@ export class RegularFileIdentity {
     return identity;
   }
 
-  public async assertUnchanged(message = 'File changed during reading.'): Promise<void> {
-    const canonical = await realpath(this.filename);
-    const current = await lstat(this.filename);
-    if (canonical !== this.canonicalFilename || !RegularFileIdentity.sameVersion(this.stats, current)) {
-      throw new Error(message);
-    }
+  /** Compare filesystem objects independently of their contents or type. */
+  public static sameFile(first: Stats, second: Stats): boolean {
+    return first.dev === second.dev && first.ino === second.ino;
   }
+
+  /** Stronger in-process check; not a persistent fingerprint cache key. */
+  public static sameVersion(first: Stats, second: Stats): boolean {
+    return (
+      first.isFile() &&
+      second.isFile() &&
+      RegularFileIdentity.sameFile(first, second) &&
+      first.size === second.size &&
+      first.mtimeMs === second.mtimeMs &&
+      first.ctimeMs === second.ctimeMs
+    );
+  }
+
 }

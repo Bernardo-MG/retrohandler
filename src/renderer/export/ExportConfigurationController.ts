@@ -11,11 +11,14 @@ interface ExportConfigurationState {
 
 /** Read the selected exporter's configuration without publishing superseded requests. */
 export class ExportConfigurationController extends ControllerState<ExportConfigurationState> {
+
   private generation = 0;
 
   constructor(private readonly api: PluginConfigurationApi) {
     super({ exporterId: '', status: 'idle', mappings: {}, warning: null, error: '' });
   }
+
+  // Data loading
 
   public async load(exporterId: string, signal: AbortSignal): Promise<void> {
     if (signal.aborted) {
@@ -61,4 +64,5 @@ export class ExportConfigurationController extends ControllerState<ExportConfigu
       }
     }
   }
+
 }

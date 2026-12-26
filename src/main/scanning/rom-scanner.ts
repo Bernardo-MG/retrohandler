@@ -37,11 +37,14 @@ function fileKey(filename: string): string {
 
 /** Discover one logical release per entry, independent of persistence or Electron. */
 export class RomScanner {
+
   constructor(
     private readonly catalogue: () => SystemCatalogue = createDefaultSystemCatalogue,
     private readonly walker = new DirectoryWalker(15),
     private readonly descriptors = new DiscDescriptorReader()
   ) {}
+
+  // Public methods
 
   public async scan(folder: string, systemId: string, options: ScanOptions = {}): Promise<RomScanResult> {
     throwIfCancelled(options.signal, 'Scan cancelled.');
@@ -162,6 +165,18 @@ export class RomScanner {
     return { root, systemId, roms, ignored, warnings };
   }
 
+  // Private methods
+
+  private accepts(filename: string, system: SystemDefinition): boolean {
+    const extension = path.extname(filename).toLowerCase();
+    return (
+      isArchiveExtension(extension) ||
+      system.extensions.includes(extension) ||
+      (system.extensions.some((extension) => ['.cue', '.gdi', '.chd', '.iso'].includes(extension)) &&
+        this.descriptors.isPlaylist(filename))
+    );
+  }
+
   private collectDirectories(
     root: string,
     system: SystemDefinition,
@@ -193,20 +208,6 @@ export class RomScanner {
       });
     }
     return remaining;
-  }
-
-  private accepts(filename: string, system: SystemDefinition): boolean {
-    const extension = path.extname(filename).toLowerCase();
-    return (
-      isArchiveExtension(extension) ||
-      system.extensions.includes(extension) ||
-      (system.extensions.some((extension) => ['.cue', '.gdi', '.chd', '.iso'].includes(extension)) &&
-        this.descriptors.isPlaylist(filename))
-    );
-  }
-
-  private isDescriptor(filename: string): boolean {
-    return this.descriptors.supports(filename) || this.descriptors.isPlaylist(filename);
   }
 
   private collectMembers(
@@ -247,6 +248,10 @@ export class RomScanner {
     return [...members.values()];
   }
 
+  private isDescriptor(filename: string): boolean {
+    return this.descriptors.supports(filename) || this.descriptors.isPlaylist(filename);
+  }
+
   private release(systemId: string, filename: string, files: readonly string[]): DiscoveredRom {
     const entryName = path.basename(filename);
     return {
@@ -257,4 +262,5 @@ export class RomScanner {
       files
     };
   }
+
 }

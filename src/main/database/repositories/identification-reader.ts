@@ -25,19 +25,10 @@ type DefinitionRow = Omit<DatGameComparisonInput, 'id' | 'entries'> &
 
 /** Read projections for inspection and identification. */
 export class SqliteIdentificationReader implements IdentificationReader {
+
   constructor(private readonly executor: QueryExecutor) {}
 
-  public targetsForSystem(systemId: string): InspectionTarget[] {
-    return this.executor.findAll<InspectionTarget>('identification.targetsForSystem', systemId);
-  }
-
-  public targetsForRom(romId: string): InspectionTarget[] {
-    return this.executor.findAll<InspectionTarget>('identification.targetsForRom', romId);
-  }
-
-  public findTarget(fileId: number): InspectionTarget | null {
-    return this.executor.findOne<InspectionTarget>('identification.findTarget', fileId);
-  }
+  // Public methods
 
   public contentsForRom(romId: string): RomContentComparisonInput[] {
     const contents = new Map<
@@ -61,10 +52,6 @@ export class SqliteIdentificationReader implements IdentificationReader {
     }));
   }
 
-  public matchesForRom(romId: string): ContentMatch[] {
-    return this.executor.findAll<ContentMatch>('identification.matchesForRom', romId);
-  }
-
   public definitionsForRom(romId: string): DatGameComparisonInput[] {
     return this.definitions('matchedDefinitionsScope', romId);
   }
@@ -72,6 +59,24 @@ export class SqliteIdentificationReader implements IdentificationReader {
   public findDefinition(id: number): DatGameComparisonInput | null {
     return this.definitions('definitionScope', id)[0] ?? null;
   }
+
+  public findTarget(fileId: number): InspectionTarget | null {
+    return this.executor.findOne<InspectionTarget>('identification.findTarget', fileId);
+  }
+
+  public matchesForRom(romId: string): ContentMatch[] {
+    return this.executor.findAll<ContentMatch>('identification.matchesForRom', romId);
+  }
+
+  public targetsForRom(romId: string): InspectionTarget[] {
+    return this.executor.findAll<InspectionTarget>('identification.targetsForRom', romId);
+  }
+
+  public targetsForSystem(systemId: string): InspectionTarget[] {
+    return this.executor.findAll<InspectionTarget>('identification.targetsForSystem', systemId);
+  }
+
+  // Private methods
 
   private definitions(
     scope: 'matchedDefinitionsScope' | 'definitionScope',
@@ -126,4 +131,5 @@ export class SqliteIdentificationReader implements IdentificationReader {
       };
     });
   }
+
 }

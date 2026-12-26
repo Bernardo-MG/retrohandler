@@ -1,21 +1,8 @@
 export class LibraryJob {
+
   private current: { id: string; cancel: () => Promise<boolean>; requested: boolean } | null = null;
 
-  public async execute<T>(id: string, cancel: () => Promise<boolean>, action: () => Promise<T>): Promise<T> {
-    if (this.current) {
-      throw new Error('A library job is already running.');
-    }
-    this.current = { id, cancel, requested: false };
-    try {
-      return await action();
-    } finally {
-      this.current = null;
-    }
-  }
-
-  public matches(id: string): boolean {
-    return this.current?.id === id;
-  }
+  // Event handlers
 
   public async cancel(): Promise<boolean> {
     const job = this.current;
@@ -34,4 +21,23 @@ export class LibraryJob {
       throw error;
     }
   }
+
+  // Public methods
+
+  public async execute<T>(id: string, cancel: () => Promise<boolean>, action: () => Promise<T>): Promise<T> {
+    if (this.current) {
+      throw new Error('A library job is already running.');
+    }
+    this.current = { id, cancel, requested: false };
+    try {
+      return await action();
+    } finally {
+      this.current = null;
+    }
+  }
+
+  public matches(id: string): boolean {
+    return this.current?.id === id;
+  }
+
 }

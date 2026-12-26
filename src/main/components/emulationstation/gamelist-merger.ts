@@ -15,7 +15,10 @@ type GameListMergeOptions = {
 
 /** Merge exported metadata while preserving unrelated XML nodes. */
 export class GameListMerger {
+
   constructor(private readonly resolvePath: (value: string) => string | null) {}
+
+  // Public methods
 
   public merge(
     existing: GameListDocument,
@@ -57,6 +60,8 @@ export class GameListMerger {
     return existing.toXml().startsWith('\ufeff') && !xml.startsWith('\ufeff') ? '\ufeff' + xml : xml;
   }
 
+  // Private methods
+
   /** Index only once per merge; null marks an ambiguous portable destination. */
   private indexRecords(records: readonly Element[]) {
     const recordsByPath = new Map<string, { path: string; record: Element } | null>();
@@ -72,10 +77,6 @@ export class GameListMerger {
       }
     }
     return { recordsByPath, unresolvedBasenames };
-  }
-
-  private pathOf(record: Element): string {
-    return Array.from(record.children).find((field) => field.tagName === 'path')?.textContent ?? '';
   }
 
   private mergeFields(
@@ -106,4 +107,9 @@ export class GameListMerger {
     }
     return changed;
   }
+
+  private pathOf(record: Element): string {
+    return Array.from(record.children).find((field) => field.tagName === 'path')?.textContent ?? '';
+  }
+
 }

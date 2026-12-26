@@ -17,6 +17,14 @@ export interface DatVisitor {
 
 /** Bounded Logiqx traversal shared by DAT consumers; never fetches a DTD or expands custom entities. */
 export class LogiqxReader {
+
+  // Public methods
+
+  public parse(xml: string, visitor: DatVisitor): void {
+    this.assertSize(Buffer.byteLength(xml, 'utf8'));
+    this.createParser(visitor).write(xml).close();
+  }
+
   public async read(filename: string, visitor: DatVisitor, signal?: AbortSignal): Promise<void> {
     throwIfCancelled(signal);
     const identity = await RegularFileIdentity.observe(filename, 'DAT changed during reading.');
@@ -52,15 +60,20 @@ export class LogiqxReader {
     }
   }
 
-  public parse(xml: string, visitor: DatVisitor): void {
-    this.assertSize(Buffer.byteLength(xml, 'utf8'));
-    this.createParser(visitor).write(xml).close();
-  }
+  // Private methods
 
   private assertSize(size: number): void {
     if (size > MAX_DAT_BYTES) {
       throw new Error('DAT exceeds 64 MiB import limit.');
     }
+  }
+
+  private attributes(attributes: Record<string, string>): Attributes {
+    const fields: Record<string, string> = Object.create(null);
+    for (const [name, value] of Object.entries(attributes)) {
+      fields[name.toLowerCase()] = value;
+    }
+    return fields;
   }
 
   private createParser(visitor: DatVisitor): SaxesParser<{ xmlns: false }> {
@@ -134,11 +147,4 @@ export class LogiqxReader {
     return parser;
   }
 
-  private attributes(attributes: Record<string, string>): Attributes {
-    const fields: Record<string, string> = Object.create(null);
-    for (const [name, value] of Object.entries(attributes)) {
-      fields[name.toLowerCase()] = value;
-    }
-    return fields;
-  }
 }

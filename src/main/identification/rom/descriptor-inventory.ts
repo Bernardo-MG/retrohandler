@@ -8,7 +8,10 @@ import { throwIfCancelled } from '../../components/cancellation';
 
 /** A scan warning or changed descriptor must not become a complete logical release by omission. */
 export class DescriptorInventoryReader {
+
   constructor(private readonly reader = new DiscDescriptorReader()) {}
+
+  // Public methods
 
   public async read(files: readonly FileObservation[], signal?: AbortSignal): Promise<DescriptorInventory> {
     const inventory = new Map(
@@ -57,9 +60,7 @@ export class DescriptorInventoryReader {
     return { known: known && !this.hasCycle(graph), playlist };
   }
 
-  private key(filename: string): string {
-    return process.platform === 'win32' ? filename.toLowerCase() : filename;
-  }
+  // Private methods
 
   private hasCycle(graph: ReadonlyMap<number, ReadonlySet<number>>): boolean {
     const incoming = new Map([...graph.keys()].map((id) => [id, 0]));
@@ -85,4 +86,9 @@ export class DescriptorInventoryReader {
     }
     return queue.length !== graph.size;
   }
+
+  private key(filename: string): string {
+    return process.platform === 'win32' ? filename.toLowerCase() : filename;
+  }
+
 }

@@ -26,11 +26,12 @@ import { launchBoxMetadata } from './launchbox-metadata';
 
 /** Retrieves metadata and refreshes the published LaunchBox catalogue. */
 export class LaunchBox implements MetadataProvider, MetadataCatalogueManager {
-  public readonly id = launchBoxConfiguration.id;
-  public readonly name = launchBoxConfiguration.name;
 
   private readonly database: LaunchBoxDatabase;
   private readonly downloader: LaunchBoxDownloader;
+
+  public readonly id = launchBoxConfiguration.id;
+  public readonly name = launchBoxConfiguration.name;
 
   constructor(
     filePath: string,
@@ -50,28 +51,7 @@ export class LaunchBox implements MetadataProvider, MetadataCatalogueManager {
     );
   }
 
-  public search(request: MetadataSearch): MetadataCandidate[] {
-    return this.database.search(request.query, request.system, request.exact).map((candidate) => ({
-      ...candidate,
-      id: String(candidate.id)
-    }));
-  }
-
-  public getMetadata(id: string): ProviderMetadata | null {
-    const numericId = Number(id);
-    if (!/^[1-9][0-9]*$/.test(id) || !Number.isSafeInteger(numericId)) {
-      return null;
-    }
-    const game = this.database.getGame(numericId);
-    if (!game) {
-      return null;
-    }
-    return launchBoxMetadata(game);
-  }
-
-  public getCatalogueStatus(): MetadataCatalogueStatus {
-    return this.database.getCatalogueStatus();
-  }
+  // Data loading
 
   public async refreshCatalogue(control: CatalogueOperationControl): Promise<MetadataCatalogueResult> {
     throwIfCancelled(control.signal, 'LaunchBox update cancelled.');
@@ -104,4 +84,30 @@ export class LaunchBox implements MetadataProvider, MetadataCatalogueManager {
       };
     });
   }
+
+  // Public methods
+
+  public getCatalogueStatus(): MetadataCatalogueStatus {
+    return this.database.getCatalogueStatus();
+  }
+
+  public getMetadata(id: string): ProviderMetadata | null {
+    const numericId = Number(id);
+    if (!/^[1-9][0-9]*$/.test(id) || !Number.isSafeInteger(numericId)) {
+      return null;
+    }
+    const game = this.database.getGame(numericId);
+    if (!game) {
+      return null;
+    }
+    return launchBoxMetadata(game);
+  }
+
+  public search(request: MetadataSearch): MetadataCandidate[] {
+    return this.database.search(request.query, request.system, request.exact).map((candidate) => ({
+      ...candidate,
+      id: String(candidate.id)
+    }));
+  }
+
 }

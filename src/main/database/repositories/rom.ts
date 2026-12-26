@@ -29,7 +29,49 @@ type ObservedRom = Omit<RomRegistrationInput, 'files'> & { files: ObservedFile[]
 
 /** Persist logical ROMs and their physical file inventory without writing to ROM locations. */
 export class SqliteRomRepository implements RomRepository, RomFileReader {
+
   constructor(private readonly executor: QueryExecutor) {}
+
+  // Public methods
+
+  /** System changes affect the logical release, not its physical inventory or fingerprints. */
+  public assignSystem(systemId: string, romIds: readonly string[]): number {
+    if (!isSystemId(systemId)) {
+      throw new Error('Invalid system ID.');
+    }
+    if (!Array.isArray(romIds)) {
+      throw new Error('Select at least one valid ROM.');
+    }
+    const ids = [...new Set(romIds)];
+    if (!ids.length || ids.some((id) => !isRomId(id))) {
+      throw new Error('Select at least one valid ROM.');
+    }
+    return this.executor.transaction(() => {
+      for (const id of ids) {
+        if (!this.executor.execute('rom.assignSystem', systemId, id)) {
+          throw new Error(`ROM not found in the library: ${id}`);
+        }
+      }
+      return ids.length;
+    });
+  }
+
+  public fileDetails(id: string): RomFileDetails[] {
+    const rom = this.requireRom(id).toData();
+    return this.filesForRom(id).map((file) => ({
+      ...file,
+      availability: this.availability(rom, file)
+    }));
+  }
+
+  public filesForRom(id: string): RomFileData[] {
+    return this.executor.findAll<RomFileData>('rom.filesForRom', id).map((row) => new RomFile(row).toData());
+  }
+
+  public findRom(id: string): Rom | null {
+    const row = this.executor.findOne<RomData>('rom.findRom', id);
+    return row ? new Rom(row) : null;
+  }
 
   public register(discoveries: readonly RomRegistrationInput[]): Rom[] {
     return this.executor.transaction(() => {
@@ -80,23 +122,6 @@ export class SqliteRomRepository implements RomRepository, RomFileReader {
       }
       return [...registered.values()].map((rom) => new Rom(rom));
     });
-  }
-
-  public findRom(id: string): Rom | null {
-    const row = this.executor.findOne<RomData>('rom.findRom', id);
-    return row ? new Rom(row) : null;
-  }
-
-  public filesForRom(id: string): RomFileData[] {
-    return this.executor.findAll<RomFileData>('rom.filesForRom', id).map((row) => new RomFile(row).toData());
-  }
-
-  public fileDetails(id: string): RomFileDetails[] {
-    const rom = this.requireRom(id).toData();
-    return this.filesForRom(id).map((file) => ({
-      ...file,
-      availability: this.availability(rom, file)
-    }));
   }
 
   /** Relocate records to files the user has already moved; never move files ourselves. */
@@ -190,28 +215,6 @@ export class SqliteRomRepository implements RomRepository, RomFileReader {
     });
   }
 
-  /** System changes affect the logical release, not its physical inventory or fingerprints. */
-  public assignSystem(systemId: string, romIds: readonly string[]): number {
-    if (!isSystemId(systemId)) {
-      throw new Error('Invalid system ID.');
-    }
-    if (!Array.isArray(romIds)) {
-      throw new Error('Select at least one valid ROM.');
-    }
-    const ids = [...new Set(romIds)];
-    if (!ids.length || ids.some((id) => !isRomId(id))) {
-      throw new Error('Select at least one valid ROM.');
-    }
-    return this.executor.transaction(() => {
-      for (const id of ids) {
-        if (!this.executor.execute('rom.assignSystem', systemId, id)) {
-          throw new Error(`ROM not found in the library: ${id}`);
-        }
-      }
-      return ids.length;
-    });
-  }
-
   public saveInspection(target: InspectionTarget, input: FileInspection): void {
     const file = new RomFile(target);
     const inspection = file.inspect(input);
@@ -244,41 +247,7 @@ export class SqliteRomRepository implements RomRepository, RomFileReader {
     });
   }
 
-  private requireRom(id: string): Rom {
-    const rom = this.findRom(id);
-    if (!rom) {
-      throw new Error('ROM not found in the library.');
-    }
-    return rom;
-  }
-
-  private inventory(): { locations: Map<string, RomData>; files: Map<string, RomFileData> } {
-    const roms = this.executor.findAll<RomData>('rom.listRoms');
-    const byId = new Map(roms.map((rom) => [rom.id, rom]));
-    const locations = new Map(roms.map((rom) => [this.locationKey(path.join(rom.path, rom.entryName)), rom]));
-    const files = new Map<string, RomFileData>();
-    for (const file of this.executor.findAll<RomFileData>('rom.listFiles')) {
-      const rom = byId.get(file.romId);
-      if (!rom) {
-        throw new Error('Physical file has no registered ROM.');
-      }
-      const key = this.fileKey(rom, file);
-      if (files.has(key)) {
-        throw new Error(`Duplicate registered physical file: ${key}`);
-      }
-      files.set(key, file);
-    }
-    return { locations, files };
-  }
-
-  private locationKey(filename: string): string {
-    const normalized = path.normalize(filename);
-    return process.platform === 'win32' ? normalized.toLowerCase() : normalized;
-  }
-
-  private fileKey(rom: RomData, file: RomFileData): string {
-    return this.locationKey(path.join(rom.path, file.relativePath, file.filename));
-  }
+  // Private methods
 
   private availability(rom: RomData, file: RomFileData): FileAvailability {
     try {
@@ -303,10 +272,38 @@ export class SqliteRomRepository implements RomRepository, RomFileReader {
     }
   }
 
+  private fileKey(rom: RomData, file: RomFileData): string {
+    return this.locationKey(path.join(rom.path, file.relativePath, file.filename));
+  }
+
   private insertRom(rom: ObservedRom): RomData {
     const id = randomUUID();
     this.executor.execute('rom.insertRom', id, rom.systemId, rom.title, rom.path, rom.entryName);
     return this.executor.findRequired<RomData>('rom.findRom', id);
+  }
+
+  private inventory(): { locations: Map<string, RomData>; files: Map<string, RomFileData> } {
+    const roms = this.executor.findAll<RomData>('rom.listRoms');
+    const byId = new Map(roms.map((rom) => [rom.id, rom]));
+    const locations = new Map(roms.map((rom) => [this.locationKey(path.join(rom.path, rom.entryName)), rom]));
+    const files = new Map<string, RomFileData>();
+    for (const file of this.executor.findAll<RomFileData>('rom.listFiles')) {
+      const rom = byId.get(file.romId);
+      if (!rom) {
+        throw new Error('Physical file has no registered ROM.');
+      }
+      const key = this.fileKey(rom, file);
+      if (files.has(key)) {
+        throw new Error(`Duplicate registered physical file: ${key}`);
+      }
+      files.set(key, file);
+    }
+    return { locations, files };
+  }
+
+  private locationKey(filename: string): string {
+    const normalized = path.normalize(filename);
+    return process.platform === 'win32' ? normalized.toLowerCase() : normalized;
   }
 
   private observe(discovery: RomRegistrationInput): ObservedRom {
@@ -356,4 +353,13 @@ export class SqliteRomRepository implements RomRepository, RomFileReader {
     }
     return { ...discovery, title, path: root, files: [...files.values()] };
   }
+
+  private requireRom(id: string): Rom {
+    const rom = this.findRom(id);
+    if (!rom) {
+      throw new Error('ROM not found in the library.');
+    }
+    return rom;
+  }
+
 }

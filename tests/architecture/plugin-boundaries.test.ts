@@ -350,7 +350,8 @@ test('LaunchBox database owns persistence without depending on acquisition or pa
     declaration.members
       .filter(ts.isMethodDeclaration)
       .filter((method) => method.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.PublicKeyword))
-      .map((method) => method.name.getText(source)),
-    ['search', 'getGame', 'getCatalogueStatus', 'refreshInfo', 'write']
+      .map((method) => method.name.getText(source))
+      .sort(),
+    ['getCatalogueStatus', 'getGame', 'refreshInfo', 'search', 'write']
   );
 });

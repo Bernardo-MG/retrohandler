@@ -8,7 +8,7 @@ import { useSystemManagement } from '../systems/useSystemManagement';
 import { usePluginManagement } from '../plugins/usePluginManagement';
 
 export interface SettingsPanelProps {
-  settings: AppSettings;
+  readonly settings: AppSettings;
   onClose(): void;
   onSaved(settings: AppSettings): void;
 }
@@ -18,7 +18,9 @@ export function useSettings({ settings, onClose, onSaved }: SettingsPanelProps) 
   const panel = useRef<HTMLElement>(null);
   const systems = useSystemManagement();
   const plugins = usePluginManagement();
+
   const busy = state.busy || systems.busy || plugins.busy;
+
   const metadataDiscovery = useCapabilityPlugins(desktopApi().listMetadataProviders);
   const artworkDiscovery = useCapabilityPlugins(desktopApi().listArtworkProviders);
 
@@ -69,6 +71,7 @@ export function useSettings({ settings, onClose, onSaved }: SettingsPanelProps) 
       first.focus();
     }
   }
+
   return {
     ...state,
     busy,

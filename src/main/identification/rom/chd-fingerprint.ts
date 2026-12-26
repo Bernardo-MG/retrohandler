@@ -11,6 +11,9 @@ const MAX_HEADER_BYTES = 124;
 
 /** Read only the declared combined data/metadata SHA-1 of CHD v4 and v5. */
 export class ChdFingerprintReader {
+
+  // Public methods
+
   public async readFile(
     identity: RegularFileIdentity,
     signal?: AbortSignal
@@ -64,6 +67,8 @@ export class ChdFingerprintReader {
     return this.parse(header.subarray(0, received), bytes);
   }
 
+  // Private methods
+
   private parse(header: Buffer, bytes: number): FingerprintData | null {
     if (header.length < 16 || header.toString('ascii', 0, 8) !== 'MComprHD') {
       throw new Error('Invalid CHD header.');
@@ -86,4 +91,5 @@ export class ChdFingerprintReader {
     const hash = header.subarray(offset, offset + 20).toString('hex');
     return /^0+$/.test(hash) ? null : { algorithm: 'chd_sha1', hash };
   }
+
 }

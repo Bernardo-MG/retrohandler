@@ -13,7 +13,10 @@ import { providerMetadataPatch } from './provider-metadata';
 
 /** Retrieve provider values outside transactions and apply only requested, available fields. */
 export class RomMetadataService {
+
   constructor(private readonly repository: RomMetadataEditor) {}
+
+  // Public methods
 
   public async applyCandidate(
     romId: string,
@@ -47,4 +50,5 @@ export class RomMetadataService {
     const patch = providerMetadataPatch(candidate, this.repository.referenceCatalogues(), fields);
     return this.repository.update(romId, patch, mode);
   }
+
 }

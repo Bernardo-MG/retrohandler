@@ -5,6 +5,7 @@ import { DirectoryIdentity } from './directory-identity';
 
 /** Owns JSON file access and its size policy, not the configuration schema. */
 export class JsonConfigurationFile {
+
   constructor(
     public readonly filePath: string,
     private readonly maxBytes = 1024 * 1024
@@ -13,6 +14,8 @@ export class JsonConfigurationFile {
       throw new Error('Invalid configuration size limit.');
     }
   }
+
+  // Public methods
 
   public static isMissing(error: unknown): boolean {
     return (error as NodeJS.ErrnoException)?.code === 'ENOENT';
@@ -49,4 +52,5 @@ export class JsonConfigurationFile {
     }
     FileWriter.writeAtomicSync(this.filePath, data);
   }
+
 }

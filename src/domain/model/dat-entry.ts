@@ -2,6 +2,7 @@ import { isNumericId } from './numeric-identity';
 import { normalizeFingerprints, type FingerprintData } from './fingerprint';
 
 export class DatEntry {
+
   public readonly fingerprints: readonly FingerprintData[];
 
   constructor(
@@ -20,4 +21,5 @@ export class DatEntry {
     );
     Object.freeze(this);
   }
+
 }

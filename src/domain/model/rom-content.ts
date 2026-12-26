@@ -24,6 +24,7 @@ export function archiveEntryPath(name: string): string {
 
 /** Content owns its member identity, size and compatible digest set. */
 export class RomContent {
+
   private readonly state: RomContentData;
 
   constructor(data: RomContentData) {
@@ -32,6 +33,8 @@ export class RomContent {
     }
     this.state = { ...data, ...RomContent.validate(data) };
   }
+
+  // Public methods
 
   public toData(): RomContentData {
     return { ...this.state, fingerprints: this.state.fingerprints.map((value) => ({ ...value })) };
@@ -47,4 +50,5 @@ export class RomContent {
     }
     return { entryPath, bytes: content.bytes, fingerprints };
   }
+
 }

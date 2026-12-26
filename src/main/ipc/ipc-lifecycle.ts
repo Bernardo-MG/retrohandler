@@ -2,9 +2,14 @@ type Invocation<Event> = (event: Event, ...args: unknown[]) => unknown;
 
 /** Owns admitted IPC invocations until their asynchronous work has settled. */
 export class IpcLifecycle<Event> {
+
   private readonly controller = new AbortController();
   private readonly active = new Set<Promise<unknown>>();
   private readonly channels = new Set<string>();
+
+  public get signal(): AbortSignal {
+    return this.controller.signal;
+  }
 
   constructor(
     private readonly ipc: {
@@ -14,9 +19,18 @@ export class IpcLifecycle<Event> {
     private readonly authorize: (event: Event) => boolean
   ) {}
 
-  public get signal(): AbortSignal {
-    return this.controller.signal;
+  // Lifecycle hooks
+
+  public async stop(): Promise<void> {
+    this.controller.abort();
+    await Promise.allSettled(this.active);
+    for (const channel of this.channels) {
+      this.ipc.removeHandler(channel);
+    }
+    this.channels.clear();
   }
+
+  // Public methods
 
   public handle(channel: string, listener: Invocation<Event>): void {
     this.signal.throwIfAborted();
@@ -38,12 +52,4 @@ export class IpcLifecycle<Event> {
     this.channels.add(channel);
   }
 
-  public async stop(): Promise<void> {
-    this.controller.abort();
-    await Promise.allSettled(this.active);
-    for (const channel of this.channels) {
-      this.ipc.removeHandler(channel);
-    }
-    this.channels.clear();
-  }
 }

@@ -4,6 +4,7 @@ import type { usePluginManagement } from './usePluginManagement';
 /** Plugin configurations are saved independently of application preferences. */
 export function PluginManagement({ model }: { model: ReturnType<typeof usePluginManagement> }) {
   const { plugins, plugin, selected, saved, rows, busy, error, notice, dirty, confirmReset } = model;
+
   return (
     <section className="settings-section">
       <h3>Plugins</h3>

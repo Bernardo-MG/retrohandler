@@ -23,6 +23,7 @@ export interface IdentificationOptions {
 
 /** Orchestrate reads outside write transactions, publishing each complete file inspection atomically. */
 export class IdentificationService {
+
   constructor(
     private readonly reader: IdentificationReader,
     private readonly catalogues: DatCatalogueRepository,
@@ -33,6 +34,32 @@ export class IdentificationService {
     private readonly descriptors = new DescriptorInventoryReader(),
     private readonly descriptorFormats = new DiscDescriptorReader()
   ) {}
+
+  // Public methods
+
+  /** A selected catalogue definition remains comparable even when no content matches it. */
+  public async compareRom(romId: string, datGameId: number, signal?: AbortSignal): Promise<DatComparison> {
+    const files = await this.observeRom(romId, signal);
+    this.assertSnapshot(romId, files);
+    throwIfCancelled(signal);
+    const game = this.reader.findDefinition(datGameId);
+    if (!game) {
+      throw new Error('DAT game definition not found.');
+    }
+    return this.evaluator.compare(game, this.comparisonContext(romId, files));
+  }
+
+  public async evaluateRom(romId: string, signal?: AbortSignal): Promise<Identification> {
+    const files = await this.observeRom(romId, signal);
+    const descriptors = await this.descriptors.read(files, signal);
+    this.assertSnapshot(romId, files);
+    throwIfCancelled(signal);
+    return this.evaluator.evaluate(
+      this.reader.definitionsForRom(romId),
+      this.comparisonContext(romId, files),
+      descriptors
+    );
+  }
 
   public async importDat(
     filename: string,
@@ -48,14 +75,6 @@ export class IdentificationService {
     const confirmed = await confirmReplacement(dat.name);
     throwIfCancelled(signal);
     return confirmed ? this.catalogues.importDat(dat, true) : null;
-  }
-
-  public listDats(): DatCatalogueReceipt[] {
-    return this.catalogues.listDats();
-  }
-
-  public removeDat(id: number): boolean {
-    return this.catalogues.removeDat(id);
   }
 
   public async inspectFile(id: number, signal?: AbortSignal): Promise<FileInspectionReceipt> {
@@ -80,28 +99,31 @@ export class IdentificationService {
     return this.inspectTargets(this.reader.targetsForSystem(systemId), options);
   }
 
-  public async evaluateRom(romId: string, signal?: AbortSignal): Promise<Identification> {
-    const files = await this.observeRom(romId, signal);
-    const descriptors = await this.descriptors.read(files, signal);
-    this.assertSnapshot(romId, files);
-    throwIfCancelled(signal);
-    return this.evaluator.evaluate(
-      this.reader.definitionsForRom(romId),
-      this.comparisonContext(romId, files),
-      descriptors
-    );
+  public listDats(): DatCatalogueReceipt[] {
+    return this.catalogues.listDats();
   }
 
-  /** A selected catalogue definition remains comparable even when no content matches it. */
-  public async compareRom(romId: string, datGameId: number, signal?: AbortSignal): Promise<DatComparison> {
-    const files = await this.observeRom(romId, signal);
-    this.assertSnapshot(romId, files);
-    throwIfCancelled(signal);
-    const game = this.reader.findDefinition(datGameId);
-    if (!game) {
-      throw new Error('DAT game definition not found.');
+  public removeDat(id: number): boolean {
+    return this.catalogues.removeDat(id);
+  }
+
+  // Private methods
+
+  private assertSnapshot(romId: string, files: readonly FileObservation[]): void {
+    const current = this.reader.targetsForRom(romId);
+    if (
+      current.length !== files.length ||
+      current.some((target, index) => !sameInspectionTarget(target, files[index].file))
+    ) {
+      throw new Error('ROM files changed during identification.');
     }
-    return this.evaluator.compare(game, this.comparisonContext(romId, files));
+  }
+
+  private assertTarget(target: InspectionTarget): void {
+    const current = this.reader.findTarget(target.id);
+    if (!current || !sameInspectionTarget(current, target)) {
+      throw new Error('Registered physical file changed during inspection.');
+    }
   }
 
   private comparisonContext(romId: string, files: readonly FileObservation[]) {
@@ -120,21 +142,6 @@ export class IdentificationService {
       })),
       matches: this.reader.matchesForRom(romId)
     };
-  }
-
-  private async inspectTargets(
-    targets: readonly InspectionTarget[],
-    options: IdentificationOptions
-  ): Promise<FileInspectionReceipt[]> {
-    throwIfCancelled(options.signal);
-    const receipts: FileInspectionReceipt[] = [];
-    for (const target of targets) {
-      const receipt = await this.inspectTarget(target, options.signal);
-      receipts.push(receipt);
-      options.onProgress?.(receipt, receipts.length, targets.length);
-      throwIfCancelled(options.signal);
-    }
-    return receipts;
   }
 
   private async inspectTarget(
@@ -171,12 +178,19 @@ export class IdentificationService {
     return { fileId: target.id, status: 'cached' };
   }
 
-  private romTargets(romId: string): InspectionTarget[] {
-    const targets = this.reader.targetsForRom(romId);
-    if (!targets.length) {
-      throw new Error('ROM has no registered physical files.');
+  private async inspectTargets(
+    targets: readonly InspectionTarget[],
+    options: IdentificationOptions
+  ): Promise<FileInspectionReceipt[]> {
+    throwIfCancelled(options.signal);
+    const receipts: FileInspectionReceipt[] = [];
+    for (const target of targets) {
+      const receipt = await this.inspectTarget(target, options.signal);
+      receipts.push(receipt);
+      options.onProgress?.(receipt, receipts.length, targets.length);
+      throwIfCancelled(options.signal);
     }
-    return targets;
+    return receipts;
   }
 
   private async observeRom(romId: string, signal?: AbortSignal): Promise<FileObservation[]> {
@@ -187,20 +201,12 @@ export class IdentificationService {
     return files;
   }
 
-  private assertTarget(target: InspectionTarget): void {
-    const current = this.reader.findTarget(target.id);
-    if (!current || !sameInspectionTarget(current, target)) {
-      throw new Error('Registered physical file changed during inspection.');
+  private romTargets(romId: string): InspectionTarget[] {
+    const targets = this.reader.targetsForRom(romId);
+    if (!targets.length) {
+      throw new Error('ROM has no registered physical files.');
     }
+    return targets;
   }
 
-  private assertSnapshot(romId: string, files: readonly FileObservation[]): void {
-    const current = this.reader.targetsForRom(romId);
-    if (
-      current.length !== files.length ||
-      current.some((target, index) => !sameInspectionTarget(target, files[index].file))
-    ) {
-      throw new Error('ROM files changed during identification.');
-    }
-  }
 }

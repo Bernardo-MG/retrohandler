@@ -46,10 +46,12 @@ export interface ExportValidator {
 
 /** A folder write failed after changing files or creating backups. */
 export class FolderExportError extends Error {
+
   constructor(
     readonly receipt: ExportReceipt,
     cause: unknown
   ) {
     super(cause instanceof Error ? cause.message : String(cause), { cause });
   }
+
 }

@@ -15,7 +15,16 @@ interface MutableCatalogue {
 
 /** Preserve each explicit game, its parent and all expected entries, even if a dump is unknown. */
 export class DatCatalogueReader {
+
   constructor(private readonly reader = new LogiqxReader()) {}
+
+  // Public methods
+
+  public parse(xml: string): DatCatalogueDefinition {
+    const catalogue: MutableCatalogue = { name: 'Imported DAT', games: [] };
+    this.reader.parse(xml, this.visitor(catalogue));
+    return DatCatalogue.normalize(catalogue);
+  }
 
   public async read(filename: string, signal?: AbortSignal): Promise<DatCatalogueDefinition> {
     const catalogue: MutableCatalogue = {
@@ -26,11 +35,7 @@ export class DatCatalogueReader {
     return DatCatalogue.normalize(catalogue);
   }
 
-  public parse(xml: string): DatCatalogueDefinition {
-    const catalogue: MutableCatalogue = { name: 'Imported DAT', games: [] };
-    this.reader.parse(xml, this.visitor(catalogue));
-    return DatCatalogue.normalize(catalogue);
-  }
+  // Private methods
 
   private visitor(catalogue: MutableCatalogue): DatVisitor {
     return {
@@ -62,4 +67,5 @@ export class DatCatalogueReader {
       }
     };
   }
+
 }

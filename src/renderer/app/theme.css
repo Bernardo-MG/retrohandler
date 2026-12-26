@@ -4,18 +4,6 @@
   color-scheme: dark;
 }
 
-.settings-nav {
-  width: 100%;
-  border: 0;
-  background: transparent;
-  text-align: left;
-}
-
-.settings-nav:not(:disabled):hover {
-  background: #28264f;
-  color: #c9c3ff;
-}
-
 .settings-overlay {
   position: fixed;
   inset: 0;
@@ -106,16 +94,14 @@
 
 .settings-line,
 .settings-actions,
-.settings-footer,
-.settings-artwork-heading {
+.settings-footer {
   display: flex;
   align-items: center;
   gap: 9px;
   flex-wrap: wrap;
 }
 
-.settings-line,
-.settings-artwork-heading {
+.settings-line {
   justify-content: space-between;
 }
 
@@ -196,14 +182,11 @@
   color: #c5f6df;
 }
 
-.settings-artwork-heading .secondary {
-  padding: 7px 11px;
-}
-
 @media (max-width: 700px) {
   .settings-grid {
     grid-template-columns: 1fr;
   }
+
   .settings-paths {
     grid-template-columns: 1fr;
   }
@@ -218,16 +201,6 @@
   background: #f4f6fa;
 }
 
-:root[data-theme='light'] .sidebar {
-  background: #e9edf5;
-  border-color: #cbd4e3;
-}
-
-:root[data-theme='light'] .stat,
-:root[data-theme='light'] .library,
-:root[data-theme='light'] .scan-status,
-:root[data-theme='light'] .game-card,
-:root[data-theme='light'] .metadata-overlay .metadata-panel,
 :root[data-theme='light'] .export-panel,
 :root[data-theme='light'] .settings-panel,
 :root[data-theme='light'] .settings-footer {
@@ -236,10 +209,6 @@
   border-color: #cbd4e3;
 }
 
-:root[data-theme='light'] .sidebar-bottom,
-:root[data-theme='light'] .pagination,
-:root[data-theme='light'] .metadata-search,
-:root[data-theme='light'] .metadata-result,
 :root[data-theme='light'] .settings-section,
 :root[data-theme='light'] .settings-mappings > div,
 :root[data-theme='light'] .export-preview,
@@ -247,39 +216,7 @@
   border-color: #dce3ed;
 }
 
-:root[data-theme='light'] .nav-title,
-:root[data-theme='light'] .eyebrow,
-:root[data-theme='light'] .ready {
-  color: #5a438f;
-}
-
-:root[data-theme='light'] .subtitle,
-:root[data-theme='light'] .stat span,
-:root[data-theme='light'] .sidebar-bottom,
-:root[data-theme='light'] .brand span,
-:root[data-theme='light'] .footnote,
-:root[data-theme='light'] .limit,
-:root[data-theme='light'] .empty-small,
-:root[data-theme='light'] .empty p,
-:root[data-theme='light'] .safe,
-:root[data-theme='light'] .system-directory,
-:root[data-theme='light'] .library h2 span,
-:root[data-theme='light'] .nav-item,
-:root[data-theme='light'] .system-item,
-:root[data-theme='light'] .system-item > span:last-child,
-:root[data-theme='light'] .game-name small,
-:root[data-theme='light'] .game-card small,
-:root[data-theme='light'] .identified-title,
-:root[data-theme='light'] .identity-filter,
-:root[data-theme='light'] .sort-desc,
-:root[data-theme='light'] .pagination,
-:root[data-theme='light'] .scan-status p,
-:root[data-theme='light'] .scan-status small,
 :root[data-theme='light'] .metadata-heading small,
-:root[data-theme='light'] .metadata-search p,
-:root[data-theme='light'] .metadata-system-hint,
-:root[data-theme='light'] .metadata-fields label,
-:root[data-theme='light'] .metadata-search label,
 :root[data-theme='light'] .export-panel p,
 :root[data-theme='light'] .export-panel h3,
 :root[data-theme='light'] .settings-section p,
@@ -288,32 +225,6 @@
   color: #485773;
 }
 
-:root[data-theme='light'] .nav-item.active,
-:root[data-theme='light'] .system-item.selected,
-:root[data-theme='light'] .settings-nav:not(:disabled):hover {
-  background: #dcd5fb;
-  color: #4c3692;
-}
-
-:root[data-theme='light'] .soon {
-  color: #56647a;
-  border-color: #b6c1d4;
-}
-
-:root[data-theme='light'] .stat-icon,
-:root[data-theme='light'] .game-icon,
-:root[data-theme='light'] .game-card-placeholder {
-  background: #e9e4fa;
-  color: #5741a5;
-}
-
-:root[data-theme='light'] .empty-graphic {
-  background: radial-gradient(circle, #ece5ff 5%, #e4dcfb 50%, #f4f0fc 75%);
-  border-color: #d4c8fa;
-  color: #5741a5;
-}
-
-:root[data-theme='light'] .search,
 :root[data-theme='light'] input:not([type='checkbox']):not([type='radio']),
 :root[data-theme='light'] select,
 :root[data-theme='light'] textarea {
@@ -322,23 +233,13 @@
   border-color: #b6c1d4;
 }
 
-:root[data-theme='light'] .search input {
-  background: transparent;
-}
-
 :root[data-theme='light'] th {
   background: #edf1f7;
   color: #43516a;
 }
 
-:root[data-theme='light'] td,
-:root[data-theme='light'] .game-name strong {
+:root[data-theme='light'] td {
   color: #26344d;
-}
-
-:root[data-theme='light'] .pill {
-  background: #e7ecf4;
-  color: #364660;
 }
 
 :root[data-theme='light'] .primary,
@@ -350,23 +251,6 @@
 :root[data-theme='light'] .primary:hover,
 :root[data-theme='light'] .secondary:hover {
   background: #5035aa;
-}
-
-:root[data-theme='light'] .pagination button,
-:root[data-theme='light'] .system-directory button,
-:root[data-theme='light'] .view-switch button,
-:root[data-theme='light'] .metadata-edit,
-:root[data-theme='light'] .metadata-result button,
-:root[data-theme='light'] .dismiss-error {
-  background: #e7ecf4;
-  border-color: #b6c1d4;
-  color: #26344d;
-}
-
-:root[data-theme='light'] .view-switch button[aria-pressed='true'] {
-  background: #dcd5fb;
-  border-color: #8f7adb;
-  color: #4c3692;
 }
 
 :root[data-theme='light'] .error,
@@ -383,20 +267,6 @@
   color: #17613d;
 }
 
-:root[data-theme='light'] .identity-verified {
-  color: #146b3a;
-}
-
-:root[data-theme='light'] .identity-probable {
-  color: #855900;
-}
-
-:root[data-theme='light'] .identity-ambiguous,
-:root[data-theme='light'] .identity-error {
-  color: #a12b3a;
-}
-
-:root[data-theme='light'] .metadata-overlay,
 :root[data-theme='light'] .export-overlay,
 :root[data-theme='light'] .settings-overlay {
   background: rgba(31, 41, 55, 0.52);

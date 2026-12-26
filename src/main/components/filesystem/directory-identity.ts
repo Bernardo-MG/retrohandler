@@ -4,20 +4,14 @@ import { RegularFileIdentity } from './regular-file-identity';
 
 /** Retain the identity of a directory across asynchronous filesystem operations. */
 export class DirectoryIdentity {
+
   private constructor(
     private readonly folder: string,
     readonly canonical: string,
     private readonly stats: Stats
   ) {}
 
-  public static observe(folder: string): DirectoryIdentity {
-    const canonical = resolveSafeDirectorySync(folder);
-    const stats = lstatSync(canonical);
-    if (!stats.isDirectory()) {
-      throw new Error(`Not a regular directory: ${folder}`);
-    }
-    return new DirectoryIdentity(folder, canonical, stats);
-  }
+  // Public methods
 
   public assertUnchanged(): void {
     const canonical = resolveSafeDirectorySync(this.folder);
@@ -30,4 +24,14 @@ export class DirectoryIdentity {
       throw new Error(`Filesystem directory changed during operation: ${this.folder}`);
     }
   }
+
+  public static observe(folder: string): DirectoryIdentity {
+    const canonical = resolveSafeDirectorySync(folder);
+    const stats = lstatSync(canonical);
+    if (!stats.isDirectory()) {
+      throw new Error(`Not a regular directory: ${folder}`);
+    }
+    return new DirectoryIdentity(folder, canonical, stats);
+  }
+
 }

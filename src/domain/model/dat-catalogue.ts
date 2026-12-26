@@ -20,6 +20,7 @@ export interface DatCatalogueDefinition {
 }
 
 export class DatCatalogue {
+
   public readonly name: string;
 
   constructor(
@@ -35,6 +36,8 @@ export class DatCatalogue {
     }
     Object.freeze(this);
   }
+
+  // Public methods
 
   /** Validate an import as a whole before replacing any existing catalogue. */
   public static normalize(dat: DatCatalogueDefinition): DatCatalogueDefinition {
@@ -79,4 +82,5 @@ export class DatCatalogue {
     }
     return { name: catalogue.name, games };
   }
+
 }

@@ -50,6 +50,7 @@ export function validateInspection(inspection: FileInspection): FileInspection {
 
 /** Registered file state; a new physical version invalidates its inspection. */
 export class RomFile {
+
   private state: RomFileData;
 
   constructor(data: RomFileData) {
@@ -70,6 +71,19 @@ export class RomFile {
       throw new Error('Invalid registered physical file.');
     }
     this.state = { ...data };
+  }
+
+  // Public methods
+
+  public inspect(input: FileInspection): FileInspection {
+    const inspection = validateInspection(input);
+    this.state = {
+      ...this.state,
+      bytes: inspection.bytes,
+      modifiedAt: inspection.modifiedAt,
+      inspectionStatus: inspection.status
+    };
+    return inspection;
   }
 
   public observe(bytes: number, modifiedAt: number | null): boolean {
@@ -102,18 +116,8 @@ export class RomFile {
     return true;
   }
 
-  public inspect(input: FileInspection): FileInspection {
-    const inspection = validateInspection(input);
-    this.state = {
-      ...this.state,
-      bytes: inspection.bytes,
-      modifiedAt: inspection.modifiedAt,
-      inspectionStatus: inspection.status
-    };
-    return inspection;
-  }
-
   public toData(): RomFileData {
     return { ...this.state };
   }
+
 }

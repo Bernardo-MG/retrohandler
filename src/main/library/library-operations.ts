@@ -1,6 +1,9 @@
 /** Serialize operations that mutate the library or depend on a stable inventory during writes. */
 export class LibraryOperations {
+
   private active: string | null = null;
+
+  // Public methods
 
   public assertIdle(): void {
     if (this.active !== null) {
@@ -17,4 +20,5 @@ export class LibraryOperations {
       this.active = null;
     }
   }
+
 }

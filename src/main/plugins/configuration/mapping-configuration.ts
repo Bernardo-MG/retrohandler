@@ -18,12 +18,17 @@ export interface MappingDefinition<K extends MappingValueKind> extends RegistryI
 export class MappingConfiguration<K extends MappingValueKind>
   implements PluginConfiguration<MappingConfigurationSnapshot<K>>
 {
-  private current: PluginMappings<K>;
-  private readonly defaults: PluginMappings<K>;
-  private readonly warning: string | null;
 
+  private readonly defaults: PluginMappings<K>;
   public readonly id: string;
   public readonly name: string;
+  private readonly warning: string | null;
+
+  public get mappings(): PluginMappings<K> {
+    return this.current;
+  }
+
+  private current: PluginMappings<K>;
 
   constructor(
     private readonly file: JsonConfigurationFile,
@@ -43,18 +48,10 @@ export class MappingConfiguration<K extends MappingValueKind>
     }
   }
 
-  public get mappings(): PluginMappings<K> {
-    return this.current;
-  }
+  // Public methods
 
-  public snapshot(): MappingConfigurationSnapshot<K> {
-    return {
-      pluginId: this.id,
-      kind: this.definition.kind,
-      label: this.definition.label,
-      mappings: this.mappings,
-      warning: this.warning
-    };
+  public reset(): MappingConfigurationSnapshot<K> {
+    return this.save(this.defaults);
   }
 
   public save(value: unknown): MappingConfigurationSnapshot<K> {
@@ -67,9 +64,17 @@ export class MappingConfiguration<K extends MappingValueKind>
     return this.snapshot();
   }
 
-  public reset(): MappingConfigurationSnapshot<K> {
-    return this.save(this.defaults);
+  public snapshot(): MappingConfigurationSnapshot<K> {
+    return {
+      pluginId: this.id,
+      kind: this.definition.kind,
+      label: this.definition.label,
+      mappings: this.mappings,
+      warning: this.warning
+    };
   }
+
+  // Private methods
 
   private validateRecord(value: unknown): PluginMappings<K> {
     if (
@@ -89,4 +94,5 @@ export class MappingConfiguration<K extends MappingValueKind>
     }
     return Object.freeze(result);
   }
+
 }

@@ -9,6 +9,7 @@ interface Reservation {
 
 /** A destination namespace shared by all selected releases and generated files. */
 export class RetroPieFolderInventory {
+
   private readonly paths = new Map<string, Reservation>();
   private readonly exclusiveDirectories = new Map<string, RetroPieReference | null>();
 
@@ -22,6 +23,8 @@ export class RetroPieFolderInventory {
       this.exclusiveDirectories.set(portablePathKey(retroPiePaths.artworkDirectory), null);
     }
   }
+
+  // Public methods
 
   public validate(references: readonly RetroPieReference[]): void {
     for (const reference of references) {
@@ -49,6 +52,12 @@ export class RetroPieFolderInventory {
     }
   }
 
+  // Private methods
+
+  private conflict(name: string): never {
+    throw new Error(`Duplicate export destination: ${retroPiePaths.folder(this.folder)}/${name}`);
+  }
+
   private reserve(name: string, kind: Reservation['kind']): void {
     const key = portablePathKey(name);
     const existing = this.paths.get(key);
@@ -58,7 +67,4 @@ export class RetroPieFolderInventory {
     this.paths.set(key, { path: name, kind });
   }
 
-  private conflict(name: string): never {
-    throw new Error(`Duplicate export destination: ${retroPiePaths.folder(this.folder)}/${name}`);
-  }
 }

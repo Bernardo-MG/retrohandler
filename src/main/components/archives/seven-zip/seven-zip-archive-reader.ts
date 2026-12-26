@@ -9,10 +9,23 @@ import { SevenZipExtractor } from './seven-zip-extractor';
 
 /** List and stream supported archives using the configured 7-Zip executable. */
 export class SevenZipArchiveReader implements ArchiveFormatReader {
+
   private readonly extractor: SevenZipExtractor;
 
   constructor(executable = resolveSevenZipExecutable()) {
     this.extractor = new SevenZipExtractor(executable);
+  }
+
+  // Lifecycle hooks
+
+  public async open(filename: string, entryName: string, signal?: AbortSignal): Promise<Readable> {
+    return this.extractor.extract(filename, entryName, signal);
+  }
+
+  // Public methods
+
+  public async list(filename: string, signal?: AbortSignal): Promise<ArchiveEntry[]> {
+    return parse7ZipListing(await this.extractor.list(filename, signal));
   }
 
   public async supports(filename: string, signal?: AbortSignal): Promise<boolean> {
@@ -20,11 +33,4 @@ export class SevenZipArchiveReader implements ArchiveFormatReader {
     return isArchiveExtension(archiveExtension(filename));
   }
 
-  public async list(filename: string, signal?: AbortSignal): Promise<ArchiveEntry[]> {
-    return parse7ZipListing(await this.extractor.list(filename, signal));
-  }
-
-  public async open(filename: string, entryName: string, signal?: AbortSignal): Promise<Readable> {
-    return this.extractor.extract(filename, entryName, signal);
-  }
 }

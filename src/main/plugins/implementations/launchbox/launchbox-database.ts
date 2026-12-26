@@ -47,9 +47,11 @@ const TEMPORARY_SUFFIX = new RegExp(
 
 /** Owns the published catalogue and builds replacements using independent connections. */
 export class LaunchBoxDatabase {
-  private writing = false;
+
   private readonly readRegistry: SqlQueryRegistry;
   private readonly writeRegistry: SqlQueryRegistry;
+
+  private writing = false;
 
   /** Construct while the application exclusively owns the catalogue directory. */
   constructor(
@@ -67,85 +69,7 @@ export class LaunchBoxDatabase {
     }
   }
 
-  public search(term: string, platform: string, exact = false): LaunchBoxMatch[] {
-    const criteria = this.searchCriteria(term, platform);
-    if (!criteria.title || criteria.title.length > 160) {
-      throw new Error('Invalid LaunchBox search.');
-    }
-    if (exact) {
-      return this.read((executor) =>
-        executor.findAll<LaunchBoxMatch>(
-          'launchbox.searchExact',
-          criteria.title,
-          JSON.stringify(criteria.platforms)
-        )
-      );
-    }
-    const escaped = criteria.title.replace(/[!%_]/g, (c) => `!${c}`);
-    return this.read((executor) =>
-      executor.findAll<LaunchBoxMatch>(
-        'launchbox.search',
-        `${escaped}%`,
-        criteria.title,
-        JSON.stringify(criteria.platforms)
-      )
-    );
-  }
-
-  private searchCriteria(title: string, platform: string): { title: string; platforms: readonly string[] } {
-    const id = this.catalogue().lookup(platform)?.id;
-    const mappings = this.mappings();
-    const configured = id && Object.hasOwn(mappings, id) ? (mappings[id] ?? []) : [];
-    return {
-      title: title.trim(),
-      platforms: Array.from(new Set([platform, ...configured].map((name) => name.trim()).filter(Boolean)))
-    };
-  }
-
-  public getGame(id: number): LaunchBoxGame | null {
-    return this.read((executor) => executor.findOne<LaunchBoxGame>('launchbox.getGame', id));
-  }
-
-  public getCatalogueStatus(): MetadataCatalogueStatus {
-    try {
-      const access = this.open();
-      if (access.status === 'available') {
-        access.connection.close();
-      }
-      return access.status;
-    } catch (error) {
-      return error instanceof UnsupportedJournalModeError ? 'incompatible' : 'invalid';
-    }
-  }
-
-  /** Validators are usable only when the corresponding published database is readable. */
-  public refreshInfo(): LaunchBoxRefreshInfo | null {
-    try {
-      return this.read((executor) => {
-        const { count, url, etag, lastModified } = executor.findRequired<{
-          count: number;
-          url: string | null;
-          etag: string | null;
-          lastModified: string | null;
-        }>('launchbox.refreshInfo');
-        return { count, validator: url === null ? null : { url, etag, lastModified } };
-      });
-    } catch {
-      return null;
-    }
-  }
-
-  private read<T>(operation: (executor: QueryExecutor) => T): T {
-    const access = this.open();
-    if (access.status !== 'available') {
-      throw new Error(access.message);
-    }
-    try {
-      return operation(access.connection.executor);
-    } finally {
-      access.connection.close();
-    }
-  }
+  // Lifecycle hooks
 
   private open(): CatalogueAccess {
     if (!this.checkCatalogueFile(this.filePath)) {
@@ -180,30 +104,66 @@ export class LaunchBoxDatabase {
     }
   }
 
-  private createReadRegistry(): SqlQueryRegistry {
-    const registry = new SqlQueryRegistry();
-    registry.load('launchbox', path.join(__dirname, 'sql', 'read.sql'));
-    return registry;
+  // Data loading
+
+  /** Validators are usable only when the corresponding published database is readable. */
+  public refreshInfo(): LaunchBoxRefreshInfo | null {
+    try {
+      return this.read((executor) => {
+        const { count, url, etag, lastModified } = executor.findRequired<{
+          count: number;
+          url: string | null;
+          etag: string | null;
+          lastModified: string | null;
+        }>('launchbox.refreshInfo');
+        return { count, validator: url === null ? null : { url, etag, lastModified } };
+      });
+    } catch {
+      return null;
+    }
   }
 
-  private cleanupAbandonedFiles(): void {
-    const directory = resolveSafeDirectorySync(path.dirname(this.filePath));
-    if (!lstatSync(directory, { throwIfNoEntry: false })) {
-      return;
-    }
-    const prefix = `${path.basename(this.filePath)}.`;
-    for (const entry of readdirSync(directory, { withFileTypes: true })) {
-      if (
-        entry.isFile() &&
-        entry.name.startsWith(prefix) &&
-        TEMPORARY_SUFFIX.test(entry.name.slice(prefix.length))
-      ) {
-        const file = path.join(resolveSafeDirectorySync(directory), entry.name);
-        if (lstatSync(file, { throwIfNoEntry: false })?.isFile()) {
-          rmSync(file, { force: true });
-        }
+  // Public methods
+
+  public getCatalogueStatus(): MetadataCatalogueStatus {
+    try {
+      const access = this.open();
+      if (access.status === 'available') {
+        access.connection.close();
       }
+      return access.status;
+    } catch (error) {
+      return error instanceof UnsupportedJournalModeError ? 'incompatible' : 'invalid';
     }
+  }
+
+  public getGame(id: number): LaunchBoxGame | null {
+    return this.read((executor) => executor.findOne<LaunchBoxGame>('launchbox.getGame', id));
+  }
+
+  public search(term: string, platform: string, exact = false): LaunchBoxMatch[] {
+    const criteria = this.searchCriteria(term, platform);
+    if (!criteria.title || criteria.title.length > 160) {
+      throw new Error('Invalid LaunchBox search.');
+    }
+    if (exact) {
+      return this.read((executor) =>
+        executor.findAll<LaunchBoxMatch>(
+          'launchbox.searchExact',
+          criteria.title,
+          JSON.stringify(criteria.platforms)
+        )
+      );
+    }
+    const escaped = criteria.title.replace(/[!%_]/g, (c) => `!${c}`);
+    return this.read((executor) =>
+      executor.findAll<LaunchBoxMatch>(
+        'launchbox.search',
+        `${escaped}%`,
+        criteria.title,
+        JSON.stringify(criteria.platforms)
+      )
+    );
   }
 
   public async write(
@@ -269,6 +229,8 @@ export class LaunchBoxDatabase {
     }
   }
 
+  // Private methods
+
   private async build(
     file: string,
     games: AsyncIterable<LaunchBoxGame> | Iterable<LaunchBoxGame>,
@@ -333,13 +295,6 @@ export class LaunchBoxDatabase {
     }
   }
 
-  private createWriteRegistry(): SqlQueryRegistry {
-    const registry = new SqlQueryRegistry();
-    registry.load('launchbox', path.join(__dirname, 'sql', 'write.sql'));
-    registry.load('launchbox', path.join(__dirname, 'sql', 'schema.sql'));
-    return registry;
-  }
-
   /** A catalogue may be absent, but it must never be accompanied by a live or stale journal. */
   private checkCatalogueFile(file: string): boolean {
     resolveSafeDirectorySync(path.dirname(file));
@@ -355,4 +310,60 @@ export class LaunchBoxDatabase {
     }
     return info !== undefined;
   }
+
+  private cleanupAbandonedFiles(): void {
+    const directory = resolveSafeDirectorySync(path.dirname(this.filePath));
+    if (!lstatSync(directory, { throwIfNoEntry: false })) {
+      return;
+    }
+    const prefix = `${path.basename(this.filePath)}.`;
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      if (
+        entry.isFile() &&
+        entry.name.startsWith(prefix) &&
+        TEMPORARY_SUFFIX.test(entry.name.slice(prefix.length))
+      ) {
+        const file = path.join(resolveSafeDirectorySync(directory), entry.name);
+        if (lstatSync(file, { throwIfNoEntry: false })?.isFile()) {
+          rmSync(file, { force: true });
+        }
+      }
+    }
+  }
+
+  private createReadRegistry(): SqlQueryRegistry {
+    const registry = new SqlQueryRegistry();
+    registry.load('launchbox', path.join(__dirname, 'sql', 'read.sql'));
+    return registry;
+  }
+
+  private createWriteRegistry(): SqlQueryRegistry {
+    const registry = new SqlQueryRegistry();
+    registry.load('launchbox', path.join(__dirname, 'sql', 'write.sql'));
+    registry.load('launchbox', path.join(__dirname, 'sql', 'schema.sql'));
+    return registry;
+  }
+
+  private read<T>(operation: (executor: QueryExecutor) => T): T {
+    const access = this.open();
+    if (access.status !== 'available') {
+      throw new Error(access.message);
+    }
+    try {
+      return operation(access.connection.executor);
+    } finally {
+      access.connection.close();
+    }
+  }
+
+  private searchCriteria(title: string, platform: string): { title: string; platforms: readonly string[] } {
+    const id = this.catalogue().lookup(platform)?.id;
+    const mappings = this.mappings();
+    const configured = id && Object.hasOwn(mappings, id) ? (mappings[id] ?? []) : [];
+    return {
+      title: title.trim(),
+      platforms: Array.from(new Set([platform, ...configured].map((name) => name.trim()).filter(Boolean)))
+    };
+  }
+
 }

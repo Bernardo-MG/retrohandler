@@ -21,7 +21,40 @@ const SORTS = {
 
 /** Read logical releases and their optional game relationships. */
 export class SqliteLibraryRepository implements LibraryReader {
+
   constructor(private readonly executor: QueryExecutor) {}
+
+  // Public methods
+
+  public findEntry(romId: string): LibraryRecord | null {
+    const sql = this.executor.queries.render(`${NAMESPACE}.findEntry`, {
+      source: this.executor.queries.sql(`${NAMESPACE}.source`),
+      columns: this.executor.queries.sql(`${NAMESPACE}.columns`),
+      details: this.executor.queries.sql(`${NAMESPACE}.details`),
+      files: this.fileTotals('WHERE rom_id = ?')
+    });
+    return this.executor.findOne<LibraryRecord>({ sql }, romId, romId);
+  }
+
+  public findGame(id: number): GameGroup | null {
+    return this.executor.findOne<GameGroup>(`${NAMESPACE}.findGame`, id);
+  }
+
+  public listGames(): GameGroup[] {
+    return this.executor.findAll<GameGroup>(`${NAMESPACE}.listGames`);
+  }
+
+  public matchingRomIds(query: LibraryQuery): string[] {
+    const { source, where, params, order, direction } = this.selection(query);
+    const sql = this.executor.queries.render(`${NAMESPACE}.matchingIds`, {
+      source,
+      where,
+      order,
+      direction,
+      files: query.sort === 'bytes' ? this.fileTotals() : ''
+    });
+    return this.executor.findAll<{ id: string }>({ sql }, ...params).map(({ id }) => id);
+  }
 
   public queryLibrary(query: LibraryQuery): LibraryPage<LibraryRecord> {
     const { source, where, params, order, direction } = this.selection(query);
@@ -39,28 +72,6 @@ export class SqliteLibraryRepository implements LibraryReader {
       total: this.executor.findRequired<{ total: number }>({ sql: count }, ...params).total,
       items: this.executor.findAll<LibraryRecord>({ sql: page }, ...params, query.limit, query.offset)
     }));
-  }
-
-  public matchingRomIds(query: LibraryQuery): string[] {
-    const { source, where, params, order, direction } = this.selection(query);
-    const sql = this.executor.queries.render(`${NAMESPACE}.matchingIds`, {
-      source,
-      where,
-      order,
-      direction,
-      files: query.sort === 'bytes' ? this.fileTotals() : ''
-    });
-    return this.executor.findAll<{ id: string }>({ sql }, ...params).map(({ id }) => id);
-  }
-
-  public findEntry(romId: string): LibraryRecord | null {
-    const sql = this.executor.queries.render(`${NAMESPACE}.findEntry`, {
-      source: this.executor.queries.sql(`${NAMESPACE}.source`),
-      columns: this.executor.queries.sql(`${NAMESPACE}.columns`),
-      details: this.executor.queries.sql(`${NAMESPACE}.details`),
-      files: this.fileTotals('WHERE rom_id = ?')
-    });
-    return this.executor.findOne<LibraryRecord>({ sql }, romId, romId);
   }
 
   public statistics(): LibraryStatistics {
@@ -84,13 +95,7 @@ export class SqliteLibraryRepository implements LibraryReader {
     }));
   }
 
-  public listGames(): GameGroup[] {
-    return this.executor.findAll<GameGroup>(`${NAMESPACE}.listGames`);
-  }
-
-  public findGame(id: number): GameGroup | null {
-    return this.executor.findOne<GameGroup>(`${NAMESPACE}.findGame`, id);
-  }
+  // Private methods
 
   private fileTotals(scope: '' | 'WHERE rom_id = ?' = ''): string {
     return this.executor.queries.render(`${NAMESPACE}.files`, { scope });
@@ -167,4 +172,5 @@ export class SqliteLibraryRepository implements LibraryReader {
       throw new Error('Invalid library sort.');
     }
   }
+
 }

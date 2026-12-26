@@ -10,6 +10,9 @@ const CHUNK_BYTES = 256 * 1024;
 
 /** Verify byte counts and file identity while calculating streaming fingerprints. */
 export class FingerprintReader {
+
+  // Public methods
+
   public async readFile(filename: string, signal?: AbortSignal): Promise<FileFingerprint> {
     throwIfCancelled(signal);
     const identity = await RegularFileIdentity.observe(filename, 'File changed during hashing.');
@@ -65,4 +68,5 @@ export class FingerprintReader {
       throw error;
     }
   }
+
 }

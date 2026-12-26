@@ -13,6 +13,7 @@ import { throwIfCancelled } from '../components/cancellation';
 
 /** Calculate identification from current observations rather than storing a second status. */
 export class LibraryService {
+
   constructor(
     private readonly library: Pick<
       LibraryReader,
@@ -22,20 +23,14 @@ export class LibraryService {
     private readonly roms: Pick<RomRepository, 'relocate' | 'remove' | 'assignSystem'> & RomFileReader
   ) {}
 
-  public statistics() {
-    return this.library.statistics();
-  }
-  public fileDetails(id: string) {
-    return this.roms.fileDetails(id);
-  }
-  public relocate(id: string, directory: string, entryName: string) {
-    return this.roms.relocate(id, directory, entryName).toData();
-  }
-  public remove(ids: readonly string[]) {
-    return this.roms.remove(ids);
-  }
+  // Public methods
+
   public assignSystem(systemId: string, ids: readonly string[]) {
     return this.roms.assignSystem(systemId, ids);
+  }
+
+  public fileDetails(id: string) {
+    return this.roms.fileDetails(id);
   }
 
   public async queryLibrary(
@@ -82,6 +77,24 @@ export class LibraryService {
     return { items, total };
   }
 
+  public relocate(id: string, directory: string, entryName: string) {
+    return this.roms.relocate(id, directory, entryName).toData();
+  }
+
+  public remove(ids: readonly string[]) {
+    return this.roms.remove(ids);
+  }
+
+  public statistics() {
+    return this.library.statistics();
+  }
+
+  // Private methods
+
+  private entry(record: LibraryRecord, result: Identification): LibraryEntry {
+    return { ...record, identificationStatus: result.status, completeness: result.completeness };
+  }
+
   private async evaluate(romId: string, signal?: AbortSignal): Promise<Identification> {
     throwIfCancelled(signal);
     const result = await this.identification.evaluateRom(romId, signal);
@@ -89,7 +102,4 @@ export class LibraryService {
     return result;
   }
 
-  private entry(record: LibraryRecord, result: Identification): LibraryEntry {
-    return { ...record, identificationStatus: result.status, completeness: result.completeness };
-  }
 }

@@ -9,19 +9,11 @@ const GDI_TRACK = /^\s*\d+\s+\d+\s+\d+\s+\d+\s+(?:"([^"]+)"|(\S+))\s+\d+/i;
 
 /** Read bounded descriptor references without opening any referenced file. */
 export class DiscDescriptorReader {
-  public supports(filename: string): boolean {
-    return /\.(cue|gdi)$/i.test(filename);
-  }
+
+  // Public methods
 
   public isPlaylist(filename: string): boolean {
     return /\.m3u8?$/i.test(filename);
-  }
-
-  public async readTracks(filename: string): Promise<Set<string>> {
-    const references = await this.readReferences(filename);
-    return new Set(
-      [...references].filter((name) => this.isLocalName(name)).map((name) => name.toLowerCase())
-    );
   }
 
   /** Preserve reference spelling and directory components for logical ROM discovery. */
@@ -62,6 +54,12 @@ export class DiscDescriptorReader {
     return target;
   }
 
+  public supports(filename: string): boolean {
+    return /\.(cue|gdi)$/i.test(filename);
+  }
+
+  // Private methods
+
   private parsePlaylist(lines: readonly string[]): Set<string> {
     const references = new Set<string>();
     for (const line of lines) {
@@ -89,12 +87,4 @@ export class DiscDescriptorReader {
     return tracks;
   }
 
-  private isLocalName(name: string): boolean {
-    return (
-      name !== '.' &&
-      name !== '..' &&
-      name === path.posix.basename(name) &&
-      name === path.win32.basename(name)
-    );
-  }
 }

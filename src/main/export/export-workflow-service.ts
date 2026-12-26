@@ -5,9 +5,18 @@ import type { ExportService, ExportSelection } from '.';
 
 /** Own the captured export selection and consume it at most once. */
 export class ExportWorkflowService {
+
   private pending: { id: string; selection: ExportSelection; service: ExportService } | null = null;
 
   constructor(private readonly exporters: RegistryView<ExportService>) {}
+
+  // Public methods
+
+  public discard(id: string): void {
+    if (this.pending?.id === id) {
+      this.pending = null;
+    }
+  }
 
   public listExporters() {
     return this.exporters.identities();
@@ -22,12 +31,6 @@ export class ExportWorkflowService {
     return { ...selection.validation, preparationId: id };
   }
 
-  public discard(id: string): void {
-    if (this.pending?.id === id) {
-      this.pending = null;
-    }
-  }
-
   public async run(id: string, selections: Readonly<Record<string, string>>): Promise<ExportReceipt> {
     const pending = this.pending;
     if (!pending || pending.id !== id) {
@@ -36,4 +39,5 @@ export class ExportWorkflowService {
     this.pending = null;
     return pending.service.execute(pending.service.plan(pending.selection, selections));
   }
+
 }

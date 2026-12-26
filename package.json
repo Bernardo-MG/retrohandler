@@ -14,8 +14,8 @@
     "test": "npm run build:tests && node scripts/testing/run-tests.cjs",
     "test:coverage": "npm run build:tests && node scripts/testing/run-tests.cjs --coverage",
     "build:tests": "node scripts/testing/run-tests.cjs --clean && tsc -p tsconfig.test.json && node scripts/build/copy-sql.cjs tests",
-    "format": "prettier --write \"src/**/*.{ts,tsx,css,json}\" \"tests/**/*.{ts,cjs}\" \"scripts/**/*.cjs\" vite.config.ts \"*.json\" index.html eslint.config.cjs",
-    "format:check": "prettier --check \"src/**/*.{ts,tsx,css,json}\" \"tests/**/*.{ts,cjs}\" \"scripts/**/*.cjs\" vite.config.ts \"*.json\" index.html eslint.config.cjs",
+    "format": "node scripts/formatting/format.cjs --write",
+    "format:check": "node scripts/formatting/format.cjs --check",
     "validate": "npm run format:check && npm run lint && npm run typecheck && npm run test:coverage && npm run build:web",
     "postinstall": "electron-builder install-app-deps",
     "rebuild:native": "electron-builder install-app-deps",
@@ -26,7 +26,6 @@
   },
   "dependencies": {
     "@xmldom/xmldom": "0.9.12",
-    "lucide-react": "^0.577.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "better-sqlite3": "^13.2.0",

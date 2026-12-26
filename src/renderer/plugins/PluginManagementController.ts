@@ -32,9 +32,10 @@ interface PluginManagementState {
 }
 
 export class PluginManagementController extends ControllerState<PluginManagementState> {
-  private nextKey = 0;
+
   private loadGeneration = 0;
   private loading = false;
+  private nextKey = 0;
 
   constructor(private readonly api: PluginsApi) {
     super({
@@ -49,10 +50,70 @@ export class PluginManagementController extends ControllerState<PluginManagement
     });
   }
 
-  public readonly isDirty = (): boolean => {
-    const { rows, saved } = this.getSnapshot();
-    return saved !== null && mappingsChanged(rows, saved.mappings);
+  // Event handlers
+
+  public readonly add = (): void => {
+    if (this.editable()) {
+      this.update({
+        rows: [...this.getSnapshot().rows, { key: this.nextKey++, systemId: '', value: '' }],
+        notice: ''
+      });
+    }
   };
+
+  public readonly cancelReset = (): void => this.update({ confirmReset: false });
+
+  public readonly changeRow = (key: number, patch: Partial<Pick<MappingRow, 'systemId' | 'value'>>): void => {
+    if (this.editable()) {
+      this.update({
+        rows: this.getSnapshot().rows.map((row) => (row.key === key ? { ...row, ...patch } : row)),
+        notice: ''
+      });
+    }
+  };
+
+  public readonly discard = (): void => {
+    const { saved, busy } = this.getSnapshot();
+    if (!busy) {
+      this.update({ error: '' });
+      this.accept(saved);
+    }
+  };
+
+  public readonly remove = (key: number): void => {
+    if (this.editable()) {
+      this.update({ rows: this.getSnapshot().rows.filter((row) => row.key !== key), notice: '' });
+    }
+  };
+
+  public readonly requestReset = (): void => {
+    if (this.editable()) {
+      this.update({ confirmReset: true });
+    }
+  };
+
+  public readonly reset = (): Promise<void> => this.commit(true);
+
+  public readonly save = (): Promise<void> => this.commit(false);
+
+  public readonly select = async (id: string): Promise<void> => {
+    const { busy, plugins, selected, confirmReset } = this.getSnapshot();
+    const plugin = plugins.find((entry) => entry.id === id);
+    if (busy || confirmReset || this.isDirty() || !plugin || id === selected) {
+      return;
+    }
+    this.update({ busy: true, error: '', notice: '', confirmReset: false });
+    try {
+      const snapshot = plugin.configurable ? await this.api.getPluginConfiguration(id) : null;
+      this.accept(snapshot, '', plugins, id);
+    } catch (reason) {
+      this.update({ error: String(reason) });
+    } finally {
+      this.update({ busy: false });
+    }
+  };
+
+  // Data loading
 
   public readonly load = async (signal?: AbortSignal): Promise<void> => {
     const { busy, confirmReset } = this.getSnapshot();
@@ -92,64 +153,7 @@ export class PluginManagementController extends ControllerState<PluginManagement
     }
   };
 
-  public readonly select = async (id: string): Promise<void> => {
-    const { busy, plugins, selected, confirmReset } = this.getSnapshot();
-    const plugin = plugins.find((entry) => entry.id === id);
-    if (busy || confirmReset || this.isDirty() || !plugin || id === selected) {
-      return;
-    }
-    this.update({ busy: true, error: '', notice: '', confirmReset: false });
-    try {
-      const snapshot = plugin.configurable ? await this.api.getPluginConfiguration(id) : null;
-      this.accept(snapshot, '', plugins, id);
-    } catch (reason) {
-      this.update({ error: String(reason) });
-    } finally {
-      this.update({ busy: false });
-    }
-  };
-
-  public readonly add = (): void => {
-    if (this.editable()) {
-      this.update({
-        rows: [...this.getSnapshot().rows, { key: this.nextKey++, systemId: '', value: '' }],
-        notice: ''
-      });
-    }
-  };
-
-  public readonly changeRow = (key: number, patch: Partial<Pick<MappingRow, 'systemId' | 'value'>>): void => {
-    if (this.editable()) {
-      this.update({
-        rows: this.getSnapshot().rows.map((row) => (row.key === key ? { ...row, ...patch } : row)),
-        notice: ''
-      });
-    }
-  };
-
-  public readonly remove = (key: number): void => {
-    if (this.editable()) {
-      this.update({ rows: this.getSnapshot().rows.filter((row) => row.key !== key), notice: '' });
-    }
-  };
-
-  public readonly discard = (): void => {
-    const { saved, busy } = this.getSnapshot();
-    if (!busy) {
-      this.update({ error: '' });
-      this.accept(saved);
-    }
-  };
-
-  public readonly requestReset = (): void => {
-    if (this.editable()) {
-      this.update({ confirmReset: true });
-    }
-  };
-
-  public readonly cancelReset = (): void => this.update({ confirmReset: false });
-  public readonly save = (): Promise<void> => this.commit(false);
-  public readonly reset = (): Promise<void> => this.commit(true);
+  // Public methods
 
   public readonly canSelect = (): boolean => {
     const { busy, confirmReset } = this.getSnapshot();
@@ -160,6 +164,13 @@ export class PluginManagementController extends ControllerState<PluginManagement
     const { busy, saved, confirmReset } = this.getSnapshot();
     return !busy && saved !== null && !saved.warning && !confirmReset;
   };
+
+  public readonly isDirty = (): boolean => {
+    const { rows, saved } = this.getSnapshot();
+    return saved !== null && mappingsChanged(rows, saved.mappings);
+  };
+
+  // Private methods
 
   private accept(
     saved: MappingConfigurationSnapshot | null,
@@ -192,4 +203,5 @@ export class PluginManagementController extends ControllerState<PluginManagement
       this.update({ busy: false });
     }
   }
+
 }

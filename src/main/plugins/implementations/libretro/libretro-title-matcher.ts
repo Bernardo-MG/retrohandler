@@ -11,7 +11,10 @@ type TitleMatch = { filename: string; score: number };
 
 /** Deterministic title matching; no network, artwork or catalogue state. */
 export class LibretroTitleMatcher {
+
   constructor(private readonly formats = new RomFormats(createDefaultSystemCatalogue)) {}
+
+  // Public methods
 
   public filename(query: CoverLookup): string | null {
     const title = query.title.trim();
@@ -49,20 +52,7 @@ export class LibretroTitleMatcher {
       .map((match) => match.filename);
   }
 
-  private romTitle(input: string): string {
-    const filename = path.win32.basename(input);
-    const extension = path.extname(filename);
-    return (this.formats.isScannableRom(extension) ? filename.slice(0, -extension.length) : filename).trim();
-  }
-
-  private normalizedTitle(title: string): string {
-    return this.romTitle(title)
-      .replace(TRAILING_TAGS, '')
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, ' ')
-      .trim();
-  }
+  // Private methods
 
   private normalizedRegions(region?: string): string[] {
     return (region ?? '')
@@ -81,6 +71,21 @@ export class LibretroTitleMatcher {
             return value;
         }
       });
+  }
+
+  private normalizedTitle(title: string): string {
+    return this.romTitle(title)
+      .replace(TRAILING_TAGS, '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim();
+  }
+
+  private romTitle(input: string): string {
+    const filename = path.win32.basename(input);
+    const extension = path.extname(filename);
+    return (this.formats.isScannableRom(extension) ? filename.slice(0, -extension.length) : filename).trim();
   }
 
   private scoreTitle(filename: string, needle: string, wantedRegions: readonly string[]): number | null {
@@ -107,4 +112,5 @@ export class LibretroTitleMatcher {
     }
     return null;
   }
+
 }

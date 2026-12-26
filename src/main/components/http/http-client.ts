@@ -23,7 +23,33 @@ type RedirectOptions = {
 
 /** Network transport and bounded reads; providers choose URLs, status and redirect policies. */
 export class HttpClient {
+
   constructor(private readonly request: typeof fetch = fetch) {}
+
+  // Public methods
+
+  /** The caller owns the temporary file and cleans it up after any failure. */
+  public async download(response: Response, destination: string, options: DownloadOptions): Promise<number> {
+    const body = await this.checkedBody(response, options.maxBytes);
+    const expected = Number(response.headers.get('content-length'));
+    const total = expected > 0 ? expected : null;
+    let processed = 0;
+    const limiter = verificationStream((chunk) => {
+      processed = this.countBytes(processed, chunk.length, options.maxBytes);
+      options.onProgress?.(processed, total);
+    });
+    await pipeline(
+      Readable.fromWeb(body as import('node:stream/web').ReadableStream),
+      limiter,
+      createWriteStream(destination, { flags: 'wx' }),
+      { signal: options.signal }
+    );
+    if ((await stat(destination)).size !== processed) {
+      throw new Error('Incomplete HTTP download.');
+    }
+    throwIfCancelled(options.signal);
+    return processed;
+  }
 
   public get(url: string, options: RequestInit = {}): Promise<Response> {
     return this.request(url, options);
@@ -93,36 +119,7 @@ export class HttpClient {
     return (await this.readBytes(response, maxBytes)).toString('utf8');
   }
 
-  /** The caller owns the temporary file and cleans it up after any failure. */
-  public async download(response: Response, destination: string, options: DownloadOptions): Promise<number> {
-    const body = await this.checkedBody(response, options.maxBytes);
-    const expected = Number(response.headers.get('content-length'));
-    const total = expected > 0 ? expected : null;
-    let processed = 0;
-    const limiter = verificationStream((chunk) => {
-      processed = this.countBytes(processed, chunk.length, options.maxBytes);
-      options.onProgress?.(processed, total);
-    });
-    await pipeline(
-      Readable.fromWeb(body as import('node:stream/web').ReadableStream),
-      limiter,
-      createWriteStream(destination, { flags: 'wx' }),
-      { signal: options.signal }
-    );
-    if ((await stat(destination)).size !== processed) {
-      throw new Error('Incomplete HTTP download.');
-    }
-    throwIfCancelled(options.signal);
-    return processed;
-  }
-
-  private countBytes(processed: number, chunkBytes: number, maxBytes: number): number {
-    const size = processed + chunkBytes;
-    if (size > maxBytes) {
-      throw new ResponseBodyError('too-large');
-    }
-    return size;
-  }
+  // Private methods
 
   private async checkedBody(response: Response, maxBytes: number): Promise<ReadableStream<Uint8Array>> {
     if (Number(response.headers.get('content-length')) > maxBytes) {
@@ -134,4 +131,13 @@ export class HttpClient {
     }
     return response.body;
   }
+
+  private countBytes(processed: number, chunkBytes: number, maxBytes: number): number {
+    const size = processed + chunkBytes;
+    if (size > maxBytes) {
+      throw new ResponseBodyError('too-large');
+    }
+    return size;
+  }
+
 }

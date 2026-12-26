@@ -23,10 +23,11 @@ const UTF8_DECODER = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
 /** Validate and export RetroPie metadata; ROMs are references only. */
 export class RetroPie implements Exporter, ExportValidator {
-  public readonly id = retroPieConfiguration.id;
-  public readonly name = retroPieConfiguration.name;
 
   private readonly validator: RetroPieValidator;
+
+  public readonly id = retroPieConfiguration.id;
+  public readonly name = retroPieConfiguration.name;
 
   constructor(
     private readonly artwork: ImageCache,
@@ -36,13 +37,7 @@ export class RetroPie implements Exporter, ExportValidator {
     this.validator = new RetroPieValidator(systems, mappings);
   }
 
-  public validate(entries: readonly RomExportEntry[], overrides: Readonly<Record<string, string>>) {
-    return this.validator.validate(entries, overrides);
-  }
-
-  public validateFolderExport(folderExport: FolderExport): void {
-    this.validator.validateFolderExport(folderExport);
-  }
+  // Public methods
 
   public async export({
     destination,
@@ -85,6 +80,16 @@ export class RetroPie implements Exporter, ExportValidator {
     }
     return { copied: batch.copied, warnings, ...(batch.backups.length ? { backups: batch.backups } : {}) };
   }
+
+  public validate(entries: readonly RomExportEntry[], overrides: Readonly<Record<string, string>>) {
+    return this.validator.validate(entries, overrides);
+  }
+
+  public validateFolderExport(folderExport: FolderExport): void {
+    this.validator.validateFolderExport(folderExport);
+  }
+
+  // Private methods
 
   private async stageArtwork(
     destination: FileDestination,
@@ -129,4 +134,5 @@ export class RetroPie implements Exporter, ExportValidator {
     const content = Buffer.from(xml, 'utf8');
     await batch.add({ path: target, content, previous, maxBytes: MAX_XML_BYTES });
   }
+
 }

@@ -19,10 +19,13 @@ type DirectoryContents = DirectoryListing & { subdirectories: string[] };
 
 /** Read-only depth-first traversal; skip hidden child directories and links. */
 export class DirectoryWalker {
+
   constructor(
     private readonly maxDepth: number,
     private readonly maxEntries = 500_000
   ) {}
+
+  // Public methods
 
   public async resolveRoot(folder: string): Promise<string> {
     const root = await realpath(folder);
@@ -55,24 +58,7 @@ export class DirectoryWalker {
     throwIfCancelled(options.signal);
   }
 
-  private async readOrSkip(
-    root: string,
-    directory: string,
-    options: WalkOptions,
-    budget: { visited: number }
-  ): Promise<DirectoryContents | null> {
-    try {
-      return await this.readDirectory(root, directory, budget, options.signal);
-    } catch (error) {
-      throwIfCancelled(options.signal);
-      if (directory === root || budget.visited > this.maxEntries) {
-        throw error;
-      }
-      // A partial scan must report unreadable children to protect saved inventory.
-      options.onWarning?.(directory, error);
-      return null;
-    }
-  }
+  // Private methods
 
   private async readDirectory(
     root: string,
@@ -103,4 +89,24 @@ export class DirectoryWalker {
     await assertUnredirectedPath(root, directory);
     return { directory, files, subdirectories };
   }
+
+  private async readOrSkip(
+    root: string,
+    directory: string,
+    options: WalkOptions,
+    budget: { visited: number }
+  ): Promise<DirectoryContents | null> {
+    try {
+      return await this.readDirectory(root, directory, budget, options.signal);
+    } catch (error) {
+      throwIfCancelled(options.signal);
+      if (directory === root || budget.visited > this.maxEntries) {
+        throw error;
+      }
+      // A partial scan must report unreadable children to protect saved inventory.
+      options.onWarning?.(directory, error);
+      return null;
+    }
+  }
+
 }

@@ -7,7 +7,10 @@ import type { QueryExecutor } from '../../components/sqlite';
 const NAMESPACE = 'game';
 
 export class SqliteGameRepository implements GameRepository {
+
   constructor(private readonly executor: QueryExecutor) {}
+
+  // Public methods
 
   public createGame(title: string, romIds: readonly string[]): Game<number> {
     const name = new Game(null, title).title;
@@ -17,6 +20,12 @@ export class SqliteGameRepository implements GameRepository {
       this.assign(id, ids);
       return this.requireGame(id);
     });
+  }
+
+  /** The foreign key unsets membership; releases and their dependent records remain intact. */
+  public removeGame(id: number): boolean {
+    this.validateGameId(id);
+    return this.executor.execute(`${NAMESPACE}.removeGame`, id) > 0;
   }
 
   public renameGame(id: number, title: string): Game<number> {
@@ -46,11 +55,7 @@ export class SqliteGameRepository implements GameRepository {
     });
   }
 
-  /** The foreign key unsets membership; releases and their dependent records remain intact. */
-  public removeGame(id: number): boolean {
-    this.validateGameId(id);
-    return this.executor.execute(`${NAMESPACE}.removeGame`, id) > 0;
-  }
+  // Private methods
 
   private assign(gameId: number | null, ids: readonly string[]): void {
     for (const id of ids) {
@@ -85,4 +90,5 @@ export class SqliteGameRepository implements GameRepository {
       throw new Error('Invalid game group ID.');
     }
   }
+
 }
