@@ -2,9 +2,9 @@ import type {
   SystemCatalogueDefinition,
   SystemConfigurationSnapshot,
   SystemDefinition
-} from '../../../contracts/systems';
-import type { SystemsApi } from '../../../contracts/desktop-api';
-import { ControllerState } from '../../controllers/controller-state';
+} from '../../contracts/systems';
+import type { SystemsApi } from '../../contracts/desktop-api';
+import { ControllerState } from '../controllers/controller-state';
 import { newSystem, replaceSystem } from './system-management-model';
 
 interface SystemsState {

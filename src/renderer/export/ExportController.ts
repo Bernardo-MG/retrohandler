@@ -1,12 +1,7 @@
-import type {
-  ExportOptions,
-  ExportReceipt,
-  ExportReview,
-  ExporterApi
-} from '../../../contracts/plugins/export';
-import type { ExportPreferences } from '../../../contracts/settings/settings';
-import type { LibraryApi } from '../../../contracts/library-api';
-import { ControllerState } from '../../controllers/controller-state';
+import type { ExportOptions, ExportReceipt, ExportReview, ExporterApi } from '../../contracts/plugins/export';
+import type { ExportPreferences } from '../../contracts/settings/settings';
+import type { LibraryApi } from '../../contracts/library-api';
+import { ControllerState } from '../controllers/controller-state';
 import { normalizedOverrides } from './export-model';
 
 type ExportApi = ExporterApi & Pick<LibraryApi, 'getLibraryStatistics'>;

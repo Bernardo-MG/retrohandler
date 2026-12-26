@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
 import { desktopApi } from '../api/desktop-api';
 import { useControllerState } from '../hooks/useControllerState';
-import { RomProviderController, type RomProviderProps } from './rom-provider-controller';
-export type { RomProviderProps } from './rom-provider-controller';
+import { RomProviderController, type RomProviderProps } from './RomProviderController';
+export type { RomProviderProps } from './RomProviderController';
 
 export function useRomProvider(props: RomProviderProps) {
   const [controller, state] = useControllerState(

@@ -38,13 +38,13 @@
     "src/renderer/app/bootstrap.ts",
     "src/renderer/app/theme.ts",
     "src/renderer/controllers/**/*.ts",
-    "src/renderer/features/**/*Controller.ts",
-    "src/renderer/features/**/*-model.ts",
+    "src/renderer/**/*Controller.ts",
+    "src/renderer/**/*-model.ts",
     "src/renderer/utils/**/*.ts"
   ],
   "exclude": [
     "src/main/plugins/plugins-ipc.ts",
     "src/main/systems/systems-ipc.ts",
-    "src/renderer/utils/useSystemCatalogue.ts"
+    "src/renderer/hooks/useSystemCatalogue.ts"
   ]
 }

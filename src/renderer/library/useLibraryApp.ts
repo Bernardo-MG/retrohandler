@@ -2,8 +2,8 @@ import { useEffect, useSyncExternalStore } from 'react';
 import type { SettingsSnapshot } from '../../contracts/settings/settings';
 import { desktopApi } from '../api/desktop-api';
 import { useControllerState } from '../hooks/useControllerState';
-import { LibraryController } from './library-controller';
-import { watchTheme } from './theme';
+import { LibraryController } from './LibraryController';
+import { watchTheme } from '../app/theme';
 
 export function useLibraryApp(initial: SettingsSnapshot) {
   const [controller, state] = useControllerState(() => new LibraryController(desktopApi(), initial));

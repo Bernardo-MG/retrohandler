@@ -1,4 +1,4 @@
-/* Patch 009. Loaded after the existing UI stylesheet so both themes share its layout. */
+/* Shared settings styles and theme overrides, loaded after the library stylesheet. */
 
 :root {
   color-scheme: dark;

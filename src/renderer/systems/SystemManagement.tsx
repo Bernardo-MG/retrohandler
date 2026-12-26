@@ -1,4 +1,4 @@
-import type { SystemDefinition } from '../../../contracts/systems';
+import type { SystemDefinition } from '../../contracts/systems';
 import { type useSystemManagement, useSystemFields, useSystemListField } from './useSystemManagement';
 
 /** Catalogue changes are saved separately from application preferences. */

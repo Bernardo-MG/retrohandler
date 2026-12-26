@@ -3,9 +3,9 @@ import type {
   ExportPreferences,
   LibraryPreferences,
   SettingsPatch
-} from '../../../contracts/settings/settings';
-import type { SettingsApi } from '../../../contracts/desktop-api';
-import { ControllerState } from '../../controllers/controller-state';
+} from '../../contracts/settings/settings';
+import type { SettingsApi } from '../../contracts/desktop-api';
+import { ControllerState } from '../controllers/controller-state';
 
 /** Own the saved settings snapshot, separately from editable form and library filters. */
 export class PreferencesController extends ControllerState<AppSettings> {

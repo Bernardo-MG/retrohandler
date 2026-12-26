@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import type { ExportPreferences } from '../../../contracts/settings/settings';
-import { desktopApi } from '../../api/desktop-api';
-import { useControllerState } from '../../hooks/useControllerState';
+import type { ExportPreferences } from '../../contracts/settings/settings';
+import { desktopApi } from '../api/desktop-api';
+import { useControllerState } from '../hooks/useControllerState';
 import { useCapabilityPlugins } from '../plugins/useCapabilityPlugins';
-import { useSystemCatalogue } from '../../utils/useSystemCatalogue';
+import { useSystemCatalogue } from '../hooks/useSystemCatalogue';
 import { ExportController } from './ExportController';
 import { ExportConfigurationController } from './ExportConfigurationController';
 import { mappingRows, validPreferences } from './export-model';

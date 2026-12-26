@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ProviderSearch } from '../../src/renderer/app/provider-search';
+import { ProviderSearch } from '../../src/renderer/library/provider-search';
 
 test('only the latest provider search can publish its response', () => {
   const search = new ProviderSearch();

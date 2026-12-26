@@ -4,9 +4,9 @@ import type { SettingsPatch } from '../../src/contracts/settings/settings';
 import type { StorageInfo } from '../../src/contracts/storage';
 import type { ExportOptions } from '../../src/contracts/plugins/export';
 import { defaultSettings } from '../../src/contracts/settings/default-settings';
-import { ExportController } from '../../src/renderer/features/export/ExportController';
-import { SettingsController } from '../../src/renderer/features/settings/SettingsController';
-import { PreferencesController } from '../../src/renderer/features/settings/PreferencesController';
+import { ExportController } from '../../src/renderer/export/ExportController';
+import { SettingsController } from '../../src/renderer/settings/SettingsController';
+import { PreferencesController } from '../../src/renderer/settings/PreferencesController';
 
 function statistics(...ids: string[]) {
   const counts = { romCount: 1, groupedRomCount: 0, gameCount: 0, fileCount: 1, bytes: 1 };

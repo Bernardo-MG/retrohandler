@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { SystemCatalogueDefinition } from '../../src/contracts/systems';
-import { SystemManagementController } from '../../src/renderer/features/systems/SystemManagementController';
+import { SystemManagementController } from '../../src/renderer/systems/SystemManagementController';
 
 const defaults: SystemCatalogueDefinition = {
   systems: [{ id: 'nes', name: 'NES', manufacturer: null, extensions: ['.nes'] }]

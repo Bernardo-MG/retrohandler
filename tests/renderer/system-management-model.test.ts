@@ -1,11 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createDefaultSystemCatalogue } from '../../src/main/systems';
-import {
-  newSystem,
-  parseList,
-  replaceSystem
-} from '../../src/renderer/features/systems/system-management-model';
+import { newSystem, parseList, replaceSystem } from '../../src/renderer/systems/system-management-model';
 
 test('new systems have unique IDs and edits preserve unrelated catalogue data', () => {
   const defaults = createDefaultSystemCatalogue().snapshot();

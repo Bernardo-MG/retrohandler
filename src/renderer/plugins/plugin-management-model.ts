@@ -1,6 +1,6 @@
-import { isSystemId } from '../../../domain/model/system-identity';
-import type { MappingValueKind, PluginMappings } from '../../../contracts/plugins/configuration';
-import type { RegistryIdentity } from '../../../contracts/registry-identity';
+import { isSystemId } from '../../domain/model/system-identity';
+import type { MappingValueKind, PluginMappings } from '../../contracts/plugins/configuration';
+import type { RegistryIdentity } from '../../contracts/registry-identity';
 
 type PluginCapability = 'metadata' | 'artwork' | 'export';
 

@@ -1,5 +1,5 @@
-import type { PluginConfigurationApi } from '../../../contracts/plugins/configuration';
-import { ControllerState } from '../../controllers/controller-state';
+import type { PluginConfigurationApi } from '../../contracts/plugins/configuration';
+import { ControllerState } from '../controllers/controller-state';
 
 interface ExportConfigurationState {
   exporterId: string;

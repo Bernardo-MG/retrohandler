@@ -87,12 +87,18 @@ test('transport boundary rejects implementation dependencies even in type import
       export type { LibrarySort } from './library';
       import type { Port } from '../domain/repositories/artwork';
       export type { Service } from '../main/library';
-      type View = import('../renderer/app/LibraryApp').View;
+      type View = import('../renderer/library/LibraryApp').View;
       import type { BrowserWindow } from 'electron';
       const runtime = import('node:fs');
     `
     ),
-    ['../domain/repositories/artwork', '../main/library', '../renderer/app/LibraryApp', 'electron', 'node:fs']
+    [
+      '../domain/repositories/artwork',
+      '../main/library',
+      '../renderer/library/LibraryApp',
+      'electron',
+      'node:fs'
+    ]
   );
 });
 

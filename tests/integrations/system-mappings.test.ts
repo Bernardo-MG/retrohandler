@@ -14,7 +14,7 @@ import { Libretro } from '../../src/main/plugins/implementations/libretro/libret
 import { HttpClient } from '../../src/main/components/http/http-client';
 import { createTestImageCache } from '../helpers/image-cache';
 import libretroMappings from '../../src/main/plugins/implementations/libretro/default-mappings.json';
-import { mappingRows } from '../../src/renderer/features/export/export-model';
+import { mappingRows } from '../../src/renderer/export/export-model';
 
 const defaults = createDefaultSystemCatalogue();
 const renamed = new SystemCatalogue({

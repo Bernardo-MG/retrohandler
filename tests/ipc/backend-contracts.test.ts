@@ -8,7 +8,7 @@ import { isOneOf, isRecord } from '../../src/contracts/validation';
 import { parseCollisionSelections, parseExportOptions } from '../../src/main/export/export-validation';
 import { validateSettingsPatch } from '../../src/main/settings/settings-validation';
 import { defaultSettings } from '../../src/contracts/settings/default-settings';
-import { validPreferences } from '../../src/renderer/features/export/export-model';
+import { validPreferences } from '../../src/renderer/export/export-model';
 
 class Sender extends EventEmitter implements JobSender {
   destroyed = false;

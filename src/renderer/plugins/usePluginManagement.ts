@@ -1,6 +1,6 @@
 import { useEffect, type ChangeEvent } from 'react';
-import { desktopApi } from '../../api/desktop-api';
-import { useControllerState } from '../../hooks/useControllerState';
+import { desktopApi } from '../api/desktop-api';
+import { useControllerState } from '../hooks/useControllerState';
 import { PluginManagementController } from './PluginManagementController';
 
 export function usePluginManagement() {

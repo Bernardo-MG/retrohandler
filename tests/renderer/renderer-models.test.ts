@@ -3,11 +3,7 @@ import { test } from 'node:test';
 import { createDefaultSystemCatalogue } from '../../src/main/systems';
 import retroPieMappings from '../../src/main/plugins/implementations/retropie/default-mappings.json';
 import { defaultSettings } from '../../src/contracts/settings/default-settings';
-import {
-  mappingRows,
-  normalizedOverrides,
-  validPreferences
-} from '../../src/renderer/features/export/export-model';
+import { mappingRows, normalizedOverrides, validPreferences } from '../../src/renderer/export/export-model';
 import { formatSize } from '../../src/renderer/utils/format-size';
 
 test('export preferences drop empty overrides and reject invalid transport values', () => {

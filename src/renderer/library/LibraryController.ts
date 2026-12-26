@@ -7,8 +7,8 @@ import type { ReferenceCatalogues, ArtworkType, ArtworkCandidate } from '../../c
 import type { RomEnrichmentRequest } from '../../contracts/library-api';
 import type { MetadataField } from '../../contracts/rom-metadata';
 import { LibraryJob } from './library-job';
-import { PreferencesController } from '../features/settings/PreferencesController';
-import { RomDetailController } from './rom-detail-controller';
+import { PreferencesController } from '../settings/PreferencesController';
+import { RomDetailController } from './RomDetailController';
 
 interface LibraryState {
   query: LibraryBrowseQuery;

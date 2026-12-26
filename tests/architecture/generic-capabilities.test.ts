@@ -47,15 +47,15 @@ test('export mappings use plugin configuration rather than a built-in transport 
 
 test('export presentation and artwork styling do not name concrete integrations', () => {
   const renderer = path.join(root, 'renderer');
-  const exportRoot = path.join(renderer, 'features', 'export');
+  const exportRoot = path.join(renderer, 'export');
   const files = [
     ...readdirSync(exportRoot)
       .filter((file) => file.endsWith('.tsx'))
       .map((file) => path.join(exportRoot, file)),
-    path.join(renderer, 'app', 'LibraryApp.tsx'),
-    path.join(renderer, 'styles', 'library.css'),
-    path.join(renderer, 'styles', 'preferences.css'),
-    path.join(renderer, 'app', 'RomProviderPanel.tsx')
+    path.join(renderer, 'library', 'LibraryApp.tsx'),
+    path.join(renderer, 'library', 'library.css'),
+    path.join(renderer, 'app', 'theme.css'),
+    path.join(renderer, 'library', 'RomProviderPanel.tsx')
   ];
   const violations = files.filter(
     (file) =>
@@ -73,9 +73,9 @@ test('metadata catalogue operations use explicit transport without concrete inte
     'main/plugins/plugins-ipc.ts',
     'preload/api/metadata-api.ts',
     'preload/api/plugins-api.ts',
-    'renderer/app/RomProviderPanel.tsx',
-    'renderer/app/useRomProvider.ts',
-    'renderer/app/useLibraryApp.ts'
+    'renderer/library/RomProviderPanel.tsx',
+    'renderer/library/useRomProvider.ts',
+    'renderer/library/useLibraryApp.ts'
   ];
   const violations = files.filter((file) =>
     /launchbox|libretro|retropie/i.test(readFileSync(path.join(root, file), 'utf8'))
@@ -89,7 +89,7 @@ test('metadata catalogue operations use explicit transport without concrete inte
 });
 
 test('library metadata presentation uses explicit provider operations', () => {
-  const source = readFileSync(path.join(root, 'renderer/app/RomProviderPanel.tsx'), 'utf8');
+  const source = readFileSync(path.join(root, 'renderer/library/RomProviderPanel.tsx'), 'utf8');
   assert.match(source, /useRomProvider/);
 });
 
@@ -108,13 +108,13 @@ test('the desktop composition root does not define plugin mapping schemas or val
 test('feature discovery requests only the relevant capability lists', () => {
   const features = [
     ['export/useExport.ts', ['listExporters']],
-    ['../app/rom-provider-controller.ts', ['listMetadataProviders', 'listArtworkProviders']],
+    ['library/RomProviderController.ts', ['listMetadataProviders', 'listArtworkProviders']],
     ['settings/useSettings.ts', ['listMetadataProviders', 'listArtworkProviders']]
   ] as const;
   const discovery =
     /\b(?:listExporters|listMetadataProviders|listArtworkProviders|listArtworkProviders|listMetadataCatalogueProviders|listPluginConfigurations)\b/g;
   for (const [file, expected] of features) {
-    const source = readFileSync(path.join(root, 'renderer/features', file), 'utf8');
+    const source = readFileSync(path.join(root, 'renderer', file), 'utf8');
     assert.deepEqual([...new Set(source.match(discovery) ?? [])].sort(), [...expected].sort(), file);
   }
 });

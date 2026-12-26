@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { DesktopApi } from '../../src/contracts/desktop-api';
 import type { RomMetadataDetails } from '../../src/contracts/rom-metadata';
-import { RomDetailController } from '../../src/renderer/app/rom-detail-controller';
+import { RomDetailController } from '../../src/renderer/library/RomDetailController';
 
 const detail = { romId: 'rom', systemId: 'nes', title: 'Game' } as RomMetadataDetails;
 

@@ -1,8 +1,8 @@
 import type { SettingsSnapshot } from '../../contracts/settings/settings';
 import { RomDetailView } from './RomDetailView';
 import { IDENTIFICATION_STATUSES, COMPLETENESS_STATUSES } from '../../contracts/identification';
-import { ExportPanel } from '../features/export/ExportPanel';
-import { SettingsPanel } from '../features/settings/SettingsPanel';
+import { ExportPanel } from '../export/ExportPanel';
+import { SettingsPanel } from '../settings/SettingsPanel';
 import { RomProviderPanel } from './RomProviderPanel';
 import { useLibraryApp } from './useLibraryApp';
 

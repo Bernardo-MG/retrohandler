@@ -1,4 +1,4 @@
-import { MAX_EXPORT_MAPPING_LENGTH } from '../../../contracts/plugins/export';
+import { MAX_EXPORT_MAPPING_LENGTH } from '../../contracts/plugins/export';
 import { useExport, type ExportViewModel, type ExportPanelProps } from './useExport';
 
 export function ExportPanel(props: ExportPanelProps) {

@@ -1,9 +1,9 @@
-import type { AppSettings, LibraryPreferences, SettingsPatch } from '../../../contracts/settings/settings';
-import type { StorageInfo } from '../../../contracts/storage';
-import type { SettingsApi } from '../../../contracts/desktop-api';
-import type { ExporterApi } from '../../../contracts/plugins/export';
-import { ControllerState } from '../../controllers/controller-state';
-import { formatSize } from '../../utils/format-size';
+import type { AppSettings, LibraryPreferences, SettingsPatch } from '../../contracts/settings/settings';
+import type { StorageInfo } from '../../contracts/storage';
+import type { SettingsApi } from '../../contracts/desktop-api';
+import type { ExporterApi } from '../../contracts/plugins/export';
+import { ControllerState } from '../controllers/controller-state';
+import { formatSize } from '../utils/format-size';
 
 interface SettingsState {
   draft: AppSettings;

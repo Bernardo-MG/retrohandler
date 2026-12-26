@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { MappingConfigurationSnapshot, PluginMappings } from '../../src/contracts/plugins/configuration';
 import type { RegistryIdentity } from '../../src/contracts/registry-identity';
-import { PluginManagementController } from '../../src/renderer/features/plugins/PluginManagementController';
+import { PluginManagementController } from '../../src/renderer/plugins/PluginManagementController';
 import {
   capabilityLabel,
   managedPlugins,
   mappingRows,
   mappingValues
-} from '../../src/renderer/features/plugins/plugin-management-model';
+} from '../../src/renderer/plugins/plugin-management-model';
 
 type PluginsApi = ConstructorParameters<typeof PluginManagementController>[0];
 

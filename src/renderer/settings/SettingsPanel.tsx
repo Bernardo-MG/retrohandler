@@ -1,6 +1,6 @@
-import type { AppSettings, LibraryPreferences } from '../../../contracts/settings/settings';
-import { systemName } from '../../utils/system-name';
-import { formatSize } from '../../utils/format-size';
+import type { AppSettings, LibraryPreferences } from '../../contracts/settings/settings';
+import { systemName } from '../utils/system-name';
+import { formatSize } from '../utils/format-size';
 import { SystemManagement } from '../systems/SystemManagement';
 import { PluginManagement } from '../plugins/PluginManagement';
 import { useSettings, type SettingsViewModel, type SettingsPanelProps } from './useSettings';

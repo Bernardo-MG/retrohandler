@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { LibraryJob } from '../../src/renderer/app/library-job';
+import { LibraryJob } from '../../src/renderer/library/library-job';
 
 test('cancellation targets only the running job and is sent once when accepted', async () => {
   const job = new LibraryJob();

@@ -1,7 +1,7 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react';
-import type { AppSettings } from '../../../contracts/settings/settings';
-import { desktopApi } from '../../api/desktop-api';
-import { useControllerState } from '../../hooks/useControllerState';
+import type { AppSettings } from '../../contracts/settings/settings';
+import { desktopApi } from '../api/desktop-api';
+import { useControllerState } from '../hooks/useControllerState';
 import { useCapabilityPlugins } from '../plugins/useCapabilityPlugins';
 import { SettingsController } from './SettingsController';
 import { useSystemManagement } from '../systems/useSystemManagement';
