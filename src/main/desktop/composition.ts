@@ -127,8 +127,7 @@ function registerCommonDesktopIpc(
   databasePath: string,
   artworkReferences: ArtworkReferences
 ): void {
-  const { systems, settings, artwork, configurations, metadataCatalogues, ipc } = dependencies;
-  registerSystemsIpc(systems, ipc);
+  const { settings, artwork, configurations, metadataCatalogues, ipc } = dependencies;
   registerSettingsIpc(
     settings,
     new StorageService(databasePath, settings.filePath, artwork, artworkReferences),
@@ -219,6 +218,10 @@ export async function createDesktop(root: string) {
       ipc.signal
     );
     registerExportIpc(new ExportWorkflowService(exportServices), ipc, dialog, operations);
+    registerSystemsIpc(dependencies.systems, ipc, operations, () => [
+      ...library.statistics().systems.map(({ systemId }) => systemId),
+      ...identification.listDats().map(({ systemId }) => systemId)
+    ]);
     registerCommonDesktopIpc({ ...dependencies, ipc }, databasePath, artworkReferences);
     const unregisterImages = registerImageProtocol(artwork, ARTWORK_PROTOCOL_OPTIONS);
     let closing: Promise<void> | undefined;

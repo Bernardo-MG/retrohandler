@@ -88,3 +88,21 @@ test('failed system configuration writes preserve the active catalogue and leave
     assert.deepEqual(store.snapshot(), before);
     assert.deepEqual(readdirSync(path.dirname(file)), ['systems.json']);
   }));
+
+test('referenced systems cannot be removed by save or reset', () =>
+  fixture((file) => {
+    const store = new SystemConfigurationStore(new JsonConfigurationFile(file));
+    const defaults = store.snapshot().catalogue;
+    const custom = { id: 'custom', name: 'Custom', manufacturer: null, extensions: ['.rom'] };
+    store.save({ systems: [...defaults.systems, custom] });
+    const before = store.snapshot();
+    const persisted = readFileSync(file, 'utf8');
+    assert.throws(() => store.save(defaults, ['custom']), /referenced/);
+    assert.throws(() => store.reset(['custom']), /referenced/);
+    assert.deepEqual(store.snapshot(), before);
+    assert.equal(readFileSync(file, 'utf8'), persisted);
+    store.save({ systems: [...defaults.systems, { ...custom, name: 'Renamed' }] }, ['custom']);
+    assert.equal(store.catalogue().get('custom')?.name, 'Renamed');
+    store.reset([]);
+    assert.equal(store.catalogue().get('custom'), undefined);
+  }));
