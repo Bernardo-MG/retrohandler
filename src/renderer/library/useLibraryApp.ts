@@ -9,6 +9,7 @@ export function useLibraryApp(initial: SettingsSnapshot) {
   const [controller, state] = useControllerState(() => new LibraryController(desktopApi(), initial));
   const detail = useSyncExternalStore(controller.romDetail.subscribe, controller.romDetail.getSnapshot);
   const settings = useSyncExternalStore(controller.preferences.subscribe, controller.preferences.getSnapshot);
+
   useEffect(() => controller.subscribeProgress(), [controller]);
   useEffect(() => {
     const lifetime = new AbortController();
@@ -20,5 +21,6 @@ export function useLibraryApp(initial: SettingsSnapshot) {
     };
   }, [controller]);
   useEffect(() => watchTheme(settings.appearance.theme), [settings.appearance.theme]);
+
   return { ...state, settings, ...detail, ...controller.actions() };
 }

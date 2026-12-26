@@ -8,12 +8,12 @@ import { ProviderSearch } from './provider-search';
 import type { RegistryIdentity } from '../../contracts/registry-identity';
 
 export interface RomProviderProps {
-  preferences: MetadataPreferences;
-  detail: RomMetadataDetails | null;
-  systemId: string | null;
-  busy: boolean;
-  onApply: (provider: string, candidate: string, fields: readonly MetadataField[]) => void;
-  onEnrich: (request: RomEnrichmentRequest) => void;
+  readonly preferences: MetadataPreferences;
+  readonly detail: RomMetadataDetails | null;
+  readonly systemId: string | null;
+  readonly busy: boolean;
+  readonly onApply: (provider: string, candidate: string, fields: readonly MetadataField[]) => void;
+  readonly onEnrich: (request: RomEnrichmentRequest) => void;
 }
 
 interface ProviderState {

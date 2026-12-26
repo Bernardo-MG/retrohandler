@@ -5,6 +5,7 @@ export function useCapabilityPlugins<T>(load: () => Promise<T[]>) {
   const [plugins, setPlugins] = useState<T[]>([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+
   useEffect(() => {
     let active = true;
     setPlugins([]);
@@ -28,5 +29,6 @@ export function useCapabilityPlugins<T>(load: () => Promise<T[]>) {
       active = false;
     };
   }, [load]);
+
   return { plugins, error, loading };
 }

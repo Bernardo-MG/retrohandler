@@ -8,7 +8,9 @@ import { useLibraryApp } from './useLibraryApp';
 
 export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
   const m = useLibraryApp(initial);
+
   const { query, detail, busy } = m;
+
   return (
     <div className="app">
       <main className="library-workspace">

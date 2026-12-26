@@ -1,8 +1,10 @@
 import { ARTWORK_TYPES, METADATA_FIELDS } from '../../contracts/metadata/rom-metadata';
-import { useRomProvider, type RomProviderProps } from './useRomProvider';
+import type { RomProviderProps } from './RomProviderController';
+import { useRomProvider } from './useRomProvider';
 
 export function RomProviderPanel(props: RomProviderProps) {
   const { detail, systemId } = props;
+
   const {
     providers,
     artworkProviders,
@@ -29,11 +31,13 @@ export function RomProviderPanel(props: RomProviderProps) {
     canApply,
     canEnrich
   } = useRomProvider(props);
+
   function confirmEnrichment() {
     if (window.confirm(`Enrich ${systemId ?? 'all systems'}?`)) {
       enrich();
     }
   }
+
   return (
     <fieldset disabled={busy || searching}>
       <legend>Provider metadata and enrichment</legend>

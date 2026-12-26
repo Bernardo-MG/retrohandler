@@ -7,11 +7,13 @@ import { SystemManagementController } from './SystemManagementController';
 
 export function useSystemManagement() {
   const [controller, state] = useControllerState(() => new SystemManagementController(desktopApi()));
+
   useEffect(() => {
     const request = new AbortController();
     void controller.load(request.signal);
     return () => request.abort();
   }, [controller]);
+
   return {
     ...state,
     system: state.draft?.systems.find((system) => system.id === state.selected),
@@ -39,14 +41,17 @@ export function useSystemFields(system: SystemDefinition, update: (value: System
 /** Keep punctuation while typing; parse only for the catalogue value. */
 export function useSystemListField(values: readonly string[], change: (values: string[]) => void) {
   const [text, setText] = useState(values.join(', '));
+
   useEffect(() => {
     setText((current) =>
       JSON.stringify(parseList(current)) === JSON.stringify(values) ? current : values.join(', ')
     );
   }, [values]);
+
   function onChange(event: ChangeEvent<HTMLInputElement>) {
     setText(event.target.value);
     change(parseList(event.target.value));
   }
+
   return { text, onChange };
 }

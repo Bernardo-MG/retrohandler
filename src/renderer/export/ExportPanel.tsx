@@ -3,6 +3,7 @@ import { useExport, type ExportViewModel, type ExportPanelProps } from './useExp
 
 export function ExportPanel(props: ExportPanelProps) {
   const model = useExport(props);
+
   return <ExportPanelView model={model} />;
 }
 
@@ -34,6 +35,7 @@ function ExportPanelView({ model }: { model: ExportViewModel }) {
     choose,
     run
   } = model;
+
   return (
     <div className="export-overlay">
       <section className="export-panel" role="dialog" aria-modal="true" aria-label="Configuration export">

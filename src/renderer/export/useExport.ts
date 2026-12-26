@@ -9,19 +9,22 @@ import { ExportConfigurationController } from './ExportConfigurationController';
 import { mappingRows, validPreferences } from './export-model';
 
 export interface ExportPanelProps {
-  systemId: string | null;
+  readonly systemId: string | null;
   onClose(): void;
-  preferences: ExportPreferences;
+  readonly preferences: ExportPreferences;
   onPreferencesChange(value: ExportPreferences): void;
 }
 
 export function useExport({ systemId, onClose, preferences, onPreferencesChange }: ExportPanelProps) {
   const catalogue = useSystemCatalogue();
   const discovery = useCapabilityPlugins(desktopApi().listExporters);
+
   const exporters = discovery.plugins;
+
   const [controller, state] = useControllerState(
     () => new ExportController(desktopApi(), systemId, preferences)
   );
+
   const {
     destination,
     includeArtwork,
@@ -34,18 +37,23 @@ export function useExport({ systemId, onClose, preferences, onPreferencesChange 
     error,
     done
   } = state;
+
   useEffect(() => controller.dispose, [controller]);
+
   const exporter = exporters.find((plugin) => plugin.id === state.exporterId) ?? exporters[0];
   const exporterId = exporter?.id ?? '';
+
   const [configurationController, configuration] = useControllerState(
     () => new ExportConfigurationController(desktopApi())
   );
   const [configurationAttempt, setConfigurationAttempt] = useState(0);
+
   useEffect(() => {
     const request = new AbortController();
     void configurationController.load(exporterId, request.signal);
     return () => request.abort();
   }, [configurationController, exporterId, configurationAttempt]);
+
   const configurationMatches = configuration.exporterId === exporterId;
   const configurationReady =
     !!exporterId &&
@@ -53,6 +61,7 @@ export function useExport({ systemId, onClose, preferences, onPreferencesChange 
     configurationMatches &&
     configuration.status === 'ready';
   const configurationLoading = !!exporterId && (!configurationMatches || configuration.status === 'loading');
+
   useEffect(() => {
     if (!busy && exporterId && exporterId !== state.exporterId) {
       controller.selectExporter(exporterId);

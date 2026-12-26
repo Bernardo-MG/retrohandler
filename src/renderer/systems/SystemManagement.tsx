@@ -22,6 +22,7 @@ export function SystemManagement({ model }: { model: ReturnType<typeof useSystem
     save,
     reset
   } = model;
+
   return (
     <section className="settings-section">
       <h3>Systems</h3>
@@ -97,6 +98,7 @@ function SystemFields({
   update(value: SystemDefinition): void;
 }) {
   const actions = useSystemFields(system, update);
+
   return (
     <div className="settings-grid">
       <label>
@@ -127,6 +129,7 @@ function ListField({
   change(values: string[]): void;
 }) {
   const { text, onChange } = useSystemListField(values, change);
+
   return (
     <label>
       {label} (comma separated)

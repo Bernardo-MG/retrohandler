@@ -5,11 +5,13 @@ import { PluginManagementController } from './PluginManagementController';
 
 export function usePluginManagement() {
   const [controller, state] = useControllerState(() => new PluginManagementController(desktopApi()));
+
   useEffect(() => {
     const request = new AbortController();
     void controller.load(request.signal);
     return () => request.abort();
   }, [controller]);
+
   return {
     ...state,
     plugin: state.plugins.find((plugin) => plugin.id === state.selected),

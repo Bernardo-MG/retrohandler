@@ -4,6 +4,7 @@ import { desktopApi } from '../api/desktop-api';
 
 export function useSystemCatalogue(settingsOpen = false) {
   const [catalogue, setCatalogue] = useState<SystemConfigurationSnapshot['catalogue'] | null>(null);
+
   useEffect(() => {
     if (settingsOpen) {
       return;
@@ -23,5 +24,6 @@ export function useSystemCatalogue(settingsOpen = false) {
       active = false;
     };
   }, [settingsOpen]);
+
   return catalogue;
 }

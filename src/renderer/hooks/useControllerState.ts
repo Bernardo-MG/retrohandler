@@ -10,8 +10,10 @@ export function useControllerState<Controller extends ObservableController<unkno
   create: () => Controller
 ): readonly [Controller, ReturnType<Controller['getSnapshot']>] {
   const [controller] = useState(create);
+
   const snapshot = useSyncExternalStore(controller.subscribe, controller.getSnapshot) as ReturnType<
     Controller['getSnapshot']
   >;
+
   return [controller, snapshot];
 }
