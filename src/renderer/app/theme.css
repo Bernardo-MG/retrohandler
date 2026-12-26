@@ -1,324 +1,73 @@
-/* Shared settings styles and theme overrides, loaded after the library stylesheet. */
-
 :root {
   color-scheme: dark;
+  --accent-hover: #8b78f2;
+  --background: #0d111b;
+  --border: #35435f;
+  --button-background: #20293a;
+  --button-hover: #35435f;
+  --control-background: #20293a;
+  --control-border: #41506c;
+  --dialog-border: #52607f;
+  --dialog-text: #c0cce0;
+  --error-background: #4e2535;
+  --error-border: #8b4053;
+  --error-text: #ffd9de;
+  --export-input: #101726;
+  --focus: #9c8cff;
+  --muted: #9aa8c0;
+  --overlay: rgba(4, 8, 18, 0.82);
+  --primary: #7965e9;
+  --secondary: #7564e5;
+  --settings-border: #34415a;
+  --settings-input: #101827;
+  --settings-input-border: #40506b;
+  --settings-input-text: #f2f4fc;
+  --settings-label: #c0cce2;
+  --settings-text: #aebbd3;
+  --success-background: #172e28;
+  --success-border: #315d4a;
+  --success-text: #c5f6df;
+  --surface: #151c2b;
+  --table-border: #293244;
+  --table-heading: #111827;
+  --table-heading-text: #7787a4;
+  --table-text: #aebbd3;
+  --text: #e8ecf6;
 }
-
-.settings-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 1200;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 18px;
-  background: rgba(4, 8, 18, 0.82);
-}
-
-.settings-panel {
-  width: min(790px, 100%);
-  max-height: calc(100vh - 36px);
-  overflow: auto;
-  overscroll-behavior: contain;
-  background: #151c2b;
-  border: 1px solid #52607f;
-  border-radius: 12px;
-  padding: 24px;
-  box-shadow: 0 25px 80px #000a;
-  outline: none;
-}
-
-.settings-fields {
-  min-width: 0;
-  border: 0;
-  padding: 0;
-  margin: 0;
-}
-
-.settings-section {
-  display: grid;
-  gap: 10px;
-  padding: 17px 0;
-  border-top: 1px solid #34415a;
-}
-
-.settings-section h3 {
-  margin: 0;
-  font-size: 16px;
-}
-
-.settings-section h4 {
-  margin: 4px 0 0;
-  font-size: 13px;
-}
-
-.settings-section p {
-  margin: 0;
-  color: #aebbd3;
-  font-size: 12px;
-  line-height: 1.6;
-  overflow-wrap: anywhere;
-}
-
-.settings-section label {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-  font-size: 12px;
-  color: #c0cce2;
-}
-
-.settings-section input:not([type='checkbox']),
-.settings-section select {
-  width: 100%;
-  min-width: 0;
-  padding: 9px;
-  border-radius: 6px;
-  border: 1px solid #40506b;
-  background: #101827;
-  color: #f2f4fc;
-}
-
-.settings-section .settings-check {
-  flex-direction: row;
-  align-items: center;
-  gap: 7px;
-}
-
-.settings-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.settings-line,
-.settings-actions,
-.settings-footer {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  flex-wrap: wrap;
-}
-
-.settings-line {
-  justify-content: space-between;
-}
-
-.settings-line span {
-  font-size: 12px;
-  overflow-wrap: anywhere;
-  min-width: 0;
-}
-
-.settings-line p {
-  flex: 1;
-}
-
-.settings-actions button,
-.settings-section > button {
-  justify-self: start;
-}
-
-.settings-section .secondary,
-.settings-section .primary {
-  padding: 8px 12px;
-  font-size: 12px;
-}
-
-.settings-mappings {
-  display: grid;
-  gap: 8px;
-  max-height: 200px;
-  overflow-y: auto;
-}
-
-.settings-mappings > div {
-  padding: 6px 0;
-  border-bottom: 1px solid #34415a;
-}
-
-.settings-paths {
-  display: grid;
-  grid-template-columns: minmax(90px, auto) 1fr;
-  gap: 8px 12px;
-  margin: 0;
-  font-size: 12px;
-}
-
-.settings-paths dt {
-  font-weight: 700;
-}
-
-.settings-paths dd {
-  min-width: 0;
-  margin: 0;
-  overflow-wrap: anywhere;
-  color: #aebbd3;
-  user-select: text;
-}
-
-.settings-footer {
-  justify-content: flex-end;
-  position: sticky;
-  bottom: -24px;
-  margin: 10px -24px -24px;
-  padding: 15px 24px;
-  background: #151c2b;
-  border-top: 1px solid #34415a;
-}
-
-.settings-panel .error,
-.settings-panel .identity-message {
-  color: inherit;
-  padding: 10px;
-}
-
-.settings-panel .error {
-  color: #ffd9de;
-}
-
-.settings-panel .identity-message {
-  color: #c5f6df;
-}
-
-@media (max-width: 700px) {
-  .settings-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .settings-paths {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* Explicit colors for the existing library, metadata editor and export dialog.
-   Native inputs and scrollbars follow color-scheme, but artwork stays unchanged. */
 
 :root[data-theme='light'] {
   color-scheme: light;
-  color: #19243a;
-  background: #f4f6fa;
-}
-
-:root[data-theme='light'] .export-panel,
-:root[data-theme='light'] .settings-panel,
-:root[data-theme='light'] .settings-footer {
-  background: #fff;
-  color: #19243a;
-  border-color: #cbd4e3;
-}
-
-:root[data-theme='light'] .settings-section,
-:root[data-theme='light'] .settings-mappings > div,
-:root[data-theme='light'] .export-preview,
-:root[data-theme='light'] td {
-  border-color: #dce3ed;
-}
-
-:root[data-theme='light'] .metadata-heading small,
-:root[data-theme='light'] .export-panel p,
-:root[data-theme='light'] .export-panel h3,
-:root[data-theme='light'] .settings-section p,
-:root[data-theme='light'] .settings-section label,
-:root[data-theme='light'] .settings-paths dd {
-  color: #485773;
-}
-
-:root[data-theme='light'] input:not([type='checkbox']):not([type='radio']),
-:root[data-theme='light'] select,
-:root[data-theme='light'] textarea {
-  background: #f9fafc;
-  color: #19243a;
-  border-color: #b6c1d4;
-}
-
-:root[data-theme='light'] th {
-  background: #edf1f7;
-  color: #43516a;
-}
-
-:root[data-theme='light'] td {
-  color: #26344d;
-}
-
-:root[data-theme='light'] .primary,
-:root[data-theme='light'] .secondary {
-  background: #6245c6;
-  color: #fff;
-}
-
-:root[data-theme='light'] .primary:hover,
-:root[data-theme='light'] .secondary:hover {
-  background: #5035aa;
-}
-
-:root[data-theme='light'] .error,
-:root[data-theme='light'] .settings-panel .error {
-  background: #fff0f2;
-  border-color: #e3a1ab;
-  color: #922d40;
-}
-
-:root[data-theme='light'] .identity-message,
-:root[data-theme='light'] .settings-panel .identity-message {
-  background: #e7f8ef;
-  border-color: #9ed7b9;
-  color: #17613d;
-}
-
-:root[data-theme='light'] .export-overlay,
-:root[data-theme='light'] .settings-overlay {
-  background: rgba(31, 41, 55, 0.52);
-}
-
-:root[data-theme='light'] .library-browser {
-  background: #fff;
-  border-color: #cbd4e3;
-}
-
-:root[data-theme='light'] .library-browser button {
-  background: #edf1f7;
-  color: #19243a;
-  border-color: #b6c1d4;
-}
-
-:root[data-theme='light'] .library-browser button:not(:disabled):hover {
-  background: #dce3ed;
-}
-
-:root[data-theme='light'] .library-filters,
-:root[data-theme='light'] .library-selection,
-:root[data-theme='light'] .library-pagination,
-:root[data-theme='light'] .library-catalogues details,
-:root[data-theme='light'] .library-card-grid li {
-  border-color: #cbd4e3;
-}
-
-:root[data-theme='light'] .release-panel {
-  background: #fff;
-  border-color: #cbd4e3;
-}
-
-:root[data-theme='light'] .release-artwork-card,
-:root[data-theme='light'] .provider-search {
-  border-color: #cbd4e3;
-}
-
-:root[data-theme='light'] .release-panel button:not(.primary) {
-  background: #edf1f7;
-  color: #19243a;
-  border-color: #b6c1d4;
-}
-
-:root[data-theme='light'] .release-panel button:not(.primary):not(:disabled):hover {
-  background: #dce3ed;
-}
-
-:root[data-theme='light'] .release-panel input:not([type='checkbox']),
-:root[data-theme='light'] .release-panel select,
-:root[data-theme='light'] .release-panel textarea {
-  background: #f9fafc;
-  color: #19243a;
-  border-color: #b6c1d4;
+  --accent-hover: #5035aa;
+  --background: #f4f6fa;
+  --border: #cbd4e3;
+  --button-background: #edf1f7;
+  --button-hover: #dce3ed;
+  --control-background: #f9fafc;
+  --control-border: #b6c1d4;
+  --dialog-border: #cbd4e3;
+  --dialog-text: #485773;
+  --error-background: #fff0f2;
+  --error-border: #e3a1ab;
+  --error-text: #922d40;
+  --export-input: #f9fafc;
+  --focus: #6245c6;
+  --muted: #485773;
+  --overlay: rgba(31, 41, 55, 0.52);
+  --primary: #6245c6;
+  --secondary: #6245c6;
+  --settings-border: #dce3ed;
+  --settings-input: #f9fafc;
+  --settings-input-border: #b6c1d4;
+  --settings-input-text: #19243a;
+  --settings-label: #485773;
+  --settings-text: #485773;
+  --success-background: #e7f8ef;
+  --success-border: #9ed7b9;
+  --success-text: #17613d;
+  --surface: #fff;
+  --table-border: #dce3ed;
+  --table-heading: #edf1f7;
+  --table-heading-text: #43516a;
+  --table-text: #26344d;
+  --text: #19243a;
 }

@@ -1,0 +1,143 @@
+:root {
+  font-family:
+    Inter,
+    Segoe UI,
+    Arial,
+    sans-serif;
+  color: var(--text);
+  background: var(--background);
+  font-synthesis: none;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+.app {
+  display: flex;
+  min-height: 100vh;
+}
+
+main {
+  min-width: 0;
+  flex: 1;
+  padding: 44px clamp(24px, 4vw, 72px);
+}
+
+header {
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 32px;
+}
+
+h1 {
+  font-size: 34px;
+  letter-spacing: -1px;
+  margin: 0 0 10px;
+}
+
+.primary,
+.secondary {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  color: white;
+  background: var(--primary);
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 750;
+  padding: 13px 17px;
+  white-space: nowrap;
+}
+
+.primary:hover,
+.secondary:hover {
+  background: var(--accent-hover);
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.secondary {
+  background: var(--secondary);
+}
+
+.error {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--error-background);
+  color: var(--error-text);
+  border: 1px solid var(--error-border);
+  padding: 12px;
+  border-radius: 9px;
+  margin-bottom: 20px;
+  font-size: 13px;
+}
+
+@media (max-width: 900px) {
+  main {
+    padding: 28px 20px;
+  }
+}
+
+.identity-message {
+  border: 1px solid var(--success-border);
+  background: var(--success-background);
+  color: var(--success-text);
+  padding: 12px;
+  border-radius: 9px;
+  margin: 10px 0;
+}
+
+.metadata-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.metadata-heading h2 {
+  margin: 0 0 5px;
+}
+
+.metadata-heading small {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+
+:root[data-theme='light'] input:not([type='checkbox']):not([type='radio']),
+:root[data-theme='light'] select,
+:root[data-theme='light'] textarea {
+  background: var(--control-background);
+  color: var(--text);
+  border-color: var(--control-border);
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
