@@ -13,6 +13,7 @@ import {
 
 /** A root-scoped filesystem destination. Resolve and recheck paths on every access. */
 export class FileDestination {
+
   public readonly root: string;
 
   constructor(
@@ -25,10 +26,25 @@ export class FileDestination {
     this.root = path.resolve(root);
   }
 
-  public async validateProtection(): Promise<void> {
-    if (this.protection) {
-      await this.validateAgainst(this.protection.roots(), this.protection.message);
+  // Public methods
+
+  public async ensureParentDirectory(relativePath: string): Promise<string> {
+    const target = this.resolvePath(relativePath);
+    await ensureSafeDirectory(path.dirname(target));
+    return target;
+  }
+
+  public async readFile(relativePath: string, maxBytes: number): Promise<Buffer | null> {
+    const target = this.resolvePath(relativePath);
+    await assertSafeDirectory(path.dirname(target));
+    return readRegular(target, maxBytes);
+  }
+
+  public relativePathOf(file: string): string {
+    if (!childOf(this.root, file)) {
+      throw new Error('Invalid export destination path.');
     }
+    return path.relative(this.root, file).split(path.sep).join('/');
   }
 
   public async validateAgainst(
@@ -51,10 +67,10 @@ export class FileDestination {
     }
   }
 
-  public async readFile(relativePath: string, maxBytes: number): Promise<Buffer | null> {
-    const target = this.resolvePath(relativePath);
-    await assertSafeDirectory(path.dirname(target));
-    return readRegular(target, maxBytes);
+  public async validateProtection(): Promise<void> {
+    if (this.protection) {
+      await this.validateAgainst(this.protection.roots(), this.protection.message);
+    }
   }
 
   /** Check the nearest existing parent without creating any destination directories. */
@@ -71,17 +87,10 @@ export class FileDestination {
     await access(folder, constants.W_OK | constants.X_OK);
   }
 
-  public async ensureParentDirectory(relativePath: string): Promise<string> {
-    const target = this.resolvePath(relativePath);
-    await ensureSafeDirectory(path.dirname(target));
-    return target;
-  }
+  // Private methods
 
-  public relativePathOf(file: string): string {
-    if (!childOf(this.root, file)) {
-      throw new Error('Invalid export destination path.');
-    }
-    return path.relative(this.root, file).split(path.sep).join('/');
+  private overlaps(a: string, b: string): boolean {
+    return a === b || childOf(a, b) || childOf(b, a);
   }
 
   private resolvePath(relativePath: string): string {
@@ -95,7 +104,4 @@ export class FileDestination {
     return target;
   }
 
-  private overlaps(a: string, b: string): boolean {
-    return a === b || childOf(a, b) || childOf(b, a);
-  }
 }

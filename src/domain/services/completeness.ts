@@ -32,6 +32,9 @@ interface Candidate {
 
 /** Evaluate each explicit DAT definition independently. No parent/clone or disc union is inferred. */
 export class CompletenessEvaluator {
+
+  // Public methods
+
   public compare(game: DatGameComparisonInput, context: ComparisonContext): DatComparison {
     return this.candidate(game, this.prepare(context)).result;
   }
@@ -85,49 +88,7 @@ export class CompletenessEvaluator {
     return { status: strongest, completeness, comparisons };
   }
 
-  private prepare(context: ComparisonContext): PreparedContext {
-    const availableFiles = new Set<number>();
-    const historicalFiles = new Set<number>();
-    let uncertain = false;
-    for (const { file, availability } of context.files) {
-      if (
-        availability === 'available' &&
-        (file.inspectionStatus === 'inspected' || file.inspectionStatus === 'unsupported')
-      ) {
-        availableFiles.add(file.id);
-        historicalFiles.add(file.id);
-      } else if (
-        availability === 'missing' &&
-        (file.inspectionStatus === 'inspected' || file.inspectionStatus === 'unsupported')
-      ) {
-        historicalFiles.add(file.id);
-      }
-      if (
-        availability === 'changed' ||
-        availability === 'unavailable' ||
-        (availability === 'available' && file.inspectionStatus !== 'inspected')
-      ) {
-        uncertain = true;
-      }
-    }
-    const available = context.contents.filter((content) => availableFiles.has(content.fileId));
-    const historical = new Set(
-      context.contents.filter((content) => historicalFiles.has(content.fileId)).map((content) => content.id)
-    );
-    const currentIds = new Set(available.map((content) => content.id));
-    const algorithms = new Set(
-      available.flatMap((content) => content.fingerprints.map(({ algorithm }) => algorithm))
-    );
-    const matchesByGame = new Map<number, ContentMatch[]>();
-    for (const edge of context.matches) {
-      if (historical.has(edge.contentId)) {
-        const matches = matchesByGame.get(edge.gameId) ?? [];
-        matches.push(edge);
-        matchesByGame.set(edge.gameId, matches);
-      }
-    }
-    return { available, currentIds, algorithms, uncertain, matchesByGame };
-  }
+  // Private methods
 
   private candidate(game: DatGameComparisonInput, context: PreparedContext): Candidate {
     const { available, currentIds, algorithms, uncertain } = context;
@@ -201,21 +162,6 @@ export class CompletenessEvaluator {
     };
   }
 
-  private strongest(candidates: readonly Candidate[]): Candidate[] {
-    const strengths = new Map<number, number>();
-    for (const candidate of candidates) {
-      for (const edge of candidate.evidence) {
-        strengths.set(
-          edge.contentId,
-          Math.max(strengths.get(edge.contentId) ?? 0, fingerprintStrength(edge.algorithm))
-        );
-      }
-    }
-    return candidates.filter((candidate) =>
-      candidate.evidence.some((edge) => fingerprintStrength(edge.algorithm) === strengths.get(edge.contentId))
-    );
-  }
-
   private coversPlaylist(candidate: Candidate, context: ComparisonContext): boolean {
     // A single catalogue definition must cover the registered disc payloads. A missing
     // or uninspected payload with no historical match cannot be linked to an expected disc.
@@ -229,45 +175,8 @@ export class CompletenessEvaluator {
     );
   }
 
-  private logicalCompleteness(
-    first: Candidate,
-    preferred: readonly Candidate[],
-    descriptors: DescriptorInventory
-  ): Completeness | null {
-    if (!descriptors.known) {
-      return null;
-    }
-    const result = first.result.completeness;
-    if (
-      preferred.some((candidate) => JSON.stringify(candidate.result.completeness) !== JSON.stringify(result))
-    ) {
-      return null;
-    }
-    return result;
-  }
-
-  private ids(matches: readonly ContentMatch[]): Set<number> {
-    return new Set(matches.map((match) => match.contentId));
-  }
-
   private equalSets<T>(a: ReadonlySet<T>, b: ReadonlySet<T>): boolean {
     return a.size === b.size && [...a].every((item) => b.has(item));
-  }
-
-  private fingerprintSignature(game: DatGameComparisonInput): string | null {
-    if (!game.entries.length || game.entries.some((entry) => !entry.fingerprints.length)) {
-      return null;
-    }
-    return JSON.stringify(
-      game.entries
-        .map((entry) =>
-          entry.fingerprints
-            .map(({ algorithm, hash }) => `${algorithm}:${hash}`)
-            .sort()
-            .join(',')
-        )
-        .sort()
-    );
   }
 
   private equivalent(a: Candidate, b: Candidate): boolean {
@@ -291,4 +200,101 @@ export class CompletenessEvaluator {
       full && compatible && this.equalSets(this.ids(a.historicalAssignment), this.ids(b.historicalAssignment))
     );
   }
+
+  private fingerprintSignature(game: DatGameComparisonInput): string | null {
+    if (!game.entries.length || game.entries.some((entry) => !entry.fingerprints.length)) {
+      return null;
+    }
+    return JSON.stringify(
+      game.entries
+        .map((entry) =>
+          entry.fingerprints
+            .map(({ algorithm, hash }) => `${algorithm}:${hash}`)
+            .sort()
+            .join(',')
+        )
+        .sort()
+    );
+  }
+
+  private ids(matches: readonly ContentMatch[]): Set<number> {
+    return new Set(matches.map((match) => match.contentId));
+  }
+
+  private logicalCompleteness(
+    first: Candidate,
+    preferred: readonly Candidate[],
+    descriptors: DescriptorInventory
+  ): Completeness | null {
+    if (!descriptors.known) {
+      return null;
+    }
+    const result = first.result.completeness;
+    if (
+      preferred.some((candidate) => JSON.stringify(candidate.result.completeness) !== JSON.stringify(result))
+    ) {
+      return null;
+    }
+    return result;
+  }
+
+  private prepare(context: ComparisonContext): PreparedContext {
+    const availableFiles = new Set<number>();
+    const historicalFiles = new Set<number>();
+    let uncertain = false;
+    for (const { file, availability } of context.files) {
+      if (
+        availability === 'available' &&
+        (file.inspectionStatus === 'inspected' || file.inspectionStatus === 'unsupported')
+      ) {
+        availableFiles.add(file.id);
+        historicalFiles.add(file.id);
+      } else if (
+        availability === 'missing' &&
+        (file.inspectionStatus === 'inspected' || file.inspectionStatus === 'unsupported')
+      ) {
+        historicalFiles.add(file.id);
+      }
+      if (
+        availability === 'changed' ||
+        availability === 'unavailable' ||
+        (availability === 'available' && file.inspectionStatus !== 'inspected')
+      ) {
+        uncertain = true;
+      }
+    }
+    const available = context.contents.filter((content) => availableFiles.has(content.fileId));
+    const historical = new Set(
+      context.contents.filter((content) => historicalFiles.has(content.fileId)).map((content) => content.id)
+    );
+    const currentIds = new Set(available.map((content) => content.id));
+    const algorithms = new Set(
+      available.flatMap((content) => content.fingerprints.map(({ algorithm }) => algorithm))
+    );
+    const matchesByGame = new Map<number, ContentMatch[]>();
+    for (const edge of context.matches) {
+      if (historical.has(edge.contentId)) {
+        const matches = matchesByGame.get(edge.gameId) ?? [];
+        matches.push(edge);
+        matchesByGame.set(edge.gameId, matches);
+      }
+    }
+    return { available, currentIds, algorithms, uncertain, matchesByGame };
+  }
+
+  private strongest(candidates: readonly Candidate[]): Candidate[] {
+    const strengths = new Map<number, number>();
+    for (const candidate of candidates) {
+      for (const edge of candidate.evidence) {
+        strengths.set(
+          edge.contentId,
+          Math.max(strengths.get(edge.contentId) ?? 0, fingerprintStrength(edge.algorithm))
+        );
+      }
+    }
+    return candidates.filter((candidate) =>
+      candidate.evidence.some((edge) => fingerprintStrength(edge.algorithm) === strengths.get(edge.contentId))
+    );
+  }
+
 }

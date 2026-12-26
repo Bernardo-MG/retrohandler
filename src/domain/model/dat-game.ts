@@ -2,6 +2,7 @@ import { isNumericId } from './numeric-identity';
 import type { DatEntry } from './dat-entry';
 
 export class DatGame {
+
   public readonly entries: readonly DatEntry[];
 
   constructor(
@@ -30,4 +31,5 @@ export class DatGame {
     this.entries = Object.freeze([...entries]);
     Object.freeze(this);
   }
+
 }

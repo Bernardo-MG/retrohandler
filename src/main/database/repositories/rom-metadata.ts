@@ -32,11 +32,14 @@ type ScalarMetadata = Omit<
 
 /** Manage release metadata and reference associations in a single transaction. */
 export class SqliteRomMetadataRepository implements RomMetadataRepository {
+
   constructor(
     private readonly executor: QueryExecutor,
     private readonly companies: CompanyRepository = new SqliteCompanyRepository(executor),
     private readonly references: ReferenceCatalogueReader = new SqliteReferenceCatalogueReader(executor)
   ) {}
+
+  // Public methods
 
   public find(romId: string): { rom: Rom; metadata: RomMetadata } | null {
     const row = this.executor.findOne<ScalarMetadata>(`${NAMESPACE}.findMetadata`, romId);
@@ -91,28 +94,16 @@ export class SqliteRomMetadataRepository implements RomMetadataRepository {
     });
   }
 
-  private requireMetadata(romId: string): { rom: Rom; metadata: RomMetadata } {
-    const metadata = this.find(romId);
-    if (!metadata) {
-      throw new Error('ROM not found in the library.');
-    }
-    return metadata;
+  // Private methods
+
+  private codes(query: string, romId: string): string[] {
+    return this.executor.findAll<{ code: string }>(`${NAMESPACE}.${query}`, romId).map(({ code }) => code);
   }
 
-  private updateScalars(current: MetadataValues & { romId: string }, updated: MetadataValues): void {
-    const { title, version, description, releaseDate, maxPlayers } = updated;
-    if (title !== current.title || version !== current.version) {
-      this.executor.execute(`${NAMESPACE}.updateRom`, title, version, current.romId);
-    }
-    if (description === null && releaseDate === null && maxPlayers === null) {
-      this.executor.execute(`${NAMESPACE}.deleteMetadata`, current.romId);
-    } else if (
-      description !== current.description ||
-      releaseDate !== current.releaseDate ||
-      maxPlayers !== current.maxPlayers
-    ) {
-      this.executor.execute(`${NAMESPACE}.saveMetadata`, current.romId, description, releaseDate, maxPlayers);
-    }
+  private companySelection(query: string, romId: string): Company[] {
+    return this.executor
+      .findAll<{ id: number; name: string }>(`${NAMESPACE}.${query}`, romId)
+      .map(({ id, name }) => new Company(id, name));
   }
 
   private replaceReferences(
@@ -124,6 +115,14 @@ export class SqliteRomMetadataRepository implements RomMetadataRepository {
     for (const code of values) {
       this.executor.execute(`${NAMESPACE}.${reference.insert}`, romId, code);
     }
+  }
+
+  private requireMetadata(romId: string): { rom: Rom; metadata: RomMetadata } {
+    const metadata = this.find(romId);
+    if (!metadata) {
+      throw new Error('ROM not found in the library.');
+    }
+    return metadata;
   }
 
   private updateCompanies(
@@ -147,13 +146,20 @@ export class SqliteRomMetadataRepository implements RomMetadataRepository {
     this.companies.removeUnused();
   }
 
-  private codes(query: string, romId: string): string[] {
-    return this.executor.findAll<{ code: string }>(`${NAMESPACE}.${query}`, romId).map(({ code }) => code);
+  private updateScalars(current: MetadataValues & { romId: string }, updated: MetadataValues): void {
+    const { title, version, description, releaseDate, maxPlayers } = updated;
+    if (title !== current.title || version !== current.version) {
+      this.executor.execute(`${NAMESPACE}.updateRom`, title, version, current.romId);
+    }
+    if (description === null && releaseDate === null && maxPlayers === null) {
+      this.executor.execute(`${NAMESPACE}.deleteMetadata`, current.romId);
+    } else if (
+      description !== current.description ||
+      releaseDate !== current.releaseDate ||
+      maxPlayers !== current.maxPlayers
+    ) {
+      this.executor.execute(`${NAMESPACE}.saveMetadata`, current.romId, description, releaseDate, maxPlayers);
+    }
   }
 
-  private companySelection(query: string, romId: string): Company[] {
-    return this.executor
-      .findAll<{ id: number; name: string }>(`${NAMESPACE}.${query}`, romId)
-      .map(({ id, name }) => new Company(id, name));
-  }
 }

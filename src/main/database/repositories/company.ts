@@ -4,7 +4,14 @@ import type { QueryExecutor } from '../../components/sqlite';
 
 /** Resolve names within the caller's metadata transaction. */
 export class SqliteCompanyRepository implements CompanyRepository {
+
   constructor(private readonly executor: QueryExecutor) {}
+
+  // Public methods
+
+  public removeUnused(): void {
+    this.executor.execute('company.deleteUnusedCompanies');
+  }
 
   public resolve(companies: readonly Company[]): Company[] {
     const known = new Map(
@@ -25,7 +32,4 @@ export class SqliteCompanyRepository implements CompanyRepository {
     });
   }
 
-  public removeUnused(): void {
-    this.executor.execute('company.deleteUnusedCompanies');
-  }
 }

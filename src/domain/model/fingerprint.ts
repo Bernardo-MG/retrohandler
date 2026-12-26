@@ -14,6 +14,7 @@ const LENGTHS: Readonly<Record<FingerprintAlgorithm, number>> = {
 
 /** A validated digest, independent of how it was obtained. */
 export class Fingerprint implements FingerprintData {
+
   public readonly algorithm: FingerprintAlgorithm;
   public readonly hash: string;
 
@@ -30,6 +31,7 @@ export class Fingerprint implements FingerprintData {
     this.hash = hash.toLowerCase();
     Object.freeze(this);
   }
+
 }
 
 export function normalizeFingerprints(values: readonly FingerprintData[]): FingerprintData[] {

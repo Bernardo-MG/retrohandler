@@ -25,9 +25,10 @@ interface ImageCacheOptions {
 
 /** Content-addressed image cache with a configured retention policy. */
 export class ImageCache {
-  public readonly root: string;
-  public readonly maxImageBytes: number;
+
   private readonly maintenance: ImageCacheMaintenance;
+  public readonly maxImageBytes: number;
+  public readonly root: string;
 
   constructor(root: string, options: ImageCacheOptions) {
     for (const limit of [options.maxImageBytes, options.retentionMs, options.temporaryRetentionMs]) {
@@ -44,19 +45,14 @@ export class ImageCache {
     );
   }
 
-  private pathFor(id: string): string {
-    if (!isImageId(id)) {
-      throw new Error('Invalid image ID.');
-    }
-    return path.join(this.root, id);
+  // Public methods
+
+  public cleanup(referenced: ReadonlySet<string>, now = Date.now()): ImageCacheCleanup {
+    return this.maintenance.cleanup(referenced, now);
   }
 
-  public async store(bytes: Buffer): Promise<string> {
-    validateImage(bytes, this.maxImageBytes);
-    const id = createImageId(bytes);
-    await ensureSafeDirectory(this.root);
-    await FileWriter.writeAtomic(this.pathFor(id), bytes, temporaryImageName());
-    return id;
+  public inspect(referenced: ReadonlySet<string>, now = Date.now()): ImageCacheStatistics {
+    return this.maintenance.inspect(referenced, now);
   }
 
   public async read(id: string): Promise<CachedImage> {
@@ -77,11 +73,21 @@ export class ImageCache {
     }
   }
 
-  public inspect(referenced: ReadonlySet<string>, now = Date.now()): ImageCacheStatistics {
-    return this.maintenance.inspect(referenced, now);
+  public async store(bytes: Buffer): Promise<string> {
+    validateImage(bytes, this.maxImageBytes);
+    const id = createImageId(bytes);
+    await ensureSafeDirectory(this.root);
+    await FileWriter.writeAtomic(this.pathFor(id), bytes, temporaryImageName());
+    return id;
   }
 
-  public cleanup(referenced: ReadonlySet<string>, now = Date.now()): ImageCacheCleanup {
-    return this.maintenance.cleanup(referenced, now);
+  // Private methods
+
+  private pathFor(id: string): string {
+    if (!isImageId(id)) {
+      throw new Error('Invalid image ID.');
+    }
+    return path.join(this.root, id);
   }
+
 }

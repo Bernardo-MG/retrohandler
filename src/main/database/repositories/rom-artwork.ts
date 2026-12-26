@@ -6,14 +6,10 @@ import type { QueryExecutor } from '../../components/sqlite';
 
 /** Artwork is associated with a ROM independently of its descriptive metadata. */
 export class SqliteRomArtworkRepository implements RomArtworkRepository, ArtworkReferences {
+
   constructor(private readonly executor: QueryExecutor) {}
 
-  public list(romId: string): RomArtwork[] {
-    this.requireRom(romId);
-    return this.executor.findAll<RomArtworkData>('rom-artwork.list', romId).map(({ type, filename }) => {
-      return new RomArtwork(type, filename);
-    });
-  }
+  // Public methods
 
   public assign(
     romId: string,
@@ -32,14 +28,6 @@ export class SqliteRomArtworkRepository implements RomArtworkRepository, Artwork
     });
   }
 
-  public remove(romId: string, type: ArtworkType): boolean {
-    RomArtwork.requireType(type);
-    return this.executor.transaction(() => {
-      this.requireRom(romId);
-      return this.executor.execute('rom-artwork.remove', romId, type) > 0;
-    });
-  }
-
   public getReferencedArtworkIds(): Set<string> {
     return new Set(
       this.executor
@@ -48,9 +36,27 @@ export class SqliteRomArtworkRepository implements RomArtworkRepository, Artwork
     );
   }
 
+  public list(romId: string): RomArtwork[] {
+    this.requireRom(romId);
+    return this.executor.findAll<RomArtworkData>('rom-artwork.list', romId).map(({ type, filename }) => {
+      return new RomArtwork(type, filename);
+    });
+  }
+
+  public remove(romId: string, type: ArtworkType): boolean {
+    RomArtwork.requireType(type);
+    return this.executor.transaction(() => {
+      this.requireRom(romId);
+      return this.executor.execute('rom-artwork.remove', romId, type) > 0;
+    });
+  }
+
+  // Private methods
+
   private requireRom(romId: string): void {
     if (!this.executor.findOne('rom.findRom', romId)) {
       throw new Error('ROM not found in the library.');
     }
   }
+
 }

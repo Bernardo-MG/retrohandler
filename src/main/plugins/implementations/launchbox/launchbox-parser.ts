@@ -34,6 +34,7 @@ type GameRecord = {
 
 /** Streams bounded catalogue XML, using an independent incremental parser for each file. */
 export class LaunchBoxParser {
+
   private readonly parser = new SaxesParser<{ xmlns: false }>({ xmlns: false });
   private depth = 0;
   private record: GameRecord | null = null;
@@ -63,6 +64,12 @@ export class LaunchBoxParser {
     this.parser.on('cdata', (value) => this.collectText(value));
     this.parser.on('comment', () => this.markProgress());
     this.parser.on('processinginstruction', () => this.markProgress());
+  }
+
+  // Public methods
+
+  public finish(): void {
+    this.parser.close();
   }
 
   /** Read one file using this instance; create a fresh parser for each import. */
@@ -103,8 +110,70 @@ export class LaunchBoxParser {
     return games;
   }
 
-  public finish(): void {
-    this.parser.close();
+  // Private methods
+
+  private assertTokenSize(position: number): void {
+    if (position - this.lastEventPosition > MAX_TOKEN_LENGTH) {
+      throw new Error('Oversized XML token.');
+    }
+  }
+
+  private closeTag(): void {
+    this.markProgress();
+    const record = this.record;
+    if (record && this.depth === record.depth + 1 && record.field) {
+      record.fields.set(record.field, record.text.trim());
+      record.field = null;
+      record.text = '';
+    } else if (record && this.depth === record.depth) {
+      this.countRecordBytes(this.parser.position);
+      const game = this.toGame(record.fields);
+      if (game) {
+        this.completed.push(game);
+      }
+      this.record = null;
+    }
+    this.depth--;
+  }
+
+  private collectText(value: string): void {
+    this.markProgress();
+    if (this.record?.field) {
+      this.record.text += value;
+    }
+  }
+
+  private countRecordBytes(end: number): void {
+    const record = this.record;
+    if (!record) {
+      return;
+    }
+    const start = record.countedUntil - this.offset;
+    record.bytes += Buffer.byteLength(this.chunk.slice(start, end - this.offset), 'utf8');
+    record.countedUntil = end;
+    if (record.bytes > MAX_GAME_BYTES) {
+      throw new Error('Oversized XML record.');
+    }
+  }
+
+  private markProgress(): void {
+    const position = this.parser.position;
+    this.assertTokenSize(position);
+    this.lastEventPosition = position;
+  }
+
+  private openTag(name: string): void {
+    this.markProgress();
+    this.depth++;
+    if (this.depth > 64) {
+      throw new Error('LaunchBox XML nesting limit exceeded.');
+    }
+    const record = this.record;
+    if (record && this.depth === record.depth + 1) {
+      const field = name.toLowerCase();
+      record.field = GAME_FIELDS.has(field) && !record.fields.has(field) ? field : null;
+      record.text = '';
+    }
   }
 
   private startRecord(name: string): void {
@@ -130,70 +199,6 @@ export class LaunchBoxParser {
     };
   }
 
-  private openTag(name: string): void {
-    this.markProgress();
-    this.depth++;
-    if (this.depth > 64) {
-      throw new Error('LaunchBox XML nesting limit exceeded.');
-    }
-    const record = this.record;
-    if (record && this.depth === record.depth + 1) {
-      const field = name.toLowerCase();
-      record.field = GAME_FIELDS.has(field) && !record.fields.has(field) ? field : null;
-      record.text = '';
-    }
-  }
-
-  private collectText(value: string): void {
-    this.markProgress();
-    if (this.record?.field) {
-      this.record.text += value;
-    }
-  }
-
-  private closeTag(): void {
-    this.markProgress();
-    const record = this.record;
-    if (record && this.depth === record.depth + 1 && record.field) {
-      record.fields.set(record.field, record.text.trim());
-      record.field = null;
-      record.text = '';
-    } else if (record && this.depth === record.depth) {
-      this.countRecordBytes(this.parser.position);
-      const game = this.toGame(record.fields);
-      if (game) {
-        this.completed.push(game);
-      }
-      this.record = null;
-    }
-    this.depth--;
-  }
-
-  private countRecordBytes(end: number): void {
-    const record = this.record;
-    if (!record) {
-      return;
-    }
-    const start = record.countedUntil - this.offset;
-    record.bytes += Buffer.byteLength(this.chunk.slice(start, end - this.offset), 'utf8');
-    record.countedUntil = end;
-    if (record.bytes > MAX_GAME_BYTES) {
-      throw new Error('Oversized XML record.');
-    }
-  }
-
-  private markProgress(): void {
-    const position = this.parser.position;
-    this.assertTokenSize(position);
-    this.lastEventPosition = position;
-  }
-
-  private assertTokenSize(position: number): void {
-    if (position - this.lastEventPosition > MAX_TOKEN_LENGTH) {
-      throw new Error('Oversized XML token.');
-    }
-  }
-
   private toGame(fields: ReadonlyMap<string, string>): LaunchBoxGame | null {
     const id = Number(fields.get('databaseid') || fields.get('id'));
     const title = fields.get('name') || fields.get('title');
@@ -212,4 +217,5 @@ export class LaunchBoxParser {
       genre: (fields.get('genres') || fields.get('genre') || '').slice(0, 200)
     };
   }
+
 }

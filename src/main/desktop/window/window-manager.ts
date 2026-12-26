@@ -6,7 +6,10 @@ import { loadRenderer } from './renderer-loader';
 
 /** Creates application windows and owns their preference subscriptions. */
 export class WindowManager {
+
   constructor(private readonly settings: SettingsStore) {}
+
+  // Lifecycle hooks
 
   public async open(): Promise<void> {
     const saved = this.settings.snapshot().settings.window;
@@ -34,11 +37,15 @@ export class WindowManager {
     }
   }
 
+  // Public methods
+
   public async openIfAbsent(): Promise<void> {
     if (BrowserWindow.getAllWindows().length === 0) {
       await this.open();
     }
   }
+
+  // Private methods
 
   private backgroundColor(): string {
     return nativeTheme.shouldUseDarkColors ? '#0d111b' : '#f4f6fa';
@@ -59,4 +66,5 @@ export class WindowManager {
     });
     win.once('closed', () => nativeTheme.removeListener('updated', updateBackground));
   }
+
 }

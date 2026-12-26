@@ -6,7 +6,10 @@ import type { Language } from '../../../domain/model/language';
 import type { QueryExecutor } from '../../components/sqlite';
 
 export class SqliteReferenceCatalogueReader implements ReferenceCatalogueReader {
+
   constructor(private readonly executor: QueryExecutor) {}
+
+  // Public methods
 
   public referenceCatalogues(): ReferenceCatalogues {
     return {
@@ -15,4 +18,5 @@ export class SqliteReferenceCatalogueReader implements ReferenceCatalogueReader 
       languages: this.executor.findAll<Language>('reference-catalogues.listLanguages')
     };
   }
+
 }

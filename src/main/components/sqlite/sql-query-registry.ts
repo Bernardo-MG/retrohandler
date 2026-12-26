@@ -3,7 +3,23 @@ import path from 'node:path';
 
 /** SQL definitions belong to their registering module, not to the registry. */
 export class SqlQueryRegistry {
+
   private readonly queries = new Map<string, string>();
+
+  // Data loading
+
+  /** Discover catalogs by filename in a caller-supplied directory. */
+  public loadDirectory(root: string): void {
+    for (const entry of readdirSync(root, { withFileTypes: true }).sort((a, b) =>
+      a.name.localeCompare(b.name)
+    )) {
+      if (entry.isFile() && entry.name.endsWith('.sql')) {
+        this.load(path.basename(entry.name, '.sql'), path.join(root, entry.name));
+      }
+    }
+  }
+
+  // Public methods
 
   public load(namespace: string, file: string): void {
     if (!/^[A-Za-z][A-Za-z0-9_-]*$/.test(namespace)) {
@@ -34,25 +50,6 @@ export class SqlQueryRegistry {
     }
   }
 
-  /** Discover catalogs by filename in a caller-supplied directory. */
-  public loadDirectory(root: string): void {
-    for (const entry of readdirSync(root, { withFileTypes: true }).sort((a, b) =>
-      a.name.localeCompare(b.name)
-    )) {
-      if (entry.isFile() && entry.name.endsWith('.sql')) {
-        this.load(path.basename(entry.name, '.sql'), path.join(root, entry.name));
-      }
-    }
-  }
-
-  public sql(name: string): string {
-    const statement = this.queries.get(name);
-    if (statement === undefined) {
-      throw new Error(`Unknown SQL statement: ${name}`);
-    }
-    return statement;
-  }
-
   /** Only trusted SQL fragments, never user values, are substituted. */
   public render(name: string, fragments: Readonly<Record<string, string>>): string {
     const used = new Set<string>();
@@ -68,4 +65,13 @@ export class SqlQueryRegistry {
     }
     return statement;
   }
+
+  public sql(name: string): string {
+    const statement = this.queries.get(name);
+    if (statement === undefined) {
+      throw new Error(`Unknown SQL statement: ${name}`);
+    }
+    return statement;
+  }
+
 }

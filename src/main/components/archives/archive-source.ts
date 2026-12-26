@@ -9,21 +9,13 @@ const CHANGED = 'Archive changed during reading.';
 
 /** One observed archive, used for both listing and complete consumption of its entries. */
 export class ArchiveSource {
+
   constructor(
     private readonly reader: ArchiveReader,
     private readonly identity: RegularFileIdentity
   ) {}
 
-  public static async resolve(
-    reader: ArchiveReader,
-    filename: string,
-    signal?: AbortSignal
-  ): Promise<ArchiveSource> {
-    throwIfCancelled(signal);
-    const identity = await RegularFileIdentity.observe(filename, CHANGED);
-    throwIfCancelled(signal);
-    return new ArchiveSource(reader, identity);
-  }
+  // Public methods
 
   public async list(signal?: AbortSignal): Promise<ArchiveEntry[]> {
     await this.assertUnchanged(signal);
@@ -74,9 +66,23 @@ export class ArchiveSource {
     }
   }
 
+  public static async resolve(
+    reader: ArchiveReader,
+    filename: string,
+    signal?: AbortSignal
+  ): Promise<ArchiveSource> {
+    throwIfCancelled(signal);
+    const identity = await RegularFileIdentity.observe(filename, CHANGED);
+    throwIfCancelled(signal);
+    return new ArchiveSource(reader, identity);
+  }
+
+  // Private methods
+
   private async assertUnchanged(signal?: AbortSignal): Promise<void> {
     throwIfCancelled(signal);
     await this.identity.assertUnchanged(CHANGED);
     throwIfCancelled(signal);
   }
+
 }

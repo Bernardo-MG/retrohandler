@@ -15,7 +15,10 @@ export type RetroPieGame = {
 
 /** Convert library metadata to a RetroPie gamelist and preserve existing metadata. */
 export class RetroPieGameList {
+
   constructor(private readonly folder: string) {}
+
+  // Public methods
 
   public generate(games: readonly RetroPieGame[]): string {
     return this.createDocument(games).toXml();
@@ -35,6 +38,8 @@ export class RetroPieGameList {
         fields.some((field) => field.textContent?.trim())
     });
   }
+
+  // Private methods
 
   private createDocument(games: readonly RetroPieGame[]): GameListDocument {
     return GameListDocument.fromEntries(games.map((game) => this.toGameListEntry(game)));
@@ -75,4 +80,5 @@ export class RetroPieGameList {
       genre: metadata.genreNames.join(', ')
     };
   }
+
 }

@@ -8,6 +8,11 @@ import { validateSettings, validateSettingsPatch, validateWindowPreferences } fr
 /** The main process owns all settings writes. Synchronous, small transactions ensure
  * an export or window update cannot overwrite a concurrent library preference. */
 export class SettingsStore {
+
+  public get filePath(): string {
+    return this.file.filePath;
+  }
+
   private current = defaultSettings();
   private warning: string | null = null;
   private writable = true;
@@ -50,21 +55,30 @@ export class SettingsStore {
     }
   }
 
-  public get filePath(): string {
-    return this.file.filePath;
+  // Public methods
+
+  public reset(): AppSettings {
+    return this.commit(defaultSettings(), true);
+  }
+
+  public saveWindow(value: unknown): AppSettings {
+    return this.commit({ ...this.current, window: validateWindowPreferences(value) });
   }
 
   public snapshot(): SettingsSnapshot {
     return { settings: structuredClone(this.current), warning: this.warning };
   }
+
   public update(value: unknown): AppSettings {
     return this.commit({ ...this.current, ...validateSettingsPatch(value) });
   }
-  public saveWindow(value: unknown): AppSettings {
-    return this.commit({ ...this.current, window: validateWindowPreferences(value) });
-  }
-  public reset(): AppSettings {
-    return this.commit(defaultSettings(), true);
+
+  // Private methods
+
+  private backupInvalidSettings(): void {
+    const backup = `${this.filePath}.corrupt-${randomUUID()}.bak`;
+    renameSync(this.filePath, backup);
+    this.warning = `Invalid settings were backed up to ${backup}. Defaults have been restored.`;
   }
 
   private commit(next: AppSettings, force = false): AppSettings {
@@ -80,9 +94,4 @@ export class SettingsStore {
     return structuredClone(this.current);
   }
 
-  private backupInvalidSettings(): void {
-    const backup = `${this.filePath}.corrupt-${randomUUID()}.bak`;
-    renameSync(this.filePath, backup);
-    this.warning = `Invalid settings were backed up to ${backup}. Defaults have been restored.`;
-  }
 }

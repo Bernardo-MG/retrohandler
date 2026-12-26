@@ -4,7 +4,10 @@ import type { DatCatalogueRepository, DatCatalogueSummary } from '../../../domai
 import { refreshDatMatches } from './dat-matches';
 
 export class SqliteDatCatalogueRepository implements DatCatalogueRepository {
+
   constructor(private readonly executor: QueryExecutor) {}
+
+  // Public methods
 
   public importDat(input: DatCatalogueDefinition, replaceExisting: boolean): DatCatalogueSummary | null {
     const dat = DatCatalogue.normalize(input);
@@ -40,15 +43,18 @@ export class SqliteDatCatalogueRepository implements DatCatalogueRepository {
     });
   }
 
-  public removeDat(id: number): boolean {
-    return this.executor.transaction(() => this.executor.execute('identification.removeDat', id) > 0);
-  }
-
   public listDats(): DatCatalogueSummary[] {
     return this.executor.findAll<DatCatalogueSummary>('identification.listDats');
   }
 
+  public removeDat(id: number): boolean {
+    return this.executor.transaction(() => this.executor.execute('identification.removeDat', id) > 0);
+  }
+
+  // Private methods
+
   private insert(name: string, ...params: unknown[]): number {
     return this.executor.findRequired<{ id: number }>(`identification.${name}`, ...params).id;
   }
+
 }

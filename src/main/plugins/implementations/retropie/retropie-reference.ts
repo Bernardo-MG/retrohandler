@@ -5,11 +5,12 @@ import { hasInvalidXmlChars } from '../../../components/xml/xml-text';
 
 /** Resolve catalogue paths without accessing or changing the source filesystem. */
 export class RetroPieReference {
+
+  public readonly files: readonly string[];
+  public readonly kind: 'game' | 'folder';
+  public readonly localPath: string;
   public readonly name: string;
   public readonly source: string;
-  public readonly localPath: string;
-  public readonly kind: 'game' | 'folder';
-  public readonly files: readonly string[];
 
   constructor(entry: RomExportEntry) {
     this.name = entry.entryName;
@@ -31,7 +32,10 @@ export class RetroPieReference {
     }
   }
 
+  // Private methods
+
   private portable(value: string): boolean {
     return isPortableFilename(value) && !hasInvalidXmlChars(value);
   }
+
 }

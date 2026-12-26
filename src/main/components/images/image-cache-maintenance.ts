@@ -27,24 +27,14 @@ export interface ImageCacheCleanup {
 
 /** Account for recognized image files and abandoned temporary writes. */
 export class ImageCacheMaintenance {
+
   constructor(
     private readonly root: string,
     private readonly retentionMs: number,
     private readonly temporaryRetentionMs: number
   ) {}
 
-  public inspect(referenced: ReadonlySet<string>, now: number): ImageCacheStatistics {
-    const statistics = { cacheFiles: 0, cacheBytes: 0, reclaimableFiles: 0, reclaimableBytes: 0 };
-    for (const file of this.listFiles(referenced, now)) {
-      statistics.cacheFiles++;
-      statistics.cacheBytes += file.stats.size;
-      if (file.reclaimable) {
-        statistics.reclaimableFiles++;
-        statistics.reclaimableBytes += file.stats.size;
-      }
-    }
-    return statistics;
-  }
+  // Public methods
 
   /** Keep selection and deletion synchronous so the caller can supply fresh references. */
   public cleanup(referenced: ReadonlySet<string>, now: number): ImageCacheCleanup {
@@ -69,24 +59,20 @@ export class ImageCacheMaintenance {
     return receipt;
   }
 
-  private listFiles(referenced: ReadonlySet<string>, now: number): CachedFile[] {
-    const root = resolveSafeDirectorySync(this.root);
-    const directory = statIfExistsSync(root);
-    if (!directory) {
-      return [];
-    }
-    if (!directory.isDirectory()) {
-      throw new Error('Image cache is not a regular directory.');
-    }
-    const result: CachedFile[] = [];
-    for (const name of readdirSync(root)) {
-      const file = this.inspectFile(root, name, referenced, now);
-      if (file) {
-        result.push(file);
+  public inspect(referenced: ReadonlySet<string>, now: number): ImageCacheStatistics {
+    const statistics = { cacheFiles: 0, cacheBytes: 0, reclaimableFiles: 0, reclaimableBytes: 0 };
+    for (const file of this.listFiles(referenced, now)) {
+      statistics.cacheFiles++;
+      statistics.cacheBytes += file.stats.size;
+      if (file.reclaimable) {
+        statistics.reclaimableFiles++;
+        statistics.reclaimableBytes += file.stats.size;
       }
     }
-    return result;
+    return statistics;
   }
+
+  // Private methods
 
   private inspectFile(
     root: string,
@@ -109,4 +95,24 @@ export class ImageCacheMaintenance {
       : age >= this.temporaryRetentionMs;
     return { name, stats, reclaimable };
   }
+
+  private listFiles(referenced: ReadonlySet<string>, now: number): CachedFile[] {
+    const root = resolveSafeDirectorySync(this.root);
+    const directory = statIfExistsSync(root);
+    if (!directory) {
+      return [];
+    }
+    if (!directory.isDirectory()) {
+      throw new Error('Image cache is not a regular directory.');
+    }
+    const result: CachedFile[] = [];
+    for (const name of readdirSync(root)) {
+      const file = this.inspectFile(root, name, referenced, now);
+      if (file) {
+        result.push(file);
+      }
+    }
+    return result;
+  }
+
 }

@@ -9,10 +9,17 @@ type ConnectionMode = 'wal' | 'delete' | 'readonly';
 
 /** Owns one connection; exposes its associated query executor and lifecycle. */
 export class DatabaseConnection {
+
   private constructor(
     private readonly handle: DatabaseHandle,
     public readonly executor: QueryExecutor
   ) {}
+
+  // Lifecycle hooks
+
+  public close(): void {
+    this.handle.close();
+  }
 
   public static open(
     filePath: string,
@@ -31,8 +38,23 @@ export class DatabaseConnection {
     }
   }
 
-  public close(): void {
-    this.handle.close();
+  // Private methods
+
+  /** A read-only open can create WAL sidecars. Reject that mode before opening the driver. */
+  private static assertReadOnlyJournalMode(filePath: string): void {
+    const fd = openSync(filePath, 'r');
+    try {
+      const header = Buffer.alloc(20);
+      if (
+        readSync(fd, header, 0, header.length, 0) === header.length &&
+        header.toString('utf8', 0, 16) === 'SQLite format 3\0' &&
+        (header[18] === 2 || header[19] === 2)
+      ) {
+        throw new UnsupportedJournalModeError();
+      }
+    } finally {
+      closeSync(fd);
+    }
   }
 
   private static openHandle(
@@ -63,23 +85,6 @@ export class DatabaseConnection {
     }
   }
 
-  /** A read-only open can create WAL sidecars. Reject that mode before opening the driver. */
-  private static assertReadOnlyJournalMode(filePath: string): void {
-    const fd = openSync(filePath, 'r');
-    try {
-      const header = Buffer.alloc(20);
-      if (
-        readSync(fd, header, 0, header.length, 0) === header.length &&
-        header.toString('utf8', 0, 16) === 'SQLite format 3\0' &&
-        (header[18] === 2 || header[19] === 2)
-      ) {
-        throw new UnsupportedJournalModeError();
-      }
-    } finally {
-      closeSync(fd);
-    }
-  }
-
   private static openNativeDatabase(filePath: string, readOnly: boolean): DatabaseHandle {
     const Database = require('better-sqlite3') as new (
       filename: string,
@@ -88,4 +93,5 @@ export class DatabaseConnection {
 
     return new Database(filePath, { readonly: readOnly, fileMustExist: readOnly });
   }
+
 }

@@ -15,6 +15,7 @@ export interface RomData {
 
 /** A release owns its title and version; location and membership are persisted separately. */
 export class Rom {
+
   private state: RomData;
 
   constructor(data: RomData) {
@@ -34,12 +35,14 @@ export class Rom {
     this.state = { ...data, title: Rom.validTitle(data.title), version: Rom.optionalVersion(data.version) };
   }
 
-  public updateTitleAndVersion(title: string, version: string | null): void {
-    this.state = { ...this.state, title: Rom.validTitle(title), version: Rom.optionalVersion(version) };
-  }
+  // Public methods
 
   public toData(): RomData {
     return { ...this.state };
+  }
+
+  public updateTitleAndVersion(title: string, version: string | null): void {
+    this.state = { ...this.state, title: Rom.validTitle(title), version: Rom.optionalVersion(version) };
   }
 
   public static validTitle(title: string): string {
@@ -53,6 +56,8 @@ export class Rom {
     return value;
   }
 
+  // Private methods
+
   private static optionalVersion(value: string | null): string | null {
     if (value === null) {
       return null;
@@ -62,4 +67,5 @@ export class Rom {
     }
     return value.trim() || null;
   }
+
 }

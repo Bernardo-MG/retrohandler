@@ -9,7 +9,10 @@ const DIAGNOSTIC_SUMMARY_LENGTH = 300;
 
 /** Execute 7-Zip commands and preserve process errors and cancellation. */
 export class SevenZipExtractor {
+
   constructor(private readonly executable: string) {}
+
+  // Public methods
 
   public extract(filename: string, entryName: string, signal?: AbortSignal): Readable {
     // Disable wildcard expansion so an archive entry is matched literally.
@@ -35,6 +38,8 @@ export class SevenZipExtractor {
     }
   }
 
+  // Private methods
+
   private spawnCommand(args: string[], signal?: AbortSignal): ProcessExecution {
     throwIfCancelled(signal);
     const child = spawn(this.executable, args, {
@@ -44,4 +49,5 @@ export class SevenZipExtractor {
     });
     return new ProcessExecution(child, MAX_DIAGNOSTIC_LENGTH, DIAGNOSTIC_SUMMARY_LENGTH);
   }
+
 }

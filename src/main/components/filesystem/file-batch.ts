@@ -10,9 +10,11 @@ type PlannedFile = {
 
 /** Stage a bounded set of files, then check every snapshot before writing. */
 export class FileBatch {
+
   private readonly files: PlannedFile[] = [];
   private readonly writer = new FileWriter('retrohandler');
   private bytes = 0;
+
   public copied = 0;
   public readonly backups: string[] = [];
 
@@ -20,6 +22,8 @@ export class FileBatch {
     private readonly destination: FileDestination,
     private readonly maxBytes: number
   ) {}
+
+  // Public methods
 
   public async add(file: PlannedFile): Promise<void> {
     const { previous, content } = file;
@@ -68,4 +72,5 @@ export class FileBatch {
       }
     }
   }
+
 }

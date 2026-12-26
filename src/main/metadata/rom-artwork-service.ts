@@ -15,14 +15,13 @@ import { throwIfCancelled } from '../components/cancellation';
 
 /** Assign only validated content addresses; the cache owns the image files. */
 export class RomArtworkService {
+
   constructor(
     private readonly repository: RomArtworkRepository,
     private readonly cache: Pick<ImageCache, 'read'>
   ) {}
 
-  public list(romId: string): RomArtworkData[] {
-    return this.repository.list(romId).map(({ type, filename }) => ({ type, filename }));
-  }
+  // Public methods
 
   public async assign(
     romId: string,
@@ -43,8 +42,8 @@ export class RomArtworkService {
     return this.repository.assign(romId, artwork.type, artwork.filename, mode);
   }
 
-  public remove(romId: string, type: ArtworkType): boolean {
-    return this.repository.remove(romId, type);
+  public list(romId: string): RomArtworkData[] {
+    return this.repository.list(romId).map(({ type, filename }) => ({ type, filename }));
   }
 
   public async lookup(
@@ -62,6 +61,10 @@ export class RomArtworkService {
     return filename;
   }
 
+  public remove(romId: string, type: ArtworkType): boolean {
+    return this.repository.remove(romId, type);
+  }
+
   public async search(
     provider: ArtworkProvider,
     query: CoverSearch & { type: ArtworkType }
@@ -76,9 +79,12 @@ export class RomArtworkService {
     });
   }
 
+  // Private methods
+
   private requireSupportedType(provider: ArtworkProvider, type: ArtworkType): void {
     if (!ARTWORK_TYPES.includes(type) || !provider.artworkTypes?.includes(type)) {
       throw new Error(`Unsupported artwork type: ${type}.`);
     }
   }
+
 }

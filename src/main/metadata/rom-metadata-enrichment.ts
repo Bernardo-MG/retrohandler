@@ -51,10 +51,13 @@ function titleMatches(left: string, right: string): boolean {
 
 /** Enrich a stable selection by ROM identity, without replacing existing ROM metadata values. */
 export class RomMetadataEnrichment {
+
   constructor(
     private readonly repository: RomMetadataEditor,
     private readonly artwork: RomArtworkService
   ) {}
+
+  // Public methods
 
   public async run(
     systemId: string | null,
@@ -154,10 +157,30 @@ export class RomMetadataEnrichment {
     return result;
   }
 
-  private hasMissingMetadata(metadata: RomMetadataDetails): boolean {
-    return METADATA_FIELDS.some(
-      (field) => metadata[field] === null || (Array.isArray(metadata[field]) && metadata[field].length === 0)
-    );
+  // Private methods
+
+  private async enrichArtwork(
+    romId: string,
+    provider: ArtworkProvider,
+    type: ArtworkType,
+    references: ReferenceCatalogues,
+    signal?: AbortSignal
+  ): Promise<'present' | 'added' | 'unresolved'> {
+    throwIfCancelled(signal);
+    const initial = this.repository.find(romId);
+    if (!initial || !provider.artworkTypes?.includes(type)) {
+      return 'unresolved';
+    }
+    if (this.artwork.list(romId).some((entry) => entry.type === type)) {
+      return 'present';
+    }
+    const identity = lookupIdentity(initial, references);
+    const filename = await this.artwork.lookup(provider, { ...identity, type }, signal);
+    const current = this.repository.find(romId);
+    if (!filename || !current || !sameIdentity(identity, lookupIdentity(current, references))) {
+      return 'unresolved';
+    }
+    return (await this.artwork.assign(romId, type, filename, 'fill-missing', signal)) ? 'added' : 'present';
   }
 
   private async enrichMetadata(
@@ -192,27 +215,10 @@ export class RomMetadataEnrichment {
     return METADATA_FIELDS.some((field) => JSON.stringify(current[field]) !== JSON.stringify(updated[field]));
   }
 
-  private async enrichArtwork(
-    romId: string,
-    provider: ArtworkProvider,
-    type: ArtworkType,
-    references: ReferenceCatalogues,
-    signal?: AbortSignal
-  ): Promise<'present' | 'added' | 'unresolved'> {
-    throwIfCancelled(signal);
-    const initial = this.repository.find(romId);
-    if (!initial || !provider.artworkTypes?.includes(type)) {
-      return 'unresolved';
-    }
-    if (this.artwork.list(romId).some((entry) => entry.type === type)) {
-      return 'present';
-    }
-    const identity = lookupIdentity(initial, references);
-    const filename = await this.artwork.lookup(provider, { ...identity, type }, signal);
-    const current = this.repository.find(romId);
-    if (!filename || !current || !sameIdentity(identity, lookupIdentity(current, references))) {
-      return 'unresolved';
-    }
-    return (await this.artwork.assign(romId, type, filename, 'fill-missing', signal)) ? 'added' : 'present';
+  private hasMissingMetadata(metadata: RomMetadataDetails): boolean {
+    return METADATA_FIELDS.some(
+      (field) => metadata[field] === null || (Array.isArray(metadata[field]) && metadata[field].length === 0)
+    );
   }
+
 }

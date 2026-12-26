@@ -11,7 +11,22 @@ export interface RegistryView<T extends RegistryIdentity> {
 
 /** Independent, explicitly populated registry of named entries. */
 export class Registry<T extends RegistryIdentity> implements RegistryView<T> {
+
   private readonly entries = new Map<string, T>();
+
+  // Public methods
+
+  public get(id: string): T | undefined {
+    return this.entries.get(id);
+  }
+
+  public identities(): RegistryIdentity[] {
+    return this.list().map(({ id, name }) => ({ id, name }));
+  }
+
+  public list(): readonly T[] {
+    return [...this.entries.values()];
+  }
 
   public register(entry: T): void {
     if (!isRegistryId(entry.id) || !entry.name.trim()) {
@@ -23,10 +38,6 @@ export class Registry<T extends RegistryIdentity> implements RegistryView<T> {
     this.entries.set(entry.id, entry);
   }
 
-  public get(id: string): T | undefined {
-    return this.entries.get(id);
-  }
-
   public require(id: string, message = `Unknown registry entry: ${id}.`): T {
     const entry = this.get(id);
     if (entry === undefined) {
@@ -35,11 +46,4 @@ export class Registry<T extends RegistryIdentity> implements RegistryView<T> {
     return entry;
   }
 
-  public list(): readonly T[] {
-    return [...this.entries.values()];
-  }
-
-  public identities(): RegistryIdentity[] {
-    return this.list().map(({ id, name }) => ({ id, name }));
-  }
 }

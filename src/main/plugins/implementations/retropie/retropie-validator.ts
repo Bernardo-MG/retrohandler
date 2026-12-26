@@ -13,11 +13,14 @@ import { RetroPieArtwork } from './retropie-artwork';
 import { RetroPieFolderInventory } from './retropie-folder-inventory';
 
 export class RetroPieValidator implements ExportValidator {
+
   constructor(
     private readonly systems: () => SystemCatalogue = createDefaultSystemCatalogue,
     private readonly mappings: () => Readonly<Partial<Record<string, string>>> = () =>
       retroPieConfiguration.defaults
   ) {}
+
+  // Public methods
 
   public validate(entries: readonly RomExportEntry[], overrides: Readonly<Record<string, string>>) {
     for (const folder of Object.values(overrides)) {
@@ -80,6 +83,21 @@ export class RetroPieValidator implements ExportValidator {
     return { references, validation };
   }
 
+  /** Check physical companion paths and reserved outputs after collision resolution. */
+  public validateFolderExport({ folder, entries, includeArtwork }: FolderExport): void {
+    this.validateFolder(folder);
+    const hasArtwork =
+      includeArtwork &&
+      entries.some((entry) => {
+        const artwork = new RetroPieArtwork(entry);
+        return artwork.imageCandidates.some(isImageId) || isImageId(artwork.marquee);
+      });
+    const inventory = new RetroPieFolderInventory(folder, hasArtwork);
+    inventory.validate(entries.map((entry) => new RetroPieReference(entry)));
+  }
+
+  // Private methods
+
   private resolveFolder(
     systemId: string,
     overrides: Readonly<Record<string, string>>,
@@ -98,16 +116,4 @@ export class RetroPieValidator implements ExportValidator {
     }
   }
 
-  /** Check physical companion paths and reserved outputs after collision resolution. */
-  public validateFolderExport({ folder, entries, includeArtwork }: FolderExport): void {
-    this.validateFolder(folder);
-    const hasArtwork =
-      includeArtwork &&
-      entries.some((entry) => {
-        const artwork = new RetroPieArtwork(entry);
-        return artwork.imageCandidates.some(isImageId) || isImageId(artwork.marquee);
-      });
-    const inventory = new RetroPieFolderInventory(folder, hasArtwork);
-    inventory.validate(entries.map((entry) => new RetroPieReference(entry)));
-  }
 }

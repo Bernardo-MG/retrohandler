@@ -9,9 +9,8 @@ const GDI_TRACK = /^\s*\d+\s+\d+\s+\d+\s+\d+\s+(?:"([^"]+)"|(\S+))\s+\d+/i;
 
 /** Read bounded descriptor references without opening any referenced file. */
 export class DiscDescriptorReader {
-  public supports(filename: string): boolean {
-    return /\.(cue|gdi)$/i.test(filename);
-  }
+
+  // Public methods
 
   public isPlaylist(filename: string): boolean {
     return /\.m3u8?$/i.test(filename);
@@ -55,6 +54,12 @@ export class DiscDescriptorReader {
     return target;
   }
 
+  public supports(filename: string): boolean {
+    return /\.(cue|gdi)$/i.test(filename);
+  }
+
+  // Private methods
+
   private parsePlaylist(lines: readonly string[]): Set<string> {
     const references = new Set<string>();
     for (const line of lines) {
@@ -81,4 +86,5 @@ export class DiscDescriptorReader {
     }
     return tracks;
   }
+
 }

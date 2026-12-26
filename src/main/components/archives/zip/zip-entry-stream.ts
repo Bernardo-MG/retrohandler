@@ -6,6 +6,9 @@ import type { ZipEntry } from './zip-entry';
 
 /** Open, decompress and verify one ZIP entry. */
 export class ZipEntryStream {
+
+  // Lifecycle hooks
+
   public static open(filename: string, entry: ZipEntry, signal?: AbortSignal): Readable {
     const verifier = this.createVerifier(entry);
     // Empty entries have no inclusive byte range but still need integrity checks.
@@ -37,6 +40,8 @@ export class ZipEntryStream {
     return signal ? addAbortSignal(signal, output) : output;
   }
 
+  // Private methods
+
   private static createVerifier(entry: ZipEntry): Transform {
     const size = new StreamSizeVerifier(entry.size, {
       invalidSize: 'ZIP integrity check failed.',
@@ -56,4 +61,5 @@ export class ZipEntryStream {
       }
     );
   }
+
 }

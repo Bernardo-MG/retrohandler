@@ -15,7 +15,42 @@ const LOCAL_SIGNATURE = 0x04034b50;
 
 /** Restricted classic ZIP reader. Never uses an archive name as an output path. */
 export class ZipArchiveReader implements ArchiveFormatReader {
+
   constructor(private readonly limits: ArchiveLimits) {}
+
+  // Lifecycle hooks
+
+  public async open(filename: string, entryName: string, signal?: AbortSignal): Promise<Readable> {
+    throwIfCancelled(signal);
+    if (entryName.endsWith('/')) {
+      throw new Error('Cannot open a ZIP directory.');
+    }
+    const entry = await this.withCentralDirectory(
+      filename,
+      (directory, handle) => this.readLocalHeader(handle, directory.selectEntry(entryName), directory.offset),
+      signal
+    );
+    throwIfCancelled(signal);
+    return ZipEntryStream.open(filename, entry, signal);
+  }
+
+  // Public methods
+
+  public async list(filename: string, signal?: AbortSignal): Promise<ArchiveEntry[]> {
+    throwIfCancelled(signal);
+    return this.withCentralDirectory(
+      filename,
+      (directory) => {
+        throwIfCancelled(signal);
+        return Array.from(directory.entries(), (entry) => ({
+          name: entry.name,
+          size: entry.size,
+          directory: entry.name.endsWith('/')
+        }));
+      },
+      signal
+    );
+  }
 
   public async supports(filename: string, signal?: AbortSignal): Promise<boolean> {
     throwIfCancelled(signal);
@@ -37,48 +72,7 @@ export class ZipArchiveReader implements ArchiveFormatReader {
     }
   }
 
-  public async list(filename: string, signal?: AbortSignal): Promise<ArchiveEntry[]> {
-    throwIfCancelled(signal);
-    return this.withCentralDirectory(
-      filename,
-      (directory) => {
-        throwIfCancelled(signal);
-        return Array.from(directory.entries(), (entry) => ({
-          name: entry.name,
-          size: entry.size,
-          directory: entry.name.endsWith('/')
-        }));
-      },
-      signal
-    );
-  }
-
-  public async open(filename: string, entryName: string, signal?: AbortSignal): Promise<Readable> {
-    throwIfCancelled(signal);
-    if (entryName.endsWith('/')) {
-      throw new Error('Cannot open a ZIP directory.');
-    }
-    const entry = await this.withCentralDirectory(
-      filename,
-      (directory, handle) => this.readLocalHeader(handle, directory.selectEntry(entryName), directory.offset),
-      signal
-    );
-    throwIfCancelled(signal);
-    return ZipEntryStream.open(filename, entry, signal);
-  }
-
-  private async withCentralDirectory<T>(
-    filename: string,
-    read: (directory: ZipCentralDirectory, handle: FileHandle) => T | Promise<T>,
-    signal?: AbortSignal
-  ): Promise<T> {
-    const handle = await open(filename, 'r');
-    try {
-      return await read(await ZipCentralDirectory.read(handle, this.limits, signal), handle);
-    } finally {
-      await handle.close();
-    }
-  }
+  // Private methods
 
   private async readLocalHeader(
     handle: FileHandle,
@@ -106,4 +100,18 @@ export class ZipArchiveReader implements ArchiveFormatReader {
     }
     return { start, compressed: entry.compressed, size: entry.size, crc: entry.crc, method: entry.method };
   }
+
+  private async withCentralDirectory<T>(
+    filename: string,
+    read: (directory: ZipCentralDirectory, handle: FileHandle) => T | Promise<T>,
+    signal?: AbortSignal
+  ): Promise<T> {
+    const handle = await open(filename, 'r');
+    try {
+      return await read(await ZipCentralDirectory.read(handle, this.limits, signal), handle);
+    } finally {
+      await handle.close();
+    }
+  }
+
 }

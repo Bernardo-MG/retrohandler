@@ -14,6 +14,7 @@ export interface RomMetadataData {
 }
 
 export class RomMetadata {
+
   private readonly data: Omit<RomMetadataData, 'developers' | 'publishers'>;
   public readonly developers: readonly Company[];
   public readonly publishers: readonly Company[];
@@ -45,15 +46,10 @@ export class RomMetadata {
     this.publishers = Object.freeze(Company.selection(data.publishers, 'publishers'));
   }
 
-  public toData(): RomMetadataData {
-    return {
-      ...this.data,
-      genres: [...this.data.genres],
-      regions: [...this.data.regions],
-      languages: [...this.data.languages],
-      developers: this.developers.map(({ name }) => name),
-      publishers: this.publishers.map(({ name }) => name)
-    };
+  // Public methods
+
+  public static isMaxPlayers(value: unknown): value is number {
+    return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
   }
 
   /** Validate calendar dates without silently converting an invalid day or losing precision. */
@@ -82,9 +78,17 @@ export class RomMetadata {
     return day >= 1 && day <= days[month - 1];
   }
 
-  public static isMaxPlayers(value: unknown): value is number {
-    return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
+  public toData(): RomMetadataData {
+    return {
+      ...this.data,
+      genres: [...this.data.genres],
+      regions: [...this.data.regions],
+      languages: [...this.data.languages],
+      developers: this.developers.map(({ name }) => name),
+      publishers: this.publishers.map(({ name }) => name)
+    };
   }
+
 }
 
 /** Null is the only persisted representation of unknown optional text. */

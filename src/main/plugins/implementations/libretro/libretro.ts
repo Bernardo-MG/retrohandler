@@ -17,6 +17,7 @@ const ARTWORK_DIRECTORIES: Readonly<Partial<Record<ArtworkType, LibretroArtworkD
 };
 
 export class Libretro implements ArtworkProvider {
+
   public readonly id = libretroConfiguration.id;
   public readonly name = libretroConfiguration.name;
   public readonly artworkTypes: readonly ArtworkType[] = Object.freeze(
@@ -36,6 +37,38 @@ export class Libretro implements ArtworkProvider {
     this.catalogue = new LibretroCatalogue(http);
     this.matcher = new LibretroTitleMatcher(new RomFormats(systems));
   }
+
+  // Data loading
+
+  private async loadCoverChoice(
+    platform: string,
+    filename: string,
+    directory: LibretroArtworkDirectory
+  ): Promise<CoverChoice | null> {
+    const bytes = await this.catalogue.download(
+      platform,
+      filename,
+      this.artwork.maxImageBytes,
+      'preview',
+      undefined,
+      directory
+    );
+    if (bytes === null) {
+      return null;
+    }
+    try {
+      const artworkId = await this.artwork.store(bytes);
+      return { title: filename.slice(0, -4), artworkId };
+    } catch (error) {
+      // A broken image may be skipped, but storage failures must remain visible.
+      if (error instanceof ImageValidationError) {
+        return null;
+      }
+      throw error;
+    }
+  }
+
+  // Public methods
 
   public async getCover(query: CoverLookup, signal?: AbortSignal): Promise<string | null> {
     const directory = this.artworkDirectory(query.type);
@@ -76,30 +109,14 @@ export class Libretro implements ArtworkProvider {
     return results;
   }
 
+  // Private methods
+
   private artworkDirectory(type: ArtworkType = 'boxart'): LibretroArtworkDirectory {
     const directory = Object.hasOwn(ARTWORK_DIRECTORIES, type) ? ARTWORK_DIRECTORIES[type] : undefined;
     if (!directory) {
       throw new Error(`Unsupported Libretro artwork type: ${type}.`);
     }
     return directory;
-  }
-
-  private resolvePlatform(system: string): string {
-    const catalogue = this.systems();
-    const mappings = this.mappings();
-    const resolved = catalogue.lookup(system);
-    let platform: string | undefined;
-    if (resolved) {
-      platform = Object.hasOwn(mappings, resolved.id) ? mappings[resolved.id] : undefined;
-    } else {
-      platform = this.findByPlatformName(system, catalogue, mappings);
-    }
-    if (!isLibretroPlatform(platform)) {
-      throw new Error(
-        `No Libretro artwork catalogue for system: ${system || '(unassigned)'}. Assign a supported system to the ROM first.`
-      );
-    }
-    return platform;
   }
 
   private findByPlatformName(
@@ -121,31 +138,22 @@ export class Libretro implements ArtworkProvider {
     return match;
   }
 
-  private async loadCoverChoice(
-    platform: string,
-    filename: string,
-    directory: LibretroArtworkDirectory
-  ): Promise<CoverChoice | null> {
-    const bytes = await this.catalogue.download(
-      platform,
-      filename,
-      this.artwork.maxImageBytes,
-      'preview',
-      undefined,
-      directory
-    );
-    if (bytes === null) {
-      return null;
+  private resolvePlatform(system: string): string {
+    const catalogue = this.systems();
+    const mappings = this.mappings();
+    const resolved = catalogue.lookup(system);
+    let platform: string | undefined;
+    if (resolved) {
+      platform = Object.hasOwn(mappings, resolved.id) ? mappings[resolved.id] : undefined;
+    } else {
+      platform = this.findByPlatformName(system, catalogue, mappings);
     }
-    try {
-      const artworkId = await this.artwork.store(bytes);
-      return { title: filename.slice(0, -4), artworkId };
-    } catch (error) {
-      // A broken image may be skipped, but storage failures must remain visible.
-      if (error instanceof ImageValidationError) {
-        return null;
-      }
-      throw error;
+    if (!isLibretroPlatform(platform)) {
+      throw new Error(
+        `No Libretro artwork catalogue for system: ${system || '(unassigned)'}. Assign a supported system to the ROM first.`
+      );
     }
+    return platform;
   }
+
 }

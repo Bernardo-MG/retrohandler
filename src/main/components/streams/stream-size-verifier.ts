@@ -10,6 +10,11 @@ type StreamSizeErrors = {
 
 /** Validate an exact byte count without retaining chunks or owning the stream. */
 export class StreamSizeVerifier {
+
+  public get size(): number {
+    return this.processed;
+  }
+
   private processed = 0;
 
   constructor(
@@ -21,9 +26,7 @@ export class StreamSizeVerifier {
     }
   }
 
-  public get size(): number {
-    return this.processed;
-  }
+  // Public methods
 
   public accept(chunk: unknown): Uint8Array {
     if (!(chunk instanceof Uint8Array)) {
@@ -34,6 +37,12 @@ export class StreamSizeVerifier {
     }
     this.processed += chunk.length;
     return chunk;
+  }
+
+  public assertComplete(): void {
+    if (this.processed !== this.expectedSize) {
+      throw new Error(this.errors.truncated);
+    }
   }
 
   /** Validate bytes before forwarding them, then check length before any final validation. */
@@ -50,9 +59,4 @@ export class StreamSizeVerifier {
     );
   }
 
-  public assertComplete(): void {
-    if (this.processed !== this.expectedSize) {
-      throw new Error(this.errors.truncated);
-    }
-  }
 }

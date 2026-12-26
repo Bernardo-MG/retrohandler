@@ -24,11 +24,22 @@ type DirectoryLocation = {
 
 /** Read and iterate a bounded classic ZIP central directory. */
 export class ZipCentralDirectory {
+
+  public get offset(): number {
+    return this.location.offset;
+  }
+
   private constructor(
     private readonly location: DirectoryLocation,
     private readonly directoryEntries: readonly DirectoryEntry[],
     private readonly limits: ArchiveLimits
   ) {}
+
+  // Public methods
+
+  public entries(): Iterable<DirectoryEntry> {
+    return this.directoryEntries;
+  }
 
   public static async read(
     handle: FileHandle,
@@ -43,22 +54,6 @@ export class ZipCentralDirectory {
     const location = await this.readLocation(handle, info.size);
     const entries = await this.readEntries(handle, location, signal);
     return new ZipCentralDirectory(location, entries, limits);
-  }
-
-  public get offset(): number {
-    return this.location.offset;
-  }
-
-  public supportsEntries(signal?: AbortSignal): boolean {
-    let supported = true;
-    for (const entry of this.entries()) {
-      throwIfCancelled(signal);
-      if (this.hasUnsupportedZipFeature(entry)) {
-        supported = false;
-      }
-    }
-    throwIfCancelled(signal);
-    return supported;
   }
 
   public selectEntry(entryName: string): DirectoryEntry {
@@ -76,8 +71,89 @@ export class ZipCentralDirectory {
     return selected.entry;
   }
 
-  public entries(): Iterable<DirectoryEntry> {
-    return this.directoryEntries;
+  public supportsEntries(signal?: AbortSignal): boolean {
+    let supported = true;
+    for (const entry of this.entries()) {
+      throwIfCancelled(signal);
+      if (this.hasUnsupportedZipFeature(entry)) {
+        supported = false;
+      }
+    }
+    throwIfCancelled(signal);
+    return supported;
+  }
+
+  // Private methods
+
+  private static findEndRecord(tail: Buffer): number {
+    for (let offset = tail.length - 22; offset >= 0; offset--) {
+      const correctSignature = tail.readUInt32LE(offset) === END_SIGNATURE;
+      if (correctSignature && offset + 22 + tail.readUInt16LE(offset + 20) === tail.length) {
+        return offset;
+      }
+    }
+    throw new Error('Invalid ZIP central directory.');
+  }
+
+  /** Probe format capabilities, not errors reading or verifying entry data. */
+  private hasUnsupportedZipFeature(entry: DirectoryEntry): boolean {
+    return (
+      (entry.method !== 0 && entry.method !== 8) ||
+      (entry.flags & 1) !== 0 ||
+      entry.zip64 ||
+      entry.compressed === ZIP64_MARKER ||
+      entry.size === ZIP64_MARKER ||
+      entry.offset === ZIP64_MARKER ||
+      (entry.compressed === 0 && entry.size === 0 && !entry.name.endsWith('/')) ||
+      // Leave filename encoding variants to the more complete archive implementation.
+      /[^\x00-\x7f]/.test(entry.name)
+    );
+  }
+
+  private static async hasZip64EndRecord(handle: FileHandle, endOffset: number): Promise<boolean> {
+    const locatorOffset = endOffset - 20;
+    if (locatorOffset < 56) {
+      return false;
+    }
+    const locator = await readExactly(handle, 20, locatorOffset, 'Truncated ZIP64 locator.');
+    if (locator.readUInt32LE(0) !== ZIP64_LOCATOR_SIGNATURE) {
+      return false;
+    }
+    const recordOffset = locator.readBigUInt64LE(8);
+    if (recordOffset > BigInt(locatorOffset - 56)) {
+      return false;
+    }
+    const record = await readExactly(handle, 56, Number(recordOffset), 'Truncated ZIP64 end record.');
+    const recordSize = record.readBigUInt64LE(4);
+    return (
+      record.readUInt32LE(0) === ZIP64_END_SIGNATURE &&
+      recordSize >= 44n &&
+      recordOffset + 12n + recordSize === BigInt(locatorOffset)
+    );
+  }
+
+  private static isSupportedDirectory(directory: DirectoryLocation, endOffset: number): boolean {
+    return (
+      directory.entries <= MAX_ENTRIES &&
+      directory.size <= MAX_DIRECTORY_BYTES &&
+      directory.offset !== ZIP64_MARKER &&
+      directory.offset + directory.size <= endOffset
+    );
+  }
+
+  private isSupportedEntry(entry: DirectoryEntry): boolean {
+    const supportedCompression = entry.method === 0 || entry.method === 8;
+    return (
+      !entry.zip64 &&
+      !(entry.flags & 1) &&
+      supportedCompression &&
+      entry.compressed > 0 &&
+      entry.compressed <= this.limits.maxArchiveBytes &&
+      isValidArchiveEntrySize(entry.size, this.limits.maxEntryBytes) &&
+      entry.compressed !== ZIP64_MARKER &&
+      entry.size !== ZIP64_MARKER &&
+      entry.offset !== ZIP64_MARKER
+    );
   }
 
   /** The calling reader owns the FileHandle; yauzl must not close its descriptor. */
@@ -177,74 +253,4 @@ export class ZipCentralDirectory {
     return directory;
   }
 
-  private static async hasZip64EndRecord(handle: FileHandle, endOffset: number): Promise<boolean> {
-    const locatorOffset = endOffset - 20;
-    if (locatorOffset < 56) {
-      return false;
-    }
-    const locator = await readExactly(handle, 20, locatorOffset, 'Truncated ZIP64 locator.');
-    if (locator.readUInt32LE(0) !== ZIP64_LOCATOR_SIGNATURE) {
-      return false;
-    }
-    const recordOffset = locator.readBigUInt64LE(8);
-    if (recordOffset > BigInt(locatorOffset - 56)) {
-      return false;
-    }
-    const record = await readExactly(handle, 56, Number(recordOffset), 'Truncated ZIP64 end record.');
-    const recordSize = record.readBigUInt64LE(4);
-    return (
-      record.readUInt32LE(0) === ZIP64_END_SIGNATURE &&
-      recordSize >= 44n &&
-      recordOffset + 12n + recordSize === BigInt(locatorOffset)
-    );
-  }
-
-  private static findEndRecord(tail: Buffer): number {
-    for (let offset = tail.length - 22; offset >= 0; offset--) {
-      const correctSignature = tail.readUInt32LE(offset) === END_SIGNATURE;
-      if (correctSignature && offset + 22 + tail.readUInt16LE(offset + 20) === tail.length) {
-        return offset;
-      }
-    }
-    throw new Error('Invalid ZIP central directory.');
-  }
-
-  private static isSupportedDirectory(directory: DirectoryLocation, endOffset: number): boolean {
-    return (
-      directory.entries <= MAX_ENTRIES &&
-      directory.size <= MAX_DIRECTORY_BYTES &&
-      directory.offset !== ZIP64_MARKER &&
-      directory.offset + directory.size <= endOffset
-    );
-  }
-
-  /** Probe format capabilities, not errors reading or verifying entry data. */
-  private hasUnsupportedZipFeature(entry: DirectoryEntry): boolean {
-    return (
-      (entry.method !== 0 && entry.method !== 8) ||
-      (entry.flags & 1) !== 0 ||
-      entry.zip64 ||
-      entry.compressed === ZIP64_MARKER ||
-      entry.size === ZIP64_MARKER ||
-      entry.offset === ZIP64_MARKER ||
-      (entry.compressed === 0 && entry.size === 0 && !entry.name.endsWith('/')) ||
-      // Leave filename encoding variants to the more complete archive implementation.
-      /[^\x00-\x7f]/.test(entry.name)
-    );
-  }
-
-  private isSupportedEntry(entry: DirectoryEntry): boolean {
-    const supportedCompression = entry.method === 0 || entry.method === 8;
-    return (
-      !entry.zip64 &&
-      !(entry.flags & 1) &&
-      supportedCompression &&
-      entry.compressed > 0 &&
-      entry.compressed <= this.limits.maxArchiveBytes &&
-      isValidArchiveEntrySize(entry.size, this.limits.maxEntryBytes) &&
-      entry.compressed !== ZIP64_MARKER &&
-      entry.size !== ZIP64_MARKER &&
-      entry.offset !== ZIP64_MARKER
-    );
-  }
 }

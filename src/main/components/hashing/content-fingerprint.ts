@@ -14,17 +14,13 @@ export interface FileFingerprint extends StreamFingerprint {
 
 /** One incremental fingerprint calculation, without retaining its input. */
 export class ContentFingerprint {
+
   private crc = 0;
   private readonly md5 = createHash('md5');
   private readonly sha1 = createHash('sha1');
   private bytes = 0;
 
-  public update(content: Uint8Array): void {
-    this.crc = crc32(content, this.crc);
-    this.md5.update(content);
-    this.sha1.update(content);
-    this.bytes += content.length;
-  }
+  // Public methods
 
   /** Finalize this calculation; like Node's Hash.digest(), call once. */
   public digest(): StreamFingerprint {
@@ -35,4 +31,12 @@ export class ContentFingerprint {
       size: this.bytes
     };
   }
+
+  public update(content: Uint8Array): void {
+    this.crc = crc32(content, this.crc);
+    this.md5.update(content);
+    this.sha1.update(content);
+    this.bytes += content.length;
+  }
+
 }

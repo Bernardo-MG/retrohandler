@@ -5,6 +5,7 @@ import { SystemCatalogue } from './system-catalogue';
 
 /** Owns the user catalogue independently of application preferences and library data. */
 export class SystemConfigurationStore {
+
   private current = createDefaultSystemCatalogue();
   private warning: string | null = null;
   private writable = true;
@@ -20,21 +21,25 @@ export class SystemConfigurationStore {
     }
   }
 
+  // Public methods
+
   public catalogue(): SystemCatalogue {
     return this.current;
   }
 
-  public snapshot(): SystemConfigurationSnapshot {
-    return { catalogue: this.current.snapshot(), warning: this.warning };
+  public reset(): SystemConfigurationSnapshot {
+    return this.commit(createDefaultSystemCatalogue());
   }
 
   public save(value: unknown): SystemConfigurationSnapshot {
     return this.commit(new SystemCatalogue(value));
   }
 
-  public reset(): SystemConfigurationSnapshot {
-    return this.commit(createDefaultSystemCatalogue());
+  public snapshot(): SystemConfigurationSnapshot {
+    return { catalogue: this.current.snapshot(), warning: this.warning };
   }
+
+  // Private methods
 
   private commit(next: SystemCatalogue): SystemConfigurationSnapshot {
     if (!this.writable) {
@@ -45,4 +50,5 @@ export class SystemConfigurationStore {
     this.warning = null;
     return this.snapshot();
   }
+
 }

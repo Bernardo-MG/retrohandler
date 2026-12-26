@@ -9,7 +9,14 @@ type ExportRow = Omit<RomExportEntry, 'metadata' | 'files' | 'artworks'> &
 
 /** Read one coherent selection from the normalized catalogue, without inspecting ROM files. */
 export class SqliteLibraryExportRepository implements LibraryExportReader {
+
   constructor(private readonly executor: QueryExecutor) {}
+
+  // Public methods
+
+  public protectedRoots(): string[] {
+    return this.executor.findAll<{ path: string }>('library-export.protectedRoots').map((row) => row.path);
+  }
 
   public selectExportEntries(systemId: string | null): RomExportEntry[] {
     if (systemId !== null && !isSystemId(systemId)) {
@@ -45,11 +52,10 @@ export class SqliteLibraryExportRepository implements LibraryExportReader {
     });
   }
 
-  public protectedRoots(): string[] {
-    return this.executor.findAll<{ path: string }>('library-export.protectedRoots').map((row) => row.path);
-  }
+  // Private methods
 
   private names(query: string, romId: string): string[] {
     return this.executor.findAll<{ name: string }>(query, romId).map(({ name }) => name);
   }
+
 }

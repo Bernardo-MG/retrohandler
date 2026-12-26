@@ -5,7 +5,13 @@ type PipedProcess = ChildProcessByStdio<null, Readable, Readable>;
 
 /** Owns one child process and its diagnostics. Consume stdout using either collect or stream once. */
 export class ProcessExecution {
+
   private readonly completion: Promise<number | null>;
+
+  public get summary(): string {
+    return this.diagnostics.slice(0, this.summaryLength);
+  }
+
   private diagnostics = '';
 
   constructor(
@@ -27,9 +33,15 @@ export class ProcessExecution {
     void this.completion.catch(() => undefined);
   }
 
-  public get summary(): string {
-    return this.diagnostics.slice(0, this.summaryLength);
+  // Lifecycle hooks
+
+  private stop(): void {
+    if (this.child.exitCode === null && this.child.signalCode === null && !this.child.killed) {
+      this.child.kill();
+    }
   }
+
+  // Public methods
 
   public async collect(
     maxBytes: number
@@ -76,9 +88,4 @@ export class ProcessExecution {
     return output;
   }
 
-  private stop(): void {
-    if (this.child.exitCode === null && this.child.signalCode === null && !this.child.killed) {
-      this.child.kill();
-    }
-  }
 }
