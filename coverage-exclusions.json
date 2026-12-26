@@ -13,6 +13,7 @@
   "src/main/settings/settings-ipc.ts": "Requires Electron runtime integration",
   "src/preload/preload.ts": "Requires Electron runtime integration",
   "src/renderer/app/LibraryApp.tsx": "Requires React rendering or browser lifecycle integration",
+  "src/renderer/app/RomDetailView.tsx": "Requires React rendering or browser lifecycle integration",
   "src/renderer/app/RomProviderPanel.tsx": "Requires React rendering or browser lifecycle integration",
   "src/renderer/app/useLibraryApp.ts": "Requires React rendering or browser lifecycle integration",
   "src/renderer/app/useRomProvider.ts": "Requires React rendering or browser lifecycle integration",
