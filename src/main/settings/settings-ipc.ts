@@ -1,5 +1,5 @@
 import { BrowserWindow, dialog, nativeTheme, screen, type IpcMain } from 'electron';
-import { channels } from '../../ipc-channels';
+import { channels } from '../../contracts/ipc-channels';
 import type { CacheCleanupReceipt } from '../../contracts/storage';
 import type { StorageService } from '../services/storage-service';
 import { SettingsStore } from './settings-store';

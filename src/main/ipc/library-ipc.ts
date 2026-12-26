@@ -1,5 +1,5 @@
 import type { Dialog, IpcMain } from 'electron';
-import { channels } from '../../ipc-channels';
+import { channels } from '../../contracts/ipc-channels';
 import { isFilenameSegment } from '../components/filesystem/filename';
 import type {
   LibraryService,

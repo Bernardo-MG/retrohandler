@@ -1,11 +1,11 @@
-import type { LibraryApi } from './contracts/library-api';
-import type { AppSettings, SettingsPatch, SettingsSnapshot } from './contracts/settings';
-import type { CacheCleanupReceipt, StorageInfo } from './contracts/storage';
-import type { SystemCatalogueDefinition, SystemConfigurationSnapshot } from './contracts/systems';
-import type { MetadataCandidate, MetadataProviderApi } from './contracts/plugins/metadata';
-import type { PluginConfigurationApi } from './contracts/plugins/configuration';
-import type { ExporterApi } from './contracts/plugins/export';
-import type { MetadataCatalogueApi } from './contracts/plugins/metadata-catalogue';
+import type { LibraryApi } from './library-api';
+import type { AppSettings, SettingsPatch, SettingsSnapshot } from './settings/settings';
+import type { CacheCleanupReceipt, StorageInfo } from './storage';
+import type { SystemCatalogueDefinition, SystemConfigurationSnapshot } from './systems';
+import type { MetadataCandidate, MetadataProviderApi } from './plugins/metadata';
+import type { PluginConfigurationApi } from './plugins/configuration';
+import type { ExporterApi } from './plugins/export';
+import type { MetadataCatalogueApi } from './plugins/metadata-catalogue';
 
 export interface SystemsApi {
   getSystemConfiguration(): Promise<SystemConfigurationSnapshot>;
@@ -33,4 +33,4 @@ export interface DesktopApi
   searchMetadata(providerId: string, query: string, system: string): Promise<MetadataCandidate[]>;
 }
 
-export type { LibraryApi } from './contracts/library-api';
+export type { LibraryApi } from './library-api';

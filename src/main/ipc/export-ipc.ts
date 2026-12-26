@@ -1,5 +1,5 @@
 import type { Dialog, IpcMain, WebContents } from 'electron';
-import { channels } from '../../ipc-channels';
+import { channels } from '../../contracts/ipc-channels';
 import type { ExportWorkflowService } from '../services/export-workflow-service';
 import { parseCollisionSelections, parseExportOptions } from './export-validation';
 import { parseRegistryId } from './validation';

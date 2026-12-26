@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { romTitleTags } from '../../src/rom/rom-search-identity';
+import { romTitleTags } from '../../src/domain/services/rom-search-identity';
 
 test('title tags distinguish known regions and revisions from subtitles', () => {
   assert.deepEqual(romTitleTags('Game (EU) (Rev 1) [!]'), {

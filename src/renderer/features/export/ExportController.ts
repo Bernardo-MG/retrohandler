@@ -4,7 +4,7 @@ import type {
   ExportReview,
   ExporterApi
 } from '../../../contracts/plugins/export';
-import type { ExportPreferences } from '../../../contracts/settings';
+import type { ExportPreferences } from '../../../contracts/settings/settings';
 import type { LibraryApi } from '../../../contracts/library-api';
 import { ControllerState } from '../../controllers/controller-state';
 import { normalizedOverrides } from './export-model';

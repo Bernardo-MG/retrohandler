@@ -1,4 +1,4 @@
-import type { DesktopApi } from '../../desktop-api';
+import type { DesktopApi } from '../../contracts/desktop-api';
 import type {
   RomMetadataDetails,
   ArtworkType,

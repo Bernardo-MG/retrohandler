@@ -1,5 +1,5 @@
 import type { IpcMain } from 'electron';
-import { channels } from '../../ipc-channels';
+import { channels } from '../../contracts/ipc-channels';
 import type { MappingConfigurationSnapshot } from '../../contracts/plugins/configuration';
 import type { RegistryIdentity } from '../../contracts/registry-identity';
 import type { RegistryView } from '../components/registry';

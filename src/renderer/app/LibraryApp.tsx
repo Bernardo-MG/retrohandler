@@ -1,4 +1,4 @@
-import type { SettingsSnapshot } from '../../contracts/settings';
+import type { SettingsSnapshot } from '../../contracts/settings/settings';
 import { RomDetailView } from './RomDetailView';
 import { IDENTIFICATION_STATUSES, COMPLETENESS_STATUSES } from '../../contracts/identification';
 import { ExportPanel } from '../features/export/ExportPanel';

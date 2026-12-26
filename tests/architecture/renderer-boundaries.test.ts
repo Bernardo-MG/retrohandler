@@ -10,8 +10,7 @@ const api = path.join(root, 'api', 'desktop-api.ts');
 const sharedModules = new Set([
   path.resolve(root, '../contracts/systems'),
   path.resolve(root, '../contracts/storage'),
-  path.resolve(root, '../rom/rom-region'),
-  path.resolve(root, '../desktop-api'),
+  path.resolve(root, '../contracts/desktop-api'),
   path.resolve(root, '../contracts/registry-identity'),
   path.resolve(root, '../domain/model/system-identity'),
   path.resolve(root, '../contracts/library'),
@@ -20,13 +19,13 @@ const sharedModules = new Set([
   path.resolve(root, '../contracts/library-browse'),
   path.resolve(root, '../contracts/rom-metadata'),
   path.resolve(root, '../contracts/identification'),
-  path.resolve(root, '../contracts/settings'),
+  path.resolve(root, '../contracts/settings/settings'),
   path.resolve(root, '../contracts/plugins/export'),
   path.resolve(root, '../contracts/plugins/metadata'),
   path.resolve(root, '../contracts/plugins/artwork'),
   path.resolve(root, '../contracts/plugins/configuration'),
   path.resolve(root, '../contracts/plugins/metadata-catalogue'),
-  path.resolve(root, '../settings/default-settings')
+  path.resolve(root, '../contracts/settings/default-settings')
 ]);
 
 function source(file: string): ts.SourceFile {

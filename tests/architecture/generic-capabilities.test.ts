@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import ts from 'typescript';
-import { channels } from '../../src/ipc-channels';
+import { channels } from '../../src/contracts/ipc-channels';
 import { inside, sourceFiles } from '../helpers/source-inspection';
 
 const root = path.resolve(__dirname, '../../../src');
@@ -21,7 +21,7 @@ test('generic application code does not select concrete plugin implementations',
     [
       'main/desktop/composition.ts',
       'main/desktop/builtin-configurations.ts',
-      'settings/default-settings.ts'
+      'contracts/settings/default-settings.ts'
     ].map((file) => path.join(root, file))
   );
   const violations: string[] = [];
@@ -67,7 +67,7 @@ test('export presentation and artwork styling do not name concrete integrations'
 
 test('metadata catalogue operations use explicit transport without concrete integration names', () => {
   const files = [
-    'ipc-channels.ts',
+    'contracts/ipc-channels.ts',
     'main/ipc/metadata-ipc.ts',
     'main/ipc/metadata-catalogue-ipc.ts',
     'main/ipc/plugins-ipc.ts',

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import ts from 'typescript';
 import { imports, sourceFiles } from '../helpers/source-inspection';
-import { channels } from '../../src/ipc-channels';
+import { channels } from '../../src/contracts/ipc-channels';
 
 const sourceRoot = path.resolve(__dirname, '../../../src');
 const preloadRoot = path.join(sourceRoot, 'preload');
@@ -12,8 +12,8 @@ const entry = path.join(preloadRoot, 'preload.ts');
 
 test('preload modules depend only on shared contracts and other preload modules', () => {
   const allowed = [
-    path.join(sourceRoot, 'ipc-channels'),
-    path.join(sourceRoot, 'desktop-api'),
+    path.join(sourceRoot, 'contracts', 'ipc-channels'),
+    path.join(sourceRoot, 'contracts', 'desktop-api'),
     path.join(sourceRoot, 'contracts', 'plugins', 'configuration'),
     path.join(sourceRoot, 'contracts', 'plugins', 'export')
   ];

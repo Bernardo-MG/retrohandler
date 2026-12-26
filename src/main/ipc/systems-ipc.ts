@@ -1,5 +1,5 @@
 import type { IpcMain } from 'electron';
-import { channels } from '../../ipc-channels';
+import { channels } from '../../contracts/ipc-channels';
 import type { SystemConfigurationStore } from '../systems/system-configuration-store';
 
 export function registerSystemsIpc(store: SystemConfigurationStore, ipcMain: Pick<IpcMain, 'handle'>): void {

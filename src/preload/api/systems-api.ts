@@ -1,4 +1,4 @@
-import type { SystemsApi } from '../../desktop-api';
+import type { SystemsApi } from '../../contracts/desktop-api';
 import type { IpcClient } from '../ipc/ipc-client';
 
 export function createSystemsApi(client: IpcClient): SystemsApi {

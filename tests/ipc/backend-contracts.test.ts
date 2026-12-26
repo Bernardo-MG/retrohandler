@@ -7,7 +7,7 @@ import { isAbsoluteDirectoryPath, isJobId } from '../../src/main/ipc/validation'
 import { isOneOf, isRecord } from '../../src/contracts/validation';
 import { parseCollisionSelections, parseExportOptions } from '../../src/main/ipc/export-validation';
 import { validateSettingsPatch } from '../../src/main/settings/settings-validation';
-import { defaultSettings } from '../../src/settings/default-settings';
+import { defaultSettings } from '../../src/contracts/settings/default-settings';
 import { validPreferences } from '../../src/renderer/features/export/export-model';
 
 class Sender extends EventEmitter implements JobSender {

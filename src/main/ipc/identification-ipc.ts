@@ -1,5 +1,5 @@
 import type { Dialog, IpcMain, IpcMainInvokeEvent } from 'electron';
-import { channels } from '../../ipc-channels';
+import { channels } from '../../contracts/ipc-channels';
 import type { FileInspectionReceipt } from '../../contracts/identification';
 import type { IdentificationService } from '../identification';
 import type { LibraryOperations } from '../services/library';

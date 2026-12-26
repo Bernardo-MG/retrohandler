@@ -3,7 +3,7 @@ import type {
   SystemConfigurationSnapshot,
   SystemDefinition
 } from '../../../contracts/systems';
-import type { SystemsApi } from '../../../desktop-api';
+import type { SystemsApi } from '../../../contracts/desktop-api';
 import { ControllerState } from '../../controllers/controller-state';
 import { newSystem, replaceSystem } from './system-management-model';
 

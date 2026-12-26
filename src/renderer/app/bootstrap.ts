@@ -1,5 +1,5 @@
-import type { SettingsSnapshot } from '../../contracts/settings';
-import { defaultSettings } from '../../settings/default-settings';
+import type { SettingsSnapshot } from '../../contracts/settings/settings';
+import { defaultSettings } from '../../contracts/settings/default-settings';
 import { desktopApi } from '../api/desktop-api';
 import { applyTheme } from './theme';
 

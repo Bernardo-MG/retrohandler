@@ -1,4 +1,4 @@
-import type { LibraryApi } from '../../desktop-api';
+import type { LibraryApi } from '../../contracts/desktop-api';
 import type { IpcClient } from '../ipc/ipc-client';
 
 export function createLibraryApi(client: IpcClient): LibraryApi {

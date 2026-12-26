@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { SettingsPatch } from '../../src/contracts/settings';
+import type { SettingsPatch } from '../../src/contracts/settings/settings';
 import type { StorageInfo } from '../../src/contracts/storage';
 import type { ExportOptions } from '../../src/contracts/plugins/export';
-import { defaultSettings } from '../../src/settings/default-settings';
+import { defaultSettings } from '../../src/contracts/settings/default-settings';
 import { ExportController } from '../../src/renderer/features/export/ExportController';
 import { SettingsController } from '../../src/renderer/features/settings/SettingsController';
 import { PreferencesController } from '../../src/renderer/features/settings/PreferencesController';

@@ -1,6 +1,6 @@
-import type { DesktopApi } from '../../desktop-api';
+import type { DesktopApi } from '../../contracts/desktop-api';
 import { ControllerState } from '../controllers/controller-state';
-import type { SettingsSnapshot, AppSettings } from '../../contracts/settings';
+import type { SettingsSnapshot, AppSettings } from '../../contracts/settings/settings';
 import type { LibraryBrowseQuery, LibraryEntry, GameGroup } from '../../contracts/library-browse';
 import type { DatCatalogueReceipt } from '../../contracts/identification';
 import type { ReferenceCatalogues, ArtworkType, ArtworkCandidate } from '../../contracts/rom-metadata';

@@ -5,7 +5,7 @@ import type { RomMetadataDetails } from '../../../contracts/rom-metadata';
 import type { ArtworkType } from '../../../domain/model/rom-artwork';
 import type { ReferenceCatalogues } from '../../../domain/model/reference-catalogues';
 import type { CoverLookup } from '../../../contracts/plugins/artwork';
-import { romTitleTags } from '../../../rom/rom-search-identity';
+import { romTitleTags } from '../../../domain/services/rom-search-identity';
 import type { RomMetadataEditor } from '../../contracts/rom-metadata';
 import type { ArtworkProvider, MetadataProvider, MetadataCatalogueManager } from '../../plugins/capabilities';
 import { throwIfCancelled } from '../../utils/cancellation';

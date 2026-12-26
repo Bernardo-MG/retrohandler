@@ -9,7 +9,7 @@ import type {
   WindowPreferences,
   ExportPreferences,
   MetadataPreferences
-} from '../../contracts/settings';
+} from '../../contracts/settings/settings';
 import { isSystemId } from '../../domain/model/system-identity';
 import { isExportMappings } from '../../contracts/plugins/export';
 import { LIBRARY_SORTS } from '../../contracts/library';

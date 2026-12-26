@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { CoverLookup } from '../../../../contracts/plugins/artwork';
-import { detectRomRegion } from '../../../../rom/rom-region';
+import { detectRomRegion } from '../../../../domain/services/rom-region';
 import { RomFormats } from '../../../rom/rom-formats';
 import { createDefaultSystemCatalogue } from '../../../systems';
 

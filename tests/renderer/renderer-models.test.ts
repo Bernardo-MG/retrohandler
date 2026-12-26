@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createDefaultSystemCatalogue } from '../../src/main/systems';
 import retroPieMappings from '../../src/main/plugins/implementations/retropie/default-mappings.json';
-import { defaultSettings } from '../../src/settings/default-settings';
+import { defaultSettings } from '../../src/contracts/settings/default-settings';
 import {
   mappingRows,
   normalizedOverrides,

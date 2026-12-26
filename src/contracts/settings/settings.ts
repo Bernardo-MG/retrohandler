@@ -1,6 +1,6 @@
-import type { LibrarySort } from './library';
-import type { IdentificationStatus } from './identification';
-import type { ExportOptions } from './plugins/export';
+import type { LibrarySort } from '../library';
+import type { IdentificationStatus } from '../identification';
+import type { ExportOptions } from '../plugins/export';
 
 export interface MetadataPreferences {
   startWith: string;

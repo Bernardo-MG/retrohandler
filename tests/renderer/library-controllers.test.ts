@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { DesktopApi } from '../../src/desktop-api';
-import { defaultSettings } from '../../src/settings/default-settings';
+import type { DesktopApi } from '../../src/contracts/desktop-api';
+import { defaultSettings } from '../../src/contracts/settings/default-settings';
 import { LibraryController } from '../../src/renderer/app/library-controller';
 import { RomProviderController } from '../../src/renderer/app/rom-provider-controller';
 import type { MetadataCandidate } from '../../src/contracts/plugins/metadata';

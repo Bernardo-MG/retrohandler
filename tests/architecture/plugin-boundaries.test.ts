@@ -17,7 +17,7 @@ const configurations = path.join(mainRoot, 'desktop', 'builtin-configurations.ts
 test('application contracts have explicit owners', () => {
   const root = path.dirname(mainRoot);
   for (const [file, names] of Object.entries({
-    settings: ['AppSettings', 'SettingsPatch', 'SettingsSnapshot', 'LibraryPreferences'],
+    'settings/settings': ['AppSettings', 'SettingsPatch', 'SettingsSnapshot', 'LibraryPreferences'],
     systems: ['SystemDefinition', 'SystemCatalogueDefinition', 'SystemConfigurationSnapshot'],
     storage: ['StorageInfo', 'CacheCleanupReceipt'],
     library: ['LibrarySort'],
@@ -93,7 +93,7 @@ test('built-in configuration construction belongs to the desktop composition lay
 });
 
 test('application settings are independent of main-process implementation modules', () => {
-  const settings = path.resolve(mainRoot, '../settings');
+  const settings = path.resolve(mainRoot, '../contracts/settings');
   const violations = sourceFiles(settings).flatMap((file) =>
     imports(file)
       .filter(

@@ -12,7 +12,7 @@ import type { LibraryBrowseQuery } from '../../src/contracts/library-browse';
 import type { Identification } from '../../src/contracts/identification';
 import type { RomExportEntry } from '../../src/main/plugins/export';
 import { parseRomId, parseRomIds } from '../../src/main/ipc/library-validation';
-import { channels } from '../../src/ipc-channels';
+import { channels } from '../../src/contracts/ipc-channels';
 import {
   openLibraryDatabase,
   SqliteRomArtworkRepository,

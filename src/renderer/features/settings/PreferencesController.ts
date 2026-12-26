@@ -3,8 +3,8 @@ import type {
   ExportPreferences,
   LibraryPreferences,
   SettingsPatch
-} from '../../../contracts/settings';
-import type { SettingsApi } from '../../../desktop-api';
+} from '../../../contracts/settings/settings';
+import type { SettingsApi } from '../../../contracts/desktop-api';
 import { ControllerState } from '../../controllers/controller-state';
 
 /** Own the saved settings snapshot, separately from editable form and library filters. */

@@ -1,4 +1,4 @@
-import type { DesktopApi } from '../desktop-api';
+import type { DesktopApi } from '../contracts/desktop-api';
 import { IpcClient, type IpcTransport } from './ipc/ipc-client';
 import { createSettingsApi } from './api/settings-api';
 import { createMetadataProviderApi } from './api/metadata-api';

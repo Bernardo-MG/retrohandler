@@ -1,5 +1,5 @@
-import type { MetadataPreferences } from '../../contracts/settings';
-import type { DesktopApi } from '../../desktop-api';
+import type { MetadataPreferences } from '../../contracts/settings/settings';
+import type { DesktopApi } from '../../contracts/desktop-api';
 import { ControllerState } from '../controllers/controller-state';
 import type { ArtworkType, RomMetadataDetails, MetadataField } from '../../contracts/rom-metadata';
 import type { RomArtworkProvider, RomEnrichmentRequest } from '../../contracts/library-api';

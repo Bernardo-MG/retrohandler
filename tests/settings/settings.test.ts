@@ -13,7 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { JsonConfigurationFile } from '../../src/main/components/filesystem/json-configuration-file';
-import { defaultSettings } from '../../src/settings/default-settings';
+import { defaultSettings } from '../../src/contracts/settings/default-settings';
 import { SettingsStore } from '../../src/main/settings/settings-store';
 import { validateSettings, validateSettingsPatch } from '../../src/main/settings/settings-validation';
 import { restoreWindowBounds } from '../../src/main/settings/window-bounds';

@@ -5,7 +5,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import type { IpcMain, IpcMainInvokeEvent } from 'electron';
 import type { ExportOptions, ExportReview } from '../../src/contracts/plugins/export';
-import { channels } from '../../src/ipc-channels';
+import { channels } from '../../src/contracts/ipc-channels';
 import { Registry } from '../../src/main/components/registry';
 import { LibraryOperations } from '../../src/main/services/library';
 import { registerExportIpc } from '../../src/main/ipc/export-ipc';

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { channels } from '../../src/ipc-channels';
+import { channels } from '../../src/contracts/ipc-channels';
 import type { MetadataProvider } from '../../src/main/plugins/capabilities';
 import { registryOf } from '../helpers/registry';
 import { metadataIpc } from '../helpers/metadata-ipc';

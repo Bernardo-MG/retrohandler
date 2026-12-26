@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { test } from 'node:test';
 import type { IpcMain, IpcMainInvokeEvent } from 'electron';
-import { channels } from '../../src/ipc-channels';
+import { channels } from '../../src/contracts/ipc-channels';
 import { Registry } from '../../src/main/components/registry';
 import { registerMetadataCatalogueIpc } from '../../src/main/ipc/metadata-catalogue-ipc';
 import type { MetadataCatalogueManager } from '../../src/main/plugins/capabilities';

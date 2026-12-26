@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { detectRomRegion } from '../../src/rom/rom-region';
+import { detectRomRegion } from '../../src/domain/services/rom-region';
 
 test('ROM region detection preserves arbitrary filename region labels', () => {
   assert.equal(detectRomRegion('Game (Europe).nes'), 'Europe');
