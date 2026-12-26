@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { RomExportEntry } from '../../src/main/contracts/library-export';
+import type { RomExportEntry } from '../../src/main/plugins/capabilities';
 import { exportEntry } from '../helpers/export-entry';
 import { RetroPieValidator } from '../../src/main/plugins/implementations/retropie/retropie-validator';
 

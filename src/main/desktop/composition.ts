@@ -1,4 +1,4 @@
-import { ExportWorkflowService } from '../services/export-workflow-service';
+import { ExportWorkflowService } from '../export/export-workflow-service';
 import path from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { pathToFileURL } from 'node:url';
@@ -7,17 +7,15 @@ import { IpcLifecycle } from '../ipc/ipc-lifecycle';
 import { RomContentInspector, IdentificationService } from '../identification';
 import { CompositeArchiveReader, SevenZipArchiveReader, ZipArchiveReader } from '../components/archives';
 import { MAX_ROM_BYTES } from '../identification/rom/limits';
-import type { ArtworkReferences } from '../contracts/persistence';
-import {
-  RomArtworkService,
-  LibraryService,
-  GameGroupService,
-  LibraryMetadataEditor,
-  RomMetadataEnrichment,
-  RomMetadataService,
-  RomScanService,
-  LibraryOperations
-} from '../services/library';
+import type { ArtworkReferences } from '../settings/artwork-references';
+import { RomArtworkService } from '../metadata/rom-artwork-service';
+import { LibraryService } from '../library/library-service';
+import { GameGroupService } from '../library/game-group-service';
+import { LibraryMetadataEditor } from '../metadata/rom-metadata-editor';
+import { RomMetadataEnrichment } from '../metadata/rom-metadata-enrichment';
+import { RomMetadataService } from '../metadata/rom-metadata-service';
+import { RomScanService } from '../scanning/rom-scan-service';
+import { LibraryOperations } from '../library/library-operations';
 import { registerImageProtocol, type ImageProtocolOptions } from './protocols/image-protocol';
 import {
   openLibraryDatabase,
@@ -31,32 +29,32 @@ import {
   SqliteRomArtworkRepository,
   SqliteLibraryExportRepository
 } from '../database';
-import { registerMetadataProviderIpc } from '../ipc/metadata-ipc';
-import { registerLibraryIpc } from '../ipc/library-ipc';
-import { registerIdentificationIpc } from '../ipc/identification-ipc';
-import { registerRomMetadataIpc } from '../ipc/rom-metadata-ipc';
+import { registerMetadataProviderIpc } from '../metadata/metadata-ipc';
+import { registerLibraryIpc } from '../library/library-ipc';
+import { registerIdentificationIpc } from '../identification/identification-ipc';
+import { registerRomMetadataIpc } from '../metadata/rom-metadata-ipc';
 import { ImageCache } from '../components/images';
 import { HttpClient } from '../components/http/http-client';
 import { Registry } from '../components/registry';
 import type { ArtworkProvider, MetadataCatalogueManager, MetadataProvider } from '../plugins/capabilities';
 import { LaunchBox } from '../plugins/implementations/launchbox';
 import { Libretro } from '../plugins/implementations/libretro';
-import { ExportInputPreparer, ExportService } from '../plugins/export';
-import { registerExportIpc } from '../ipc/export-ipc';
+import { ExportInputPreparer, ExportService } from '../export';
+import { registerExportIpc } from '../export/export-ipc';
 import { RetroPie } from '../plugins/implementations/retropie';
 import { createBuiltinConfigurations } from './builtin-configurations';
 import { resolveLibraryDatabasePath } from './library-database-path';
 import type { PluginConfiguration } from '../plugins/configuration/plugin-configuration';
 import type { MappingConfigurationSnapshot } from '../../contracts/plugins/configuration';
-import { registerPluginConfigurationsIpc } from '../ipc/plugins-ipc';
-import { registerMetadataCatalogueIpc } from '../ipc/metadata-catalogue-ipc';
+import { registerPluginConfigurationsIpc } from '../plugins/plugins-ipc';
+import { registerMetadataCatalogueIpc } from '../metadata/metadata-catalogue-ipc';
 import { JsonConfigurationFile } from '../components/filesystem/json-configuration-file';
 import { SettingsStore } from '../settings/settings-store';
-import { StorageService } from '../services/storage-service';
+import { StorageService } from '../settings/storage-service';
 import { registerSettingsIpc } from '../settings/settings-ipc';
 import { SystemConfigurationStore } from '../systems/system-configuration-store';
-import { registerSystemsIpc } from '../ipc/systems-ipc';
-import { RomScanner } from '../scanner';
+import { registerSystemsIpc } from '../systems/systems-ipc';
+import { RomScanner } from '../scanning';
 
 export const ARTWORK_PROTOCOL_OPTIONS: Readonly<ImageProtocolOptions> = {
   scheme: 'retro-art',

@@ -9,7 +9,7 @@ import { RetroPieValidator } from '../../src/main/plugins/implementations/retrop
 import { SystemCatalogue } from '../../src/main/systems';
 import { HttpClient } from '../../src/main/components/http/http-client';
 import { createTestImageCache } from '../helpers/image-cache';
-import { mappingValues } from '../../src/renderer/features/plugins/plugin-management-model';
+import { mappingValues } from '../../src/renderer/plugins/plugin-management-model';
 import { sqliteTestAdapter } from '../helpers/sqlite-test-adapter';
 
 const system = { id: 'custom', name: 'Custom', manufacturer: null, extensions: ['.abc'] };

@@ -1,4 +1,4 @@
-import { throwIfCancelled } from '../../../utils/cancellation';
+import { throwIfCancelled } from '../../../components/cancellation';
 import { HttpClient } from '../../../components/http/http-client';
 import { ResponseBodyError } from '../../../components/http/response-body-error';
 import { parseGithubTree, type GithubEntry } from '../../../components/http/github-tree';

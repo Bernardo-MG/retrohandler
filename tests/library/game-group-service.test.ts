@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Game } from '../../src/domain/model/game';
-import { GameGroupService } from '../../src/main/services/library/game-group-service';
+import { GameGroupService } from '../../src/main/library/game-group-service';
 
 test('game group commands return the current library projection after mutation', () => {
   let game: Game<number> | null = null;

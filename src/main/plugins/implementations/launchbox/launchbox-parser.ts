@@ -1,7 +1,7 @@
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { SaxesParser } from 'saxes';
-import { throwIfCancelled } from '../../../utils/cancellation';
+import { throwIfCancelled } from '../../../components/cancellation';
 import type { LaunchBoxGame } from './launchbox-types';
 
 export const MAX_LAUNCHBOX_XML_BYTES = 750 * 1024 * 1024;

@@ -8,7 +8,7 @@ import { isRetroPieFolder, retroPieConfiguration } from './retropie-configuratio
 import { createDefaultSystemCatalogue, type SystemCatalogue } from '../../../systems';
 import { retroPiePaths } from './retropie-paths';
 import { RetroPieReference } from './retropie-reference';
-import type { RomExportEntry } from '../../../contracts/library-export';
+import type { RomExportEntry } from '../../capabilities';
 import { RetroPieArtwork } from './retropie-artwork';
 import { RetroPieFolderInventory } from './retropie-folder-inventory';
 

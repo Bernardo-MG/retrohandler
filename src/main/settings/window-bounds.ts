@@ -1,4 +1,4 @@
-import type { WindowBounds } from '../../contracts/settings';
+import type { WindowBounds } from '../../contracts/settings/settings';
 
 /** Restore a window on an available work area, including after a monitor is removed. */
 export function restoreWindowBounds(

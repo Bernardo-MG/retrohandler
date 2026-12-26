@@ -17,11 +17,11 @@ const configurations = path.join(mainRoot, 'desktop', 'builtin-configurations.ts
 test('application contracts have explicit owners', () => {
   const root = path.dirname(mainRoot);
   for (const [file, names] of Object.entries({
-    settings: ['AppSettings', 'SettingsPatch', 'SettingsSnapshot', 'LibraryPreferences'],
+    'settings/settings': ['AppSettings', 'SettingsPatch', 'SettingsSnapshot', 'LibraryPreferences'],
     systems: ['SystemDefinition', 'SystemCatalogueDefinition', 'SystemConfigurationSnapshot'],
-    storage: ['StorageInfo', 'CacheCleanupReceipt'],
-    library: ['LibrarySort'],
-    'library-browse': ['LibraryStatistics', 'LibrarySystemCounts']
+    'settings/storage': ['StorageInfo', 'CacheCleanupReceipt'],
+    'library/library': ['LibrarySort'],
+    'library/library-browse': ['LibraryStatistics', 'LibrarySystemCounts']
   })) {
     const source = readFileSync(path.join(root, 'contracts', `${file}.ts`), 'utf8');
     const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
@@ -69,7 +69,7 @@ test('plugin contracts are separate from implementation packages', () => {
     } else if (path.basename(file) === 'artwork.ts') {
       assert.deepEqual(
         imports.map((statement) => statement.getText(tree)),
-        ["import type { ArtworkType } from '../rom-metadata';"]
+        ["import type { ArtworkType } from '../metadata/rom-metadata';"]
       );
     } else if (['configuration.ts', 'metadata-catalogue.ts'].includes(path.basename(file))) {
       assert.deepEqual(
@@ -93,7 +93,7 @@ test('built-in configuration construction belongs to the desktop composition lay
 });
 
 test('application settings are independent of main-process implementation modules', () => {
-  const settings = path.resolve(mainRoot, '../settings');
+  const settings = path.resolve(mainRoot, '../contracts/settings');
   const violations = sourceFiles(settings).flatMap((file) =>
     imports(file)
       .filter(
@@ -202,7 +202,7 @@ test('application and plugin consumers access capabilities through their public 
 });
 
 test('plugin implementations do not coordinate application workflows or register capabilities', () => {
-  const forbidden = ['plugins/export', 'services', 'contracts/persistence', 'components/registry'].map(
+  const forbidden = ['export', 'library', 'scanning', 'metadata', 'settings', 'components/registry'].map(
     (name) => path.join(mainRoot, name)
   );
   const violations = packages.flatMap((directory) =>

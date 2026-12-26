@@ -1,4 +1,4 @@
-import { throwIfCancelled } from '../utils/cancellation';
+import { throwIfCancelled } from '../components/cancellation';
 
 /** The small part of WebContents required to own a renderer job. */
 export interface JobSender {

@@ -1,7 +1,7 @@
 import { RomArtwork, type ArtworkType, type RomArtworkData } from '../../../domain/model/rom-artwork';
 import type { MetadataUpdateMode } from '../../../domain/services/metadata-update-data';
 import type { RomArtworkRepository } from '../../../domain/repositories/artwork';
-import type { ArtworkReferences } from '../../contracts/persistence';
+import type { ArtworkReferences } from '../../settings/artwork-references';
 import type { QueryExecutor } from '../../components/sqlite';
 
 /** Artwork is associated with a ROM independently of its descriptive metadata. */

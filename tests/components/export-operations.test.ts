@@ -4,8 +4,8 @@ import { mkdir, readdir, symlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { test } from 'node:test';
 import { withTestDirectory } from '../helpers/test-directory';
-import { FileDestination } from '../../src/main/components/file-operations/file-destination';
-import { FileBatch } from '../../src/main/components/file-operations/file-batch';
+import { FileDestination } from '../../src/main/components/filesystem/file-destination';
+import { FileBatch } from '../../src/main/components/filesystem/file-batch';
 
 async function fixture(run: (root: string, destination: string) => Promise<void>): Promise<void> {
   await withTestDirectory('rh-export-destination-', async (root) => {

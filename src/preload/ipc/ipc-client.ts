@@ -1,5 +1,5 @@
-import { channels, type ProgressMethod, type RequestMethod } from '../../ipc-channels';
-import type { DesktopApi } from '../../desktop-api';
+import { channels, type ProgressMethod, type RequestMethod } from '../../contracts/ipc-channels';
+import type { DesktopApi } from '../../contracts/desktop-api';
 
 type ProgressHandler = (event: unknown, update: unknown) => void;
 

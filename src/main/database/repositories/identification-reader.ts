@@ -7,7 +7,7 @@ import type { FingerprintData, FingerprintAlgorithm } from '../../../domain/mode
 import { RomContent } from '../../../domain/model/rom-content';
 import { DatGame } from '../../../domain/model/dat-game';
 import { DatEntry } from '../../../domain/model/dat-entry';
-import type { IdentificationReader } from '../../contracts/identification';
+import type { IdentificationReader } from '../../identification/identification-reader';
 
 interface DigestRow {
   algorithm: FingerprintAlgorithm | null;

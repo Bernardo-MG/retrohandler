@@ -1,9 +1,9 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import { LibraryApp } from './app/LibraryApp';
+import { LibraryApp } from './library/LibraryApp';
 import { initializeApplication } from './app/bootstrap';
-import './styles/library.css';
-import './styles/preferences.css';
+import './library/library.css';
+import './app/theme.css';
 
 const root = createRoot(document.getElementById('root')!);
 void initializeApplication().then((initial) => {

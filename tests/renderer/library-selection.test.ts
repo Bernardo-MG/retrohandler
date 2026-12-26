@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { LibrarySelection, type RomDetailState } from '../../src/renderer/app/library-selection';
+import { LibrarySelection, type RomDetailState } from '../../src/renderer/library/library-selection';
 
 function openRelease(): RomDetailState {
   return {

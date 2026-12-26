@@ -5,14 +5,15 @@ import { test } from 'node:test';
 import { imports, inside, sourceFiles } from '../helpers/source-inspection';
 
 const mainRoot = path.resolve(__dirname, '../../../src/main');
-const exportRoot = path.join(mainRoot, 'plugins', 'export');
+const exportRoot = path.join(mainRoot, 'export');
 const retropieRoot = path.join(mainRoot, 'plugins', 'implementations', 'retropie');
 
 test('export infrastructure does not depend on Electron, IPC or the RetroPie strategy', () => {
   const files = [
-    ...sourceFiles(exportRoot),
-    ...sourceFiles(retropieRoot),
-    path.join(mainRoot, 'services', 'export-workflow-service.ts')
+    ...sourceFiles(exportRoot).filter(
+      (file) => !file.endsWith('-ipc.ts') && !file.endsWith('-validation.ts')
+    ),
+    ...sourceFiles(retropieRoot)
   ];
   const exporter = path.join(retropieRoot, 'retropie.ts');
   assert.ok(files.includes(exporter));
@@ -34,9 +35,9 @@ test('export infrastructure does not depend on Electron, IPC or the RetroPie str
 });
 
 test('export IPC uses the public export workflow without selecting plugin implementations', () => {
-  const file = path.join(mainRoot, 'ipc', 'export-ipc.ts');
+  const file = path.join(exportRoot, 'export-ipc.ts');
   const references = imports(file);
-  assert.ok(references.includes('../services/export-workflow-service'));
+  assert.ok(references.includes('./export-workflow-service'));
   assert.deepEqual(
     references.filter(
       (reference) =>
@@ -56,9 +57,8 @@ test('export capability exposes only single-folder execution', () => {
 
 test('reusable export components do not depend on application models or packages', () => {
   const componentsRoot = path.join(mainRoot, 'components');
-  const utilsRoot = path.join(mainRoot, 'utils');
   const files = sourceFiles(componentsRoot);
-  assert.ok(files.includes(path.join(componentsRoot, 'file-operations', 'file-destination.ts')));
+  assert.ok(files.includes(path.join(componentsRoot, 'filesystem', 'file-destination.ts')));
   assert.ok(files.includes(path.join(componentsRoot, 'emulationstation', 'gamelist-document.ts')));
   const violations = files.flatMap((file) =>
     imports(file)
@@ -67,9 +67,8 @@ test('reusable export components do not depend on application models or packages
           const target = path.resolve(path.dirname(file), reference);
           return (
             !inside(componentsRoot, target) &&
-            !inside(utilsRoot, target) &&
             target !== path.resolve(mainRoot, '../contracts/registry-identity') &&
-            target !== path.resolve(mainRoot, '../image-identity')
+            target !== path.resolve(mainRoot, '../domain/model/image-identity')
           );
         }
         return /^electron(?:\/|$)/.test(reference);

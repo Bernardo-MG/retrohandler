@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { DesktopApi } from '../../src/desktop-api';
-import { defaultSettings } from '../../src/settings/default-settings';
-import { LibraryController } from '../../src/renderer/app/library-controller';
-import { RomProviderController } from '../../src/renderer/app/rom-provider-controller';
+import type { DesktopApi } from '../../src/contracts/desktop-api';
+import { defaultSettings } from '../../src/contracts/settings/default-settings';
+import { LibraryController } from '../../src/renderer/library/LibraryController';
+import { RomProviderController } from '../../src/renderer/library/RomProviderController';
 import type { MetadataCandidate } from '../../src/contracts/plugins/metadata';
-import type { RomMetadataDetails } from '../../src/contracts/rom-metadata';
+import type { RomMetadataDetails } from '../../src/contracts/metadata/rom-metadata';
 
 test('library controller initializes browsing from preferences and owns selection', () => {
   const settings = defaultSettings();

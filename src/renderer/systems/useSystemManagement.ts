@@ -1,0 +1,52 @@
+import { useEffect, useState, type ChangeEvent } from 'react';
+import type { SystemDefinition } from '../../contracts/systems';
+import { desktopApi } from '../api/desktop-api';
+import { useControllerState } from '../hooks/useControllerState';
+import { parseList } from './system-management-model';
+import { SystemManagementController } from './SystemManagementController';
+
+export function useSystemManagement() {
+  const [controller, state] = useControllerState(() => new SystemManagementController(desktopApi()));
+  useEffect(() => {
+    const request = new AbortController();
+    void controller.load(request.signal);
+    return () => request.abort();
+  }, [controller]);
+  return {
+    ...state,
+    system: state.draft?.systems.find((system) => system.id === state.selected),
+    dirty: controller.isDirty(),
+    select: (event: ChangeEvent<HTMLSelectElement>) => controller.select(event.target.value),
+    add: controller.add,
+    changeSystem: controller.changeSystem,
+    discard: controller.discard,
+    requestReset: controller.requestReset,
+    cancelReset: controller.cancelReset,
+    save: () => void controller.save(),
+    reset: () => void controller.reset()
+  };
+}
+
+export function useSystemFields(system: SystemDefinition, update: (value: SystemDefinition) => void) {
+  return {
+    name: (event: ChangeEvent<HTMLInputElement>) => update({ ...system, name: event.target.value }),
+    manufacturer: (event: ChangeEvent<HTMLInputElement>) =>
+      update({ ...system, manufacturer: event.target.value || null }),
+    extensions: (extensions: string[]) => update({ ...system, extensions })
+  };
+}
+
+/** Keep punctuation while typing; parse only for the catalogue value. */
+export function useSystemListField(values: readonly string[], change: (values: string[]) => void) {
+  const [text, setText] = useState(values.join(', '));
+  useEffect(() => {
+    setText((current) =>
+      JSON.stringify(parseList(current)) === JSON.stringify(values) ? current : values.join(', ')
+    );
+  }, [values]);
+  function onChange(event: ChangeEvent<HTMLInputElement>) {
+    setText(event.target.value);
+    change(parseList(event.target.value));
+  }
+  return { text, onChange };
+}

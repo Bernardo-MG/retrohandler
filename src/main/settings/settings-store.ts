@@ -1,7 +1,7 @@
 import { renameSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
-import type { AppSettings, SettingsSnapshot } from '../../contracts/settings';
-import { defaultSettings } from '../../settings/default-settings';
+import type { AppSettings, SettingsSnapshot } from '../../contracts/settings/settings';
+import { defaultSettings } from '../../contracts/settings/default-settings';
 import { JsonConfigurationFile } from '../components/filesystem/json-configuration-file';
 import { validateSettings, validateSettingsPatch, validateWindowPreferences } from './settings-validation';
 

@@ -5,10 +5,10 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { protectedRoots } from '../helpers/protected-roots';
 import { exportConfiguration, retroPieExportService } from '../helpers/export-configuration';
-import type { RomExportEntry } from '../../src/main/contracts/library-export';
+import type { RomExportEntry } from '../../src/main/plugins/capabilities';
 import { exportEntry } from '../helpers/export-entry';
 import type { ExportOptions } from '../../src/contracts/plugins/export';
-import { ExportInputPreparer, type ExportLibrary } from '../../src/main/plugins/export';
+import { ExportInputPreparer, type ExportLibrary } from '../../src/main/export';
 import { createTestImageCache } from '../helpers/image-cache';
 import { RetroPieGameList } from '../../src/main/plugins/implementations/retropie/retropie-gamelist';
 

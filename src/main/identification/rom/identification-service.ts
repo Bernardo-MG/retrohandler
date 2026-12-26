@@ -8,8 +8,8 @@ import {
 import type { DatCatalogueRepository } from '../../../domain/repositories/dat-catalogue';
 import type { FileObservation } from './inspection-observation';
 import type { FileInspectionReceipt } from '../../../contracts/identification';
-import type { IdentificationReader } from '../../contracts/identification';
-import { throwIfCancelled } from '../../utils/cancellation';
+import type { IdentificationReader } from '../identification-reader';
+import { throwIfCancelled } from '../../components/cancellation';
 import { DatCatalogueReader } from '../dat/dat-catalogue-reader';
 import { CompletenessEvaluator } from '../../../domain/services/completeness';
 import type { RomContentInspector, InspectionObservation } from './content-inspector';

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { MappingConfigurationSnapshot } from '../../src/contracts/plugins/configuration';
-import { ExportConfigurationController } from '../../src/renderer/features/export/ExportConfigurationController';
+import { ExportConfigurationController } from '../../src/renderer/export/ExportConfigurationController';
 
 const signal = () => new AbortController().signal;
 const configurations = async () => [

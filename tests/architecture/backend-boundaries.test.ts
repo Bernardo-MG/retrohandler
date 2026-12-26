@@ -6,10 +6,11 @@ import ts from 'typescript';
 import { imports, inside, sourceFiles } from '../helpers/source-inspection';
 
 const mainRoot = path.resolve(__dirname, '../../../src/main');
-const contractsRoot = path.join(mainRoot, 'contracts');
 const componentsRoot = path.join(mainRoot, 'components');
 const sqliteConnection = path.join(componentsRoot, 'sqlite', 'database-connection.ts');
-const ipcRoot = path.join(mainRoot, 'ipc');
+const ipcFiles = sourceFiles(mainRoot).filter((file) => file.endsWith('-ipc.ts'));
+const isTransport = (file: string): boolean =>
+  /(?:-ipc|library-validation|export-validation)$/.test(file) || inside(path.join(mainRoot, 'ipc'), file);
 const domainRoot = path.resolve(mainRoot, '../domain');
 const sharedContracts = path.resolve(mainRoot, '../contracts');
 
@@ -25,17 +26,21 @@ function forbiddenExternal(reference: string): boolean {
   return /^(?:electron|better-sqlite3|sqlite3|node:sqlite)(?:\/|$)/.test(reference);
 }
 
-test('backend contracts have no feature or runtime dependencies', () => {
-  const files = sourceFiles(contractsRoot);
-  assert.ok(files.includes(path.join(contractsRoot, 'library-export.ts')));
-  assert.ok(files.includes(path.join(contractsRoot, 'persistence.ts')));
+test('application ports have no implementation or runtime dependencies', () => {
+  const files = [
+    'identification/identification-reader.ts',
+    'library/library-ports.ts',
+    'metadata/metadata-editor-port.ts',
+    'settings/artwork-references.ts',
+    'export/library-export-reader.ts'
+  ].map((file) => path.join(mainRoot, file));
   const violations: string[] = [];
   for (const file of files) {
     for (const reference of imports(file)) {
       const target = path.resolve(path.dirname(file), reference);
       if (
         !reference.startsWith('.') ||
-        (!inside(contractsRoot, target) &&
+        (target !== path.join(mainRoot, 'plugins/capabilities') &&
           !inside(componentsRoot, target) &&
           !inside(sharedContracts, target) &&
           !inside(domainRoot, target))
@@ -59,15 +64,19 @@ test('backend contracts have no feature or runtime dependencies', () => {
 test('backend features and reusable components do not depend on desktop transport or database adapters', () => {
   const packages = [
     'components',
-    'contracts',
     'identification',
     'plugins',
     'rom',
-    'scanner',
-    'services',
+    'scanning',
+    'library',
+    'metadata',
+    'export',
+    'settings',
     'systems'
   ];
-  const files = packages.flatMap((name) => sourceFiles(path.join(mainRoot, name)));
+  const files = packages
+    .flatMap((name) => sourceFiles(path.join(mainRoot, name)))
+    .filter((file) => !isTransport(file.replace(/\.ts$/, '')));
   const forbidden = ['app', 'desktop', 'ipc', 'database', 'main', 'settings/settings-ipc'].map((name) =>
     path.join(mainRoot, name)
   );
@@ -76,19 +85,18 @@ test('backend features and reusable components do not depend on desktop transpor
       .filter(
         (reference) =>
           (forbiddenExternal(reference) && !(file === sqliteConnection && reference === 'better-sqlite3')) ||
-          forbidden.some((directory) => resolvesTo(file, reference, directory))
+          forbidden.some((directory) => resolvesTo(file, reference, directory)) ||
+          (reference.startsWith('.') && isTransport(path.resolve(path.dirname(file), reference)))
       )
       .map((reference) => referenceName(file, reference))
   );
   assert.deepEqual(violations, []);
 });
 
-test('IPC feature dependencies use public package entry points, not persistence or concrete implementations', () => {
-  const publicPackages = ['plugins/export', 'identification', 'plugins/capabilities', 'services/library'].map(
-    (name) => path.join(mainRoot, name)
-  );
+test('IPC feature dependencies avoid database adapters and concrete plugin implementations', () => {
+  const publicPackages = ['plugins/capabilities'].map((name) => path.join(mainRoot, name));
   const database = path.join(mainRoot, 'database');
-  const violations = sourceFiles(ipcRoot).flatMap((file) =>
+  const violations = ipcFiles.flatMap((file) =>
     imports(file)
       .filter((reference) => {
         if (!reference.startsWith('.')) {
@@ -97,7 +105,7 @@ test('IPC feature dependencies use public package entry points, not persistence 
         const target = path.resolve(path.dirname(file), reference);
         return (
           inside(database, target) ||
-          inside(contractsRoot, target) ||
+          inside(path.join(mainRoot, 'plugins', 'implementations'), target) ||
           publicPackages.some((directory) => inside(directory, target) && target !== directory)
         );
       })
@@ -178,25 +186,23 @@ test('image consumers use the public image API rather than implementation module
   assert.deepEqual(violations, []);
 });
 
-test('utilities depend only on standard libraries and other utilities', () => {
-  const utilsRoot = path.join(mainRoot, 'utils');
-  const violations = sourceFiles(utilsRoot).flatMap((file) =>
-    imports(file)
-      .filter((reference) => !reference.startsWith('node:') && !resolvesTo(file, reference, utilsRoot))
-      .map((reference) => referenceName(file, reference))
-  );
-  assert.deepEqual(violations, []);
+test('cancellation component has no application dependencies', () => {
+  assert.deepEqual(imports(path.join(componentsRoot, 'cancellation.ts')), []);
 });
 
 test('scanner consumers use the public scanner API rather than implementation modules', () => {
-  const scannerRoot = path.join(mainRoot, 'scanner');
+  const scannerRoot = path.join(mainRoot, 'scanning');
   const violations = sourceFiles(path.dirname(mainRoot))
     .filter((file) => !inside(scannerRoot, file))
     .flatMap((file) =>
       imports(file)
         .filter((reference) => {
           const target = path.resolve(path.dirname(file), reference);
-          return resolvesTo(file, reference, scannerRoot) && target !== scannerRoot;
+          return (
+            resolvesTo(file, reference, scannerRoot) &&
+            target !== scannerRoot &&
+            target !== path.join(scannerRoot, 'rom-scan-service')
+          );
         })
         .map((reference) => referenceName(file, reference))
     );

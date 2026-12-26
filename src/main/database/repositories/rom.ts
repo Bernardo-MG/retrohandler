@@ -11,7 +11,7 @@ import type { QueryExecutor } from '../../components/sqlite';
 import { RomFile, type RomFileData, type FileInspection } from '../../../domain/model/rom-file';
 import type { FileAvailability } from '../../../domain/services/inspection-evidence';
 import { Rom, type RomData } from '../../../domain/model/rom';
-import type { RomFileDetails } from '../../../contracts/rom-file-details';
+import type { RomFileDetails } from '../../../contracts/library/rom-file-details';
 import {
   sameInspectionTarget,
   type InspectionTarget,
@@ -19,7 +19,7 @@ import {
   type RomRegistrationInput
 } from '../../../domain/repositories/rom';
 import { isRomId } from '../../../domain/model/rom-identity';
-import type { RomFileReader } from '../../contracts/library';
+import type { RomFileReader } from '../../library/library-ports';
 
 type ObservedFile = Pick<RomFileData, 'relativePath' | 'filename' | 'bytes'> & {
   modifiedAt: number;

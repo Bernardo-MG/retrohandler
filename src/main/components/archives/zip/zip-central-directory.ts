@@ -1,6 +1,6 @@
 import { fromFd, type Entry, type ZipFile } from 'yauzl';
 import type { FileHandle } from 'node:fs/promises';
-import { throwIfCancelled } from '../../../utils/cancellation';
+import { throwIfCancelled } from '../../cancellation';
 import { readExactly } from '../../filesystem/binary-reader';
 import { selectEntryByName } from '../archive-entry-selector';
 import { isValidArchiveEntrySize } from '../archive-entry-validation';

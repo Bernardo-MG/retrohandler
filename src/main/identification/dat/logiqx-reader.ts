@@ -2,7 +2,7 @@ import { constants } from 'node:fs';
 import { open } from 'node:fs/promises';
 import { SaxesParser } from 'saxes';
 import { RegularFileIdentity } from '../../components/filesystem/regular-file-identity';
-import { throwIfCancelled } from '../../utils/cancellation';
+import { throwIfCancelled } from '../../components/cancellation';
 
 const MAX_DAT_BYTES = 64 * 1024 * 1024;
 const CHUNK_BYTES = 64 * 1024;

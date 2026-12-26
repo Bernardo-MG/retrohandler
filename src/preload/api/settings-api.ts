@@ -1,4 +1,4 @@
-import type { SettingsApi } from '../../desktop-api';
+import type { SettingsApi } from '../../contracts/desktop-api';
 import type { IpcClient } from '../ipc/ipc-client';
 
 export function createSettingsApi(client: IpcClient): SettingsApi {

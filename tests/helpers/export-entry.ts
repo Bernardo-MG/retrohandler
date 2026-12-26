@@ -1,4 +1,4 @@
-import type { RomExportEntry } from '../../src/main/contracts/library-export';
+import type { RomExportEntry } from '../../src/main/plugins/capabilities';
 
 export function exportEntry(
   path: string,

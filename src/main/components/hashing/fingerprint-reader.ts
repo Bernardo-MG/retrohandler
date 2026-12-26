@@ -1,7 +1,7 @@
 import { constants } from 'node:fs';
 import { open } from 'node:fs/promises';
 import { addAbortSignal, type Readable } from 'node:stream';
-import { throwIfCancelled } from '../../utils/cancellation';
+import { throwIfCancelled } from '../cancellation';
 import { RegularFileIdentity } from '../filesystem/regular-file-identity';
 import { StreamSizeVerifier } from '../streams/stream-size-verifier';
 import { ContentFingerprint, type FileFingerprint, type StreamFingerprint } from './content-fingerprint';

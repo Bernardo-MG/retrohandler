@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { LibraryStatistics } from '../../src/contracts/library-browse';
+import type { LibraryStatistics } from '../../src/contracts/library/library-browse';
 import type { ExportReceipt, ExportReview } from '../../src/contracts/plugins/export';
-import { ExportController } from '../../src/renderer/features/export/ExportController';
+import { ExportController } from '../../src/renderer/export/ExportController';
 
 function statistics(...ids: string[]) {
   const counts = { romCount: 1, groupedRomCount: 0, gameCount: 0, fileCount: 1, bytes: 1 };

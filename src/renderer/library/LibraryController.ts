@@ -1,0 +1,351 @@
+import type { DesktopApi } from '../../contracts/desktop-api';
+import { ControllerState } from '../controllers/controller-state';
+import type { SettingsSnapshot, AppSettings } from '../../contracts/settings/settings';
+import type { LibraryBrowseQuery, LibraryEntry, GameGroup } from '../../contracts/library/library-browse';
+import type { DatCatalogueReceipt } from '../../contracts/identification';
+import type {
+  ReferenceCatalogues,
+  ArtworkType,
+  ArtworkCandidate
+} from '../../contracts/metadata/rom-metadata';
+import type { RomEnrichmentRequest } from '../../contracts/library/library-api';
+import type { MetadataField } from '../../contracts/metadata/rom-metadata';
+import { LibraryJob } from './library-job';
+import { PreferencesController } from '../settings/PreferencesController';
+import { RomDetailController } from './RomDetailController';
+
+interface LibraryState {
+  query: LibraryBrowseQuery;
+  appliedQuery: LibraryBrowseQuery;
+  rows: LibraryEntry[];
+  total: number;
+  systems: readonly { id: string; name: string }[];
+  groups: GameGroup[];
+  dats: DatCatalogueReceipt[];
+  groupTitle: string;
+  selected: string[];
+  references: ReferenceCatalogues | null;
+  error: string;
+  notice: string;
+  progress: string;
+  canCancel: boolean;
+  busy: boolean;
+  panel: 'settings' | 'export' | null;
+}
+
+export class LibraryController extends ControllerState<LibraryState> {
+  private readonly job = new LibraryJob();
+  private active = false;
+  private initialLoad: Promise<void> = Promise.resolve();
+  public readonly preferences: PreferencesController;
+  public readonly romDetail: RomDetailController;
+  constructor(
+    private readonly api: DesktopApi,
+    initial: SettingsSnapshot
+  ) {
+    const query: LibraryBrowseQuery = {
+      search: initial.settings.library.search,
+      systemId: initial.settings.library.systemId,
+      sort: initial.settings.library.sort,
+      descending: initial.settings.library.descending,
+      identification: initial.settings.library.identification,
+      offset: 0,
+      limit: 50
+    };
+    super({
+      query,
+      appliedQuery: query,
+      rows: [],
+      total: 0,
+      systems: [],
+      groups: [],
+      dats: [],
+      groupTitle: '',
+      selected: [],
+      references: null,
+      error: initial.warning ?? '',
+      notice: '',
+      progress: '',
+      canCancel: false,
+      busy: false,
+      panel: null
+    });
+    this.romDetail = new RomDetailController(api);
+    this.preferences = new PreferencesController(api, initial.settings, this.setError);
+  }
+  public readonly changeFilters = (patch: Partial<Omit<LibraryBrowseQuery, 'offset' | 'limit'>>) =>
+    this.update({ query: { ...this.getSnapshot().query, ...patch } });
+  public readonly setGroupTitle = (value: string) => this.update({ groupTitle: value });
+  private setSelected(value: string[] | ((old: string[]) => string[])) {
+    this.update({ selected: typeof value === 'function' ? value(this.getSnapshot().selected) : value });
+  }
+  public readonly setError = (value: string) => this.update({ error: value });
+  private readonly setNotice = (value: string) => this.update({ notice: value });
+  private readonly setProgress = (value: string) => this.update({ progress: value });
+  private readonly setCanCancel = (value: boolean) => this.update({ canCancel: value });
+
+  public readonly setPanel = (value: 'settings' | 'export' | null) => {
+    if (value === 'settings') {
+      void this.run(async () => {
+        await this.preferences.settled();
+        this.update({ panel: value });
+      });
+    } else {
+      this.update({ panel: value });
+    }
+  };
+  public load(signal?: AbortSignal): Promise<void> {
+    // StrictMode can restart the effect before the cancelled query has settled.
+    const pending = this.initialLoad.then(async () => {
+      if (!signal?.aborted) {
+        await this.run(() => this.refresh(this.getSnapshot().query, signal), signal);
+      }
+    });
+    this.initialLoad = pending;
+    return pending;
+  }
+  public cancelLoad() {
+    void this.job.cancel().catch(() => undefined);
+  }
+  public subscribeProgress() {
+    const subscriptions = [
+      this.api.onRomScanProgress(({ jobId, progress: p }) => {
+        if (this.job.matches(jobId)) {
+          this.setProgress(
+            `${p.filesVisited} files visited; ${p.romsFound} releases; ${p.warnings} warnings`
+          );
+        }
+      }),
+      this.api.onInspectionProgress(({ jobId, progress: p }) => {
+        if (this.job.matches(jobId)) {
+          this.setProgress(`Inspected ${p.processed} / ${p.total} files`);
+        }
+      }),
+      this.api.onRomEnrichmentProgress(({ jobId, progress: p }) => {
+        if (this.job.matches(jobId)) {
+          this.setProgress(
+            `${p.processed} / ${p.total} releases; ${p.metadataUpdated} metadata updates; ${p.artworksAdded} artworks; ${p.errors} errors`
+          );
+        }
+      })
+    ];
+    return () => subscriptions.forEach((unsubscribe) => unsubscribe());
+  }
+  private async executeJob<T>(id: string, cancel: () => Promise<boolean>, action: () => Promise<T>) {
+    this.setCanCancel(true);
+    try {
+      return await this.job.execute(id, cancel, action);
+    } finally {
+      this.update({ canCancel: false, progress: '' });
+    }
+  }
+  private async run(action: () => Promise<void>, signal?: AbortSignal) {
+    if (this.active) {
+      return;
+    }
+    this.active = true;
+    this.update({ busy: true, error: '', notice: '' });
+    try {
+      await action();
+    } catch (reason) {
+      if (!signal?.aborted) {
+        this.setError(String(reason));
+      }
+    } finally {
+      this.active = false;
+      this.update({ busy: false, canCancel: false, progress: '' });
+    }
+  }
+  private async refresh(next: LibraryBrowseQuery, signal?: AbortSignal) {
+    const id = crypto.randomUUID();
+    const page = await this.executeJob(
+      id,
+      () => this.api.cancelLibraryQuery(id),
+      () => this.api.queryLibrary(next, id)
+    );
+    if (signal?.aborted) {
+      return;
+    }
+    const [configuration, games, catalogues, refs] = await Promise.all([
+      this.api.getSystemConfiguration(),
+      this.api.listGameGroups(),
+      this.api.listDatCatalogues(),
+      this.api.getReferenceCatalogues()
+    ]);
+    if (signal?.aborted) {
+      return;
+    }
+    this.update({
+      rows: page.items,
+      total: page.total,
+      appliedQuery: next,
+      selected: [],
+      systems: configuration.catalogue.systems,
+      groups: games,
+      dats: catalogues,
+      references: refs
+    });
+  }
+  private mutate(action: () => Promise<unknown>) {
+    return this.run(async () => {
+      await action();
+      await this.refresh({ ...this.getSnapshot().appliedQuery, offset: 0 });
+    });
+  }
+  private updateDetail(action: () => Promise<unknown>) {
+    return this.run(async () => {
+      const { detail } = this.romDetail.getSnapshot();
+      if (detail) {
+        const revision = this.romDetail.generation;
+        await action();
+        if (revision === this.romDetail.generation) {
+          await this.romDetail.open(detail.romId);
+        }
+        await this.refresh(this.getSnapshot().appliedQuery);
+      }
+    });
+  }
+  public actions() {
+    const { query, appliedQuery, selected, total } = this.getSnapshot();
+    const { detail } = this.romDetail.getSnapshot();
+    const detailRevision = this.romDetail.generation;
+    return {
+      setPanel: this.setPanel,
+      changeFilters: this.changeFilters,
+      canPrevious: appliedQuery.offset > 0,
+      canNext: appliedQuery.offset + appliedQuery.limit < total,
+      changeMetadata: this.romDetail.changeMetadata,
+      setError: this.setError,
+      setGroupTitle: this.setGroupTitle,
+      saveSettings: (value: AppSettings) => {
+        this.preferences.applyPreferences(value);
+        const { search, systemId, sort, descending, identification } = value.library;
+        const next = { ...appliedQuery, search, systemId, sort, descending, identification, offset: 0 };
+        this.update({ query: next });
+        this.setPanel(null);
+        void this.run(() => this.refresh(next));
+      },
+      rememberExport: this.preferences.rememberExport,
+      search: () =>
+        this.run(async () => {
+          await this.refresh({ ...query, offset: 0 });
+          const { search, systemId, sort, descending, identification } = query;
+          this.preferences.rememberLibrary({
+            ...this.preferences.getSnapshot().library,
+            search,
+            systemId,
+            sort,
+            descending,
+            identification: identification ?? null
+          });
+        }),
+      previous: () => {
+        if (appliedQuery.offset > 0) {
+          return this.run(() =>
+            this.refresh({ ...appliedQuery, offset: Math.max(0, appliedQuery.offset - appliedQuery.limit) })
+          );
+        }
+      },
+      next: () => {
+        if (appliedQuery.offset + appliedQuery.limit < total) {
+          return this.run(() =>
+            this.refresh({ ...appliedQuery, offset: appliedQuery.offset + appliedQuery.limit })
+          );
+        }
+      },
+      toggle: (id: string) =>
+        this.setSelected((old) => (old.includes(id) ? old.filter((x) => x !== id) : [...old, id])),
+      cancel: () => {
+        void this.job.cancel().catch((reason) => this.setError(String(reason)));
+      },
+      scan: (system: string) =>
+        void this.run(async () => {
+          const folder = await this.api.chooseRomFolder();
+          if (folder) {
+            const id = crypto.randomUUID();
+            const receipt = await this.executeJob(
+              id,
+              () => this.api.cancelRomScan(id),
+              () => this.api.scanRoms(folder, system, id)
+            );
+            this.setNotice(
+              `${receipt.roms.length} releases registered; ${receipt.warnings.length} warnings.`
+            );
+            this.changeFilters({ systemId: system });
+            await this.refresh({ ...appliedQuery, systemId: system, offset: 0 });
+          }
+        }),
+      inspect: (id: string) =>
+        void this.updateDetail(async () => {
+          const job = crypto.randomUUID();
+          await this.executeJob(
+            job,
+            () => this.api.cancelInspection(job),
+            () => this.api.inspectRom(id, job)
+          );
+        }),
+      inspectSystem: (system: string) =>
+        void this.mutate(async () => {
+          const job = crypto.randomUUID();
+          await this.executeJob(
+            job,
+            () => this.api.cancelInspection(job),
+            () => this.api.inspectSystem(system, job)
+          );
+        }),
+      applyMetadata: (provider: string, candidate: string, fields: readonly MetadataField[]) =>
+        detail && void this.updateDetail(() => this.romDetail.applyMetadata(provider, candidate, fields)),
+      enrich: (request: RomEnrichmentRequest) =>
+        void this.run(async () => {
+          const id = crypto.randomUUID();
+          const result = await this.executeJob(
+            id,
+            () => this.api.cancelRomEnrichment(id),
+            () => this.api.enrichRomMetadata(request, id)
+          );
+          this.setNotice(
+            `${result.cancelled ? 'Cancelled' : 'Finished'}: ${result.processed} releases; ${result.metadataUpdated} metadata updates; ${result.artworksAdded} artworks; ${result.unresolved} unresolved; ${result.errors} errors.`
+          );
+          if (detail && detailRevision === this.romDetail.generation) {
+            await this.romDetail.open(detail.romId);
+          }
+          await this.refresh(appliedQuery);
+        }),
+      importDat: () => void this.mutate(() => this.api.importDatCatalogue()),
+      removeDat: (id: number) => void this.mutate(() => this.api.removeDatCatalogue(id)),
+      remove: () =>
+        void this.mutate(async () => {
+          await this.api.removeRoms(selected);
+          this.romDetail.afterRemoval(selected);
+        }),
+      closeDetail: () => this.romDetail.close(),
+      assignSystem: (id: string) =>
+        void this.mutate(async () => {
+          await this.api.assignRomSystem(id, selected);
+          if (detail && detailRevision === this.romDetail.generation && selected.includes(detail.romId)) {
+            await this.romDetail.open(detail.romId);
+          }
+        }),
+      createGroup: (title: string) => void this.mutate(() => this.api.createGameGroup(title, selected)),
+      assignGroup: (id: number | null) => void this.mutate(() => this.api.setGameGroup(id, selected)),
+      renameGroup: (id: number, title: string) => void this.mutate(() => this.api.renameGameGroup(id, title)),
+      removeGroup: (id: number) => void this.mutate(() => this.api.removeGameGroup(id)),
+      open: (id: string) => void this.run(() => this.romDetail.open(id)),
+      saveMetadata: () => void this.updateDetail(() => this.romDetail.save()),
+      relocate: (id: string, entry: string) =>
+        void this.updateDetail(async () => {
+          const folder = await this.api.chooseRomFolder();
+          if (folder) {
+            await this.api.relocateRom(id, folder, entry);
+          }
+        }),
+      findArtwork: (type: ArtworkType) =>
+        void this.run(() =>
+          this.romDetail.findArtwork(type, this.preferences.getSnapshot().metadata.artwork)
+        ),
+      assignArtwork: (candidate: ArtworkCandidate) =>
+        void this.updateDetail(() => this.romDetail.assignArtwork(candidate)),
+      removeArtwork: (type: ArtworkType) => void this.updateDetail(() => this.romDetail.removeArtwork(type))
+    };
+  }
+}

@@ -7,12 +7,12 @@ import { Game } from '../../src/domain/model/game';
 import { test } from 'node:test';
 import { QueryExecutor, SqlQueryRegistry } from '../../src/main/components/sqlite';
 import type { Identification, CompletenessStatus } from '../../src/contracts/identification';
-import type { LibraryBrowseQuery, LibraryQuery } from '../../src/contracts/library-browse';
-import type { IdentificationReader } from '../../src/main/contracts/library';
+import type { LibraryBrowseQuery, LibraryQuery } from '../../src/contracts/library/library-browse';
+import type { RomIdentificationEvaluator } from '../../src/main/library/library-ports';
 import { SqliteRomRepository } from '../../src/main/database/repositories/rom';
 import { SqliteGameRepository } from '../../src/main/database/repositories/game';
 import { SqliteLibraryRepository } from '../../src/main/database/repositories/library';
-import { LibraryService } from '../../src/main/services/library/library-service';
+import { LibraryService } from '../../src/main/library/library-service';
 import { sqliteTestAdapter } from '../helpers/sqlite-test-adapter';
 
 const COVER = `${'a'.repeat(64)}.png`;
@@ -87,7 +87,7 @@ function result(
   };
 }
 
-function identificationReader(seen: string[]): IdentificationReader {
+function identificationReader(seen: string[]): RomIdentificationEvaluator {
   const states = new Map<string, Identification>([
     ['a', result('verified', 'complete')],
     ['b', result('verified', 'partial')],

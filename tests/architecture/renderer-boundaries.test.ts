@@ -9,24 +9,23 @@ const root = path.resolve(__dirname, '../../../src/renderer');
 const api = path.join(root, 'api', 'desktop-api.ts');
 const sharedModules = new Set([
   path.resolve(root, '../contracts/systems'),
-  path.resolve(root, '../contracts/storage'),
-  path.resolve(root, '../rom/rom-region'),
-  path.resolve(root, '../desktop-api'),
+  path.resolve(root, '../contracts/settings/storage'),
+  path.resolve(root, '../contracts/desktop-api'),
   path.resolve(root, '../contracts/registry-identity'),
   path.resolve(root, '../domain/model/system-identity'),
-  path.resolve(root, '../contracts/library'),
-  path.resolve(root, '../contracts/rom-file-details'),
-  path.resolve(root, '../contracts/library-api'),
-  path.resolve(root, '../contracts/library-browse'),
-  path.resolve(root, '../contracts/rom-metadata'),
+  path.resolve(root, '../contracts/library/library'),
+  path.resolve(root, '../contracts/library/rom-file-details'),
+  path.resolve(root, '../contracts/library/library-api'),
+  path.resolve(root, '../contracts/library/library-browse'),
+  path.resolve(root, '../contracts/metadata/rom-metadata'),
   path.resolve(root, '../contracts/identification'),
-  path.resolve(root, '../contracts/settings'),
+  path.resolve(root, '../contracts/settings/settings'),
   path.resolve(root, '../contracts/plugins/export'),
   path.resolve(root, '../contracts/plugins/metadata'),
   path.resolve(root, '../contracts/plugins/artwork'),
   path.resolve(root, '../contracts/plugins/configuration'),
   path.resolve(root, '../contracts/plugins/metadata-catalogue'),
-  path.resolve(root, '../settings/default-settings')
+  path.resolve(root, '../contracts/settings/default-settings')
 ]);
 
 function source(file: string): ts.SourceFile {
@@ -137,7 +136,7 @@ test('controllers and models do not import view components or CSS', () => {
 test('framework-independent controllers cannot reach React, Electron, DOM globals or the preload adapter', () => {
   const files = sourceFiles(root);
   const workflows = ['library-job', 'library-selection', 'provider-search'].map((name) =>
-    path.join(root, 'app', `${name}.ts`)
+    path.join(root, 'library', `${name}.ts`)
   );
   for (const workflow of workflows) {
     assert.ok(files.includes(workflow), `Missing independent workflow: ${workflow}`);

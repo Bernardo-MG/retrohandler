@@ -1,5 +1,5 @@
 import path from 'node:path';
-import type { RomExportEntry } from '../../../contracts/library-export';
+import type { RomExportEntry } from '../../capabilities';
 import { isPortableFilename } from '../../../components/filesystem/filename';
 import { hasInvalidXmlChars } from '../../../components/xml/xml-text';
 

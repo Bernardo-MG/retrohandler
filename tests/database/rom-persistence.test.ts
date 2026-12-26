@@ -4,8 +4,8 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { QueryExecutor, SqlQueryRegistry } from '../../src/main/components/sqlite';
 import { SqliteRomRepository } from '../../src/main/database/repositories/rom';
-import { RomScanner } from '../../src/main/scanner';
-import { RomScanService } from '../../src/main/services/library/rom-scan-service';
+import { RomScanner } from '../../src/main/scanning';
+import { RomScanService } from '../../src/main/scanning/rom-scan-service';
 import { sqliteTestAdapter } from '../helpers/sqlite-test-adapter';
 import { withTestDirectory } from '../helpers/test-directory';
 

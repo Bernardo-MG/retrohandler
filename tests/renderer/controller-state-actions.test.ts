@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { defaultSettings } from '../../src/settings/default-settings';
-import { SettingsController } from '../../src/renderer/features/settings/SettingsController';
+import { defaultSettings } from '../../src/contracts/settings/default-settings';
+import { SettingsController } from '../../src/renderer/settings/SettingsController';
 import { systemName } from '../../src/renderer/utils/system-name';
 import { createDefaultSystemCatalogue } from '../../src/main/systems';
 

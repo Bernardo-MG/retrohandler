@@ -1,4 +1,4 @@
-import { isImageId } from '../../image-identity';
+import { isImageId } from './image-identity';
 
 export const ARTWORK_TYPES = ['boxart', 'screenshot', 'title_screen', 'logo', 'fanart', 'mix'] as const;
 
