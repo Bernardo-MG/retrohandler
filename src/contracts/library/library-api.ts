@@ -82,6 +82,7 @@ export interface LibraryApi {
   removeGameGroup(id: number): Promise<boolean>;
   listDatCatalogues(): Promise<DatCatalogueSummary[]>;
   importDatCatalogue(systemId: string): Promise<DatCatalogueSummary | null>;
+  assignDatSystem(id: number, systemId: string): Promise<boolean>;
   removeDatCatalogue(id: number): Promise<boolean>;
   inspectRom(romId: string, jobId: string): Promise<FileInspectionReceipt[]>;
   inspectSystem(systemId: string, jobId: string): Promise<FileInspectionReceipt[]>;

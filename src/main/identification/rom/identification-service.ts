@@ -37,6 +37,10 @@ export class IdentificationService {
 
   // Public methods
 
+  public assignDatSystem(id: number, systemId: string): boolean {
+    return this.catalogues.assignSystem(id, systemId);
+  }
+
   /** A selected catalogue definition remains comparable even when no content matches it. */
   public async compareRom(romId: string, datGameId: number, signal?: AbortSignal): Promise<DatComparison> {
     const files = await this.observeRom(romId, signal);

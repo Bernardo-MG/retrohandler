@@ -228,6 +228,7 @@ async function libraryFixture(
   registerIdentificationIpc(
     {
       listDats: () => dats.listDats(),
+      assignDatSystem: (id, systemId) => dats.assignSystem(id, systemId),
       removeDat: (id) => dats.removeDat(id),
       importDat: async (_filename, _systemId, confirm) =>
         dats.importDat(definition, 'nes', false) ??
@@ -412,6 +413,8 @@ test('library DAT replacement is confirmed and inspection cancellation is sender
     unsubscribe();
     assert.equal((await api.getRomIdentification(rom.id)).status, 'pending');
     assert.equal((await api.compareRom(rom.id, 1)).completeness.status, 'missing');
+    await assert.rejects(api.assignDatSystem(imported.id, 'unknown'), /Unknown system ID/);
+    assert.equal(await api.assignDatSystem(imported.id, 'nes'), true);
     assert.equal(await api.removeDatCatalogue(imported.id), true);
     assert.deepEqual(await api.listDatCatalogues(), []);
   }));

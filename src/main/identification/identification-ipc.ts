@@ -9,7 +9,14 @@ import { parseRecordId, parseJobId, parseRomId, parseSystemId } from '../library
 export function registerIdentificationIpc(
   identification: Pick<
     IdentificationService,
-    'listDats' | 'importDat' | 'removeDat' | 'inspectRom' | 'inspectSystem' | 'evaluateRom' | 'compareRom'
+    | 'assignDatSystem'
+    | 'listDats'
+    | 'importDat'
+    | 'removeDat'
+    | 'inspectRom'
+    | 'inspectSystem'
+    | 'evaluateRom'
+    | 'compareRom'
   >,
   ipcMain: Pick<IpcMain, 'handle'>,
   dialog: Pick<Dialog, 'showOpenDialog' | 'showMessageBox'>,
@@ -56,6 +63,14 @@ export function registerIdentificationIpc(
       );
     })
   );
+  ipcMain.handle(channels.assignDatSystem, (_event, id: unknown, system: unknown) => {
+    operations.assertIdle();
+    const systemId = parseSystemId(system);
+    if (!hasSystem(systemId)) {
+      throw new Error('Unknown system ID.');
+    }
+    return identification.assignDatSystem(parseRecordId(id), systemId);
+  });
   ipcMain.handle(channels.removeDatCatalogue, (_event, id: unknown) => {
     operations.assertIdle();
     return identification.removeDat(parseRecordId(id));

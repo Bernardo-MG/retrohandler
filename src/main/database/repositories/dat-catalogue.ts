@@ -10,6 +10,29 @@ export class SqliteDatCatalogueRepository implements DatCatalogueRepository {
 
   // Public methods
 
+  public assignSystem(id: number, systemId: string): boolean {
+    return this.executor.transaction(() => {
+      const current = this.executor.findOne<Pick<DatCatalogueSummary, 'id' | 'name' | 'systemId'>>(
+        'identification.findDatIdentity',
+        id
+      );
+      if (!current) {
+        return false;
+      }
+      const catalogue = new DatCatalogue(id, current.name, systemId);
+      if (current.systemId === catalogue.systemId) {
+        return true;
+      }
+      if (this.executor.findOne('identification.findDatSet', current.name, catalogue.systemId)) {
+        throw new Error('A DAT catalogue with this name already exists for the target system.');
+      }
+      this.executor.execute('identification.deleteDatMatches', id);
+      this.executor.execute('identification.assignDatSystem', catalogue.systemId, id);
+      refreshDatMatches(this.executor, 'matchDatScope', id);
+      return true;
+    });
+  }
+
   public importDat(
     input: DatCatalogueDefinition,
     systemId: string,

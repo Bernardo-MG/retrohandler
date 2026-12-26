@@ -6,6 +6,7 @@ export interface DatCatalogueRepository {
     systemId: string,
     replaceExisting: boolean
   ): DatCatalogueSummary | null;
+  assignSystem(id: number, systemId: string): boolean;
   removeDat(id: number): boolean;
   listDats(): DatCatalogueSummary[];
 }

@@ -49,6 +49,7 @@ export const channels = {
   removeGameGroup: 'game:remove',
   listDatCatalogues: 'dat:list',
   importDatCatalogue: 'dat:import',
+  assignDatSystem: 'dat:assign-system',
   removeDatCatalogue: 'dat:remove',
   inspectRom: 'identification:inspect-rom',
   inspectSystem: 'identification:inspect-system',

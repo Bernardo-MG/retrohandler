@@ -4,6 +4,17 @@ SELECT id FROM dat_sets WHERE name = ? AND system_id = ?;
 -- name: insertDatSet
 INSERT INTO dat_sets (name, system_id) VALUES (?, ?) RETURNING id;
 
+-- name: findDatIdentity
+SELECT id, name, system_id AS systemId FROM dat_sets WHERE id = ?;
+
+-- name: assignDatSystem
+UPDATE dat_sets SET system_id = ? WHERE id = ?;
+
+-- name: deleteDatMatches
+DELETE FROM rom_dat_matches WHERE dat_entry_id IN (
+  SELECT e.id FROM dat_entries e JOIN dat_games g ON g.id = e.game_id WHERE g.dat_id = ?
+);
+
 -- name: deleteDatGames
 DELETE FROM dat_games WHERE dat_id = ?;
 
