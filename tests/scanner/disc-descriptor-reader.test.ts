@@ -24,7 +24,14 @@ test('descriptor references preserve spelling and directory components', async (
     assert.equal(reader.supports(filename), true);
     assert.deepEqual(
       await reader.readReferences(filename),
-      new Set(['Track 01.BIN', 'track 01.bin', 'track02.bin', '../outside.bin', 'sub\\outside.bin', 'C:\\outside.bin'])
+      new Set([
+        'Track 01.BIN',
+        'track 01.bin',
+        'track02.bin',
+        '../outside.bin',
+        'sub\\outside.bin',
+        'C:\\outside.bin'
+      ])
     );
   } finally {
     await rm(root, { recursive: true, force: true });
