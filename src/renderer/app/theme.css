@@ -271,3 +271,26 @@
 :root[data-theme='light'] .settings-overlay {
   background: rgba(31, 41, 55, 0.52);
 }
+
+:root[data-theme='light'] .library-browser {
+  background: #fff;
+  border-color: #cbd4e3;
+}
+
+:root[data-theme='light'] .library-browser button {
+  background: #edf1f7;
+  color: #19243a;
+  border-color: #b6c1d4;
+}
+
+:root[data-theme='light'] .library-browser button:not(:disabled):hover {
+  background: #dce3ed;
+}
+
+:root[data-theme='light'] .library-filters,
+:root[data-theme='light'] .library-selection,
+:root[data-theme='light'] .library-pagination,
+:root[data-theme='light'] .library-catalogues details,
+:root[data-theme='light'] .library-card-grid li {
+  border-color: #cbd4e3;
+}

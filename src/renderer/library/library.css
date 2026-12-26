@@ -99,9 +99,6 @@ td {
   font-size: 12px;
 }
 
-td:first-child {
-  width: 48%;
-}
 
 .secondary {
   background: #7564e5;
@@ -310,4 +307,153 @@ td:first-child {
   width: 100%;
   height: 140px;
   object-fit: contain;
+}
+
+/* Library workspace */
+.library-workspace {
+  width: 100%;
+  max-width: 1800px;
+  margin: 0 auto;
+}
+
+.library-header {
+  margin-bottom: 20px;
+}
+
+.library-browser {
+  min-width: 0;
+  margin: 0 0 20px;
+  padding: 16px;
+  border: 1px solid #35435f;
+  border-radius: 12px;
+  background: #151c2b;
+}
+
+.library-toolbar,
+.library-filters,
+.library-selection,
+.library-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+  padding: 12px 0;
+}
+
+.library-filters,
+.library-selection,
+.library-pagination {
+  border-top: 1px solid #35435f;
+}
+
+.library-browser label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.library-browser button,
+.library-browser select,
+.library-browser input:not([type='checkbox']) {
+  min-width: 0;
+  max-width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #41506c;
+  border-radius: 6px;
+  background: #20293a;
+  color: #e8ecf6;
+}
+
+.library-browser button:not(:disabled):hover {
+  background: #35435f;
+}
+
+.library-browser :focus-visible {
+  outline: 2px solid #9c8cff;
+  outline-offset: 2px;
+}
+
+.library-selection p {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 13px;
+}
+
+.library-catalogues {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 10px;
+  margin: 0 0 16px;
+}
+
+.library-catalogues details {
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid #35435f;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+
+.library-catalogues summary {
+  cursor: pointer;
+}
+
+.library-catalogues details > div {
+  padding: 8px 0;
+}
+
+.library-results {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.library-results table {
+  min-width: 700px;
+}
+
+.library-results th,
+.library-results td {
+  padding: 10px 12px;
+  overflow-wrap: anywhere;
+}
+
+.library-results th:first-child,
+.library-results td:first-child {
+  width: 1%;
+  text-align: center;
+}
+
+.library-results td:nth-child(2) {
+  width: 34%;
+}
+
+.library-results td button {
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.library-card-grid li {
+  min-width: 0;
+  border-color: #35435f;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+
+.library-pagination {
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+
+@media (max-width: 650px) {
+  .library-browser {
+    padding: 10px;
+  }
+
+  .library-card-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr));
+  }
 }
