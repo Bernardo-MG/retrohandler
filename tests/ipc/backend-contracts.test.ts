@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { RendererJobs, sendProgress, type JobSender } from '../../src/main/ipc/renderer-jobs';
 import { isAbsoluteDirectoryPath, isJobId } from '../../src/main/ipc/validation';
 import { isOneOf, isRecord } from '../../src/contracts/validation';
-import { parseCollisionSelections, parseExportOptions } from '../../src/main/ipc/export-validation';
+import { parseCollisionSelections, parseExportOptions } from '../../src/main/export/export-validation';
 import { validateSettingsPatch } from '../../src/main/settings/settings-validation';
 import { defaultSettings } from '../../src/contracts/settings/default-settings';
 import { validPreferences } from '../../src/renderer/features/export/export-model';

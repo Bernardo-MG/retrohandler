@@ -12,7 +12,7 @@ import type { IdentificationReader } from '../../src/main/contracts/library';
 import { SqliteRomRepository } from '../../src/main/database/repositories/rom';
 import { SqliteGameRepository } from '../../src/main/database/repositories/game';
 import { SqliteLibraryRepository } from '../../src/main/database/repositories/library';
-import { LibraryService } from '../../src/main/services/library/library-service';
+import { LibraryService } from '../../src/main/library/library-service';
 import { sqliteTestAdapter } from '../helpers/sqlite-test-adapter';
 
 const COVER = `${'a'.repeat(64)}.png`;

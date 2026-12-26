@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { protectedRoots } from '../helpers/protected-roots';
 import { withTestDirectory } from '../helpers/test-directory';
 import { exportConfiguration, retroPieExportService } from '../helpers/export-configuration';
-import { ExportInputPreparer, type ExportLibrary } from '../../src/main/plugins/export';
+import { ExportInputPreparer, type ExportLibrary } from '../../src/main/export';
 import { RetroPieGameList } from '../../src/main/plugins/implementations/retropie/retropie-gamelist';
 import { createTestImageCache } from '../helpers/image-cache';
 import type { RomExportEntry } from '../../src/main/contracts/library-export';

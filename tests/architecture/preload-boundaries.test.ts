@@ -33,10 +33,7 @@ test('preload modules depend only on shared contracts and other preload modules'
 
 test('every desktop channel is registered exactly once by the backend using the shared definitions', () => {
   const mainRoot = path.join(sourceRoot, 'main');
-  const files = [
-    ...sourceFiles(path.join(mainRoot, 'ipc')).filter((file) => file.endsWith('-ipc.ts')),
-    path.join(mainRoot, 'settings', 'settings-ipc.ts')
-  ];
+  const files = sourceFiles(mainRoot).filter((file) => file.endsWith('-ipc.ts'));
   const registered: string[] = [];
   for (const file of files) {
     const tree = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);

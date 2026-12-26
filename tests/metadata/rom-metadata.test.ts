@@ -1,5 +1,5 @@
 import { RomArtwork } from '../../src/domain/model/rom-artwork';
-import { LibraryMetadataEditor } from '../../src/main/services/library/rom-metadata-editor';
+import { LibraryMetadataEditor } from '../../src/main/metadata/rom-metadata-editor';
 import { SqliteReferenceCatalogueReader } from '../../src/main/database/repositories/reference-catalogues';
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -8,9 +8,9 @@ import { QueryExecutor, SqlQueryRegistry } from '../../src/main/components/sqlit
 import { SqliteRomMetadataRepository } from '../../src/main/database/repositories/rom-metadata';
 import { SqliteRomArtworkRepository } from '../../src/main/database/repositories/rom-artwork';
 import { SqliteRomRepository } from '../../src/main/database/repositories/rom';
-import { RomMetadataService } from '../../src/main/services/library/rom-metadata-service';
-import { RomArtworkService } from '../../src/main/services/library/rom-artwork-service';
-import { RomMetadataEnrichment } from '../../src/main/services/library/rom-metadata-enrichment';
+import { RomMetadataService } from '../../src/main/metadata/rom-metadata-service';
+import { RomArtworkService } from '../../src/main/metadata/rom-artwork-service';
+import { RomMetadataEnrichment } from '../../src/main/metadata/rom-metadata-enrichment';
 import { launchBoxMetadata } from '../../src/main/plugins/implementations/launchbox/launchbox-metadata';
 import { Libretro } from '../../src/main/plugins/implementations/libretro/libretro';
 import { HttpClient } from '../../src/main/components/http/http-client';

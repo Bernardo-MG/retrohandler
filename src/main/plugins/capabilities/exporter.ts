@@ -1,7 +1,7 @@
 import type { RegistryIdentity } from '../../../contracts/registry-identity';
 import type { ExportReceipt, ExportValidation } from '../../../contracts/plugins/export';
 import type { RomExportEntry } from '../../contracts/library-export';
-import type { FileDestination } from '../../components/file-operations/file-destination';
+import type { FileDestination } from '../../components/filesystem/file-destination';
 
 export interface FolderExport {
   readonly destination: FileDestination;

@@ -1,6 +1,6 @@
 import type { ExportOptions, ExportReceipt } from '../../src/contracts/plugins/export';
 import type { ImageCache } from '../../src/main/components/images';
-import { ExportService, type ExportInputPreparer } from '../../src/main/plugins/export';
+import { ExportService, type ExportInputPreparer } from '../../src/main/export';
 import { RetroPie } from '../../src/main/plugins/implementations/retropie';
 import type { SystemCatalogue } from '../../src/main/systems';
 

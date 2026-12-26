@@ -86,19 +86,13 @@ test('transport boundary rejects implementation dependencies even in type import
       import type { RomData } from '../domain/model/rom';
       export type { LibrarySort } from './library';
       import type { Port } from '../domain/repositories/artwork';
-      export type { Service } from '../main/services/library';
+      export type { Service } from '../main/library';
       type View = import('../renderer/app/LibraryApp').View;
       import type { BrowserWindow } from 'electron';
       const runtime = import('node:fs');
     `
     ),
-    [
-      '../domain/repositories/artwork',
-      '../main/services/library',
-      '../renderer/app/LibraryApp',
-      'electron',
-      'node:fs'
-    ]
+    ['../domain/repositories/artwork', '../main/library', '../renderer/app/LibraryApp', 'electron', 'node:fs']
   );
 });
 

@@ -9,9 +9,9 @@ import { exportConfiguration, retroPieExportService } from '../helpers/export-co
 import type { RomExportEntry } from '../../src/main/contracts/library-export';
 import { exportEntry } from '../helpers/export-entry';
 import type { ImageCache } from '../../src/main/components/images';
-import { FileDestination } from '../../src/main/components/file-operations/file-destination';
+import { FileDestination } from '../../src/main/components/filesystem/file-destination';
 import { RetroPie } from '../../src/main/plugins/implementations/retropie';
-import { ExportInputPreparer, type ExportService } from '../../src/main/plugins/export';
+import { ExportInputPreparer, type ExportService } from '../../src/main/export';
 
 const firstId = `${'a'.repeat(64)}.png`;
 const secondId = `${'b'.repeat(64)}.png`;

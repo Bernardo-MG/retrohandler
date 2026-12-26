@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import type { IpcMain, IpcMainInvokeEvent } from 'electron';
-import { registerMetadataProviderIpc } from '../../src/main/ipc/metadata-ipc';
+import { registerMetadataProviderIpc } from '../../src/main/metadata/metadata-ipc';
 
 export function metadataIpc(dependencies: Parameters<typeof registerMetadataProviderIpc>[0]) {
   const handlers = new Map<string, Parameters<IpcMain['handle']>[1]>();

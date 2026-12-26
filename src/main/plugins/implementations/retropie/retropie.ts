@@ -1,7 +1,7 @@
 import path from 'node:path';
 import type { ExportReceipt } from '../../../../contracts/plugins/export';
-import { FileBatch } from '../../../components/file-operations/file-batch';
-import type { FileDestination } from '../../../components/file-operations/file-destination';
+import { FileBatch } from '../../../components/filesystem/file-batch';
+import type { FileDestination } from '../../../components/filesystem/file-destination';
 import type { ImageCache } from '../../../components/images';
 import { RetroPieGameList, type RetroPieGame } from './retropie-gamelist';
 import { retroPiePaths } from './retropie-paths';

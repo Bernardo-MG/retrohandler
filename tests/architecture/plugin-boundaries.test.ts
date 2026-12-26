@@ -202,9 +202,14 @@ test('application and plugin consumers access capabilities through their public 
 });
 
 test('plugin implementations do not coordinate application workflows or register capabilities', () => {
-  const forbidden = ['plugins/export', 'services', 'contracts/persistence', 'components/registry'].map(
-    (name) => path.join(mainRoot, name)
-  );
+  const forbidden = [
+    'export',
+    'library',
+    'scanning',
+    'metadata',
+    'contracts/persistence',
+    'components/registry'
+  ].map((name) => path.join(mainRoot, name));
   const violations = packages.flatMap((directory) =>
     sourceFiles(directory).flatMap((file) =>
       imports(file)

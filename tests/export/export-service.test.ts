@@ -7,7 +7,7 @@ import type { ExportOptions } from '../../src/contracts/plugins/export';
 import type { RomExportEntry } from '../../src/main/contracts/library-export';
 import { exportEntry } from '../helpers/export-entry';
 import { FolderExportError, type Exporter } from '../../src/main/plugins/capabilities';
-import { ExportInputPreparer, ExportService } from '../../src/main/plugins/export';
+import { ExportInputPreparer, ExportService } from '../../src/main/export';
 import { RetroPieValidator } from '../../src/main/plugins/implementations/retropie/retropie-validator';
 import { withTestDirectory } from '../helpers/test-directory';
 

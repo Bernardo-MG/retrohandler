@@ -68,9 +68,9 @@ test('export presentation and artwork styling do not name concrete integrations'
 test('metadata catalogue operations use explicit transport without concrete integration names', () => {
   const files = [
     'contracts/ipc-channels.ts',
-    'main/ipc/metadata-ipc.ts',
-    'main/ipc/metadata-catalogue-ipc.ts',
-    'main/ipc/plugins-ipc.ts',
+    'main/metadata/metadata-ipc.ts',
+    'main/metadata/metadata-catalogue-ipc.ts',
+    'main/plugins/plugins-ipc.ts',
     'preload/api/metadata-api.ts',
     'preload/api/plugins-api.ts',
     'renderer/app/RomProviderPanel.tsx',
