@@ -179,7 +179,7 @@ test('DAT catalogue replacement is explicit, parent relationships are local, and
       await service.inspectRom(id);
       const child = repository.definitionsForRom(id)[0];
       assert.equal(child.name, 'Child');
-      assert.equal(repository.findDefinition(child.parentId!)?.name, 'Parent');
+      assert.equal(repository.findDefinitionForRom(child.parentId!, id)?.name, 'Parent');
       assert.equal(repository.matchesForRom(id).length, 1);
       const invalid: DatCatalogueDefinition = {
         name: 'Catalogue',
@@ -563,12 +563,19 @@ test('DAT matching follows system assignment without reinspection', () =>
       assert.equal(repository.matchesForRom(id).length, 0);
       const own = catalogues.importDat(definition, 'nes', false)!;
       assert.notEqual(own.id, other.id);
-      assert.equal(repository.definitionsForRom(id)[0].datId, own.id);
+      const ownGame = repository.definitionsForRom(id)[0];
+      assert.equal(ownGame.datId, own.id);
+      assert.equal((await service.compareRom(id, ownGame.id)).completeness.status, 'complete');
       const contents = repository.contentsForRom(id);
       romRepository.assignSystem('snes', [id]);
-      assert.equal(repository.definitionsForRom(id)[0].datId, other.id);
+      const otherGame = repository.definitionsForRom(id)[0];
+      assert.equal(otherGame.datId, other.id);
+      await assert.rejects(() => service.compareRom(id, ownGame.id), /not found for the ROM system/);
+      assert.equal((await service.compareRom(id, otherGame.id)).completeness.status, 'complete');
+      await assert.rejects(() => service.compareRom(id, 999999), /not found for the ROM system/);
       assert.deepEqual(repository.contentsForRom(id), contents);
       romRepository.assignSystem('psx', [id]);
+      await assert.rejects(() => service.compareRom(id, otherGame.id), /not found for the ROM system/);
       assert.equal(repository.matchesForRom(id).length, 0);
       assert.deepEqual(repository.contentsForRom(id), contents);
     });

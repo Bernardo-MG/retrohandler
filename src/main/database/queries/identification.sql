@@ -144,7 +144,7 @@ WHERE {{scope}}
 ORDER BY g.id, e.id, h.algorithm;
 
 -- name: definitionScope
-g.id = ?
+g.id = ? AND s.system_id = (SELECT system_id FROM roms WHERE id = ?)
 
 -- name: matchedDefinitionsScope
 g.id IN (

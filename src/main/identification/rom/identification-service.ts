@@ -46,9 +46,9 @@ export class IdentificationService {
     const files = await this.observeRom(romId, signal);
     this.assertSnapshot(romId, files);
     throwIfCancelled(signal);
-    const game = this.reader.findDefinition(datGameId);
+    const game = this.reader.findDefinitionForRom(datGameId, romId);
     if (!game) {
-      throw new Error('DAT game definition not found.');
+      throw new Error('DAT game definition not found for the ROM system.');
     }
     return this.evaluator.compare(game, this.comparisonContext(romId, files));
   }

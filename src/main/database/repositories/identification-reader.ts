@@ -56,8 +56,8 @@ export class SqliteIdentificationReader implements IdentificationReader {
     return this.definitions('matchedDefinitionsScope', romId);
   }
 
-  public findDefinition(id: number): DatGameComparisonInput | null {
-    return this.definitions('definitionScope', id)[0] ?? null;
+  public findDefinitionForRom(id: number, romId: string): DatGameComparisonInput | null {
+    return this.definitions('definitionScope', id, romId)[0] ?? null;
   }
 
   public findTarget(fileId: number): InspectionTarget | null {
@@ -80,14 +80,14 @@ export class SqliteIdentificationReader implements IdentificationReader {
 
   private definitions(
     scope: 'matchedDefinitionsScope' | 'definitionScope',
-    value: string | number
+    ...values: (string | number)[]
   ): DatGameComparisonInput[] {
     const sql = this.executor.queries.render('identification.definitions', {
       scope: this.executor.queries.sql(`identification.${scope}`)
     });
     const games = new Map<number, DatGameComparisonInput>();
     const entries = new Map<number, { id: number; filename: string; fingerprints: FingerprintData[] }>();
-    for (const row of this.executor.findAll<DefinitionRow>({ sql }, value)) {
+    for (const row of this.executor.findAll<DefinitionRow>({ sql }, ...values)) {
       let game = games.get(row.gameId);
       if (!game) {
         game = {

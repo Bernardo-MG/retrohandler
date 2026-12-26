@@ -10,5 +10,5 @@ export interface IdentificationReader {
   contentsForRom(romId: string): RomContentComparisonInput[];
   matchesForRom(romId: string): ContentMatch[];
   definitionsForRom(romId: string): DatGameComparisonInput[];
-  findDefinition(id: number): DatGameComparisonInput | null;
+  findDefinitionForRom(id: number, romId: string): DatGameComparisonInput | null;
 }
