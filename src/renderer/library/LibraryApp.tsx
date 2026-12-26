@@ -199,7 +199,16 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
             </details>
             <details>
               <summary>DAT catalogues</summary>
-              <button disabled={!query.systemId} onClick={() => m.importDat(query.systemId!)}>
+              <button
+                disabled={!query.systemId}
+                onClick={() =>
+                  m.importDat(query.systemId!, () =>
+                    window.confirm(
+                      'Replace the existing DAT catalogue? ROM files and metadata will not change.'
+                    )
+                  )
+                }
+              >
                 Import DAT
               </button>
               {m.dats.map((d) => (

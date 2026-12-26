@@ -172,9 +172,7 @@ test('DAT catalogue replacement is explicit, parent relationships are local, and
           `<game name="Child" cloneof="Parent">${rom('a', SHA)}</game>${game('Parent', rom('b', OTHER_SHA))}`
         )
       );
-      const receipt = await service.importDat(source, 'nes', async () => {
-        throw new Error('Fresh import must not prompt.');
-      });
+      const receipt = await service.importDat(source, 'nes', false);
       assert.ok(receipt);
       assert.equal(receipt.games, 2);
       assert.equal(receipt.entries, 2);
@@ -205,9 +203,9 @@ test('DAT catalogue replacement is explicit, parent relationships are local, and
         /parent not found/
       );
       await writeFile(source, dat('Catalogue', game('Other', rom('a', OTHER_SHA))));
-      assert.equal(await service.importDat(source, 'nes', async () => false), null);
+      assert.equal(await service.importDat(source, 'nes', false), null);
       assert.equal(repository.matchesForRom(id).length, 1);
-      const replaced = await service.importDat(source, 'nes', async () => true);
+      const replaced = await service.importDat(source, 'nes', true);
       assert.equal(replaced?.id, receipt.id);
       assert.equal(repository.matchesForRom(id).length, 0);
       assert.equal(repository.contentsForRom(id).length, 1);

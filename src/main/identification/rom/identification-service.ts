@@ -68,18 +68,12 @@ export class IdentificationService {
   public async importDat(
     filename: string,
     systemId: string,
-    confirmReplacement: (name: string) => Promise<boolean>,
+    replaceExisting: boolean,
     signal?: AbortSignal
   ): Promise<DatCatalogueSummary | null> {
     const dat = await this.datReader.read(filename, signal);
     throwIfCancelled(signal);
-    const receipt = this.catalogues.importDat(dat, systemId, false);
-    if (receipt) {
-      return receipt;
-    }
-    const confirmed = await confirmReplacement(dat.name);
-    throwIfCancelled(signal);
-    return confirmed ? this.catalogues.importDat(dat, systemId, true) : null;
+    return this.catalogues.importDat(dat, systemId, replaceExisting);
   }
 
   public async inspectFile(id: number, signal?: AbortSignal): Promise<FileInspectionReceipt> {

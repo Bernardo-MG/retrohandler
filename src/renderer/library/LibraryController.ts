@@ -279,7 +279,16 @@ export class LibraryController extends ControllerState<LibraryState> {
           }
           await this.refresh(appliedQuery);
         }),
-      importDat: (systemId: string) => void this.mutate(() => this.api.importDatCatalogue(systemId)),
+      importDat: (systemId: string, confirmReplacement: () => boolean) =>
+        void this.mutate(async () => {
+          const filename = await this.api.chooseDatFile();
+          if (filename) {
+            const result = await this.api.importDatCatalogue(filename, systemId, false);
+            if (!result && confirmReplacement()) {
+              await this.api.importDatCatalogue(filename, systemId, true);
+            }
+          }
+        }),
       removeDat: (id: number) => void this.mutate(() => this.api.removeDatCatalogue(id)),
       remove: () =>
         void this.mutate(async () => {

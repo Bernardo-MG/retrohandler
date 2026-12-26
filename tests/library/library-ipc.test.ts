@@ -214,7 +214,6 @@ async function libraryFixture(
   const started = new Promise<void>((resolve) => {
     inspectionStarted = resolve;
   });
-  let replace = false;
   const definition = {
     name: 'Catalogue',
     games: [
@@ -230,9 +229,7 @@ async function libraryFixture(
       listDats: () => dats.listDats(),
       assignDatSystem: (id, systemId) => dats.assignSystem(id, systemId),
       removeDat: (id) => dats.removeDat(id),
-      importDat: async (_filename, _systemId, confirm) =>
-        dats.importDat(definition, 'nes', false) ??
-        ((await confirm(definition.name)) ? dats.importDat(definition, 'nes', true) : null),
+      importDat: async (_filename, systemId, replace) => dats.importDat(definition, systemId, replace),
       evaluateRom: async () => pending,
       compareRom: async () => ({
         gameId: 1,
@@ -252,8 +249,7 @@ async function libraryFixture(
     },
     lifecycle,
     {
-      showOpenDialog: async () => ({ canceled: false, filePaths: [path.join(root, 'catalogue.dat')] }),
-      showMessageBox: async () => ({ response: replace ? 1 : 0, checkboxChecked: false })
+      showOpenDialog: async () => ({ canceled: false, filePaths: [path.join(root, 'catalogue.dat')] })
     },
     operations,
     lifecycle.signal,
@@ -299,9 +295,6 @@ async function libraryFixture(
     database,
     imageId,
     started,
-    allowReplacement: () => {
-      replace = true;
-    },
     exported: () => exported
   };
 }
@@ -391,15 +384,17 @@ test('library IPC applies selected metadata and independent artwork types, and r
   }));
 
 test('library DAT replacement is confirmed and inspection cancellation is sender-owned', () =>
-  withLibrary(async ({ api, other, romDirectory, started, allowReplacement }) => {
+  withLibrary(async ({ api, other, romDirectory, started }) => {
     const [rom] = (await api.scanRoms(romDirectory, 'nes', 'scan')).roms;
-    await assert.rejects(api.importDatCatalogue('unknown'), /Unknown system ID/);
-    const imported = await api.importDatCatalogue('nes');
+    const filename = await api.chooseDatFile();
+    assert.ok(filename);
+    await assert.rejects(api.importDatCatalogue(filename, 'unknown', false), /Unknown system ID/);
+    await assert.rejects(api.importDatCatalogue('relative.dat', 'nes', false), /Invalid DAT import/);
+    const imported = await api.importDatCatalogue(filename, 'nes', false);
     assert.ok(imported);
-    assert.equal(await api.importDatCatalogue('nes'), null);
+    assert.equal(await api.importDatCatalogue(filename, 'nes', false), null);
     assert.equal((await api.listDatCatalogues()).length, 1);
-    allowReplacement();
-    assert.equal((await api.importDatCatalogue('nes'))?.id, imported.id);
+    assert.equal((await api.importDatCatalogue(filename, 'nes', true))?.id, imported.id);
     const progress: unknown[] = [];
     const unsubscribe = api.onInspectionProgress((update) => progress.push(update));
     const inspection = api.inspectRom(rom.id, 'inspect');

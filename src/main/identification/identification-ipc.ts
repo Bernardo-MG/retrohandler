@@ -1,3 +1,4 @@
+import { isAbsoluteDirectoryPath } from '../ipc/validation';
 import type { Dialog, IpcMain, IpcMainInvokeEvent } from 'electron';
 import { channels } from '../../contracts/ipc-channels';
 import type { FileInspectionReceipt } from '../../contracts/identification';
@@ -19,7 +20,7 @@ export function registerIdentificationIpc(
     | 'compareRom'
   >,
   ipcMain: Pick<IpcMain, 'handle'>,
-  dialog: Pick<Dialog, 'showOpenDialog' | 'showMessageBox'>,
+  dialog: Pick<Dialog, 'showOpenDialog'>,
   operations: LibraryOperations,
   shutdown: AbortSignal,
   hasSystem: (id: string) => boolean
@@ -29,39 +30,26 @@ export function registerIdentificationIpc(
     shutdown
   );
   ipcMain.handle(channels.listDatCatalogues, () => identification.listDats());
-  ipcMain.handle(channels.importDatCatalogue, (_event, system: unknown) =>
-    operations.run('DAT import', async () => {
-      const systemId = parseSystemId(system);
-      if (!hasSystem(systemId)) {
-        throw new Error('Unknown system ID.');
-      }
-      const selection = await dialog.showOpenDialog({
-        properties: ['openFile'],
-        filters: [{ name: 'Logiqx DAT XML', extensions: ['dat', 'xml'] }]
-      });
-      if (selection.canceled || !selection.filePaths[0]) {
-        return null;
-      }
-      return identification.importDat(
-        selection.filePaths[0],
-        systemId,
-        async (name) => {
-          const confirmation = await dialog.showMessageBox({
-            type: 'warning',
-            title: 'Replace DAT catalogue',
-            message: `Replace the DAT catalogue "${name}"?`,
-            detail:
-              'Existing catalogue definitions and their matches will be replaced. ROM files and metadata will not change.',
-            buttons: ['Cancel', 'Replace'],
-            defaultId: 0,
-            cancelId: 0,
-            noLink: true
-          });
-          return confirmation.response === 1;
-        },
-        shutdown
-      );
-    })
+  ipcMain.handle(channels.chooseDatFile, async () => {
+    const selection = await dialog.showOpenDialog({
+      properties: ['openFile'],
+      filters: [{ name: 'Logiqx DAT XML', extensions: ['dat', 'xml'] }]
+    });
+    return selection.canceled ? null : (selection.filePaths[0] ?? null);
+  });
+  ipcMain.handle(
+    channels.importDatCatalogue,
+    (_event, filename: unknown, system: unknown, replace: unknown) =>
+      operations.run('DAT import', async () => {
+        const systemId = parseSystemId(system);
+        if (!hasSystem(systemId)) {
+          throw new Error('Unknown system ID.');
+        }
+        if (!isAbsoluteDirectoryPath(filename) || typeof replace !== 'boolean') {
+          throw new Error('Invalid DAT import parameters.');
+        }
+        return identification.importDat(filename, systemId, replace, shutdown);
+      })
   );
   ipcMain.handle(channels.assignDatSystem, (_event, id: unknown, system: unknown) => {
     operations.assertIdle();
