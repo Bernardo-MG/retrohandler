@@ -613,6 +613,15 @@ test('DAT browsing scopes literal searches and pages to a catalogue and returns 
       await service.inspectRom(romId);
       const details = service.getDatGame(id);
       assert.equal(details?.recordedCoverage, 'complete');
+      assert.deepEqual(service.getDatCoverage(catalogue.id), {
+        complete: 3,
+        partial: 0,
+        missing: 0,
+        unknown: 0
+      });
+      assert.equal(service.queryDatGames({ ...query, coverage: 'complete' }).total, 3);
+      assert.equal(service.queryDatGames({ ...query, coverage: 'missing' }).total, 0);
+      assert.equal(service.queryDatGames({ ...query, coverage: 'complete' }).items[0].name, 'Beta %');
       assert.equal(details?.definition.name, 'Beta %');
       assert.deepEqual(details?.definition.entries[0].fingerprints, [{ algorithm: 'sha1', hash: SHA }]);
       assert.deepEqual(

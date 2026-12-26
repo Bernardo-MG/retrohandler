@@ -7,6 +7,7 @@ import type { LibraryOperations } from '../library/library-operations';
 import { RendererJobs, sendProgress } from '../ipc/renderer-jobs';
 import { parseRecordId, parseJobId, parseRomId, parseSystemId } from '../library/library-validation';
 
+import { COMPLETENESS_STATUSES, type CompletenessStatus } from '../../domain/services/completeness-result';
 import { isRecord, isText, isIntegerInRange } from '../../contracts/validation';
 
 export function registerIdentificationIpc(
@@ -15,6 +16,7 @@ export function registerIdentificationIpc(
     | 'assignDatSystem'
     | 'listDats'
     | 'queryDatGames'
+    | 'getDatCoverage'
     | 'getDatGame'
     | 'importDat'
     | 'removeDat'
@@ -37,6 +39,7 @@ export function registerIdentificationIpc(
   ipcMain.handle(channels.queryDatGames, (_event, query: unknown) => {
     if (
       !isRecord(query) ||
+      (query.coverage !== undefined && !COMPLETENESS_STATUSES.some((status) => status === query.coverage)) ||
       !isText(query.search, 1024) ||
       query.search.includes('\0') ||
       !isIntegerInRange(query.offset, 0, Number.MAX_SAFE_INTEGER) ||
@@ -47,10 +50,14 @@ export function registerIdentificationIpc(
     return identification.queryDatGames({
       datId: parseRecordId(query.datId),
       search: query.search,
+      coverage: query.coverage as CompletenessStatus | undefined,
       offset: query.offset,
       limit: query.limit
     });
   });
+  ipcMain.handle(channels.getDatCoverage, (_event, id: unknown) =>
+    identification.getDatCoverage(parseRecordId(id))
+  );
   ipcMain.handle(channels.getDatGame, (_event, id: unknown) => identification.getDatGame(parseRecordId(id)));
   ipcMain.handle(channels.chooseDatFile, async () => {
     const selection = await dialog.showOpenDialog({

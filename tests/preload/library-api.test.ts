@@ -37,6 +37,7 @@ const requests = {
   removeGameGroup: [1],
   listDatCatalogues: [],
   queryDatGames: [{ datId: 1, search: '', offset: 0, limit: 20 }],
+  getDatCoverage: [1],
   getDatGame: [1],
   chooseDatFile: [],
   importDatCatalogue: ['catalogue.dat', 'nes', false],

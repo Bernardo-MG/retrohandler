@@ -49,6 +49,7 @@ export const channels = {
   removeGameGroup: 'game:remove',
   listDatCatalogues: 'dat:list',
   queryDatGames: 'dat:query-games',
+  getDatCoverage: 'dat:get-coverage',
   getDatGame: 'dat:get-game',
   chooseDatFile: 'dat:choose-file',
   importDatCatalogue: 'dat:import',

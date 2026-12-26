@@ -56,6 +56,10 @@ export class SqliteIdentificationReader implements IdentificationReader {
     }));
   }
 
+  public definitionsForCatalogue(datId: number, search: string): DatGameComparisonInput[] {
+    return this.definitions('catalogueDefinitionsScope', datId, search.trim());
+  }
+
   public definitionsForRom(romId: string): DatGameComparisonInput[] {
     return this.definitions('matchedDefinitionsScope', romId);
   }
@@ -78,11 +82,11 @@ export class SqliteIdentificationReader implements IdentificationReader {
       : null;
   }
 
-  public queryDatGames(query: DatGameQuery): LibraryPage<DatGameRecord> {
+  public queryDatGames(query: DatGameQuery): LibraryPage<Omit<DatGameRecord, 'recordedCoverage'>> {
     const search = query.search.trim();
     const params = [query.datId, search];
     return {
-      items: this.executor.findAll<DatGameRecord>(
+      items: this.executor.findAll<Omit<DatGameRecord, 'recordedCoverage'>>(
         'identification.queryDatGames',
         ...params,
         query.limit,
@@ -107,7 +111,7 @@ export class SqliteIdentificationReader implements IdentificationReader {
   // Private methods
 
   private definitions(
-    scope: 'matchedDefinitionsScope' | 'definitionScope' | 'datGameScope',
+    scope: 'matchedDefinitionsScope' | 'definitionScope' | 'datGameScope' | 'catalogueDefinitionsScope',
     ...values: (string | number)[]
   ): DatGameComparisonInput[] {
     const sql = this.executor.queries.render('identification.definitions', {

@@ -16,7 +16,7 @@ import type { RomContentInspector, InspectionObservation } from './content-inspe
 import { DiscDescriptorReader } from '../../rom/disc-descriptor-reader';
 import { DescriptorInventoryReader } from './descriptor-inventory';
 
-import type { DatGameQuery, DatGameRecord, DatGameDetails } from '../../../contracts/dat-browse';
+import type { DatGameQuery, DatGameRecord, DatGameDetails, DatCoverage } from '../../../contracts/dat-browse';
 import type { LibraryPage } from '../../../contracts/library/library-browse';
 
 export interface IdentificationOptions {
@@ -73,46 +73,47 @@ export class IdentificationService {
     if (!details) {
       return null;
     }
-    const catalogue = this.catalogues.listDats().find((item) => item.id === details.definition.datId);
-    if (!catalogue) {
-      throw new Error('DAT catalogue not found.');
+    const contexts = this.recordedContexts(details.definition.datId);
+    return { ...details, recordedCoverage: this.recordedCoverage(details.definition, contexts) };
+  }
+
+  public getDatCoverage(datId: number): DatCoverage {
+    const counts: DatCoverage = { complete: 0, partial: 0, missing: 0, unknown: 0 };
+    const contexts = this.recordedContexts(datId);
+    for (const game of this.reader.definitionsForCatalogue(datId, '')) {
+      counts[this.recordedCoverage(game, contexts)]++;
     }
-    const targets = this.reader.targetsForSystem(catalogue.systemId);
-    const releases = new Map<string, FileObservation[]>();
-    for (const file of targets) {
-      const files = releases.get(file.romId) ?? [];
-      files.push({ file, availability: 'available' });
-      releases.set(file.romId, files);
-    }
-    let recordedCoverage: DatGameDetails['recordedCoverage'] = 'unknown';
-    if (details.definition.entries.length && !releases.size) {
-      recordedCoverage = 'missing';
-    } else {
-      let allMissing = releases.size > 0;
-      for (const [romId, files] of releases) {
-        // Evaluate the last recorded inventory only; no filesystem access is performed.
-        const { completeness } = this.evaluator.compare(
-          details.definition,
-          this.comparisonContext(romId, files)
-        );
-        if (completeness.status === 'complete') {
-          recordedCoverage = 'complete';
-          break;
-        }
-        if (completeness.status === 'partial') {
-          recordedCoverage = 'partial';
-        }
-        allMissing &&= completeness.status === 'missing';
-      }
-      if (allMissing && recordedCoverage !== 'complete') {
-        recordedCoverage = 'missing';
-      }
-    }
-    return { ...details, recordedCoverage };
+    return counts;
   }
 
   public queryDatGames(query: DatGameQuery): LibraryPage<DatGameRecord> {
-    return this.reader.queryDatGames(query);
+    const contexts = this.recordedContexts(query.datId);
+    if (!query.coverage) {
+      const page = this.reader.queryDatGames(query);
+      return {
+        total: page.total,
+        items: page.items.map((item) => {
+          const game = this.reader.getDatGame(item.id);
+          if (!game) {
+            throw new Error('DAT game not found.');
+          }
+          return { ...item, recordedCoverage: this.recordedCoverage(game.definition, contexts) };
+        })
+      };
+    }
+    const items = this.reader
+      .definitionsForCatalogue(query.datId, query.search)
+      .map((game) => ({
+        id: game.id,
+        name: game.name,
+        parentId: game.parentId,
+        recordedCoverage: this.recordedCoverage(game, contexts)
+      }))
+      .filter((item) => item.recordedCoverage === query.coverage);
+    // Match SQLite NOCASE ordering (ASCII only).
+    const fold = (name: string) => name.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
+    items.sort((a, b) => Buffer.compare(Buffer.from(fold(a.name)), Buffer.from(fold(b.name))) || a.id - b.id);
+    return { total: items.length, items: items.slice(query.offset, query.offset + query.limit) };
   }
 
   public async importDat(
@@ -191,6 +192,40 @@ export class IdentificationService {
       })),
       matches: this.reader.matchesForRom(romId)
     };
+  }
+
+  private recordedContexts(datId: number) {
+    const catalogue = this.catalogues.listDats().find((item) => item.id === datId);
+    if (!catalogue) {
+      return [];
+    }
+    const releases = new Map<string, FileObservation[]>();
+    for (const file of this.reader.targetsForSystem(catalogue.systemId)) {
+      const files = releases.get(file.romId) ?? [];
+      files.push({ file, availability: 'available' });
+      releases.set(file.romId, files);
+    }
+    return [...releases].map(([romId, files]) => this.comparisonContext(romId, files));
+  }
+
+  private recordedCoverage(
+    game: import('../../../domain/services/dat-definition').DatGameComparisonInput,
+    contexts: ReturnType<IdentificationService['recordedContexts']>
+  ): DatGameDetails['recordedCoverage'] {
+    if (!game.entries.length) {
+      return 'unknown';
+    }
+    let partial = false;
+    let allMissing = true;
+    for (const context of contexts) {
+      const { completeness } = this.evaluator.compare(game, context);
+      if (completeness.status === 'complete') {
+        return 'complete';
+      }
+      partial ||= completeness.status === 'partial';
+      allMissing &&= completeness.status === 'missing';
+    }
+    return partial ? 'partial' : allMissing ? 'missing' : 'unknown';
   }
 
   private async inspectTarget(

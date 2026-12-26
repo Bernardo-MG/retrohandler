@@ -7,13 +7,14 @@ import type { DatGameQuery, DatGameRecord, DatGameDetails } from '../../contract
 import type { LibraryPage } from '../../contracts/library/library-browse';
 
 export interface IdentificationReader {
-  queryDatGames(query: DatGameQuery): LibraryPage<DatGameRecord>;
+  queryDatGames(query: DatGameQuery): LibraryPage<Omit<DatGameRecord, 'recordedCoverage'>>;
   getDatGame(id: number): Omit<DatGameDetails, 'recordedCoverage'> | null;
   targetsForRom(romId: string): InspectionTarget[];
   targetsForSystem(systemId: string): InspectionTarget[];
   findTarget(fileId: number): InspectionTarget | null;
   contentsForRom(romId: string): RomContentComparisonInput[];
   matchesForRom(romId: string): ContentMatch[];
+  definitionsForCatalogue(datId: number, search: string): DatGameComparisonInput[];
   definitionsForRom(romId: string): DatGameComparisonInput[];
   findDefinitionForRom(id: number, romId: string): DatGameComparisonInput | null;
 }

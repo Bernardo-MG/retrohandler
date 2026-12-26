@@ -155,6 +155,9 @@ g.id IN (
   WHERE f.rom_id = ?
 )
 
+-- name: catalogueDefinitionsScope
+g.dat_id = ? AND instr(lower(g.name), lower(?)) > 0
+
 -- name: datGameScope
 g.id = ?
 

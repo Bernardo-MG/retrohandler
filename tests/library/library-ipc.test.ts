@@ -228,6 +228,7 @@ async function libraryFixture(
     {
       listDats: () => dats.listDats(),
       queryDatGames: () => ({ items: [], total: 0 }),
+      getDatCoverage: () => ({ complete: 0, partial: 0, missing: 0, unknown: 0 }),
       getDatGame: () => null,
       assignDatSystem: (id, systemId) => dats.assignSystem(id, systemId),
       removeDat: (id) => dats.removeDat(id),
