@@ -294,3 +294,31 @@
 :root[data-theme='light'] .library-card-grid li {
   border-color: #cbd4e3;
 }
+
+:root[data-theme='light'] .release-panel {
+  background: #fff;
+  border-color: #cbd4e3;
+}
+
+:root[data-theme='light'] .release-artwork-card,
+:root[data-theme='light'] .provider-search {
+  border-color: #cbd4e3;
+}
+
+:root[data-theme='light'] .release-panel button:not(.primary) {
+  background: #edf1f7;
+  color: #19243a;
+  border-color: #b6c1d4;
+}
+
+:root[data-theme='light'] .release-panel button:not(.primary):not(:disabled):hover {
+  background: #dce3ed;
+}
+
+:root[data-theme='light'] .release-panel input:not([type='checkbox']),
+:root[data-theme='light'] .release-panel select,
+:root[data-theme='light'] .release-panel textarea {
+  background: #f9fafc;
+  color: #19243a;
+  border-color: #b6c1d4;
+}
