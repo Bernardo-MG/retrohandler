@@ -212,7 +212,9 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
           </div>
           <div className="library-results">
             {m.rows.length === 0 ? (
-              <p className="library-empty" role="status">No releases to display.</p>
+              <p className="library-empty" role="status">
+                No releases to display.
+              </p>
             ) : m.settings.library.view === 'grid' ? (
               <ul className="library-card-grid">
                 {m.rows.map((r) => (

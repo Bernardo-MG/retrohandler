@@ -41,7 +41,11 @@ export function RomProviderPanel(props: RomProviderProps) {
   return (
     <fieldset className="release-panel" disabled={busy || searching}>
       <legend>Provider metadata and enrichment</legend>
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
       <label>
         Metadata provider{' '}
         <select value={provider} onChange={(e) => changeProvider(e.target.value)}>
