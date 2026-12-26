@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import type { SettingsSnapshot } from '../../contracts/settings/settings';
 import { RomDetailView } from './RomDetailView';
 import { IDENTIFICATION_STATUSES, COMPLETENESS_STATUSES } from '../../contracts/identification';
@@ -10,6 +11,23 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
   const m = useLibraryApp(initial);
 
   const { query, detail, busy } = m;
+  const modalOpener = useRef<HTMLButtonElement | null>(null);
+  const releaseOpener = useRef<HTMLButtonElement | null>(null);
+  const releaseId = detail?.romId;
+
+  useEffect(() => {
+    if (m.panel === null && modalOpener.current) {
+      modalOpener.current.focus();
+      modalOpener.current = null;
+    }
+  }, [m.panel]);
+
+  useEffect(() => {
+    if (!busy && !releaseId && releaseOpener.current) {
+      releaseOpener.current.focus();
+      releaseOpener.current = null;
+    }
+  }, [busy, releaseId]);
 
   return (
     <div className="app">
@@ -51,8 +69,22 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
             <button disabled={!query.systemId} onClick={() => m.inspectSystem(query.systemId!)}>
               Inspect system
             </button>
-            <button onClick={() => m.setPanel('settings')}>Settings</button>
-            <button onClick={() => m.setPanel('export')}>Export</button>
+            <button
+              onClick={(event) => {
+                modalOpener.current = event.currentTarget;
+                m.setPanel('settings');
+              }}
+            >
+              Settings
+            </button>
+            <button
+              onClick={(event) => {
+                modalOpener.current = event.currentTarget;
+                m.setPanel('export');
+              }}
+            >
+              Export
+            </button>
           </div>
           <div className="library-filters">
             <label>
@@ -200,7 +232,14 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
                         <span>No artwork</span>
                       )}
                     </div>
-                    <button onClick={() => m.open(r.id)}>{r.title}</button>
+                    <button
+                      onClick={(event) => {
+                        releaseOpener.current = event.currentTarget;
+                        m.open(r.id);
+                      }}
+                    >
+                      {r.title}
+                    </button>
                     <span>
                       {r.systemId} · {r.gameTitle ?? '—'} · {r.fileCount} files
                     </span>
@@ -235,7 +274,14 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
                         />
                       </td>
                       <td>
-                        <button onClick={() => m.open(r.id)}>{r.title}</button>
+                        <button
+                          onClick={(event) => {
+                            releaseOpener.current = event.currentTarget;
+                            m.open(r.id);
+                          }}
+                        >
+                          {r.title}
+                        </button>
                       </td>
                       <td>{r.systemId}</td>
                       <td>{r.gameTitle ?? '—'}</td>

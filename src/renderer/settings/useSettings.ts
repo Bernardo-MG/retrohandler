@@ -1,4 +1,4 @@
-import { useEffect, useRef, type KeyboardEvent } from 'react';
+import { useEffect } from 'react';
 import type { AppSettings } from '../../contracts/settings/settings';
 import { desktopApi } from '../api/desktop-api';
 import { useControllerState } from '../hooks/useControllerState';
@@ -15,7 +15,6 @@ export interface SettingsPanelProps {
 
 export function useSettings({ settings, onClose, onSaved }: SettingsPanelProps) {
   const [controller, state] = useControllerState(() => new SettingsController(desktopApi(), settings));
-  const panel = useRef<HTMLElement>(null);
   const systems = useSystemManagement();
   const plugins = usePluginManagement();
 
@@ -25,8 +24,7 @@ export function useSettings({ settings, onClose, onSaved }: SettingsPanelProps) 
   const artworkDiscovery = useCapabilityPlugins(desktopApi().listArtworkProviders);
 
   useEffect(
-    function loadStorageAndFocus() {
-      panel.current?.focus();
+    function loadStorage() {
       const request = new AbortController();
       void controller.refreshStorage(request.signal);
       return () => request.abort();
@@ -40,38 +38,6 @@ export function useSettings({ settings, onClose, onSaved }: SettingsPanelProps) 
     }
   }
 
-  function keyDown(event: KeyboardEvent<HTMLElement>) {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      close();
-      return;
-    }
-    if (event.key !== 'Tab' || !panel.current) {
-      return;
-    }
-    const controls = Array.from(
-      panel.current.querySelectorAll<HTMLElement>(
-        'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]'
-      )
-    ).filter((control) => control.getClientRects().length > 0);
-    if (!controls.length) {
-      event.preventDefault();
-      return;
-    }
-    const first = controls[0],
-      last = controls[controls.length - 1];
-    if (event.shiftKey && (document.activeElement === first || document.activeElement === panel.current)) {
-      event.preventDefault();
-      last.focus();
-    } else if (
-      !event.shiftKey &&
-      (document.activeElement === last || document.activeElement === panel.current)
-    ) {
-      event.preventDefault();
-      first.focus();
-    }
-  }
-
   return {
     ...state,
     busy,
@@ -80,8 +46,6 @@ export function useSettings({ settings, onClose, onSaved }: SettingsPanelProps) 
     metadataProviders: metadataDiscovery.plugins,
     artworkProviders: artworkDiscovery.plugins,
     onClose: close,
-    panel,
-    keyDown,
     mappings: Object.entries(state.draft.export.overrides).sort(([a], [b]) => a.localeCompare(b)),
     updateLibrary: controller.updateLibrary,
     clearFilters: controller.clearFilters,

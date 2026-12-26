@@ -1,3 +1,4 @@
+import { useModalDialog } from '../hooks/useModalDialog';
 import type { AppSettings, LibraryPreferences } from '../../contracts/settings/settings';
 import { systemName } from '../utils/system-name';
 import { formatSize } from '../utils/format-size';
@@ -12,6 +13,8 @@ export function SettingsPanel(props: SettingsPanelProps) {
 }
 
 function SettingsPanelView({ model }: { model: SettingsViewModel }) {
+  const dialog = useModalDialog();
+
   const {
     draft,
     metadataProviders,
@@ -26,11 +29,9 @@ function SettingsPanelView({ model }: { model: SettingsViewModel }) {
     systems,
     plugins,
     confirmReset,
-    panel,
     mappings,
     updateLibrary,
     clearFilters,
-    keyDown,
     chooseDestination,
     removeMapping,
     refreshStorage,
@@ -48,16 +49,18 @@ function SettingsPanelView({ model }: { model: SettingsViewModel }) {
   } = model;
 
   return (
-    <div className="settings-overlay">
-      <section
-        ref={panel}
-        tabIndex={-1}
-        onKeyDown={keyDown}
-        className="settings-panel"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="settings-title"
-      >
+    <dialog
+      ref={dialog}
+      className="settings-overlay"
+      aria-labelledby="settings-title"
+      onCancel={(event) => {
+        event.preventDefault();
+        if (!busy) {
+          onClose();
+        }
+      }}
+    >
+      <section className="settings-panel">
         <div className="metadata-heading">
           <div>
             <h2 id="settings-title">Application settings</h2>
@@ -328,6 +331,6 @@ function SettingsPanelView({ model }: { model: SettingsViewModel }) {
           </button>
         </div>
       </section>
-    </div>
+    </dialog>
   );
 }

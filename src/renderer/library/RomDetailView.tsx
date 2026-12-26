@@ -1,15 +1,30 @@
+import { useEffect, useRef } from 'react';
 import { ARTWORK_TYPES } from '../../contracts/metadata/rom-metadata';
 import type { useLibraryApp } from './useLibraryApp';
 
 export function RomDetailView({ model: m }: { model: ReturnType<typeof useLibraryApp> }) {
   const { detail, busy } = m;
+  const heading = useRef<HTMLLegendElement>(null);
+  const releaseId = detail?.romId;
+  const focusedRelease = useRef<string | undefined>(undefined);
+
+  useEffect(() => {
+    if (!releaseId) {
+      focusedRelease.current = undefined;
+    } else if (!busy && focusedRelease.current !== releaseId) {
+      heading.current?.focus();
+      focusedRelease.current = releaseId;
+    }
+  }, [releaseId, busy]);
 
   if (!detail) {
     return null;
   }
   return (
     <fieldset className="release-panel" disabled={busy || m.panel !== null}>
-      <legend>Release details</legend>
+      <legend ref={heading} tabIndex={-1}>
+        Release details
+      </legend>
       <div className="release-actions">
         <button onClick={m.closeDetail}>Close</button>
         <p>
