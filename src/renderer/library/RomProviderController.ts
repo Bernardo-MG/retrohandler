@@ -1,8 +1,8 @@
 import type { MetadataPreferences } from '../../contracts/settings/settings';
 import type { DesktopApi } from '../../contracts/desktop-api';
 import { ControllerState } from '../controllers/controller-state';
-import type { ArtworkType, RomMetadataDetails, MetadataField } from '../../contracts/rom-metadata';
-import type { RomArtworkProvider, RomEnrichmentRequest } from '../../contracts/library-api';
+import type { ArtworkType, RomMetadataDetails, MetadataField } from '../../contracts/metadata/rom-metadata';
+import type { RomArtworkProvider, RomEnrichmentRequest } from '../../contracts/library/library-api';
 import type { MetadataCandidate } from '../../contracts/plugins/metadata';
 import { ProviderSearch } from './provider-search';
 import type { RegistryIdentity } from '../../contracts/registry-identity';

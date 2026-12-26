@@ -17,7 +17,7 @@ import { HttpClient } from '../../src/main/components/http/http-client';
 import type { MetadataProvider } from '../../src/main/plugins/capabilities/metadata-provider';
 import type { ArtworkProvider } from '../../src/main/plugins/capabilities/artwork-provider';
 import type { ProviderMetadata } from '../../src/contracts/plugins/metadata';
-import type { MetadataPatch } from '../../src/contracts/rom-metadata';
+import type { MetadataPatch } from '../../src/contracts/metadata/rom-metadata';
 import { sqliteTestAdapter } from '../helpers/sqlite-test-adapter';
 import { withTestDirectory } from '../helpers/test-directory';
 import { createTestImageCache } from '../helpers/image-cache';

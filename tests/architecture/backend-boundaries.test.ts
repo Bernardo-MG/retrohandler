@@ -6,7 +6,6 @@ import ts from 'typescript';
 import { imports, inside, sourceFiles } from '../helpers/source-inspection';
 
 const mainRoot = path.resolve(__dirname, '../../../src/main');
-const contractsRoot = path.join(mainRoot, 'contracts');
 const componentsRoot = path.join(mainRoot, 'components');
 const sqliteConnection = path.join(componentsRoot, 'sqlite', 'database-connection.ts');
 const ipcFiles = sourceFiles(mainRoot).filter((file) => file.endsWith('-ipc.ts'));
@@ -27,17 +26,21 @@ function forbiddenExternal(reference: string): boolean {
   return /^(?:electron|better-sqlite3|sqlite3|node:sqlite)(?:\/|$)/.test(reference);
 }
 
-test('backend contracts have no feature or runtime dependencies', () => {
-  const files = sourceFiles(contractsRoot);
-  assert.ok(files.includes(path.join(contractsRoot, 'library-export.ts')));
-  assert.ok(files.includes(path.join(contractsRoot, 'persistence.ts')));
+test('application ports have no implementation or runtime dependencies', () => {
+  const files = [
+    'identification/identification-reader.ts',
+    'library/library-ports.ts',
+    'metadata/metadata-editor-port.ts',
+    'settings/artwork-references.ts',
+    'export/library-export-reader.ts'
+  ].map((file) => path.join(mainRoot, file));
   const violations: string[] = [];
   for (const file of files) {
     for (const reference of imports(file)) {
       const target = path.resolve(path.dirname(file), reference);
       if (
         !reference.startsWith('.') ||
-        (!inside(contractsRoot, target) &&
+        (target !== path.join(mainRoot, 'plugins/capabilities') &&
           !inside(componentsRoot, target) &&
           !inside(sharedContracts, target) &&
           !inside(domainRoot, target))
@@ -61,7 +64,6 @@ test('backend contracts have no feature or runtime dependencies', () => {
 test('backend features and reusable components do not depend on desktop transport or database adapters', () => {
   const packages = [
     'components',
-    'contracts',
     'identification',
     'plugins',
     'rom',
@@ -184,14 +186,8 @@ test('image consumers use the public image API rather than implementation module
   assert.deepEqual(violations, []);
 });
 
-test('utilities depend only on standard libraries and other utilities', () => {
-  const utilsRoot = path.join(mainRoot, 'utils');
-  const violations = sourceFiles(utilsRoot).flatMap((file) =>
-    imports(file)
-      .filter((reference) => !reference.startsWith('node:') && !resolvesTo(file, reference, utilsRoot))
-      .map((reference) => referenceName(file, reference))
-  );
-  assert.deepEqual(violations, []);
+test('cancellation component has no application dependencies', () => {
+  assert.deepEqual(imports(path.join(componentsRoot, 'cancellation.ts')), []);
 });
 
 test('scanner consumers use the public scanner API rather than implementation modules', () => {

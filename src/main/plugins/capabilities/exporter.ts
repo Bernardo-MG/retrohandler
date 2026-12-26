@@ -1,7 +1,26 @@
+import type { ArtworkType } from '../../../domain/model/rom-artwork';
 import type { RegistryIdentity } from '../../../contracts/registry-identity';
 import type { ExportReceipt, ExportValidation } from '../../../contracts/plugins/export';
-import type { RomExportEntry } from '../../contracts/library-export';
 import type { FileDestination } from '../../components/filesystem/file-destination';
+
+/** A catalogue snapshot for metadata export. File paths are relative to the ROM's path. */
+export interface RomExportEntry {
+  id: string;
+  systemId: string;
+  title: string;
+  path: string;
+  entryName: string;
+  metadata: {
+    description: string | null;
+    releaseDate: string | null;
+    maxPlayers: number | null;
+    developers: readonly string[];
+    publishers: readonly string[];
+    genreNames: readonly string[];
+  };
+  files: readonly { relativePath: string; filename: string }[];
+  artworks: readonly { type: ArtworkType; filename: string }[];
+}
 
 export interface FolderExport {
   readonly destination: FileDestination;

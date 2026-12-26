@@ -1,4 +1,4 @@
-import { ARTWORK_TYPES } from '../../contracts/rom-metadata';
+import { ARTWORK_TYPES } from '../../contracts/metadata/rom-metadata';
 import type { useLibraryApp } from './useLibraryApp';
 
 export function RomDetailView({ model: m }: { model: ReturnType<typeof useLibraryApp> }) {

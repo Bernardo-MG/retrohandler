@@ -8,7 +8,7 @@ import { exportConfiguration, retroPieExportService } from '../helpers/export-co
 import { ExportInputPreparer, type ExportLibrary } from '../../src/main/export';
 import { RetroPieGameList } from '../../src/main/plugins/implementations/retropie/retropie-gamelist';
 import { createTestImageCache } from '../helpers/image-cache';
-import type { RomExportEntry } from '../../src/main/contracts/library-export';
+import type { RomExportEntry } from '../../src/main/plugins/capabilities';
 import { exportEntry } from '../helpers/export-entry';
 import type { ExportOptions } from '../../src/contracts/plugins/export';
 

@@ -84,7 +84,7 @@ test('transport boundary rejects implementation dependencies even in type import
       file,
       `
       import type { RomData } from '../domain/model/rom';
-      export type { LibrarySort } from './library';
+      export type { LibrarySort } from './library/library';
       import type { Port } from '../domain/repositories/artwork';
       export type { Service } from '../main/library';
       type View = import('../renderer/library/LibraryApp').View;
@@ -119,7 +119,7 @@ test('metadata persistence implements the domain repository port', () => {
 
 test('identification persistence uses the application port', () => {
   const file = path.resolve(root, '../main/database/repositories/identification-reader.ts');
-  assert.ok(imports(file).includes('../../contracts/identification'));
+  assert.ok(imports(file).includes('../../identification/identification-reader'));
 });
 
 test('coverage exclusions reference existing application sources', () => {
@@ -136,7 +136,7 @@ test('coverage exclusions reference existing application sources', () => {
 test('artwork association persistence is separate from cache maintenance', () => {
   const port = readFileSync(path.join(root, 'repositories', 'artwork.ts'), 'utf8');
   const adapter = readFileSync(path.resolve(root, '../main/database/repositories/rom-artwork.ts'), 'utf8');
-  const maintenance = readFileSync(path.resolve(root, '../main/contracts/persistence.ts'), 'utf8');
+  const maintenance = readFileSync(path.resolve(root, '../main/settings/artwork-references.ts'), 'utf8');
   assert.doesNotMatch(port, /getReferencedArtworkIds/);
   assert.match(maintenance, /getReferencedArtworkIds\(\): Set<string>/);
   assert.match(adapter, /implements RomArtworkRepository, ArtworkReferences/);

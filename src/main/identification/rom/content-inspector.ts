@@ -16,7 +16,7 @@ import type { FileInspection } from '../../../domain/model/rom-file';
 import type { FileAvailability } from '../../../domain/services/inspection-evidence';
 import type { InspectionTarget } from '../../../domain/repositories/rom';
 import { archiveEntryPath } from '../../../domain/model/rom-content';
-import { throwIfCancelled } from '../../utils/cancellation';
+import { throwIfCancelled } from '../../components/cancellation';
 import { MAX_ROM_BYTES } from './limits';
 import { ChdFingerprintReader } from './chd-fingerprint';
 import { streamFingerprints } from './fingerprints';

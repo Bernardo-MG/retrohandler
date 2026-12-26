@@ -19,9 +19,9 @@ test('application contracts have explicit owners', () => {
   for (const [file, names] of Object.entries({
     'settings/settings': ['AppSettings', 'SettingsPatch', 'SettingsSnapshot', 'LibraryPreferences'],
     systems: ['SystemDefinition', 'SystemCatalogueDefinition', 'SystemConfigurationSnapshot'],
-    storage: ['StorageInfo', 'CacheCleanupReceipt'],
-    library: ['LibrarySort'],
-    'library-browse': ['LibraryStatistics', 'LibrarySystemCounts']
+    'settings/storage': ['StorageInfo', 'CacheCleanupReceipt'],
+    'library/library': ['LibrarySort'],
+    'library/library-browse': ['LibraryStatistics', 'LibrarySystemCounts']
   })) {
     const source = readFileSync(path.join(root, 'contracts', `${file}.ts`), 'utf8');
     const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
@@ -69,7 +69,7 @@ test('plugin contracts are separate from implementation packages', () => {
     } else if (path.basename(file) === 'artwork.ts') {
       assert.deepEqual(
         imports.map((statement) => statement.getText(tree)),
-        ["import type { ArtworkType } from '../rom-metadata';"]
+        ["import type { ArtworkType } from '../metadata/rom-metadata';"]
       );
     } else if (['configuration.ts', 'metadata-catalogue.ts'].includes(path.basename(file))) {
       assert.deepEqual(
@@ -202,14 +202,9 @@ test('application and plugin consumers access capabilities through their public 
 });
 
 test('plugin implementations do not coordinate application workflows or register capabilities', () => {
-  const forbidden = [
-    'export',
-    'library',
-    'scanning',
-    'metadata',
-    'contracts/persistence',
-    'components/registry'
-  ].map((name) => path.join(mainRoot, name));
+  const forbidden = ['export', 'library', 'scanning', 'metadata', 'settings', 'components/registry'].map(
+    (name) => path.join(mainRoot, name)
+  );
   const violations = packages.flatMap((directory) =>
     sourceFiles(directory).flatMap((file) =>
       imports(file)

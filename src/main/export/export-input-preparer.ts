@@ -1,5 +1,6 @@
 import path from 'node:path';
-import type { RomExportEntry, LibraryExportReader } from '../contracts/library-export';
+import type { LibraryExportReader } from './library-export-reader';
+import type { RomExportEntry } from '../plugins/capabilities';
 import { MAX_EXPORT_ENTRIES, type ExportOptions } from '../../contracts/plugins/export';
 import { FileDestination } from '../components/filesystem/file-destination';
 

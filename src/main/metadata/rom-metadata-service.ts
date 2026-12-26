@@ -3,12 +3,12 @@ import {
   type MetadataField,
   type MetadataUpdateMode
 } from '../../domain/services/metadata-update-data';
-import type { RomMetadataDetails } from '../../contracts/rom-metadata';
+import type { RomMetadataDetails } from '../../contracts/metadata/rom-metadata';
 import type { ProviderMetadata } from '../../contracts/plugins/metadata';
-import type { RomMetadataEditor } from '../contracts/rom-metadata';
+import type { RomMetadataEditor } from './metadata-editor-port';
 import type { MetadataProvider } from '../plugins/capabilities';
 import { isProviderRecordId } from './provider-record-id';
-import { throwIfCancelled } from '../utils/cancellation';
+import { throwIfCancelled } from '../components/cancellation';
 import { providerMetadataPatch } from './provider-metadata';
 
 /** Retrieve provider values outside transactions and apply only requested, available fields. */

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { protectedRoots } from '../helpers/protected-roots';
 import type { ExportOptions } from '../../src/contracts/plugins/export';
-import type { RomExportEntry } from '../../src/main/contracts/library-export';
+import type { RomExportEntry } from '../../src/main/plugins/capabilities';
 import { exportEntry } from '../helpers/export-entry';
 import { FolderExportError, type Exporter } from '../../src/main/plugins/capabilities';
 import { ExportInputPreparer, ExportService } from '../../src/main/export';

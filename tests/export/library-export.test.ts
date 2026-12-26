@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import type { ExportOptions } from '../../src/contracts/plugins/export';
 import { FileDestination } from '../../src/main/components/filesystem/file-destination';
 import { QueryExecutor, SqlQueryRegistry } from '../../src/main/components/sqlite';
-import type { RomExportEntry } from '../../src/main/contracts/library-export';
+import type { RomExportEntry } from '../../src/main/plugins/capabilities';
 import { SqliteRomArtworkRepository } from '../../src/main/database/repositories/rom-artwork';
 import { SqliteLibraryExportRepository } from '../../src/main/database/repositories/library-export';
 import { SqliteRomMetadataRepository } from '../../src/main/database/repositories/rom-metadata';

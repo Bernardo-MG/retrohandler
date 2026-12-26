@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { protectedRoots } from '../helpers/protected-roots';
 import { withTestDirectory } from '../helpers/test-directory';
 import { exportConfiguration, retroPieExportService } from '../helpers/export-configuration';
-import type { RomExportEntry } from '../../src/main/contracts/library-export';
+import type { RomExportEntry } from '../../src/main/plugins/capabilities';
 import { exportEntry } from '../helpers/export-entry';
 import type { ExportOptions } from '../../src/contracts/plugins/export';
 import { ExportInputPreparer, type ExportLibrary } from '../../src/main/export';

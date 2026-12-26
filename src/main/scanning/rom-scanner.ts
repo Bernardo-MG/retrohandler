@@ -1,11 +1,11 @@
 import path from 'node:path';
 import type { SystemDefinition } from '../../contracts/systems';
-import type { ScanProgress, ScanWarning } from '../../contracts/rom-scan';
+import type { ScanProgress, ScanWarning } from '../../contracts/library/rom-scan';
 import { isArchiveExtension } from '../components/archives';
 import { DirectoryWalker } from '../components/filesystem/directory-walker';
 import { assertUnredirectedPath, childOf } from '../components/filesystem/paths';
 import { createDefaultSystemCatalogue, type SystemCatalogue } from '../systems';
-import { throwIfCancelled } from '../utils/cancellation';
+import { throwIfCancelled } from '../components/cancellation';
 import { DiscDescriptorReader } from '../rom/disc-descriptor-reader';
 import type { ScanOptions } from './scan-options';
 

@@ -1,4 +1,4 @@
-import { ARTWORK_TYPES, METADATA_FIELDS } from '../../contracts/rom-metadata';
+import { ARTWORK_TYPES, METADATA_FIELDS } from '../../contracts/metadata/rom-metadata';
 import { useRomProvider, type RomProviderProps } from './useRomProvider';
 
 export function RomProviderPanel(props: RomProviderProps) {

@@ -1,7 +1,8 @@
 import { MAX_EXPORT_ENTRIES } from '../../../contracts/plugins/export';
 import { isSystemId } from '../../../domain/model/system-identity';
 import type { QueryExecutor } from '../../components/sqlite';
-import type { RomExportEntry, LibraryExportReader } from '../../contracts/library-export';
+import type { LibraryExportReader } from '../../export/library-export-reader';
+import type { RomExportEntry } from '../../plugins/capabilities';
 
 type ExportRow = Omit<RomExportEntry, 'metadata' | 'files' | 'artworks'> &
   Pick<RomExportEntry['metadata'], 'description' | 'releaseDate' | 'maxPlayers'>;

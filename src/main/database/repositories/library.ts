@@ -9,8 +9,8 @@ import type {
   LibraryStatistics,
   LibrarySystemCounts,
   GameGroup
-} from '../../../contracts/library-browse';
-import type { LibraryReader } from '../../contracts/library';
+} from '../../../contracts/library/library-browse';
+import type { LibraryReader } from '../../library/library-ports';
 
 const NAMESPACE = 'library';
 const SORTS = {

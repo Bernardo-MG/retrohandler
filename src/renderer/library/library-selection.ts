@@ -1,5 +1,9 @@
-import type { RomMetadataDetails, RomArtworkData, ArtworkCandidate } from '../../contracts/rom-metadata';
-import type { RomFileDetails } from '../../contracts/rom-file-details';
+import type {
+  RomMetadataDetails,
+  RomArtworkData,
+  ArtworkCandidate
+} from '../../contracts/metadata/rom-metadata';
+import type { RomFileDetails } from '../../contracts/library/rom-file-details';
 import type { Identification } from '../../contracts/identification';
 
 export interface RomDetailState {

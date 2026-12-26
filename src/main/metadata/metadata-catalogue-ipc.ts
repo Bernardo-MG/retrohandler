@@ -3,7 +3,7 @@ import { channels } from '../../contracts/ipc-channels';
 import type { RegistryIdentity } from '../../contracts/registry-identity';
 import type { RegistryView } from '../components/registry';
 import type { MetadataCatalogueManager } from '../plugins/capabilities';
-import { throwIfCancelled } from '../utils/cancellation';
+import { throwIfCancelled } from '../components/cancellation';
 import { RendererJobs, sendProgress } from '../ipc/renderer-jobs';
 import { isJobId, parseRegistryId } from '../ipc/validation';
 

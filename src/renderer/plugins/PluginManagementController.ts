@@ -3,7 +3,7 @@ import type {
   PluginConfigurationApi
 } from '../../contracts/plugins/configuration';
 import type { MetadataProviderApi } from '../../contracts/plugins/metadata';
-import type { LibraryApi } from '../../contracts/library-api';
+import type { LibraryApi } from '../../contracts/library/library-api';
 import type { ExporterApi } from '../../contracts/plugins/export';
 import { ControllerState } from '../controllers/controller-state';
 import {

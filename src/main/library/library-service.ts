@@ -7,9 +7,9 @@ import type {
   LibraryEntry,
   LibraryPage,
   LibraryRecord
-} from '../../contracts/library-browse';
-import type { IdentificationReader, LibraryReader, RomFileReader } from '../contracts/library';
-import { throwIfCancelled } from '../utils/cancellation';
+} from '../../contracts/library/library-browse';
+import type { RomIdentificationEvaluator, LibraryReader, RomFileReader } from './library-ports';
+import { throwIfCancelled } from '../components/cancellation';
 
 /** Calculate identification from current observations rather than storing a second status. */
 export class LibraryService {
@@ -18,7 +18,7 @@ export class LibraryService {
       LibraryReader,
       'queryLibrary' | 'matchingRomIds' | 'findEntry' | 'statistics'
     >,
-    private readonly identification: IdentificationReader,
+    private readonly identification: RomIdentificationEvaluator,
     private readonly roms: Pick<RomRepository, 'relocate' | 'remove' | 'assignSystem'> & RomFileReader
   ) {}
 

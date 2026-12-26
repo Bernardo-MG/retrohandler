@@ -5,13 +5,13 @@ import {
   type RomArtworkData
 } from '../../domain/model/rom-artwork';
 import type { MetadataUpdateMode } from '../../domain/services/metadata-update-data';
-import type { ArtworkCandidate } from '../../contracts/rom-metadata';
+import type { ArtworkCandidate } from '../../contracts/metadata/rom-metadata';
 import type { CoverLookup, CoverSearch } from '../../contracts/plugins/artwork';
 import type { ImageCache } from '../components/images';
 import { isImageId } from '../components/images';
 import type { RomArtworkRepository } from '../../domain/repositories/artwork';
 import type { ArtworkProvider } from '../plugins/capabilities';
-import { throwIfCancelled } from '../utils/cancellation';
+import { throwIfCancelled } from '../components/cancellation';
 
 /** Assign only validated content addresses; the cache owns the image files. */
 export class RomArtworkService {

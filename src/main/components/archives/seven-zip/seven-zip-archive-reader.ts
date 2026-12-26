@@ -1,5 +1,5 @@
 import type { Readable } from 'node:stream';
-import { throwIfCancelled } from '../../../utils/cancellation';
+import { throwIfCancelled } from '../../cancellation';
 import type { ArchiveEntry } from '../archive-entry';
 import { archiveExtension, isArchiveExtension } from '../archive-formats';
 import type { ArchiveFormatReader } from '../archive-reader';

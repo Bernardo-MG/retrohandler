@@ -1,5 +1,5 @@
 import type { ArtworkType } from '../../../../domain/model/rom-artwork';
-import type { RomExportEntry } from '../../../contracts/library-export';
+import type { RomExportEntry } from '../../capabilities';
 
 /** Map the supported artwork roles to EmulationStation fields without inventing image types. */
 export class RetroPieArtwork {

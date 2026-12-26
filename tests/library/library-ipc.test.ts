@@ -8,9 +8,9 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { test } from 'node:test';
 import type { IpcMainInvokeEvent } from 'electron';
-import type { LibraryBrowseQuery } from '../../src/contracts/library-browse';
+import type { LibraryBrowseQuery } from '../../src/contracts/library/library-browse';
 import type { Identification } from '../../src/contracts/identification';
-import type { RomExportEntry } from '../../src/main/export';
+import type { RomExportEntry } from '../../src/main/plugins/capabilities';
 import { parseRomId, parseRomIds } from '../../src/main/library/library-validation';
 import { channels } from '../../src/contracts/ipc-channels';
 import {

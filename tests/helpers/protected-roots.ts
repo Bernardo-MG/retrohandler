@@ -1,4 +1,4 @@
-import type { LibraryExportReader } from '../../src/main/contracts/library-export';
+import type { LibraryExportReader } from '../../src/main/export/library-export-reader';
 
 export function protectedRoots(
   roots: () => string[] = () => []

@@ -2,7 +2,7 @@ import { createWriteStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { throwIfCancelled } from '../../utils/cancellation';
+import { throwIfCancelled } from '../cancellation';
 import { verificationStream } from '../streams/verification-stream';
 import { ResponseBodyError } from './response-body-error';
 

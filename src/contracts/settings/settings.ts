@@ -1,4 +1,4 @@
-import type { LibrarySort } from '../library';
+import type { LibrarySort } from '../library/library';
 import type { IdentificationStatus } from '../identification';
 import type { ExportOptions } from '../plugins/export';
 

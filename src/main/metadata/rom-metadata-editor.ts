@@ -1,8 +1,8 @@
-import type { RomMetadataEditor } from '../contracts/rom-metadata';
+import type { RomMetadataEditor } from './metadata-editor-port';
 import type { RomMetadataRepository } from '../../domain/repositories/rom-metadata';
 import type { ReferenceCatalogueReader } from '../../domain/repositories/reference-catalogues';
 import type { MetadataPatch, MetadataUpdateMode } from '../../domain/services/metadata-update-data';
-import type { RomMetadataDetails } from '../../contracts/rom-metadata';
+import type { RomMetadataDetails } from '../../contracts/metadata/rom-metadata';
 
 export class LibraryMetadataEditor implements RomMetadataEditor {
   constructor(

@@ -1,6 +1,6 @@
 import { createWriteStream } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
-import { throwIfCancelled } from '../../utils/cancellation';
+import { throwIfCancelled } from '../cancellation';
 import { StreamSizeVerifier } from '../streams/stream-size-verifier';
 import type { ArchiveEntry } from './archive-entry';
 import type { ArchiveSource } from './archive-source';

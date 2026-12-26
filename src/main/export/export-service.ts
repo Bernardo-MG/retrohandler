@@ -1,5 +1,5 @@
 import type { ExportOptions, ExportReceipt } from '../../contracts/plugins/export';
-import type { RomExportEntry } from '../contracts/library-export';
+import type { RomExportEntry } from '../plugins/capabilities';
 import type { FileDestination } from '../components/filesystem/file-destination';
 import {
   FolderExportError,

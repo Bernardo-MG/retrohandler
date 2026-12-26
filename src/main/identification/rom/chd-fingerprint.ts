@@ -5,7 +5,7 @@ import { readAtMost } from '../../components/filesystem/binary-reader';
 import { RegularFileIdentity } from '../../components/filesystem/regular-file-identity';
 import { StreamSizeVerifier } from '../../components/streams/stream-size-verifier';
 import type { FingerprintData } from '../../../domain/model/fingerprint';
-import { throwIfCancelled } from '../../utils/cancellation';
+import { throwIfCancelled } from '../../components/cancellation';
 
 const MAX_HEADER_BYTES = 124;
 

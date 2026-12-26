@@ -1,11 +1,15 @@
 import type { DesktopApi } from '../../contracts/desktop-api';
 import { ControllerState } from '../controllers/controller-state';
 import type { SettingsSnapshot, AppSettings } from '../../contracts/settings/settings';
-import type { LibraryBrowseQuery, LibraryEntry, GameGroup } from '../../contracts/library-browse';
+import type { LibraryBrowseQuery, LibraryEntry, GameGroup } from '../../contracts/library/library-browse';
 import type { DatCatalogueReceipt } from '../../contracts/identification';
-import type { ReferenceCatalogues, ArtworkType, ArtworkCandidate } from '../../contracts/rom-metadata';
-import type { RomEnrichmentRequest } from '../../contracts/library-api';
-import type { MetadataField } from '../../contracts/rom-metadata';
+import type {
+  ReferenceCatalogues,
+  ArtworkType,
+  ArtworkCandidate
+} from '../../contracts/metadata/rom-metadata';
+import type { RomEnrichmentRequest } from '../../contracts/library/library-api';
+import type { MetadataField } from '../../contracts/metadata/rom-metadata';
 import { LibraryJob } from './library-job';
 import { PreferencesController } from '../settings/PreferencesController';
 import { RomDetailController } from './RomDetailController';

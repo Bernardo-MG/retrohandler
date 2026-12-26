@@ -1,4 +1,4 @@
-import type { ArtworkType } from '../rom-metadata';
+import type { ArtworkType } from '../metadata/rom-metadata';
 
 export interface CoverChoice {
   title: string;

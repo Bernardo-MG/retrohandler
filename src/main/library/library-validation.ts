@@ -1,15 +1,15 @@
 import { isRomId } from '../../domain/model/rom-identity';
 import { isSystemId } from '../../domain/model/system-identity';
 import { isIntegerInRange, isOneOf, isRecord, isText } from '../../contracts/validation';
-import { ARTWORK_TYPES, type ArtworkType } from '../../contracts/rom-metadata';
+import { ARTWORK_TYPES, type ArtworkType } from '../../contracts/metadata/rom-metadata';
 import {
   METADATA_FIELDS,
   type MetadataField,
   type MetadataPatch
 } from '../../domain/services/metadata-update-data';
-import type { LibraryBrowseQuery } from '../../contracts/library-browse';
+import type { LibraryBrowseQuery } from '../../contracts/library/library-browse';
 import type { CoverLookup, CoverSearch } from '../../contracts/plugins/artwork';
-import type { RomEnrichmentRequest } from '../../contracts/library-api';
+import type { RomEnrichmentRequest } from '../../contracts/library/library-api';
 import { isJobId, parseRegistryId } from '../ipc/validation';
 
 const MAX_BATCH = 250_000;

@@ -1,6 +1,6 @@
-import type { GameGroup } from '../../contracts/library-browse';
+import type { GameGroup } from '../../contracts/library/library-browse';
 import type { GameRepository } from '../../domain/repositories/game';
-import type { LibraryReader } from '../contracts/library';
+import type { LibraryReader } from './library-ports';
 
 /** Combine game mutations with the library projection required by the editor. */
 export class GameGroupService {

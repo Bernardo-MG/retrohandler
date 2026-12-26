@@ -14,7 +14,7 @@ import {
 import { retroPieConfiguration } from './retropie-configuration';
 import { RetroPieValidator } from './retropie-validator';
 import { createDefaultSystemCatalogue, type SystemCatalogue } from '../../../systems';
-import type { RomExportEntry } from '../../../contracts/library-export';
+import type { RomExportEntry } from '../../capabilities';
 import { RetroPieArtwork } from './retropie-artwork';
 
 const MAX_XML_BYTES = 32 * 1024 * 1024;

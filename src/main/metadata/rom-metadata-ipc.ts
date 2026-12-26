@@ -1,6 +1,6 @@
 import type { IpcMain } from 'electron';
 import { channels } from '../../contracts/ipc-channels';
-import type { RomMetadataDetails } from '../../contracts/rom-metadata';
+import type { RomMetadataDetails } from '../../contracts/metadata/rom-metadata';
 import type { MetadataPatch } from '../../domain/services/metadata-update-data';
 import type { ReferenceCatalogues } from '../../domain/model/reference-catalogues';
 import type { RegistryView } from '../components/registry';

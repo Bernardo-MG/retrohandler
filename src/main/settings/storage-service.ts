@@ -1,5 +1,5 @@
-import type { CacheCleanupReceipt, StorageInfo } from '../../contracts/storage';
-import type { ArtworkReferences } from '../contracts/persistence';
+import type { CacheCleanupReceipt, StorageInfo } from '../../contracts/settings/storage';
+import type { ArtworkReferences } from './artwork-references';
 import type { ImageCache } from '../components/images';
 
 export class StorageService {

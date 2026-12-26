@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import type { Readable } from 'node:stream';
-import { throwIfCancelled } from '../../../utils/cancellation';
+import { throwIfCancelled } from '../../cancellation';
 import { ProcessExecution } from '../../processes/process-execution';
 
 const MAX_LISTING_BYTES = 16 * 1024 * 1024;

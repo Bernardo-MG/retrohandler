@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { LibraryStatistics } from '../../src/contracts/library-browse';
+import type { LibraryStatistics } from '../../src/contracts/library/library-browse';
 import type { ExportReceipt, ExportReview } from '../../src/contracts/plugins/export';
 import { ExportController } from '../../src/renderer/export/ExportController';
 

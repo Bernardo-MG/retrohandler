@@ -57,7 +57,6 @@ test('export capability exposes only single-folder execution', () => {
 
 test('reusable export components do not depend on application models or packages', () => {
   const componentsRoot = path.join(mainRoot, 'components');
-  const utilsRoot = path.join(mainRoot, 'utils');
   const files = sourceFiles(componentsRoot);
   assert.ok(files.includes(path.join(componentsRoot, 'filesystem', 'file-destination.ts')));
   assert.ok(files.includes(path.join(componentsRoot, 'emulationstation', 'gamelist-document.ts')));
@@ -68,7 +67,6 @@ test('reusable export components do not depend on application models or packages
           const target = path.resolve(path.dirname(file), reference);
           return (
             !inside(componentsRoot, target) &&
-            !inside(utilsRoot, target) &&
             target !== path.resolve(mainRoot, '../contracts/registry-identity') &&
             target !== path.resolve(mainRoot, '../domain/model/image-identity')
           );

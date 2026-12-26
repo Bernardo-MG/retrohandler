@@ -1,7 +1,7 @@
-import type { RomScanReceipt } from '../../contracts/library-api';
+import type { RomScanReceipt } from '../../contracts/library/library-api';
 import type { RomRepository } from '../../domain/repositories/rom';
 import type { RomScanner, ScanOptions } from '.';
-import { throwIfCancelled } from '../utils/cancellation';
+import { throwIfCancelled } from '../components/cancellation';
 
 /** Commit a completed logical scan, never a cancelled or failed discovery. */
 export class RomScanService {

@@ -4,7 +4,7 @@ import { assertUnredirectedPath } from '../../components/filesystem/paths';
 import { RegularFileIdentity } from '../../components/filesystem/regular-file-identity';
 import type { FileObservation } from './inspection-observation';
 import { DiscDescriptorReader } from '../../rom/disc-descriptor-reader';
-import { throwIfCancelled } from '../../utils/cancellation';
+import { throwIfCancelled } from '../../components/cancellation';
 
 /** A scan warning or changed descriptor must not become a complete logical release by omission. */
 export class DescriptorInventoryReader {

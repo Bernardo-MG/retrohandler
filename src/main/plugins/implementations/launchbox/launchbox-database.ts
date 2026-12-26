@@ -22,7 +22,7 @@ import {
   type DatabaseFactory,
   type QueryExecutor
 } from '../../../components/sqlite';
-import { throwIfCancelled } from '../../../utils/cancellation';
+import { throwIfCancelled } from '../../../components/cancellation';
 import type { CatalogueOperationControl } from '../../capabilities';
 import type { LaunchBoxGame, LaunchBoxRefreshInfo, LaunchBoxValidator } from './launchbox-types';
 import type { MetadataCatalogueStatus } from '../../../../contracts/plugins/metadata-catalogue';

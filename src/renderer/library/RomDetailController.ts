@@ -5,7 +5,7 @@ import type {
   ArtworkCandidate,
   MetadataField,
   MetadataPatch
-} from '../../contracts/rom-metadata';
+} from '../../contracts/metadata/rom-metadata';
 import { ControllerState } from '../controllers/controller-state';
 import { LibrarySelection, type RomDetailState } from './library-selection';
 

@@ -1,6 +1,6 @@
-import type { LibraryApi } from './library-api';
+import type { LibraryApi } from './library/library-api';
 import type { AppSettings, SettingsPatch, SettingsSnapshot } from './settings/settings';
-import type { CacheCleanupReceipt, StorageInfo } from './storage';
+import type { CacheCleanupReceipt, StorageInfo } from './settings/storage';
 import type { SystemCatalogueDefinition, SystemConfigurationSnapshot } from './systems';
 import type { MetadataCandidate, MetadataProviderApi } from './plugins/metadata';
 import type { PluginConfigurationApi } from './plugins/configuration';
@@ -33,4 +33,4 @@ export interface DesktopApi
   searchMetadata(providerId: string, query: string, system: string): Promise<MetadataCandidate[]>;
 }
 
-export type { LibraryApi } from './library-api';
+export type { LibraryApi } from './library/library-api';

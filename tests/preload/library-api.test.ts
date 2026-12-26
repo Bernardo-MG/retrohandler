@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { test } from 'node:test';
-import type { LibraryApi } from '../../src/contracts/library-api';
+import type { LibraryApi } from '../../src/contracts/library/library-api';
 import { channels } from '../../src/contracts/ipc-channels';
 import { createDesktopApi } from '../../src/preload/desktop-api';
 import type { IpcTransport } from '../../src/preload/ipc/ipc-client';
