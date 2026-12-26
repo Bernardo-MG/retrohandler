@@ -1,4 +1,5 @@
 import type { DatGameComparisonInput } from '../domain/services/dat-definition';
+import type { CompletenessStatus } from '../domain/services/completeness-result';
 import type { RomData } from '../domain/model/rom';
 
 export interface DatGameQuery {
@@ -15,6 +16,8 @@ export interface DatGameRecord {
 }
 
 export interface DatGameDetails {
+  /** Coverage of recorded inspections, not current filesystem availability. */
+  recordedCoverage: CompletenessStatus;
   definition: DatGameComparisonInput;
   /** Recorded fingerprint matches, not verified complete releases. */
   matchingRoms: RomData[];

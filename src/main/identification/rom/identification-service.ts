@@ -69,7 +69,46 @@ export class IdentificationService {
   }
 
   public getDatGame(id: number): DatGameDetails | null {
-    return this.reader.getDatGame(id);
+    const details = this.reader.getDatGame(id);
+    if (!details) {
+      return null;
+    }
+    const catalogue = this.catalogues.listDats().find((item) => item.id === details.definition.datId);
+    if (!catalogue) {
+      throw new Error('DAT catalogue not found.');
+    }
+    const targets = this.reader.targetsForSystem(catalogue.systemId);
+    const releases = new Map<string, FileObservation[]>();
+    for (const file of targets) {
+      const files = releases.get(file.romId) ?? [];
+      files.push({ file, availability: 'available' });
+      releases.set(file.romId, files);
+    }
+    let recordedCoverage: DatGameDetails['recordedCoverage'] = 'unknown';
+    if (details.definition.entries.length && !releases.size) {
+      recordedCoverage = 'missing';
+    } else {
+      let allMissing = releases.size > 0;
+      for (const [romId, files] of releases) {
+        // Evaluate the last recorded inventory only; no filesystem access is performed.
+        const { completeness } = this.evaluator.compare(
+          details.definition,
+          this.comparisonContext(romId, files)
+        );
+        if (completeness.status === 'complete') {
+          recordedCoverage = 'complete';
+          break;
+        }
+        if (completeness.status === 'partial') {
+          recordedCoverage = 'partial';
+        }
+        allMissing &&= completeness.status === 'missing';
+      }
+      if (allMissing && recordedCoverage !== 'complete') {
+        recordedCoverage = 'missing';
+      }
+    }
+    return { ...details, recordedCoverage };
   }
 
   public queryDatGames(query: DatGameQuery): LibraryPage<DatGameRecord> {

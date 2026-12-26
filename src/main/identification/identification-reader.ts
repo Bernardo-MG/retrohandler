@@ -8,7 +8,7 @@ import type { LibraryPage } from '../../contracts/library/library-browse';
 
 export interface IdentificationReader {
   queryDatGames(query: DatGameQuery): LibraryPage<DatGameRecord>;
-  getDatGame(id: number): DatGameDetails | null;
+  getDatGame(id: number): Omit<DatGameDetails, 'recordedCoverage'> | null;
   targetsForRom(romId: string): InspectionTarget[];
   targetsForSystem(systemId: string): InspectionTarget[];
   findTarget(fileId: number): InspectionTarget | null;

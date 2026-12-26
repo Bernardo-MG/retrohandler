@@ -68,7 +68,7 @@ export class SqliteIdentificationReader implements IdentificationReader {
     return this.executor.findOne<InspectionTarget>('identification.findTarget', fileId);
   }
 
-  public getDatGame(id: number): DatGameDetails | null {
+  public getDatGame(id: number): Omit<DatGameDetails, 'recordedCoverage'> | null {
     const definition = this.definitions('datGameScope', id)[0];
     return definition
       ? {

@@ -606,10 +606,13 @@ test('DAT browsing scopes literal searches and pages to a catalogue and returns 
       assert.deepEqual(service.queryDatGames({ ...query, offset: 3 }), { items: [], total: 3 });
       const id = page.items[0].id;
       assert.deepEqual(service.getDatGame(id)?.matchingRoms, []);
+      assert.equal(service.getDatGame(id)?.recordedCoverage, 'missing');
       await writeFile(path.join(root, 'game.nes'), '123456789');
       const romId = register(romRepository, root, 'game.nes');
+      assert.equal(service.getDatGame(id)?.recordedCoverage, 'unknown');
       await service.inspectRom(romId);
       const details = service.getDatGame(id);
+      assert.equal(details?.recordedCoverage, 'complete');
       assert.equal(details?.definition.name, 'Beta %');
       assert.deepEqual(details?.definition.entries[0].fingerprints, [{ algorithm: 'sha1', hash: SHA }]);
       assert.deepEqual(
