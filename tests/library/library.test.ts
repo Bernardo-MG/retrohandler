@@ -324,7 +324,11 @@ test('an unfiltered browse calculates identification only for the visible page',
   withLibrary(async (repository, executor) => {
     seed(executor);
     const seen: string[] = [];
-    const service = new LibraryService(repository, identificationReader(seen));
+    const service = new LibraryService(
+      repository,
+      identificationReader(seen),
+      new SqliteRomRepository(executor)
+    );
     const page = await service.queryLibrary(query({ offset: 1 }));
     assert.deepEqual(seen, ['a', 'b']);
     assert.equal(page.total, 4);
@@ -345,7 +349,11 @@ test('apply identification and completeness filters before pagination and return
   withLibrary(async (repository, executor) => {
     seed(executor);
     const seen: string[] = [];
-    const service = new LibraryService(repository, identificationReader(seen));
+    const service = new LibraryService(
+      repository,
+      identificationReader(seen),
+      new SqliteRomRepository(executor)
+    );
     const page = await service.queryLibrary(
       query({
         identification: 'verified',
@@ -374,7 +382,11 @@ test('only matching static candidates are evaluated when identification is filte
   withLibrary(async (repository, executor) => {
     seed(executor);
     const seen: string[] = [];
-    const service = new LibraryService(repository, identificationReader(seen));
+    const service = new LibraryService(
+      repository,
+      identificationReader(seen),
+      new SqliteRomRepository(executor)
+    );
     const page = await service.queryLibrary(
       query({ systemId: 'nes', region: 'JP', identification: 'verified' })
     );
@@ -389,13 +401,17 @@ test('cancelled browsing never returns a partial page or changes library records
     const controller = new AbortController();
     const seen: string[] = [];
     const evaluator = identificationReader(seen);
-    const service = new LibraryService(repository, {
-      async evaluateRom(id, signal) {
-        const state = await evaluator.evaluateRom(id, signal);
-        controller.abort();
-        return state;
-      }
-    });
+    const service = new LibraryService(
+      repository,
+      {
+        async evaluateRom(id, signal) {
+          const state = await evaluator.evaluateRom(id, signal);
+          controller.abort();
+          return state;
+        }
+      },
+      new SqliteRomRepository(executor)
+    );
     await assert.rejects(service.queryLibrary(query({ identification: 'verified' }), controller.signal), {
       name: 'AbortError'
     });
@@ -409,7 +425,11 @@ test('invalid calculated filters and pagination are rejected before evaluating R
   withLibrary(async (repository, executor) => {
     seed(executor);
     const seen: string[] = [];
-    const service = new LibraryService(repository, identificationReader(seen));
+    const service = new LibraryService(
+      repository,
+      identificationReader(seen),
+      new SqliteRomRepository(executor)
+    );
     await assert.rejects(
       service.queryLibrary(query({ identification: 'error' as LibraryBrowseQuery['identification'] })),
       /Invalid library identification filter/
@@ -428,11 +448,15 @@ test('invalid calculated filters and pagination are rejected before evaluating R
 test('unknown completeness includes inconclusive comparisons and absent definitions', () =>
   withLibrary(async (repository, executor) => {
     seed(executor);
-    const service = new LibraryService(repository, {
-      async evaluateRom(id) {
-        return id === 'd' ? result('pending') : result('probable', 'unknown');
-      }
-    });
+    const service = new LibraryService(
+      repository,
+      {
+        async evaluateRom(id) {
+          return id === 'd' ? result('pending') : result('probable', 'unknown');
+        }
+      },
+      new SqliteRomRepository(executor)
+    );
     const page = await service.queryLibrary(query({ completeness: 'unknown', limit: 4 }));
     assert.equal(page.total, 4);
     assert.deepEqual(

@@ -5,11 +5,11 @@ import type {
   ExporterApi
 } from '../../../contracts/plugins/export';
 import type { ExportPreferences } from '../../../contracts/settings';
-import type { SystemCount } from '../../../contracts/library';
+import type { LibraryApi } from '../../../contracts/library-api';
 import { ControllerState } from '../../controllers/controller-state';
 import { normalizedOverrides } from './export-model';
 
-type ExportApi = ExporterApi & { listSystems(): Promise<SystemCount[]> };
+type ExportApi = ExporterApi & Pick<LibraryApi, 'getLibraryStatistics'>;
 interface ExportState extends ExportPreferences {
   exporterId: string;
   systems: string[];
@@ -54,7 +54,7 @@ export class ExportController extends ControllerState<ExportState> {
     const request = ++this.systemsRequest;
     const active = () => !signal.aborted && request === this.systemsRequest && systemId === this.systemId;
     try {
-      const rows = await this.api.listSystems();
+      const { systems: rows } = await this.api.getLibraryStatistics();
       if (active()) {
         this.update({
           systems: rows
@@ -120,6 +120,16 @@ export class ExportController extends ControllerState<ExportState> {
       this.update({ collisionSelections: { ...collisionSelections, [path]: id }, error: '' });
     }
   };
+
+  public canExport(configurationReady: boolean): boolean {
+    const { busy, destination, review, collisionSelections } = this.getSnapshot();
+    return (
+      configurationReady &&
+      !busy &&
+      !!destination &&
+      !review?.collisions.some((collision) => !collisionSelections[collision.path])
+    );
+  }
 
   public run(systemId: string | null, exporterId = this.getSnapshot().exporterId): Promise<void> | undefined {
     if (systemId !== this.systemId || exporterId !== this.getSnapshot().exporterId) {

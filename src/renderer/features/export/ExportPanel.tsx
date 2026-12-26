@@ -17,7 +17,7 @@ function ExportPanelView({ model }: { model: ExportViewModel }) {
     destination,
     includeArtwork,
     mappings,
-    configurationReady,
+    canExport,
     configurationLoading,
     configurationError,
     configurationWarning,
@@ -161,16 +161,7 @@ function ExportPanelView({ model }: { model: ExportViewModel }) {
             )}
           </div>
         )}
-        <button
-          className="primary"
-          disabled={
-            busy ||
-            !destination ||
-            !configurationReady ||
-            !!review?.collisions.some((collision) => !collisionSelections[collision.path])
-          }
-          onClick={() => void run()}
-        >
+        <button className="primary" disabled={!canExport} onClick={() => void run()}>
           {busy ? 'Working…' : review ? 'Export selected ROMs' : 'Generate / update configuration'}
         </button>
         {error && (

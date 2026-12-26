@@ -8,6 +8,14 @@ import { ExportController } from '../../src/renderer/features/export/ExportContr
 import { SettingsController } from '../../src/renderer/features/settings/SettingsController';
 import { PreferencesController } from '../../src/renderer/features/settings/PreferencesController';
 
+function statistics(...ids: string[]) {
+  const counts = { romCount: 1, groupedRomCount: 0, gameCount: 0, fileCount: 1, bytes: 1 };
+  return {
+    total: { ...counts, romCount: ids.length, fileCount: ids.length, bytes: ids.length },
+    systems: ids.map((systemId) => ({ ...counts, systemId }))
+  };
+}
+
 function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (reason: unknown) => void;
@@ -22,7 +30,7 @@ test('export prepares current options automatically and reports completion', asy
   const generated: ExportOptions[] = [];
   const controller = new ExportController(
     {
-      listSystems: async () => [{ systemId: 'nes', count: 1 }],
+      getLibraryStatistics: async () => statistics('nes'),
       listExporters: async () => assert.fail('Unexpected exporter listing'),
       chooseExportFolder: async () => '/export',
       prepareExport: async (exporterId, options) => {
@@ -118,26 +126,31 @@ test('settings failure releases busy and stale storage responses are ignored', a
   assert.match(controller.getSnapshot().error, /disk error/);
 });
 
-test('preferences keep library state separate and surface persistence failures', async () => {
+test('preferences serialize export saves, accept saved snapshots and report failures', async () => {
   const errors: string[] = [];
+  const initial = defaultSettings();
+  const calls: string[] = [];
   const controller = new PreferencesController(
     {
-      getSettings: async () => assert.fail('Unexpected settings read'),
-      resetSettings: async () => assert.fail('Unexpected settings reset'),
-      getStorageInfo: async () => assert.fail('Unexpected storage read'),
-      cleanupArtworkCache: async () => assert.fail('Unexpected artwork cleanup'),
-      saveSettings: async () => {
-        throw new Error('disk error');
+      saveSettings: async (patch) => {
+        assert.ok(patch.export);
+        const value = patch.export;
+        calls.push(value.destination);
+        if (value.destination === '/failure') {
+          throw new Error('disk error');
+        }
+        return { ...initial, export: value };
       }
     },
-    defaultSettings(),
+    initial,
     (error) => errors.push(error)
   );
-  assert.equal(Object.hasOwn(controller.getSnapshot(), 'library'), false);
-  await controller.persistLibrary(defaultSettings().library);
-  assert.match(errors[0], /Could not save library preferences/);
-  controller.rememberExport({ ...defaultSettings().export, destination: '/export' });
-  assert.equal(controller.getSnapshot().export.destination, '/export');
-  await Promise.resolve();
-  assert.match(errors[1], /Could not save export preferences/);
+  controller.rememberExport({ ...initial.export, destination: '/first' });
+  controller.rememberExport({ ...initial.export, destination: '/second' });
+  controller.rememberExport({ ...initial.export, destination: '/second' });
+  controller.rememberExport({ ...initial.export, destination: '/failure' });
+  await controller.settled();
+  assert.deepEqual(calls, ['/first', '/second', '/failure']);
+  assert.equal(controller.getSnapshot().export.destination, '/second');
+  assert.match(errors[0], /Could not save export preferences/);
 });

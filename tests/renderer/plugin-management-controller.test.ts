@@ -257,3 +257,23 @@ test('a stale discovery result cannot replace a newer request', async () => {
   assert.equal(controller.getSnapshot().selected, 'first');
   assert.equal(controller.getSnapshot().busy, false);
 });
+
+test('plugin selection publishes a consistent snapshot and rejects mismatched configuration', async () => {
+  const controller = new PluginManagementController(
+    api({
+      getPluginConfiguration: async (id) => snapshot(id === 'second' ? 'first' : id)
+    })
+  );
+  const unsubscribe = controller.subscribe(() => {
+    const state = controller.getSnapshot();
+    if (state.saved) assert.equal(state.saved.pluginId, state.selected);
+  });
+  await controller.load();
+  await controller.select('second');
+  assert.equal(controller.getSnapshot().selected, 'first');
+  assert.match(controller.getSnapshot().error, /does not match/);
+  await controller.select('third');
+  assert.equal(controller.getSnapshot().selected, 'third');
+  assert.equal(controller.getSnapshot().saved, null);
+  unsubscribe();
+});

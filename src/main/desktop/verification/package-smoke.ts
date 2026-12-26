@@ -6,7 +6,7 @@ import { createDesktop } from '../composition';
 import { verifyPackagedRenderer } from './renderer-verifier';
 
 async function runPackageSmoke(root: string, fixture: string): Promise<void> {
-  const core = createDesktop(root);
+  const core = await createDesktop(root);
   try {
     mkdirSync(fixture);
     writeFileSync(path.join(fixture, 'Acceptance.nes'), Buffer.from([1, 2, 3, 4]));
@@ -15,11 +15,7 @@ async function runPackageSmoke(root: string, fixture: string): Promise<void> {
       throw new Error('Packaged ROM lifecycle modified the original ROM.');
     }
   } finally {
-    try {
-      await core.ipc.stop();
-    } finally {
-      core.database.close();
-    }
+    await core.close();
   }
 }
 

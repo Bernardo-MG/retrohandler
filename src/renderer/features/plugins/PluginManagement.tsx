@@ -18,7 +18,7 @@ export function PluginManagement({ model }: { model: ReturnType<typeof usePlugin
       <div className="settings-line">
         <label>
           Installed plugin
-          <select value={selected} disabled={busy || dirty || confirmReset} onChange={model.select}>
+          <select value={selected} disabled={!model.canSelect} onChange={model.select}>
             {!plugins.length && <option value="">No plugins available</option>}
             {plugins.map((entry) => (
               <option key={entry.id} value={entry.id}>
@@ -27,7 +27,7 @@ export function PluginManagement({ model }: { model: ReturnType<typeof usePlugin
             ))}
           </select>
         </label>
-        <button className="secondary" disabled={busy || dirty || confirmReset} onClick={model.reload}>
+        <button className="secondary" disabled={!model.canSelect} onClick={model.reload}>
           Refresh plugins
         </button>
       </div>
@@ -45,7 +45,7 @@ export function PluginManagement({ model }: { model: ReturnType<typeof usePlugin
               {saved.warning} — configuration is read-only.
             </p>
           )}
-          <fieldset className="settings-fields" disabled={busy || !!saved.warning || confirmReset}>
+          <fieldset className="settings-fields" disabled={!model.editable}>
             {rows.map((row) => (
               <div className="settings-grid" key={row.key}>
                 <label>

@@ -108,7 +108,7 @@ test('the desktop composition root does not define plugin mapping schemas or val
 test('feature discovery requests only the relevant capability lists', () => {
   const features = [
     ['export/useExport.ts', ['listExporters']],
-    ['../app/useRomProvider.ts', ['listMetadataProviders', 'listArtworkProviders']],
+    ['../app/rom-provider-controller.ts', ['listMetadataProviders', 'listArtworkProviders']],
     ['settings/useSettings.ts', ['listMetadataProviders', 'listArtworkProviders']]
   ] as const;
   const discovery =

@@ -3,11 +3,19 @@ import { test } from 'node:test';
 import type { ExporterApi } from '../../src/contracts/plugins/export';
 import { ExportController } from '../../src/renderer/features/export/ExportController';
 
+function statistics(...ids: string[]) {
+  const counts = { romCount: 1, groupedRomCount: 0, gameCount: 0, fileCount: 1, bytes: 1 };
+  return {
+    total: { ...counts, romCount: ids.length, fileCount: ids.length, bytes: ids.length },
+    systems: ids.map((systemId) => ({ ...counts, systemId }))
+  };
+}
+
 test('switching exporters uses independent export mappings', async () => {
   const runs: Parameters<ExporterApi['prepareExport']>[] = [];
   const controller = new ExportController(
     {
-      listSystems: async () => [],
+      getLibraryStatistics: async () => statistics(),
       listExporters: async () => assert.fail('Unexpected exporter listing'),
       chooseExportFolder: async () => null,
       prepareExport: async (id, options) => {

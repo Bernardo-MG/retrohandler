@@ -115,20 +115,12 @@ export function registerRomMetadataIpc(
     const covers = request.artworkProviderId
       ? artworkProviders.require(request.artworkProviderId)
       : undefined;
-    if (
-      covers &&
-      (request.artworkTypes ?? (['boxart'] as const)).some((type) => !covers.artworkTypes?.includes(type))
-    ) {
-      throw new Error('The artwork provider does not support the selected types.');
-    }
     return operations.run('ROM enrichment', () =>
       jobs.run(event.sender, jobId, async (signal) => {
         const catalogue = provider ? catalogues.get(provider.id) : undefined;
-        if (catalogue && (await catalogue.getCatalogueStatus()) !== 'available') {
-          throw new Error('Refresh the metadata catalogue before enriching ROM metadata.');
-        }
         return enrichment.run(request.systemId, {
           metadata: provider,
+          catalogue,
           artwork: covers,
           artworkTypes: request.artworkTypes,
           signal,

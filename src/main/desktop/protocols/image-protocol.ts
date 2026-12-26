@@ -14,9 +14,10 @@ export function registerImageScheme(scheme: string): void {
 }
 
 /** Serve content-addressed images through a read-only Electron protocol. */
-export function registerImageProtocol(images: ImageCache, options: ImageProtocolOptions): void {
+export function registerImageProtocol(images: ImageCache, options: ImageProtocolOptions): () => void {
   const { scheme, hostname, maxAgeSeconds } = options;
   protocol.handle(scheme, readImage);
+  return () => protocol.unhandle(scheme);
 
   async function readImage(request: Request): Promise<Response> {
     try {

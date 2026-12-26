@@ -78,8 +78,7 @@ export class PluginManagementController extends ControllerState<PluginManagement
       const selected = plugins.find((plugin) => plugin.id === this.getSnapshot().selected) ?? plugins[0];
       const snapshot = selected?.configurable ? await this.api.getPluginConfiguration(selected.id) : null;
       if (active()) {
-        this.update({ plugins, selected: selected?.id ?? '' });
-        this.accept(snapshot);
+        this.accept(snapshot, '', plugins, selected?.id ?? '');
       }
     } catch (reason) {
       if (active()) {
@@ -102,8 +101,7 @@ export class PluginManagementController extends ControllerState<PluginManagement
     this.update({ busy: true, error: '', notice: '', confirmReset: false });
     try {
       const snapshot = plugin.configurable ? await this.api.getPluginConfiguration(id) : null;
-      this.update({ selected: id });
-      this.accept(snapshot);
+      this.accept(snapshot, '', plugins, id);
     } catch (reason) {
       this.update({ error: String(reason) });
     } finally {
@@ -153,15 +151,28 @@ export class PluginManagementController extends ControllerState<PluginManagement
   public readonly save = (): Promise<void> => this.commit(false);
   public readonly reset = (): Promise<void> => this.commit(true);
 
-  private editable(): boolean {
+  public readonly canSelect = (): boolean => {
+    const { busy, confirmReset } = this.getSnapshot();
+    return !busy && !confirmReset && !this.isDirty();
+  };
+
+  public readonly editable = (): boolean => {
     const { busy, saved, confirmReset } = this.getSnapshot();
     return !busy && saved !== null && !saved.warning && !confirmReset;
-  }
+  };
 
-  private accept(saved: MappingConfigurationSnapshot | null, notice = ''): void {
+  private accept(
+    saved: MappingConfigurationSnapshot | null,
+    notice = '',
+    plugins = this.getSnapshot().plugins,
+    selected = this.getSnapshot().selected
+  ): void {
+    if (saved && saved.pluginId !== selected) {
+      throw new Error('Plugin configuration does not match the selected plugin.');
+    }
     const rows = saved ? mappingRows(saved.mappings) : [];
     this.nextKey = rows.length;
-    this.update({ saved, rows, notice, confirmReset: false });
+    this.update({ plugins, selected, saved, rows, notice, confirmReset: false });
   }
 
   private async commit(reset: boolean): Promise<void> {

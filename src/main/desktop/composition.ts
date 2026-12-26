@@ -1,5 +1,8 @@
+import { ExportWorkflowService } from '../services/export-workflow-service';
 import path from 'node:path';
-import { dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
+import { pathToFileURL } from 'node:url';
+import { developmentRendererUrl, packagedRendererPath } from './window/renderer-paths';
 import { IpcLifecycle } from '../ipc/ipc-lifecycle';
 import { RomContentInspector, IdentificationService } from '../identification';
 import { CompositeArchiveReader, SevenZipArchiveReader, ZipArchiveReader } from '../components/archives';
@@ -49,6 +52,7 @@ import { registerPluginConfigurationsIpc } from '../ipc/plugins-ipc';
 import { registerMetadataCatalogueIpc } from '../ipc/metadata-catalogue-ipc';
 import { JsonConfigurationFile } from '../components/filesystem/json-configuration-file';
 import { SettingsStore } from '../settings/settings-store';
+import { StorageService } from '../services/storage-service';
 import { registerSettingsIpc } from '../settings/settings-ipc';
 import { SystemConfigurationStore } from '../systems/system-configuration-store';
 import { registerSystemsIpc } from '../ipc/systems-ipc';
@@ -105,7 +109,7 @@ function createDesktopDependencies(root: string) {
   );
   const retroPie = new RetroPie(artwork, catalogue, () => pluginConfigurations.retropie.mappings);
   const operations = new LibraryOperations();
-  const ipc = new IpcLifecycle<IpcMainInvokeEvent>(ipcMain);
+
   return {
     systems,
     catalogue,
@@ -116,27 +120,42 @@ function createDesktopDependencies(root: string) {
     artworkProviders,
     metadataCatalogues,
     retroPie,
-    operations,
-    ipc
+    operations
   };
 }
 
 function registerCommonDesktopIpc(
-  dependencies: ReturnType<typeof createDesktopDependencies>,
+  dependencies: ReturnType<typeof createDesktopDependencies> & { ipc: IpcLifecycle<IpcMainInvokeEvent> },
   databasePath: string,
   artworkReferences: ArtworkReferences
 ): void {
   const { systems, settings, artwork, configurations, metadataCatalogues, ipc } = dependencies;
   registerSystemsIpc(systems, ipc);
-  registerSettingsIpc(settings, databasePath, artwork, artworkReferences, ipc);
+  registerSettingsIpc(
+    settings,
+    new StorageService(databasePath, settings.filePath, artwork, artworkReferences),
+    ipc
+  );
   registerPluginConfigurationsIpc(configurations, ipc);
   registerMetadataCatalogueIpc(metadataCatalogues, ipc, ipc.signal);
-  registerImageProtocol(artwork, ARTWORK_PROTOCOL_OPTIONS);
 }
 
 /** Desktop composition and IPC registration. */
-export function createDesktop(root: string) {
+export async function createDesktop(root: string) {
   const databasePath = resolveLibraryDatabasePath(root);
+  const rendererUrl =
+    developmentRendererUrl(app.isPackaged, process.env.VITE_DEV_SERVER_URL) ??
+    pathToFileURL(packagedRendererPath(path.join(__dirname, 'window'))).href;
+  const ipc = new IpcLifecycle<IpcMainInvokeEvent>(ipcMain, (event) => {
+    const frame = event.senderFrame;
+    return (
+      !event.sender.isDestroyed() &&
+      BrowserWindow.fromWebContents(event.sender) !== null &&
+      frame !== null &&
+      frame === event.sender.mainFrame &&
+      frame.url === new URL(rendererUrl).href
+    );
+  });
   const database = openLibraryDatabase(databasePath);
   try {
     const dependencies = createDesktopDependencies(root);
@@ -148,8 +167,7 @@ export function createDesktop(root: string) {
       metadataProviders,
       metadataCatalogues,
       retroPie,
-      operations,
-      ipc
+      operations
     } = dependencies;
     const roms = new SqliteRomRepository(database.executor);
     const reader = new SqliteLibraryRepository(database.executor);
@@ -162,7 +180,7 @@ export function createDesktop(root: string) {
       roms,
       new RomContentInspector(createArchiveReader())
     );
-    const library = new LibraryService(reader, identification);
+    const library = new LibraryService(reader, identification, roms);
     const scanner = new RomScanService(roms, new RomScanner(catalogue));
     const artworkService = new RomArtworkService(artworkReferences, artwork);
     const metadataService = new RomMetadataService(metadata);
@@ -173,7 +191,7 @@ export function createDesktop(root: string) {
       new ExportService(new ExportInputPreparer(exportLibrary, exportLibrary), retroPie, retroPie)
     );
     registerLibraryIpc(
-      { library, scanner, roms, files: roms, reader, games, groups: new GameGroupService(games, reader) },
+      { library, scanner, groups: new GameGroupService(games, reader) },
       ipc,
       dialog,
       operations,
@@ -195,11 +213,27 @@ export function createDesktop(root: string) {
       operations,
       ipc.signal
     );
-    registerExportIpc(exportServices, ipc, dialog, operations);
-    registerCommonDesktopIpc(dependencies, databasePath, artworkReferences);
-    return { database, settings, ipc };
+    registerExportIpc(new ExportWorkflowService(exportServices), ipc, dialog, operations);
+    registerCommonDesktopIpc({ ...dependencies, ipc }, databasePath, artworkReferences);
+    const unregisterImages = registerImageProtocol(artwork, ARTWORK_PROTOCOL_OPTIONS);
+    let closing: Promise<void> | undefined;
+    function close(): Promise<void> {
+      closing ??= ipc.stop().finally(() => {
+        try {
+          unregisterImages();
+        } finally {
+          database.close();
+        }
+      });
+      return closing;
+    }
+    return { settings, close };
   } catch (error) {
-    database.close();
+    try {
+      await ipc.stop();
+    } finally {
+      database.close();
+    }
     throw error;
   }
 }

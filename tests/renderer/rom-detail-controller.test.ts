@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { DesktopApi } from '../../src/desktop-api';
+import type { RomMetadataDetails } from '../../src/contracts/rom-metadata';
+import { RomDetailController } from '../../src/renderer/app/rom-detail-controller';
+
+const detail = { romId: 'rom', systemId: 'nes', title: 'Game' } as RomMetadataDetails;
+
+test('closing a release invalidates a pending detail request', async () => {
+  let resolve!: (value: RomMetadataDetails) => void;
+  const api = {
+    getRomMetadata: () =>
+      new Promise<RomMetadataDetails>((done) => {
+        resolve = done;
+      }),
+    getRomFiles: async () => [],
+    getRomIdentification: async () => null,
+    listRomArtworks: async () => []
+  } as unknown as DesktopApi;
+  const controller = new RomDetailController(api);
+  const pending = controller.open('rom');
+  controller.close();
+  resolve(detail);
+  await pending;
+  assert.equal(controller.getSnapshot().detail, null);
+});
+
+test('removing the open release clears detail state', async () => {
+  const api = {
+    getRomMetadata: async () => detail,
+    getRomFiles: async () => [],
+    getRomIdentification: async () => null,
+    listRomArtworks: async () => []
+  } as unknown as DesktopApi;
+  const controller = new RomDetailController(api);
+  await controller.open('rom');
+  controller.afterRemoval(['other']);
+  assert.equal(controller.getSnapshot().detail, detail);
+  controller.afterRemoval(['rom']);
+  assert.equal(controller.getSnapshot().detail, null);
+});

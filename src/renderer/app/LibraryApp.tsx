@@ -1,5 +1,5 @@
 import type { SettingsSnapshot } from '../../contracts/settings';
-import { ARTWORK_TYPES } from '../../contracts/rom-metadata';
+import { RomDetailView } from './RomDetailView';
 import { IDENTIFICATION_STATUSES, COMPLETENESS_STATUSES } from '../../contracts/identification';
 import { ExportPanel } from '../features/export/ExportPanel';
 import { SettingsPanel } from '../features/settings/SettingsPanel';
@@ -30,7 +30,7 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
             System{' '}
             <select
               value={query.systemId ?? ''}
-              onChange={(e) => m.setQuery({ ...query, systemId: e.target.value || null })}
+              onChange={(e) => m.changeFilters({ systemId: e.target.value || null })}
             >
               <option value="">All systems</option>
               {m.systems.map((s) => (
@@ -50,15 +50,14 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
           <button onClick={() => m.setPanel('export')}>Export</button>
           <label>
             Search{' '}
-            <input value={query.search} onChange={(e) => m.setQuery({ ...query, search: e.target.value })} />
+            <input value={query.search} onChange={(e) => m.changeFilters({ search: e.target.value })} />
           </label>
           <label>
             Identification{' '}
             <select
               value={query.identification ?? ''}
               onChange={(e) =>
-                m.setQuery({
-                  ...query,
+                m.changeFilters({
                   identification: IDENTIFICATION_STATUSES.find((s) => s === e.target.value) ?? null
                 })
               }
@@ -74,8 +73,7 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
             <select
               value={query.completeness ?? ''}
               onChange={(e) =>
-                m.setQuery({
-                  ...query,
+                m.changeFilters({
                   completeness: COMPLETENESS_STATUSES.find((s) => s === e.target.value) ?? null
                 })
               }
@@ -91,8 +89,7 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
             <select
               value={query.sort}
               onChange={(e) =>
-                m.setQuery({
-                  ...query,
+                m.changeFilters({
                   sort:
                     e.target.value === 'bytes' ? 'bytes' : e.target.value === 'system' ? 'system' : 'title'
                 })
@@ -107,7 +104,7 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
             <input
               type="checkbox"
               checked={query.descending}
-              onChange={(e) => m.setQuery({ ...query, descending: e.target.checked })}
+              onChange={(e) => m.changeFilters({ descending: e.target.checked })}
             />{' '}
             Descending
           </label>
@@ -146,7 +143,7 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
                 <button disabled={!m.selected.length} onClick={() => m.assignGroup(g.id)}>
                   Assign selected
                 </button>
-                <button onClick={() => m.setQuery({ ...query, gameId: g.id })}>Filter</button>
+                <button onClick={() => m.changeFilters({ gameId: g.id })}>Filter</button>
                 <button disabled={!m.groupTitle.trim()} onClick={() => m.renameGroup(g.id, m.groupTitle)}>
                   Rename using group title
                 </button>
@@ -155,7 +152,7 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
                 </button>
               </div>
             ))}
-            <button onClick={() => m.setQuery({ ...query, gameId: undefined })}>Clear group filter</button>
+            <button onClick={() => m.changeFilters({ gameId: undefined })}>Clear group filter</button>
           </details>
           <details>
             <summary>DAT catalogues</summary>
@@ -169,171 +166,78 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
               </div>
             ))}
           </details>
-          <table>
-            <thead>
-              <tr>
-                <th>Select</th>
-                <th>Title</th>
-                <th>System</th>
-                <th>Group</th>
-                <th>Files</th>
-                <th>Identification</th>
-                <th>Completeness</th>
-              </tr>
-            </thead>
-            <tbody>
+          {m.settings.library.view === 'grid' ? (
+            <ul className="library-card-grid">
               {m.rows.map((r) => (
-                <tr key={r.id}>
-                  <td>
+                <li key={r.id}>
+                  <label>
                     <input
-                      aria-label={`Select ${r.title}`}
                       type="checkbox"
                       checked={m.selected.includes(r.id)}
                       onChange={() => m.toggle(r.id)}
                     />
-                  </td>
-                  <td>
-                    <button onClick={() => m.open(r.id)}>{r.title}</button>
-                  </td>
-                  <td>{r.systemId}</td>
-                  <td>{r.gameTitle ?? '—'}</td>
-                  <td>{r.fileCount}</td>
-                  <td>{r.identificationStatus}</td>
-                  <td>{r.completeness?.status ?? 'unknown'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <button
-            disabled={query.offset === 0}
-            onClick={() => m.page(Math.max(0, query.offset - query.limit))}
-          >
-            Previous
-          </button>
-          <button
-            disabled={query.offset + query.limit >= m.total}
-            onClick={() => m.page(query.offset + query.limit)}
-          >
-            Next
-          </button>
-        </fieldset>
-        {detail && (
-          <fieldset disabled={busy}>
-            <legend>Release details</legend>
-            <button onClick={m.closeDetail}>Close</button>
-            <p>
-              {detail.entryName} · {detail.systemId}
-            </p>
-            <button onClick={() => m.inspect(detail.romId)}>Inspect files</button>
-            <button onClick={() => m.relocate(detail.romId, detail.entryName)}>Relocate directory</button>
-            <ul>
-              {m.files.map((f) => (
-                <li key={f.id}>
-                  {f.relativePath}/{f.filename} — {f.availability}, {f.inspectionStatus}
+                    Select {r.title}
+                  </label>
+                  {r.boxartFilename && <img src={`retro-art://cover/${r.boxartFilename}`} alt="" />}
+                  <button onClick={() => m.open(r.id)}>{r.title}</button>
+                  <span>
+                    {r.systemId} · {r.gameTitle ?? '—'} · {r.fileCount} files
+                  </span>
+                  <span>
+                    {r.identificationStatus} · {r.completeness?.status ?? 'unknown'}
+                  </span>
                 </li>
               ))}
             </ul>
-            <p>
-              {m.identity?.status} · {m.identity?.completeness?.status ?? 'unknown'}
-            </p>
-            {m.identity?.comparisons.map((c) => (
-              <p key={c.gameId}>
-                {c.datName}: {c.name} — {c.confidence}, {c.completeness.matched}/{c.completeness.expected}
-              </p>
-            ))}
-            <label>
-              Title{' '}
-              <input
-                value={detail.title}
-                onChange={(e) => m.setDetail({ ...detail, title: e.target.value })}
-              />
-            </label>
-            <label>
-              Version{' '}
-              <input
-                value={detail.version ?? ''}
-                onChange={(e) => m.setDetail({ ...detail, version: e.target.value || null })}
-              />
-            </label>
-            <label>
-              Description{' '}
-              <textarea
-                value={detail.description ?? ''}
-                onChange={(e) => m.setDetail({ ...detail, description: e.target.value || null })}
-              />
-            </label>
-            <label>
-              Release date{' '}
-              <input
-                type="date"
-                value={detail.releaseDate ?? ''}
-                onChange={(e) => m.setDetail({ ...detail, releaseDate: e.target.value || null })}
-              />
-            </label>
-            <label>
-              Players{' '}
-              <input
-                type="number"
-                min="1"
-                value={detail.maxPlayers ?? ''}
-                onChange={(e) =>
-                  m.setDetail({ ...detail, maxPlayers: e.target.value ? Number(e.target.value) : null })
-                }
-              />
-            </label>
-            {(['genres', 'regions', 'languages'] as const).map((field) => (
-              <label key={field}>
-                {field}
-                <select
-                  multiple
-                  value={[...detail[field]]}
-                  onChange={(e) =>
-                    m.setDetail({ ...detail, [field]: Array.from(e.target.selectedOptions, (o) => o.value) })
-                  }
-                >
-                  {m.references?.[field].map((r) => (
-                    <option key={r.code} value={r.code}>
-                      {r.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ))}
-            {(['developers', 'publishers'] as const).map((field) => (
-              <label key={field}>
-                {field} (semicolon separated)
-                <input
-                  value={detail[field].join(';')}
-                  onChange={(e) => m.setDetail({ ...detail, [field]: e.target.value.split(';') })}
-                />
-              </label>
-            ))}
-            <button onClick={m.saveMetadata}>Save metadata</button>
-            <h3>Artwork</h3>
-            {ARTWORK_TYPES.map((type) => (
-              <div key={type}>
-                {type} <button onClick={() => m.findArtwork(type)}>Search</button>
-                {m.artworks
-                  .filter((a) => a.type === type)
-                  .map((a) => (
-                    <span key={a.filename}>
-                      <img width="80" src={`retro-art://cover/${a.filename}`} alt={type} />
-                      <button onClick={() => m.removeArtwork(type)}>Remove</button>
-                    </span>
-                  ))}
-              </div>
-            ))}
-            {m.candidates.map((c) => (
-              <button key={`${c.type}-${c.filename}`} onClick={() => m.assignArtwork(c)}>
-                <img width="80" src={`retro-art://cover/${c.filename}`} alt="" />
-                {c.title}
-              </button>
-            ))}
-          </fieldset>
-        )}
+          ) : (
+            <table>
+              <thead>
+                <tr>
+                  <th>Select</th>
+                  <th>Title</th>
+                  <th>System</th>
+                  <th>Group</th>
+                  <th>Files</th>
+                  <th>Identification</th>
+                  <th>Completeness</th>
+                </tr>
+              </thead>
+              <tbody>
+                {m.rows.map((r) => (
+                  <tr key={r.id}>
+                    <td>
+                      <input
+                        aria-label={`Select ${r.title}`}
+                        type="checkbox"
+                        checked={m.selected.includes(r.id)}
+                        onChange={() => m.toggle(r.id)}
+                      />
+                    </td>
+                    <td>
+                      <button onClick={() => m.open(r.id)}>{r.title}</button>
+                    </td>
+                    <td>{r.systemId}</td>
+                    <td>{r.gameTitle ?? '—'}</td>
+                    <td>{r.fileCount}</td>
+                    <td>{r.identificationStatus}</td>
+                    <td>{r.completeness?.status ?? 'unknown'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          <button disabled={!m.canPrevious} onClick={m.previous}>
+            Previous
+          </button>
+          <button disabled={!m.canNext} onClick={m.next}>
+            Next
+          </button>
+        </fieldset>
+        <RomDetailView model={m} />
         {m.panel === null && (
           <RomProviderPanel
             key={JSON.stringify([detail?.romId ?? null, detail?.systemId ?? null])}
+            preferences={m.settings.metadata}
             detail={detail}
             systemId={query.systemId}
             busy={busy}

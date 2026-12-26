@@ -1,3 +1,4 @@
+import { ExportWorkflowService } from '../../src/main/services/export-workflow-service';
 import { GameGroupService } from '../../src/main/services/library/game-group-service';
 import { LibraryMetadataEditor } from '../../src/main/services/library/rom-metadata-editor';
 import { SqliteReferenceCatalogueReader } from '../../src/main/database/repositories/reference-catalogues';
@@ -105,12 +106,16 @@ async function withLibrary<T>(
   return withTestDirectory('library-ipc-', async (root) => {
     const database = openLibraryDatabase(path.join(root, 'library.sqlite'), sqliteTestAdapter);
     const handlers = new Map<string, Handler>();
-    const lifecycle = new IpcLifecycle<IpcMainInvokeEvent>({
-      handle: (channel, handler) => {
-        assert.equal(handlers.has(channel), false, `Duplicate channel: ${channel}`);
-        handlers.set(channel, handler);
-      }
-    });
+    const lifecycle = new IpcLifecycle<IpcMainInvokeEvent>(
+      {
+        handle: (channel, handler) => {
+          assert.equal(handlers.has(channel), false, `Duplicate channel: ${channel}`);
+          handlers.set(channel, handler);
+        },
+        removeHandler: (channel) => void handlers.delete(channel)
+      },
+      () => true
+    );
     try {
       return await run(await libraryFixture(root, database, lifecycle, handlers));
     } finally {
@@ -165,7 +170,7 @@ async function libraryFixture(
     getCover: async () => imageId,
     search: async ({ query: title }) => [{ title, artworkId: imageId }]
   });
-  const library = new LibraryService(reader, { evaluateRom: async () => pending });
+  const library = new LibraryService(reader, { evaluateRom: async () => pending }, roms);
   const scanner = new RomScanService(roms, {
     scan: async (folder, systemId, options) => {
       options?.onProgress?.({
@@ -186,7 +191,7 @@ async function libraryFixture(
     }
   });
   registerLibraryIpc(
-    { library, scanner, roms, files: roms, reader, games, groups: new GameGroupService(games, reader) },
+    { library, scanner, groups: new GameGroupService(games, reader) },
     lifecycle,
     { showOpenDialog: async () => ({ canceled: false, filePaths: [romDirectory] }) },
     operations,
@@ -275,7 +280,7 @@ async function libraryFixture(
     })
   );
   registerExportIpc(
-    exporters,
+    new ExportWorkflowService(exporters),
     lifecycle,
     { showOpenDialog: async () => ({ canceled: false, filePaths: [destination] }) },
     operations

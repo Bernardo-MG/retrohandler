@@ -1,3 +1,4 @@
+import type { RomRepository } from '../../../domain/repositories/rom';
 import { isOneOf } from '../../../contracts/validation';
 import { IDENTIFICATION_STATUSES, type Identification } from '../../../domain/services/identification-result';
 import { COMPLETENESS_STATUSES } from '../../../domain/services/completeness-result';
@@ -7,15 +8,35 @@ import type {
   LibraryPage,
   LibraryRecord
 } from '../../../contracts/library-browse';
-import type { IdentificationReader, LibraryReader } from '../../contracts/library';
+import type { IdentificationReader, LibraryReader, RomFileReader } from '../../contracts/library';
 import { throwIfCancelled } from '../../utils/cancellation';
 
 /** Calculate identification from current observations rather than storing a second status. */
 export class LibraryService {
   constructor(
-    private readonly library: Pick<LibraryReader, 'queryLibrary' | 'matchingRomIds' | 'findEntry'>,
-    private readonly identification: IdentificationReader
+    private readonly library: Pick<
+      LibraryReader,
+      'queryLibrary' | 'matchingRomIds' | 'findEntry' | 'statistics'
+    >,
+    private readonly identification: IdentificationReader,
+    private readonly roms: Pick<RomRepository, 'relocate' | 'remove' | 'assignSystem'> & RomFileReader
   ) {}
+
+  public statistics() {
+    return this.library.statistics();
+  }
+  public fileDetails(id: string) {
+    return this.roms.fileDetails(id);
+  }
+  public relocate(id: string, directory: string, entryName: string) {
+    return this.roms.relocate(id, directory, entryName).toData();
+  }
+  public remove(ids: readonly string[]) {
+    return this.roms.remove(ids);
+  }
+  public assignSystem(systemId: string, ids: readonly string[]) {
+    return this.roms.assignSystem(systemId, ids);
+  }
 
   public async queryLibrary(
     query: LibraryBrowseQuery,

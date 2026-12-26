@@ -1,8 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { SystemCount } from '../../src/contracts/library';
+import type { LibraryStatistics } from '../../src/contracts/library-browse';
 import type { ExportReceipt, ExportReview } from '../../src/contracts/plugins/export';
 import { ExportController } from '../../src/renderer/features/export/ExportController';
+
+function statistics(...ids: string[]) {
+  const counts = { romCount: 1, groupedRomCount: 0, gameCount: 0, fileCount: 1, bytes: 1 };
+  return {
+    total: { ...counts, romCount: ids.length, fileCount: ids.length, bytes: ids.length },
+    systems: ids.map((systemId) => ({ ...counts, systemId }))
+  };
+}
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -17,7 +25,7 @@ function deferred<T>() {
 function fixture(api: Partial<ConstructorParameters<typeof ExportController>[0]> = {}) {
   return new ExportController(
     {
-      listSystems: async () => [],
+      getLibraryStatistics: async () => statistics(),
       listExporters: async () => assert.fail('Unexpected exporter listing'),
       chooseExportFolder: async () => null,
       prepareExport: async () => review(),
@@ -103,15 +111,15 @@ test('export does not publish completion for a previous system', async () => {
 });
 
 test('export ignores older system list requests even when their system matches again', async () => {
-  const old = deferred<SystemCount[]>();
+  const old = deferred<LibraryStatistics>();
   let calls = 0;
   const controller = fixture({
-    listSystems: () => (++calls === 1 ? old.promise : Promise.resolve([{ systemId: 'nes', count: 1 }]))
+    getLibraryStatistics: () => (++calls === 1 ? old.promise : Promise.resolve(statistics('nes')))
   });
   const work = controller.loadSystems('nes', signal());
   await controller.loadSystems('snes', signal());
   await controller.loadSystems('nes', signal());
-  old.resolve([{ systemId: 'old', count: 1 }]);
+  old.resolve(statistics('old'));
   await work;
   assert.deepEqual(controller.getSnapshot().systems, ['nes']);
 });
