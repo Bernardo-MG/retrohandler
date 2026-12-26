@@ -47,13 +47,13 @@ test('DAT import and ROM inspection refresh matches within their respective tran
     };
     roms.saveInspection(target, inspection);
     assert.equal(reader.matchesForRom('rom').length, 0);
-    const receipt = catalogues.importDat(definition, false)!;
+    const receipt = catalogues.importDat(definition, 'nes', false)!;
     assert.equal(reader.matchesForRom('rom').length, 1);
-    assert.equal(catalogues.importDat(definition, false), null);
+    assert.equal(catalogues.importDat(definition, 'nes', false), null);
     executor.execute({
       sql: "CREATE TRIGGER reject_match BEFORE INSERT ON rom_dat_matches BEGIN SELECT RAISE(ABORT, 'match rejected'); END"
     });
-    assert.throws(() => catalogues.importDat(definition, true), /match rejected/);
+    assert.throws(() => catalogues.importDat(definition, 'nes', true), /match rejected/);
     assert.equal(reader.matchesForRom('rom').length, 1);
     assert.throws(() => roms.saveInspection(reader.targetsForRom('rom')[0], inspection), /match rejected/);
     assert.equal(reader.matchesForRom('rom').length, 1);

@@ -14,15 +14,20 @@ export function registerIdentificationIpc(
   ipcMain: Pick<IpcMain, 'handle'>,
   dialog: Pick<Dialog, 'showOpenDialog' | 'showMessageBox'>,
   operations: LibraryOperations,
-  shutdown: AbortSignal
+  shutdown: AbortSignal,
+  hasSystem: (id: string) => boolean
 ): void {
   const jobs = new RendererJobs(
     { busy: 'ROM inspection is running.', destroyed: 'Inspection sender is unavailable.' },
     shutdown
   );
   ipcMain.handle(channels.listDatCatalogues, () => identification.listDats());
-  ipcMain.handle(channels.importDatCatalogue, () =>
+  ipcMain.handle(channels.importDatCatalogue, (_event, system: unknown) =>
     operations.run('DAT import', async () => {
+      const systemId = parseSystemId(system);
+      if (!hasSystem(systemId)) {
+        throw new Error('Unknown system ID.');
+      }
       const selection = await dialog.showOpenDialog({
         properties: ['openFile'],
         filters: [{ name: 'Logiqx DAT XML', extensions: ['dat', 'xml'] }]
@@ -32,6 +37,7 @@ export function registerIdentificationIpc(
       }
       return identification.importDat(
         selection.filePaths[0],
+        systemId,
         async (name) => {
           const confirmation = await dialog.showMessageBox({
             type: 'warning',

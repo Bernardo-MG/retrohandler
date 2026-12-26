@@ -229,9 +229,9 @@ async function libraryFixture(
     {
       listDats: () => dats.listDats(),
       removeDat: (id) => dats.removeDat(id),
-      importDat: async (_filename, confirm) =>
-        dats.importDat(definition, false) ??
-        ((await confirm(definition.name)) ? dats.importDat(definition, true) : null),
+      importDat: async (_filename, _systemId, confirm) =>
+        dats.importDat(definition, 'nes', false) ??
+        ((await confirm(definition.name)) ? dats.importDat(definition, 'nes', true) : null),
       evaluateRom: async () => pending,
       compareRom: async () => ({
         gameId: 1,
@@ -255,7 +255,8 @@ async function libraryFixture(
       showMessageBox: async () => ({ response: replace ? 1 : 0, checkboxChecked: false })
     },
     operations,
-    lifecycle.signal
+    lifecycle.signal,
+    (id) => id === 'nes'
   );
   const exportLibrary = new SqliteLibraryExportRepository(database.executor);
   const exporters = new Registry<ExportService>();
@@ -391,12 +392,13 @@ test('library IPC applies selected metadata and independent artwork types, and r
 test('library DAT replacement is confirmed and inspection cancellation is sender-owned', () =>
   withLibrary(async ({ api, other, romDirectory, started, allowReplacement }) => {
     const [rom] = (await api.scanRoms(romDirectory, 'nes', 'scan')).roms;
-    const imported = await api.importDatCatalogue();
+    await assert.rejects(api.importDatCatalogue('unknown'), /Unknown system ID/);
+    const imported = await api.importDatCatalogue('nes');
     assert.ok(imported);
-    assert.equal(await api.importDatCatalogue(), null);
+    assert.equal(await api.importDatCatalogue('nes'), null);
     assert.equal((await api.listDatCatalogues()).length, 1);
     allowReplacement();
-    assert.equal((await api.importDatCatalogue())?.id, imported.id);
+    assert.equal((await api.importDatCatalogue('nes'))?.id, imported.id);
     const progress: unknown[] = [];
     const unsubscribe = api.onInspectionProgress((update) => progress.push(update));
     const inspection = api.inspectRom(rom.id, 'inspect');

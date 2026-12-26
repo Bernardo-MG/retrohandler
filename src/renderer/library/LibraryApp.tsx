@@ -199,7 +199,9 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
             </details>
             <details>
               <summary>DAT catalogues</summary>
-              <button onClick={m.importDat}>Import DAT</button>
+              <button disabled={!query.systemId} onClick={() => m.importDat(query.systemId!)}>
+                Import DAT
+              </button>
               {m.dats.map((d) => (
                 <div key={d.id}>
                   {d.name} — {d.games} releases{' '}

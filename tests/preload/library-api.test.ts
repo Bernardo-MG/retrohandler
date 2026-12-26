@@ -36,7 +36,7 @@ const requests = {
   setGameGroup: [null, ['rom']],
   removeGameGroup: [1],
   listDatCatalogues: [],
-  importDatCatalogue: [],
+  importDatCatalogue: ['nes'],
   removeDatCatalogue: [1],
   inspectRom: ['rom', 'inspect'],
   inspectSystem: ['nes', 'inspect'],

@@ -15,8 +15,8 @@ test('DAT entries normalize fingerprints and reject invalid names and digests', 
 test('DAT games reject duplicate entries and catalogues reject invalid names', () => {
   const entry = new DatEntry(1, 'game.rom', []);
   assert.throws(() => new DatGame(1, 1, 'Game', null, [entry, entry]), /duplicate/);
-  assert.throws(() => new DatCatalogue(1, ' '), /catalogue name/);
-  assert.equal(new DatCatalogue(1, ' Catalogue ').name, 'Catalogue');
+  assert.throws(() => new DatCatalogue(1, ' ', 'nes'), /catalogue name/);
+  assert.equal(new DatCatalogue(1, ' Catalogue ', 'nes').name, 'Catalogue');
 });
 
 test('DAT imports reject circular parent relationships', () => {

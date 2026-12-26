@@ -2,7 +2,6 @@ import type { DesktopApi } from '../../contracts/desktop-api';
 import { ControllerState } from '../controllers/controller-state';
 import type { SettingsSnapshot, AppSettings } from '../../contracts/settings/settings';
 import type { LibraryBrowseQuery, LibraryEntry, GameGroup } from '../../contracts/library/library-browse';
-import type { DatCatalogueReceipt } from '../../contracts/identification';
 import type {
   ReferenceCatalogues,
   ArtworkType,
@@ -21,7 +20,7 @@ interface LibraryState {
   total: number;
   systems: readonly { id: string; name: string }[];
   groups: GameGroup[];
-  dats: DatCatalogueReceipt[];
+  dats: Awaited<ReturnType<DesktopApi['listDatCatalogues']>>;
   groupTitle: string;
   selected: string[];
   references: ReferenceCatalogues | null;
@@ -280,7 +279,7 @@ export class LibraryController extends ControllerState<LibraryState> {
           }
           await this.refresh(appliedQuery);
         }),
-      importDat: () => void this.mutate(() => this.api.importDatCatalogue()),
+      importDat: (systemId: string) => void this.mutate(() => this.api.importDatCatalogue(systemId)),
       removeDat: (id: number) => void this.mutate(() => this.api.removeDatCatalogue(id)),
       remove: () =>
         void this.mutate(async () => {

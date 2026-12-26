@@ -1,6 +1,7 @@
+import type { DatCatalogueSummary } from '../../../domain/model/dat-catalogue';
 import type { QueryExecutor } from '../../components/sqlite';
 import { DatCatalogue, type DatCatalogueDefinition } from '../../../domain/model/dat-catalogue';
-import type { DatCatalogueRepository, DatCatalogueSummary } from '../../../domain/repositories/dat-catalogue';
+import type { DatCatalogueRepository } from '../../../domain/repositories/dat-catalogue';
 import { refreshDatMatches } from './dat-matches';
 
 export class SqliteDatCatalogueRepository implements DatCatalogueRepository {
@@ -9,14 +10,23 @@ export class SqliteDatCatalogueRepository implements DatCatalogueRepository {
 
   // Public methods
 
-  public importDat(input: DatCatalogueDefinition, replaceExisting: boolean): DatCatalogueSummary | null {
+  public importDat(
+    input: DatCatalogueDefinition,
+    systemId: string,
+    replaceExisting: boolean
+  ): DatCatalogueSummary | null {
     const dat = DatCatalogue.normalize(input);
+    const catalogue = new DatCatalogue(null, dat.name, systemId);
     return this.executor.transaction(() => {
-      const previous = this.executor.findOne<{ id: number }>('identification.findDatSet', dat.name);
+      const previous = this.executor.findOne<{ id: number }>(
+        'identification.findDatSet',
+        dat.name,
+        catalogue.systemId
+      );
       if (previous && !replaceExisting) {
         return null;
       }
-      const id = previous?.id ?? this.insert('insertDatSet', dat.name);
+      const id = previous?.id ?? this.insert('insertDatSet', dat.name, catalogue.systemId);
       if (previous) {
         this.executor.execute('identification.deleteDatGames', id);
       }
@@ -39,7 +49,7 @@ export class SqliteDatCatalogueRepository implements DatCatalogueRepository {
         }
       }
       refreshDatMatches(this.executor, 'matchDatScope', id);
-      return { id, name: dat.name, games: dat.games.length, entries };
+      return { id, name: dat.name, systemId: catalogue.systemId, games: dat.games.length, entries };
     });
   }
 

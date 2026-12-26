@@ -1,5 +1,5 @@
+import type { DatCatalogueSummary } from '../../../domain/model/dat-catalogue';
 import type { Identification, DatComparison } from '../../../domain/services/identification-result';
-import type { DatCatalogueReceipt } from '../../../contracts/identification';
 import {
   sameInspectionTarget,
   type InspectionTarget,
@@ -63,18 +63,19 @@ export class IdentificationService {
 
   public async importDat(
     filename: string,
+    systemId: string,
     confirmReplacement: (name: string) => Promise<boolean>,
     signal?: AbortSignal
-  ): Promise<DatCatalogueReceipt | null> {
+  ): Promise<DatCatalogueSummary | null> {
     const dat = await this.datReader.read(filename, signal);
     throwIfCancelled(signal);
-    const receipt = this.catalogues.importDat(dat, false);
+    const receipt = this.catalogues.importDat(dat, systemId, false);
     if (receipt) {
       return receipt;
     }
     const confirmed = await confirmReplacement(dat.name);
     throwIfCancelled(signal);
-    return confirmed ? this.catalogues.importDat(dat, true) : null;
+    return confirmed ? this.catalogues.importDat(dat, systemId, true) : null;
   }
 
   public async inspectFile(id: number, signal?: AbortSignal): Promise<FileInspectionReceipt> {
@@ -99,7 +100,7 @@ export class IdentificationService {
     return this.inspectTargets(this.reader.targetsForSystem(systemId), options);
   }
 
-  public listDats(): DatCatalogueReceipt[] {
+  public listDats(): DatCatalogueSummary[] {
     return this.catalogues.listDats();
   }
 

@@ -66,7 +66,7 @@ test('numeric entity identities allow null before persistence and reject invalid
   const constructors = [
     (id: number | null) => new Game(id, 'Game'),
     (id: number | null) => new Company(id, 'Company'),
-    (id: number | null) => new DatCatalogue(id, 'Catalogue'),
+    (id: number | null) => new DatCatalogue(id, 'Catalogue', 'nes'),
     (id: number | null) => new DatEntry(id, 'game.rom', []),
     (id: number | null) => new DatGame(id, null, 'Game', null, [])
   ];

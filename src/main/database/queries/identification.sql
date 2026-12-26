@@ -1,8 +1,8 @@
 -- name: findDatSet
-SELECT id FROM dat_sets WHERE name = ?;
+SELECT id FROM dat_sets WHERE name = ? AND system_id = ?;
 
 -- name: insertDatSet
-INSERT INTO dat_sets (name) VALUES (?) RETURNING id;
+INSERT INTO dat_sets (name, system_id) VALUES (?, ?) RETURNING id;
 
 -- name: deleteDatGames
 DELETE FROM dat_games WHERE dat_id = ?;
@@ -23,7 +23,7 @@ INSERT INTO dat_entries (game_id, filename) VALUES (?, ?) RETURNING id;
 INSERT INTO dat_fingerprints (dat_entry_id, algorithm, hash) VALUES (?, ?, ?);
 
 -- name: listDats
-SELECT s.id, s.name,
+SELECT s.id, s.name, s.system_id AS systemId,
   (SELECT COUNT(*) FROM dat_games g WHERE g.dat_id = s.id) AS games,
   (SELECT COUNT(*) FROM dat_entries e JOIN dat_games g ON g.id = e.game_id WHERE g.dat_id = s.id) AS entries
 FROM dat_sets s ORDER BY s.name, s.id;
@@ -71,13 +71,24 @@ JOIN dat_fingerprints df ON df.algorithm = rf.algorithm AND df.hash = rf.hash
 JOIN rom_contents c ON c.id = rf.content_id
 JOIN dat_entries e ON e.id = df.dat_entry_id
 JOIN dat_games g ON g.id = e.game_id
-WHERE {{scope}}
+JOIN dat_sets s ON s.id = g.dat_id
+JOIN rom_files f ON f.id = c.file_id
+JOIN roms r ON r.id = f.rom_id
+WHERE {{scope}} AND r.system_id = s.system_id
   AND NOT EXISTS (
     SELECT 1 FROM rom_fingerprints otherRom
     JOIN dat_fingerprints otherDat ON otherDat.algorithm = otherRom.algorithm
     WHERE otherRom.content_id = rf.content_id AND otherDat.dat_entry_id = df.dat_entry_id
       AND otherRom.hash <> otherDat.hash
   );
+
+-- name: deleteRomMatches
+DELETE FROM rom_dat_matches WHERE content_id IN (
+  SELECT c.id FROM rom_contents c JOIN rom_files f ON f.id = c.file_id WHERE f.rom_id = ?
+);
+
+-- name: matchRomScope
+f.rom_id = ?
 
 -- name: matchFileScope
 c.file_id = ?

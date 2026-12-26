@@ -51,6 +51,8 @@ export class SqliteRomRepository implements RomRepository, RomFileReader {
         if (!this.executor.execute('rom.assignSystem', systemId, id)) {
           throw new Error(`ROM not found in the library: ${id}`);
         }
+        this.executor.execute('identification.deleteRomMatches', id);
+        refreshDatMatches(this.executor, 'matchRomScope', id);
       }
       return ids.length;
     });

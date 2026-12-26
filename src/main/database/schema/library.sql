@@ -126,7 +126,9 @@ CREATE TABLE rom_regions (
 
 CREATE TABLE dat_sets (
   id INTEGER PRIMARY KEY,
-  name TEXT NOT NULL UNIQUE CHECK (length(trim(name)) > 0)
+  name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+  system_id TEXT NOT NULL CHECK (length(trim(system_id)) > 0),
+  UNIQUE (system_id, name)
 ) STRICT;
 
 CREATE TABLE dat_games (

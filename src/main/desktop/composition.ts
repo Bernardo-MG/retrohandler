@@ -195,7 +195,14 @@ export async function createDesktop(root: string) {
       operations,
       ipc.signal
     );
-    registerIdentificationIpc(identification, ipc, dialog, operations, ipc.signal);
+    registerIdentificationIpc(
+      identification,
+      ipc,
+      dialog,
+      operations,
+      ipc.signal,
+      (id) => !!catalogue().get(id)
+    );
     registerMetadataProviderIpc(metadataProviders, ipc);
     registerRomMetadataIpc(
       {

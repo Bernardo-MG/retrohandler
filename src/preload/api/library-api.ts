@@ -20,7 +20,7 @@ export function createLibraryApi(client: IpcClient): LibraryApi {
     setGameGroup: (id, romIds) => client.invoke('setGameGroup', id, romIds),
     removeGameGroup: (id) => client.invoke('removeGameGroup', id),
     listDatCatalogues: () => client.invoke('listDatCatalogues'),
-    importDatCatalogue: () => client.invoke('importDatCatalogue'),
+    importDatCatalogue: (systemId) => client.invoke('importDatCatalogue', systemId),
     removeDatCatalogue: (id) => client.invoke('removeDatCatalogue', id),
     inspectRom: (romId, jobId) => client.invoke('inspectRom', romId, jobId),
     inspectSystem: (systemId, jobId) => client.invoke('inspectSystem', systemId, jobId),

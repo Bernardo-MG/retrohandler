@@ -1,7 +1,16 @@
+import { isSystemId } from './system-identity';
 import { isNumericId } from './numeric-identity';
 import { DatEntry } from './dat-entry';
 import { DatGame } from './dat-game';
 import type { FingerprintData } from './fingerprint';
+
+export interface DatCatalogueSummary {
+  id: number;
+  name: string;
+  systemId: string;
+  games: number;
+  entries: number;
+}
 
 export interface DatEntryDefinition {
   filename: string;
@@ -25,15 +34,16 @@ export class DatCatalogue {
 
   constructor(
     public readonly id: number | null,
-    name: string
+    name: string,
+    public readonly systemId: string
   ) {
     if (id !== null && !isNumericId(id)) {
       throw new Error('Invalid dat catalogue identity.');
     }
-    this.name = name.trim();
-    if (!this.name || this.name.length > 250 || this.name.includes('\0')) {
-      throw new Error('Invalid DAT catalogue name.');
+    if (!isSystemId(systemId)) {
+      throw new Error('Invalid system ID.');
     }
+    this.name = DatCatalogue.validName(name);
     Object.freeze(this);
   }
 
@@ -41,7 +51,7 @@ export class DatCatalogue {
 
   /** Validate an import as a whole before replacing any existing catalogue. */
   public static normalize(dat: DatCatalogueDefinition): DatCatalogueDefinition {
-    const catalogue = new DatCatalogue(null, dat.name);
+    const name = DatCatalogue.validName(dat.name);
     const parents = new Map<string, string | null>();
     let hasFingerprints = false;
     const games = dat.games.map((game) => {
@@ -80,7 +90,17 @@ export class DatCatalogue {
         checked.add(visited);
       }
     }
-    return { name: catalogue.name, games };
+    return { name, games };
+  }
+
+  // Private methods
+
+  private static validName(name: string): string {
+    const value = name.trim();
+    if (!value || value.length > 250 || value.includes('\0')) {
+      throw new Error('Invalid DAT catalogue name.');
+    }
+    return value;
   }
 
 }

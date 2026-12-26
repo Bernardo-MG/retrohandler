@@ -27,6 +27,7 @@ async function withLibrary<T>(
   const registry = new SqlQueryRegistry();
   const database = path.resolve(__dirname, '../../src/main/database');
   registry.load('librarySchema', path.join(database, 'schema/library.sql'));
+  registry.load('identification', path.join(database, 'queries/identification.sql'));
   registry.load('rom', path.join(database, 'queries/rom.sql'));
   registry.load('game', path.join(database, 'queries/game.sql'));
   registry.load('library', path.join(database, 'queries/library.sql'));
@@ -235,7 +236,7 @@ test('deleting a group unsets membership without deleting metadata, artwork or f
     const group = games.createGame('Game', ['a', 'b']);
     executor.execute({ sql: 'INSERT INTO rom_contents (id, file_id, bytes) VALUES (1, 1, 10)' });
     executor.execute({ sql: "INSERT INTO rom_fingerprints VALUES (1, 'crc32', '01234567')" });
-    executor.execute({ sql: "INSERT INTO dat_sets VALUES (1, 'Example')" });
+    executor.execute({ sql: "INSERT INTO dat_sets VALUES (1, 'Example', 'nes')" });
     executor.execute({ sql: "INSERT INTO dat_games (id, dat_id, name) VALUES (1, 1, 'Mario')" });
     executor.execute({ sql: "INSERT INTO dat_entries VALUES (1, 1, 'Mario.nes')" });
     executor.execute({ sql: "INSERT INTO dat_fingerprints VALUES (1, 'crc32', '01234567')" });

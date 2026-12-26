@@ -1,12 +1,8 @@
+import type { DatCatalogueSummary } from '../../domain/model/dat-catalogue';
 import type { RomData } from '../../domain/model/rom';
 import type { ScanProgress, ScanWarning } from './rom-scan';
 import type { RomFileDetails } from './rom-file-details';
-import type {
-  Identification,
-  DatCatalogueReceipt,
-  DatComparison,
-  FileInspectionReceipt
-} from '../identification';
+import type { Identification, DatComparison, FileInspectionReceipt } from '../identification';
 import type {
   LibraryBrowseQuery,
   LibraryEntry,
@@ -84,8 +80,8 @@ export interface LibraryApi {
   renameGameGroup(id: number, title: string): Promise<GameGroup>;
   setGameGroup(gameId: number | null, romIds: readonly string[]): Promise<number>;
   removeGameGroup(id: number): Promise<boolean>;
-  listDatCatalogues(): Promise<DatCatalogueReceipt[]>;
-  importDatCatalogue(): Promise<DatCatalogueReceipt | null>;
+  listDatCatalogues(): Promise<DatCatalogueSummary[]>;
+  importDatCatalogue(systemId: string): Promise<DatCatalogueSummary | null>;
   removeDatCatalogue(id: number): Promise<boolean>;
   inspectRom(romId: string, jobId: string): Promise<FileInspectionReceipt[]>;
   inspectSystem(systemId: string, jobId: string): Promise<FileInspectionReceipt[]>;
