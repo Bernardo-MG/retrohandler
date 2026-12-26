@@ -9,6 +9,10 @@ import { DatGame } from '../../../domain/model/dat-game';
 import { DatEntry } from '../../../domain/model/dat-entry';
 import type { IdentificationReader } from '../../identification/identification-reader';
 
+import type { DatGameQuery, DatGameRecord, DatGameDetails } from '../../../contracts/dat-browse';
+import type { LibraryPage } from '../../../contracts/library/library-browse';
+import type { RomData } from '../../../domain/model/rom';
+
 interface DigestRow {
   algorithm: FingerprintAlgorithm | null;
   hash: string | null;
@@ -64,6 +68,30 @@ export class SqliteIdentificationReader implements IdentificationReader {
     return this.executor.findOne<InspectionTarget>('identification.findTarget', fileId);
   }
 
+  public getDatGame(id: number): DatGameDetails | null {
+    const definition = this.definitions('datGameScope', id)[0];
+    return definition
+      ? {
+          definition,
+          matchingRoms: this.executor.findAll<RomData>('identification.matchingRomsForDatGame', id)
+        }
+      : null;
+  }
+
+  public queryDatGames(query: DatGameQuery): LibraryPage<DatGameRecord> {
+    const search = query.search.trim();
+    const params = [query.datId, search];
+    return {
+      items: this.executor.findAll<DatGameRecord>(
+        'identification.queryDatGames',
+        ...params,
+        query.limit,
+        query.offset
+      ),
+      total: this.executor.findRequired<{ total: number }>('identification.countDatGames', ...params).total
+    };
+  }
+
   public matchesForRom(romId: string): ContentMatch[] {
     return this.executor.findAll<ContentMatch>('identification.matchesForRom', romId);
   }
@@ -79,7 +107,7 @@ export class SqliteIdentificationReader implements IdentificationReader {
   // Private methods
 
   private definitions(
-    scope: 'matchedDefinitionsScope' | 'definitionScope',
+    scope: 'matchedDefinitionsScope' | 'definitionScope' | 'datGameScope',
     ...values: (string | number)[]
   ): DatGameComparisonInput[] {
     const sql = this.executor.queries.render('identification.definitions', {

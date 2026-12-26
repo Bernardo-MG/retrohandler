@@ -16,6 +16,9 @@ import type { RomContentInspector, InspectionObservation } from './content-inspe
 import { DiscDescriptorReader } from '../../rom/disc-descriptor-reader';
 import { DescriptorInventoryReader } from './descriptor-inventory';
 
+import type { DatGameQuery, DatGameRecord, DatGameDetails } from '../../../contracts/dat-browse';
+import type { LibraryPage } from '../../../contracts/library/library-browse';
+
 export interface IdentificationOptions {
   signal?: AbortSignal;
   onProgress?: (receipt: FileInspectionReceipt, processed: number, total: number) => void;
@@ -63,6 +66,14 @@ export class IdentificationService {
       this.comparisonContext(romId, files),
       descriptors
     );
+  }
+
+  public getDatGame(id: number): DatGameDetails | null {
+    return this.reader.getDatGame(id);
+  }
+
+  public queryDatGames(query: DatGameQuery): LibraryPage<DatGameRecord> {
+    return this.reader.queryDatGames(query);
   }
 
   public async importDat(

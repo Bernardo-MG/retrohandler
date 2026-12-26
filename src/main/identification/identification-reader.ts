@@ -3,7 +3,12 @@ import type { RomContentComparisonInput } from '../../domain/services/inspection
 import type { DatGameComparisonInput } from '../../domain/services/dat-definition';
 import type { ContentMatch } from '../../domain/services/inspection-evidence';
 
+import type { DatGameQuery, DatGameRecord, DatGameDetails } from '../../contracts/dat-browse';
+import type { LibraryPage } from '../../contracts/library/library-browse';
+
 export interface IdentificationReader {
+  queryDatGames(query: DatGameQuery): LibraryPage<DatGameRecord>;
+  getDatGame(id: number): DatGameDetails | null;
   targetsForRom(romId: string): InspectionTarget[];
   targetsForSystem(systemId: string): InspectionTarget[];
   findTarget(fileId: number): InspectionTarget | null;

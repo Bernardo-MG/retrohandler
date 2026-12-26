@@ -22,6 +22,8 @@ import type {
 import type { CoverLookup, CoverSearch } from '../plugins/artwork';
 import type { RegistryIdentity } from '../registry-identity';
 
+import type { DatGameQuery, DatGameRecord, DatGameDetails } from '../dat-browse';
+
 export interface RomScanReceipt {
   root: string;
   systemId: string;
@@ -80,6 +82,8 @@ export interface LibraryApi {
   renameGameGroup(id: number, title: string): Promise<GameGroup>;
   setGameGroup(gameId: number | null, romIds: readonly string[]): Promise<number>;
   removeGameGroup(id: number): Promise<boolean>;
+  queryDatGames(query: DatGameQuery): Promise<LibraryPage<DatGameRecord>>;
+  getDatGame(id: number): Promise<DatGameDetails | null>;
   listDatCatalogues(): Promise<DatCatalogueSummary[]>;
   chooseDatFile(): Promise<string | null>;
   importDatCatalogue(

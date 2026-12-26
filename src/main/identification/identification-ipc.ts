@@ -7,11 +7,15 @@ import type { LibraryOperations } from '../library/library-operations';
 import { RendererJobs, sendProgress } from '../ipc/renderer-jobs';
 import { parseRecordId, parseJobId, parseRomId, parseSystemId } from '../library/library-validation';
 
+import { isRecord, isText, isIntegerInRange } from '../../contracts/validation';
+
 export function registerIdentificationIpc(
   identification: Pick<
     IdentificationService,
     | 'assignDatSystem'
     | 'listDats'
+    | 'queryDatGames'
+    | 'getDatGame'
     | 'importDat'
     | 'removeDat'
     | 'inspectRom'
@@ -30,6 +34,24 @@ export function registerIdentificationIpc(
     shutdown
   );
   ipcMain.handle(channels.listDatCatalogues, () => identification.listDats());
+  ipcMain.handle(channels.queryDatGames, (_event, query: unknown) => {
+    if (
+      !isRecord(query) ||
+      !isText(query.search, 1024) ||
+      query.search.includes('\0') ||
+      !isIntegerInRange(query.offset, 0, Number.MAX_SAFE_INTEGER) ||
+      !isIntegerInRange(query.limit, 1, 500)
+    ) {
+      throw new Error('Invalid DAT game query.');
+    }
+    return identification.queryDatGames({
+      datId: parseRecordId(query.datId),
+      search: query.search,
+      offset: query.offset,
+      limit: query.limit
+    });
+  });
+  ipcMain.handle(channels.getDatGame, (_event, id: unknown) => identification.getDatGame(parseRecordId(id)));
   ipcMain.handle(channels.chooseDatFile, async () => {
     const selection = await dialog.showOpenDialog({
       properties: ['openFile'],

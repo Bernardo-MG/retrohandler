@@ -580,3 +580,43 @@ test('DAT matching follows system assignment without reinspection', () =>
       assert.deepEqual(repository.contentsForRom(id), contents);
     });
   }));
+
+test('DAT browsing scopes literal searches and pages to a catalogue and returns recorded matches', async () => {
+  await withTestDirectory('dat-browse-', async (root) => {
+    await withLibrary(async ({ catalogues, service, romRepository }) => {
+      const definition: DatCatalogueDefinition = {
+        name: 'Browse',
+        games: ['Alpha', 'Beta %', 'Gamma'].map((name) => ({
+          name,
+          parent: null,
+          entries: [{ filename: 'game.nes', fingerprints: [{ algorithm: 'sha1', hash: SHA }] }]
+        }))
+      };
+      const catalogue = catalogues.importDat(definition, 'nes', false)!;
+      catalogues.importDat(definition, 'snes', false);
+      const query = { datId: catalogue.id, search: '', offset: 1, limit: 1 };
+      const page = service.queryDatGames(query);
+      assert.equal(page.total, 3);
+      assert.deepEqual(
+        page.items.map(({ name }) => name),
+        ['Beta %']
+      );
+      assert.equal(service.queryDatGames({ ...query, search: '%', offset: 0 }).total, 1);
+      assert.equal(service.queryDatGames({ ...query, search: 'ALPHA', offset: 0 }).total, 1);
+      assert.deepEqual(service.queryDatGames({ ...query, offset: 3 }), { items: [], total: 3 });
+      const id = page.items[0].id;
+      assert.deepEqual(service.getDatGame(id)?.matchingRoms, []);
+      await writeFile(path.join(root, 'game.nes'), '123456789');
+      const romId = register(romRepository, root, 'game.nes');
+      await service.inspectRom(romId);
+      const details = service.getDatGame(id);
+      assert.equal(details?.definition.name, 'Beta %');
+      assert.deepEqual(details?.definition.entries[0].fingerprints, [{ algorithm: 'sha1', hash: SHA }]);
+      assert.deepEqual(
+        details?.matchingRoms.map((release) => release.id),
+        [romId]
+      );
+      assert.equal(service.getDatGame(Number.MAX_SAFE_INTEGER), null);
+    });
+  });
+});

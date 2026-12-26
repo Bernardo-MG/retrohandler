@@ -227,6 +227,8 @@ async function libraryFixture(
   registerIdentificationIpc(
     {
       listDats: () => dats.listDats(),
+      queryDatGames: () => ({ items: [], total: 0 }),
+      getDatGame: () => null,
       assignDatSystem: (id, systemId) => dats.assignSystem(id, systemId),
       removeDat: (id) => dats.removeDat(id),
       importDat: async (_filename, systemId, replace) => dats.importDat(definition, systemId, replace),

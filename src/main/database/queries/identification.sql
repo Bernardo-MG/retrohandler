@@ -154,3 +154,26 @@ g.id IN (
   JOIN rom_files f ON f.id = c.file_id
   WHERE f.rom_id = ?
 )
+
+-- name: datGameScope
+g.id = ?
+
+-- name: queryDatGames
+SELECT id, name, parent_id AS parentId FROM dat_games
+WHERE dat_id = ? AND instr(lower(name), lower(?)) > 0
+ORDER BY name COLLATE NOCASE, id LIMIT ? OFFSET ?;
+
+-- name: countDatGames
+SELECT COUNT(*) AS total FROM dat_games
+WHERE dat_id = ? AND instr(lower(name), lower(?)) > 0;
+
+-- name: matchingRomsForDatGame
+SELECT DISTINCT r.id, r.game_id AS gameId, r.system_id AS systemId, r.title, r.version,
+  r.path, r.entry_name AS entryName
+FROM dat_entries e
+JOIN rom_dat_matches m ON m.dat_entry_id = e.id
+JOIN rom_contents c ON c.id = m.content_id
+JOIN rom_files f ON f.id = c.file_id
+JOIN roms r ON r.id = f.rom_id
+WHERE e.game_id = ?
+ORDER BY r.title COLLATE NOCASE, r.id;

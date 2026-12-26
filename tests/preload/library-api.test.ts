@@ -36,6 +36,8 @@ const requests = {
   setGameGroup: [null, ['rom']],
   removeGameGroup: [1],
   listDatCatalogues: [],
+  queryDatGames: [{ datId: 1, search: '', offset: 0, limit: 20 }],
+  getDatGame: [1],
   chooseDatFile: [],
   importDatCatalogue: ['catalogue.dat', 'nes', false],
   assignDatSystem: [1, 'nes'],

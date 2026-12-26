@@ -48,6 +48,8 @@ export const channels = {
   setGameGroup: 'game:assign',
   removeGameGroup: 'game:remove',
   listDatCatalogues: 'dat:list',
+  queryDatGames: 'dat:query-games',
+  getDatGame: 'dat:get-game',
   chooseDatFile: 'dat:choose-file',
   importDatCatalogue: 'dat:import',
   assignDatSystem: 'dat:assign-system',
