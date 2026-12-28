@@ -17,7 +17,21 @@ export class RomDetailController extends ControllerState<RomDetailState> {
 
   private revision = 0;
 
-  constructor(private readonly api: DesktopApi) {
+  constructor(
+    private readonly api: Pick<
+      DesktopApi,
+      | 'applyRomMetadata'
+      | 'assignRomArtwork'
+      | 'getRomFiles'
+      | 'getRomIdentification'
+      | 'getRomMetadata'
+      | 'listArtworkProviders'
+      | 'listRomArtworks'
+      | 'removeRomArtwork'
+      | 'searchRomArtwork'
+      | 'updateRomMetadata'
+    >
+  ) {
     super(LibrarySelection.emptyDetail());
   }
 

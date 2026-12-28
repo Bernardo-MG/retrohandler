@@ -7,7 +7,7 @@ import { COMPLETENESS_STATUSES } from '../../src/contracts/identification';
 const coverage = Object.fromEntries(COMPLETENESS_STATUSES.map((status) => [status, 0])) as DatCoverage;
 
 test('DAT browsing forwards queries and reports missing reference games', async () => {
-  const query = { datId: 4, search: 'Mario', offset: 50, limit: 50 };
+  const query = { datId: 4, search: 'Mario', coverage: undefined, offset: 50, limit: 50 };
   const page = { items: [], total: 0 };
   const controller = new DatBrowserController({
     getDatCoverage: async (id) => {
@@ -23,9 +23,17 @@ test('DAT browsing forwards queries and reports missing reference games', async 
       return null;
     }
   });
-  assert.deepEqual(await controller.coverage(4), coverage);
-  assert.deepEqual(await controller.page(query), page);
-  assert.deepEqual(await controller.detail(7), { detail: null, error: 'Reference game no longer exists.' });
+  await controller.loadCoverage(4);
+  assert.deepEqual(controller.getSnapshot().coverage, coverage);
+  controller.changeQuery({ search: 'Mario', offset: 50 });
+  await controller.loadPage(4);
+  assert.deepEqual(controller.getSnapshot().page, page);
+  await controller.setSelected(7);
+  assert.equal(controller.getSnapshot().detailError, 'Reference game no longer exists.');
+  controller.changeQuery({ search: 'Zelda' });
+  assert.equal(controller.getSnapshot().selected, null);
+  assert.equal(controller.getSnapshot().offset, 0);
+  controller.dispose();
   assert.deepEqual(await controller.assignedCoverage([{ id: 4 }]), { 4: coverage });
   assert.deepEqual(await controller.assignedCoverage([]), {});
 });

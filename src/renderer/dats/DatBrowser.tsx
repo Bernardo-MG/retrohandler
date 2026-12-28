@@ -1,7 +1,7 @@
 import { COMPLETENESS_STATUSES } from '../../contracts/identification';
 import type { DatCatalogueSummary } from '../../domain/model/dat-catalogue';
 
-const pageSize = 50;
+import { pageSize } from './DatBrowserController';
 
 import { useDatBrowserView } from './useDatBrowserView';
 
