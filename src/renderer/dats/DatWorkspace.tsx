@@ -62,7 +62,7 @@ export function DatWorkspace({
         </button>
       </div>
       {importOpen && (
-        <fieldset disabled={busy}>
+        <fieldset className="dat-import" disabled={busy}>
           <legend>Import catalogue</legend>
           <label>
             Assigned system{' '}
@@ -82,7 +82,7 @@ export function DatWorkspace({
         </fieldset>
       )}
       <div className={catalogue ? 'dat-split' : undefined}>
-        <div>
+        <div className="dat-results">
           <table>
             <thead>
               <tr>

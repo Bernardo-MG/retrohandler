@@ -140,3 +140,21 @@
 .provider-search > label {
   max-width: 640px;
 }
+
+.release-tabs button {
+  text-transform: capitalize;
+}
+
+.release-panel h3 {
+  font-size: 18px;
+  margin: 12px 0;
+}
+
+.release-panel section > p {
+  line-height: 1.6;
+}
+
+.release-panel .release-tabs button[aria-pressed='true'] {
+  background: var(--primary);
+  color: white;
+}

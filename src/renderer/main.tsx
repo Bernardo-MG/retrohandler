@@ -6,6 +6,7 @@ import './app/theme.css';
 import './app/base.css';
 import './library/library.css';
 import './library/rom-detail.css';
+import './dats/dats.css';
 import './export/export.css';
 import './settings/settings.css';
 

@@ -33,7 +33,9 @@ export function DatBrowser({
   } = useDatBrowserView(catalogue);
   return (
     <section className="dat-workspace">
-      <button onClick={onBack}>Back</button>
+      <button className="secondary" onClick={onBack}>
+        Back
+      </button>
       <h2>{catalogue.name}</h2>
       <p>{catalogue.games} reference games · Recorded coverage (not a filesystem scan)</p>
       {coverageError && <p role="alert">{coverageError}</p>}
@@ -55,7 +57,7 @@ export function DatBrowser({
         </label>
       </div>
       <div className={selected !== null ? 'dat-split' : undefined}>
-        <div>
+        <div className="dat-results">
           {error ? (
             <p role="alert">{error}</p>
           ) : !page ? (
@@ -75,7 +77,9 @@ export function DatBrowser({
                       <td>
                         <button onClick={() => setSelected(game.id)}>{game.name}</button>
                       </td>
-                      <td>{game.recordedCoverage}</td>
+                      <td>
+                        <span className="release-status">{game.recordedCoverage}</span>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
