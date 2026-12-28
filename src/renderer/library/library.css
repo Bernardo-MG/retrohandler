@@ -185,3 +185,26 @@
 .library-catalogues button {
   margin: 3px 0;
 }
+
+.library-systems {
+  margin-top: 24px;
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+}
+
+.library-systems h2 {
+  margin: 0 12px 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.library-systems button {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+}
+
+.library-systems small {
+  color: var(--muted);
+}

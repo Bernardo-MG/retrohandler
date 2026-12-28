@@ -1,7 +1,7 @@
 import type { DesktopApi } from '../../contracts/desktop-api';
 import { ControllerState } from '../controllers/controller-state';
 import type { SettingsSnapshot, AppSettings } from '../../contracts/settings/settings';
-import type { LibraryBrowseQuery, LibraryEntry, GameGroup } from '../../contracts/library/library-browse';
+import type { LibraryBrowseQuery, LibraryEntry, GameGroup, LibrarySystemCounts } from '../../contracts/library/library-browse';
 import type {
   ReferenceCatalogues,
   ArtworkType,
@@ -19,6 +19,7 @@ interface LibraryState {
   rows: LibraryEntry[];
   total: number;
   systems: readonly { id: string; name: string }[];
+  systemCounts: LibrarySystemCounts[];
   groups: GameGroup[];
   dats: Awaited<ReturnType<DesktopApi['listDatCatalogues']>>;
   groupTitle: string;
@@ -60,6 +61,7 @@ export class LibraryController extends ControllerState<LibraryState> {
       rows: [],
       total: 0,
       systems: [],
+      systemCounts: [],
       groups: [],
       dats: [],
       groupTitle: '',
@@ -150,11 +152,12 @@ export class LibraryController extends ControllerState<LibraryState> {
     if (signal?.aborted) {
       return;
     }
-    const [configuration, games, catalogues, refs] = await Promise.all([
+    const [configuration, games, catalogues, refs, statistics] = await Promise.all([
       this.api.getSystemConfiguration(),
       this.api.listGameGroups(),
       this.api.listDatCatalogues(),
-      this.api.getReferenceCatalogues()
+      this.api.getReferenceCatalogues(),
+      this.api.getLibraryStatistics()
     ]);
     if (signal?.aborted) {
       return;
@@ -165,6 +168,7 @@ export class LibraryController extends ControllerState<LibraryState> {
       appliedQuery: next,
       selected: [],
       systems: configuration.catalogue.systems,
+      systemCounts: statistics.systems,
       groups: games,
       dats: catalogues,
       references: refs
@@ -194,6 +198,14 @@ export class LibraryController extends ControllerState<LibraryState> {
         void this.run(() => this.refresh(next));
       },
       rememberExport: this.preferences.rememberExport,
+      selectSystem: (systemId: string | null) =>
+        this.run(async () => {
+          const next = { ...appliedQuery, systemId, offset: 0 };
+          await this.refresh(next);
+          this.romDetail.close();
+          this.update({ query: next });
+          this.preferences.rememberLibrary({ ...this.preferences.getSnapshot().library, systemId });
+        }),
       search: () =>
         this.run(async () => {
           await this.refresh({ ...query, offset: 0 });

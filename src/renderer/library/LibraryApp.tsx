@@ -9,6 +9,7 @@ import { AppShell } from '../app/AppShell';
 import { useLibraryApp } from './useLibraryApp';
 
 export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
+  const [scanSystemId, setScanSystemId] = useState('');
   const [datSystemId, setDatSystemId] = useState('');
   const [workspace, setWorkspace] = useState<'library' | 'dats'>('library');
   const m = useLibraryApp(initial);
@@ -36,6 +37,38 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
     <AppShell
       workspace={m.panel === 'settings' ? 'configuration' : workspace}
       navigationDisabled={busy || m.panel !== null}
+      sidebar={workspace === 'library' && m.panel !== 'settings' && (
+        <nav className="library-systems" aria-label="Library systems">
+          <h2>Systems</h2>
+          <button
+            aria-current={m.appliedQuery.systemId === null ? 'page' : undefined}
+            disabled={busy || m.panel !== null}
+            onClick={() => {
+              setScanSystemId('');
+              void m.selectSystem(null);
+            }}
+          >
+            All systems
+          </button>
+          {m.systems.map((system) => {
+            const count = m.systemCounts.find((row) => row.systemId === system.id)?.romCount ?? 0;
+            return count > 0 ? (
+              <button
+                key={system.id}
+                aria-current={m.appliedQuery.systemId === system.id ? 'page' : undefined}
+                disabled={busy || m.panel !== null}
+                onClick={() => {
+                  setScanSystemId('');
+                  void m.selectSystem(system.id);
+                }}
+              >
+                <span>{system.name}</span>
+                <small>{count}</small>
+              </button>
+            ) : null;
+          })}
+        </nav>
+      )}
       onNavigate={(next, opener) => {
         if (next === 'configuration') {
           modalOpener.current = opener;
@@ -64,12 +97,12 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
         <legend>Library</legend>
         <div className="library-toolbar">
           <label>
-            System{' '}
+            Scan system{' '}
             <select
-              value={query.systemId ?? ''}
-              onChange={(e) => m.changeFilters({ systemId: e.target.value || null })}
+              value={scanSystemId || m.appliedQuery.systemId || ''}
+              onChange={(e) => setScanSystemId(e.target.value)}
             >
-              <option value="">All systems</option>
+              <option value="">Select system</option>
               {m.systems.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
@@ -77,8 +110,12 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
               ))}
             </select>
           </label>
-          <button disabled={!query.systemId} onClick={() => m.scan(query.systemId!)}>
-            Scan folder
+          <button
+            className="primary"
+            disabled={!m.systems.some((s) => s.id === (scanSystemId || m.appliedQuery.systemId))}
+            onClick={() => m.scan(scanSystemId || m.appliedQuery.systemId!)}
+          >
+            Scan games
           </button>
           <button disabled={!query.systemId} onClick={() => m.inspectSystem(query.systemId!)}>
             Inspect system
