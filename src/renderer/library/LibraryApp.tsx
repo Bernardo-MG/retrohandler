@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SettingsSnapshot } from '../../contracts/settings/settings';
 import { RomDetailView } from './RomDetailView';
 import { IDENTIFICATION_STATUSES, COMPLETENESS_STATUSES } from '../../contracts/identification';
@@ -7,15 +7,18 @@ import { SettingsPanel } from '../settings/SettingsPanel';
 import { RomProviderPanel } from './RomProviderPanel';
 import { ScanDialog } from './ScanDialog';
 import { AppShell } from '../app/AppShell';
+import { AssignedCatalogues } from './AssignedCatalogues';
 import { useLibraryApp } from './useLibraryApp';
 
 export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
+  const [bulk, setBulk] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
   const [datSystemId, setDatSystemId] = useState('');
   const [workspace, setWorkspace] = useState<'library' | 'dats'>('library');
   const m = useLibraryApp(initial);
 
   const { query, detail, busy } = m;
+  const assignedCatalogues = useMemo(() => m.dats.filter((dat) => dat.systemId === m.appliedQuery.systemId), [m.dats, m.appliedQuery.systemId]);
   const modalOpener = useRef<HTMLButtonElement | null>(null);
   const releaseOpener = useRef<HTMLButtonElement | null>(null);
   const releaseId = detail?.romId;
@@ -103,6 +106,14 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
           {m.progress || 'Working…'} {m.canCancel && <button onClick={m.cancel}>Cancel job</button>}
         </p>
       )}
+      {workspace === 'library' && m.panel !== 'settings' && (
+        <AssignedCatalogues
+          catalogues={assignedCatalogues}
+          busy={busy}
+          onBrowse={() => setWorkspace('dats')}
+        />
+      )}
+      <div className={workspace === 'library' && m.panel !== 'settings' && detail ? 'library-split' : undefined}>
       <fieldset
         hidden={workspace !== 'library' || m.panel === 'settings'}
         className="library-browser"
@@ -110,6 +121,9 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
       >
         <legend>Releases</legend>
         <div className="library-toolbar">
+          <button aria-pressed={m.settings.library.view === 'list'} onClick={() => m.setView('list')}>List</button>
+          <button aria-pressed={m.settings.library.view === 'grid'} onClick={() => m.setView('grid')}>Gallery</button>
+          <button aria-pressed={bulk} onClick={() => setBulk(!bulk)}>{bulk ? 'Hide selection' : 'Select releases'}</button>
           <button disabled={!query.systemId} onClick={() => m.inspectSystem(query.systemId!)}>
             Inspect system
           </button>
@@ -185,7 +199,7 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
           </label>
           <button onClick={m.search}>Apply filters</button>
         </div>
-        <div className="library-selection">
+        <div className="library-selection" hidden={!bulk}>
           <p>
             {m.total} releases · {m.selected.length} selected
           </p>
@@ -214,7 +228,7 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
           </button>
         </div>
         <div className="library-catalogues">
-          <details>
+          <details hidden={!bulk}>
             <summary>Game groups</summary>
             {m.groups.map((g) => (
               <div key={g.id}>
@@ -243,8 +257,8 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
           ) : m.settings.library.view === 'grid' ? (
             <ul className="library-card-grid">
               {m.rows.map((r) => (
-                <li key={r.id}>
-                  <label>
+                <li key={r.id} className={releaseId === r.id ? 'release-selected' : undefined}>
+                  <label hidden={!bulk}>
                     <input
                       type="checkbox"
                       checked={m.selected.includes(r.id)}
@@ -280,9 +294,9 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
             <table>
               <thead>
                 <tr>
-                  <th>Select</th>
+                  {bulk && <th>Select</th>}
                   <th>Title</th>
-                  <th>System</th>
+                  {!m.appliedQuery.systemId && <th>System</th>}
                   <th>Group</th>
                   <th>Files</th>
                   <th>Identification</th>
@@ -291,15 +305,15 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
               </thead>
               <tbody>
                 {m.rows.map((r) => (
-                  <tr key={r.id}>
-                    <td>
+                  <tr key={r.id} className={releaseId === r.id ? 'release-selected' : undefined}>
+                    {bulk && <td>
                       <input
                         aria-label={`Select ${r.title}`}
                         type="checkbox"
                         checked={m.selected.includes(r.id)}
                         onChange={() => m.toggle(r.id)}
                       />
-                    </td>
+                    </td>}
                     <td>
                       <button
                         onClick={(event) => {
@@ -307,10 +321,11 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
                           m.open(r.id);
                         }}
                       >
+                        {r.boxartFilename && <img className="release-thumbnail" src={`retro-art://cover/${r.boxartFilename}`} alt="" />}
                         {r.title}
                       </button>
                     </td>
-                    <td>{r.systemId}</td>
+                    {!m.appliedQuery.systemId && <td>{r.systemId}</td>}
                     <td>{r.gameTitle ?? '—'}</td>
                     <td>{r.fileCount}</td>
                     <td>{r.identificationStatus}</td>
@@ -390,10 +405,9 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
           {!m.dats.length && <p>No DAT catalogues imported.</p>}
         </fieldset>
       )}
-      <div hidden={workspace !== 'library' || m.panel === 'settings'}>
-        <RomDetailView model={m} />
-      </div>
-      {workspace === 'library' && m.panel === null && (
+      <aside className="library-inspector" hidden={workspace !== 'library' || m.panel === 'settings'}>
+        <RomDetailView key={releaseId} model={m} />
+      {workspace === 'library' && m.panel === null && detail && (
         <RomProviderPanel
           key={JSON.stringify([detail?.romId ?? null, detail?.systemId ?? null])}
           preferences={m.settings.metadata}
@@ -403,6 +417,11 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
           onApply={m.applyMetadata}
           onEnrich={m.enrich}
         />
+      )}
+      </aside>
+      </div>
+      {workspace === 'library' && m.panel === null && !detail && (
+        <details><summary>Provider enrichment</summary><RomProviderPanel preferences={m.settings.metadata} detail={detail} systemId={query.systemId} busy={busy} onApply={m.applyMetadata} onEnrich={m.enrich} /></details>
       )}
       {scanOpen && (
         <ScanDialog

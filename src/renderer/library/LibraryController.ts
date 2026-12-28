@@ -197,6 +197,8 @@ export class LibraryController extends ControllerState<LibraryState> {
         this.setPanel(null);
         void this.run(() => this.refresh(next));
       },
+      setView: (view: 'list' | 'grid') =>
+        this.preferences.rememberLibrary({ ...this.preferences.getSnapshot().library, view }),
       rememberExport: this.preferences.rememberExport,
       selectSystem: (systemId: string | null) =>
         this.run(async () => {

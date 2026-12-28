@@ -247,3 +247,70 @@
   gap: 8px;
   margin-top: 24px;
 }
+
+.library-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 380px);
+  gap: 16px;
+  align-items: start;
+}
+
+.library-inspector {
+  min-width: 0;
+}
+
+.library-split .library-inspector {
+  position: sticky;
+  top: 16px;
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+}
+
+.library-results table {
+  min-width: 0;
+}
+
+.library-results .release-selected,
+.library-card-grid .release-selected {
+  background: var(--selection);
+}
+
+.release-thumbnail {
+  width: 32px;
+  height: 40px;
+  object-fit: contain;
+  vertical-align: middle;
+  margin-right: 8px;
+}
+
+.assigned-catalogues {
+  border: 1px solid var(--border);
+  padding: 12px;
+  margin-bottom: 16px;
+  border-radius: 6px;
+}
+
+.assigned-catalogues summary {
+  cursor: pointer;
+}
+
+.assigned-catalogues > div {
+  margin: 12px 0;
+}
+
+.library-browser [hidden],
+.release-panel [hidden] {
+  display: none;
+}
+
+.release-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 12px 0;
+}
+
+.release-tabs button[aria-pressed='true'],
+.library-toolbar button[aria-pressed='true'] {
+  background: var(--selection);
+}

@@ -1,9 +1,11 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ARTWORK_TYPES } from '../../contracts/metadata/rom-metadata';
 import type { useLibraryApp } from './useLibraryApp';
 
 export function RomDetailView({ model: m }: { model: ReturnType<typeof useLibraryApp> }) {
   const { detail, busy } = m;
+  const [tab, setTab] = useState<'overview' | 'files' | 'identification' | 'artwork'>('overview');
+  const [editing, setEditing] = useState(false);
   const heading = useRef<HTMLLegendElement>(null);
   const releaseId = detail?.romId;
   const focusedRelease = useRef<string | undefined>(undefined);
@@ -33,6 +35,12 @@ export function RomDetailView({ model: m }: { model: ReturnType<typeof useLibrar
         <button onClick={() => m.inspect(detail.romId)}>Inspect files</button>
         <button onClick={() => m.relocate(detail.romId, detail.entryName)}>Relocate directory</button>
       </div>
+      <nav className="release-tabs" aria-label="Release sections">
+        {(['overview', 'files', 'identification', 'artwork'] as const).map((section) => (
+          <button key={section} aria-pressed={tab === section} onClick={() => setTab(section)}>{section}</button>
+        ))}
+      </nav>
+      <section hidden={tab !== 'files'}>
       <ul className="release-files">
         {m.files.map((f) => (
           <li key={f.id}>
@@ -40,6 +48,8 @@ export function RomDetailView({ model: m }: { model: ReturnType<typeof useLibrar
           </li>
         ))}
       </ul>
+      </section>
+      <section hidden={tab !== 'identification'}>
       <p>
         {m.identity?.status} · {m.identity?.completeness?.status ?? 'unknown'}
       </p>
@@ -48,7 +58,17 @@ export function RomDetailView({ model: m }: { model: ReturnType<typeof useLibrar
           {c.datName}: {c.name} — {c.confidence}, {c.completeness.matched}/{c.completeness.expected}
         </p>
       ))}
-      <h3>Metadata</h3>
+      </section>
+      <section hidden={tab !== 'overview'}>
+      <h3>{detail.title}</h3>
+      {!editing && <>
+        <p>{detail.description ?? 'No description'}</p>
+        <p>Release date: {detail.releaseDate ?? 'Unknown'}</p>
+        <p>Developers: {detail.developers.join(', ') || 'Unknown'}</p>
+        <p>Publishers: {detail.publishers.join(', ') || 'Unknown'}</p>
+        <button onClick={() => setEditing(true)}>Edit metadata</button>
+      </>}
+      <div hidden={!editing}>
       <div className="release-form">
         <label>
           Title <input value={detail.title} onChange={(e) => m.changeMetadata({ title: e.target.value })} />
@@ -115,6 +135,9 @@ export function RomDetailView({ model: m }: { model: ReturnType<typeof useLibrar
       <button className="primary" onClick={m.saveMetadata}>
         Save metadata
       </button>
+      </div>
+      </section>
+      <section hidden={tab !== 'artwork'}>
       <h3>Artwork</h3>
       <div className="release-artwork">
         {ARTWORK_TYPES.map((type) => (
@@ -151,6 +174,7 @@ export function RomDetailView({ model: m }: { model: ReturnType<typeof useLibrar
           </div>
         </>
       )}
+      </section>
     </fieldset>
   );
 }
