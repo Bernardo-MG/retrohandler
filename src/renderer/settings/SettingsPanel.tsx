@@ -1,16 +1,16 @@
-import { useState } from 'react';
 import { formatSize } from '../utils/format-size';
 import { SystemManagement } from '../systems/SystemManagement';
 import { PluginManagement } from '../plugins/PluginManagement';
-import { useSettings, type SettingsPanelProps } from './useSettings';
+import { type SettingsPanelProps } from './useSettings';
 
 const sections = ['Systems', 'Plugins', 'Storage'] as const;
 
+import { useSettingsPanelView } from './useSettingsPanelView';
+
 export function SettingsPanel(props: SettingsPanelProps) {
-  const [section, setSection] = useState<(typeof sections)[number]>('Systems');
-  const model = useSettings(props);
   const {
-    onClose,
+    section,
+    setSection,
     storage,
     storageLoading,
     storageError,
@@ -21,16 +21,10 @@ export function SettingsPanel(props: SettingsPanelProps) {
     refreshStorage,
     cleanup,
     clearCatalogue,
-    openStorageFolder
-  } = model;
-  const dirty = systems.dirty || plugins.dirty;
-
-  function close() {
-    if (!dirty || window.confirm('Discard unsaved configuration changes?')) {
-      onClose();
-    }
-  }
-
+    openStorageFolder,
+    dirty,
+    close
+  } = useSettingsPanelView(props);
   return (
     <section className="settings-panel" aria-label="Configuration">
       <nav className="configuration-navigation" aria-label="Configuration sections">

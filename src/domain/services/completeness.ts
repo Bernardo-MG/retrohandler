@@ -3,7 +3,7 @@ import type { Completeness, CompletenessStatus } from './completeness-result';
 import type { ContentMatch } from './inspection-evidence';
 import type { FileObservation, ClassifiedContent } from './inspection-evidence';
 import { type FingerprintAlgorithm, isStrongFingerprint } from '../model/fingerprint';
-import type { DatGameComparisonInput } from './dat-definition';
+import type { DatGameComparisonInput } from '../model/dat-definition';
 import { bestAssignment, fingerprintStrength } from './content-assignment';
 import type { DescriptorInventory } from './descriptor-inventory';
 

@@ -1,4 +1,4 @@
-import { useModalDialog } from '../hooks/useModalDialog';
+import { useExportDialog } from './useExportDialog';
 import { MAX_EXPORT_MAPPING_LENGTH } from '../../contracts/plugins/export';
 import { useExport, type ExportViewModel, type ExportPanelProps } from './useExport';
 
@@ -9,7 +9,7 @@ export function ExportPanel(props: ExportPanelProps) {
 }
 
 function ExportPanelView({ model }: { model: ExportViewModel }) {
-  const dialog = useModalDialog();
+  const { dialog, cancel } = useExportDialog(model);
 
   const {
     systemId,
@@ -40,17 +40,7 @@ function ExportPanelView({ model }: { model: ExportViewModel }) {
   } = model;
 
   return (
-    <dialog
-      ref={dialog}
-      className="export-overlay"
-      aria-label="Configuration export"
-      onCancel={(event) => {
-        event.preventDefault();
-        if (!busy) {
-          onClose();
-        }
-      }}
-    >
+    <dialog ref={dialog} className="export-overlay" aria-label="Configuration export" onCancel={cancel}>
       <section className="export-panel">
         <div className="metadata-heading">
           <div>

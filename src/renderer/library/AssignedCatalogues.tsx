@@ -1,6 +1,4 @@
-import { useEffect, useState } from 'react';
-import type { DatCoverage } from '../../contracts/dat-browse';
-import { desktopApi } from '../api/desktop-api';
+import { useAssignedCataloguesView } from './useAssignedCataloguesView';
 
 export function AssignedCatalogues({
   catalogues,
@@ -11,33 +9,7 @@ export function AssignedCatalogues({
   busy: boolean;
   onBrowse: (id: number) => void;
 }) {
-  const [expanded, setExpanded] = useState(false);
-  const [coverage, setCoverage] = useState<Record<number, DatCoverage>>({});
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    if (!expanded || busy) {
-      return;
-    }
-    let active = true;
-    setCoverage({});
-    setError('');
-    void Promise.all(catalogues.map(async ({ id }) => [id, await desktopApi().getDatCoverage(id)] as const))
-      .then((entries) => {
-        if (active) {
-          setCoverage(Object.fromEntries(entries));
-        }
-      })
-      .catch((reason: unknown) => {
-        if (active) {
-          setError(String(reason));
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, [catalogues, expanded, busy]);
-
+  const { setExpanded, coverage, error } = useAssignedCataloguesView(catalogues, busy);
   return (
     <details className="assigned-catalogues" onToggle={(event) => setExpanded(event.currentTarget.open)}>
       <summary>Assigned DAT catalogues ({catalogues.length})</summary>

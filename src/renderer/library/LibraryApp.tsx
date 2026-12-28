@@ -1,4 +1,3 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SettingsSnapshot } from '../../contracts/settings/settings';
 import { RomDetailView } from './RomDetailView';
 import { IDENTIFICATION_STATUSES, COMPLETENESS_STATUSES } from '../../contracts/identification';
@@ -9,43 +8,36 @@ import { ScanDialog } from './ScanDialog';
 import { AppShell } from '../app/AppShell';
 import { DatWorkspace } from '../dats/DatWorkspace';
 import { AssignedCatalogues } from './AssignedCatalogues';
-import { useLibraryApp } from './useLibraryApp';
+
+import { useLibraryAppView } from './useLibraryAppView';
 
 export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
-  const [bulk, setBulk] = useState(false);
-  const [scanOpen, setScanOpen] = useState(false);
-  const [browseId, setBrowseId] = useState<number | null>(null);
-  const [browseFromLibrary, setBrowseFromLibrary] = useState(false);
-  const [workspace, setWorkspace] = useState<'library' | 'dats'>('library');
-  const m = useLibraryApp(initial);
-
-  const { query, detail, busy } = m;
-  const assignedCatalogues = useMemo(
-    () => m.dats.filter((dat) => dat.systemId === m.appliedQuery.systemId),
-    [m.dats, m.appliedQuery.systemId]
-  );
-  const modalOpener = useRef<HTMLButtonElement | null>(null);
-  const releaseOpener = useRef<HTMLButtonElement | null>(null);
-  const releaseId = detail?.romId;
-  const systemName = m.systems.find((system) => system.id === m.appliedQuery.systemId)?.name;
-  const releaseCount = m.systemCounts
-    .filter((system) => !m.appliedQuery.systemId || system.systemId === m.appliedQuery.systemId)
-    .reduce((count, system) => count + system.romCount, 0);
-
-  useEffect(() => {
-    if (m.panel === null && modalOpener.current) {
-      modalOpener.current.focus();
-      modalOpener.current = null;
-    }
-  }, [m.panel]);
-
-  useEffect(() => {
-    if (!busy && !releaseId && releaseOpener.current) {
-      releaseOpener.current.focus();
-      releaseOpener.current = null;
-    }
-  }, [busy, releaseId]);
-
+  const {
+    bulk,
+    setBulk,
+    scanOpen,
+    setScanOpen,
+    browseId,
+    workspace,
+    m,
+    query,
+    detail,
+    busy,
+    assignedCatalogues,
+    systemName,
+    releaseCount,
+    releaseId,
+    selectAllSystems,
+    selectSystem,
+    navigate,
+    browseAssigned,
+    openExport,
+    openRelease,
+    browseDat,
+    backFromDat,
+    openDatRom,
+    scan
+  } = useLibraryAppView(initial);
   return (
     <AppShell
       workspace={m.panel === 'settings' ? 'configuration' : workspace}
@@ -72,9 +64,7 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
             <button
               aria-current={m.appliedQuery.systemId === null ? 'page' : undefined}
               disabled={busy || m.panel !== null}
-              onClick={() => {
-                void m.selectSystem(null);
-              }}
+              onClick={selectAllSystems}
             >
               All systems
             </button>
@@ -85,9 +75,7 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
                   key={system.id}
                   aria-current={m.appliedQuery.systemId === system.id ? 'page' : undefined}
                   disabled={busy || m.panel !== null}
-                  onClick={() => {
-                    void m.selectSystem(system.id);
-                  }}
+                  onClick={() => selectSystem(system.id)}
                 >
                   <span>{system.name}</span>
                   <small>{count}</small>
@@ -97,16 +85,7 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
           </nav>
         )
       }
-      onNavigate={(next, opener) => {
-        if (next === 'configuration') {
-          modalOpener.current = opener;
-          m.setPanel('settings');
-        } else {
-          setBrowseId(null);
-          setBrowseFromLibrary(false);
-          setWorkspace(next);
-        }
-      }}
+      onNavigate={navigate}
     >
       {m.error && (
         <p role="alert" className="error">
@@ -120,15 +99,7 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
         </p>
       )}
       {workspace === 'library' && m.panel !== 'settings' && (
-        <AssignedCatalogues
-          catalogues={assignedCatalogues}
-          busy={busy}
-          onBrowse={(id) => {
-            setBrowseId(id);
-            setBrowseFromLibrary(true);
-            setWorkspace('dats');
-          }}
-        />
+        <AssignedCatalogues catalogues={assignedCatalogues} busy={busy} onBrowse={browseAssigned} />
       )}
       <div
         className={workspace === 'library' && m.panel !== 'settings' && detail ? 'library-split' : undefined}
@@ -152,14 +123,7 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
             <button disabled={!query.systemId} onClick={() => m.inspectSystem(query.systemId!)}>
               Inspect system
             </button>
-            <button
-              onClick={(event) => {
-                modalOpener.current = event.currentTarget;
-                m.setPanel('export');
-              }}
-            >
-              Export
-            </button>
+            <button onClick={openExport}>Export</button>
           </div>
           <div className="library-filters">
             <label>
@@ -297,14 +261,7 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
                         <span>No artwork</span>
                       )}
                     </div>
-                    <button
-                      onClick={(event) => {
-                        releaseOpener.current = event.currentTarget;
-                        m.open(r.id);
-                      }}
-                    >
-                      {r.title}
-                    </button>
+                    <button onClick={(event) => openRelease(event, r.id)}>{r.title}</button>
                     <span>
                       {r.systemId} · {r.gameTitle ?? '—'} · {r.fileCount} files
                     </span>
@@ -341,12 +298,7 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
                         </td>
                       )}
                       <td>
-                        <button
-                          onClick={(event) => {
-                            releaseOpener.current = event.currentTarget;
-                            m.open(r.id);
-                          }}
-                        >
+                        <button onClick={(event) => openRelease(event, r.id)}>
                           {r.boxartFilename && (
                             <img
                               className="release-thumbnail"
@@ -383,20 +335,9 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
             systems={m.systems}
             busy={busy}
             browseId={browseId}
-            onBrowse={(id) => {
-              setBrowseFromLibrary(false);
-              setBrowseId(id);
-            }}
-            onBack={() => {
-              setBrowseId(null);
-              if (browseFromLibrary) {
-                setWorkspace('library');
-              }
-            }}
-            onOpenRom={(id) => {
-              setWorkspace('library');
-              m.open(id);
-            }}
+            onBrowse={browseDat}
+            onBack={backFromDat}
+            onOpenRom={openDatRom}
             onImport={m.importDat}
             onAssign={m.assignDatSystem}
             onRemove={m.removeDat}
@@ -435,10 +376,7 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
           systems={m.systems}
           initialSystemId={m.appliedQuery.systemId}
           onClose={() => setScanOpen(false)}
-          onScan={(systemId) => {
-            setScanOpen(false);
-            m.scan(systemId);
-          }}
+          onScan={scan}
         />
       )}
       {m.panel === 'settings' && <SettingsPanel onClose={() => m.setPanel(null)} />}

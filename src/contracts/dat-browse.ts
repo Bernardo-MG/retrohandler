@@ -1,4 +1,4 @@
-import type { DatGameComparisonInput } from '../domain/services/dat-definition';
+import type { DatGameComparisonInput } from '../domain/model/dat-definition';
 import type { CompletenessStatus } from '../domain/services/completeness-result';
 import type { RomData } from '../domain/model/rom';
 

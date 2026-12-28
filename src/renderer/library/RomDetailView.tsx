@@ -1,24 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
 import { ARTWORK_TYPES } from '../../contracts/metadata/rom-metadata';
 import type { useLibraryApp } from './useLibraryApp';
 
+import { useRomDetailViewView } from './useRomDetailViewView';
+
 export function RomDetailView({ model: m }: { model: ReturnType<typeof useLibraryApp> }) {
-  const { detail, busy } = m;
-  const [tab, setTab] = useState<'overview' | 'files' | 'identification' | 'artwork'>('overview');
-  const [editing, setEditing] = useState(false);
-  const heading = useRef<HTMLLegendElement>(null);
-  const releaseId = detail?.romId;
-  const focusedRelease = useRef<string | undefined>(undefined);
-
-  useEffect(() => {
-    if (!releaseId) {
-      focusedRelease.current = undefined;
-    } else if (!busy && focusedRelease.current !== releaseId) {
-      heading.current?.focus();
-      focusedRelease.current = releaseId;
-    }
-  }, [releaseId, busy]);
-
+  const { detail, busy, tab, setTab, editing, setEditing, heading } = useRomDetailViewView(m);
   if (!detail) {
     return null;
   }

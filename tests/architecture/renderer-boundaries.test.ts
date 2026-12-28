@@ -8,6 +8,9 @@ import { imports, inside, sourceFiles } from '../helpers/source-inspection';
 const root = path.resolve(__dirname, '../../../src/renderer');
 const api = path.join(root, 'api', 'desktop-api.ts');
 const sharedModules = new Set([
+  path.resolve(root, '../contracts/dat-browse'),
+  path.resolve(root, '../domain/model/dat-catalogue'),
+  path.resolve(root, '../contracts/plugins/plugin-info'),
   path.resolve(root, '../contracts/systems'),
   path.resolve(root, '../contracts/settings/storage'),
   path.resolve(root, '../contracts/desktop-api'),

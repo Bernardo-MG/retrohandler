@@ -1,19 +1,8 @@
-import { useState } from 'react';
-import type { DatCatalogueSummary } from '../../domain/model/dat-catalogue';
 import { DatBrowser } from './DatBrowser';
 
-interface DatWorkspaceProps {
-  readonly catalogues: readonly DatCatalogueSummary[];
-  readonly systems: readonly { id: string; name: string }[];
-  readonly busy: boolean;
-  readonly browseId: number | null;
-  onBrowse(id: number | null): void;
-  onBack(): void;
-  onOpenRom(id: string): void;
-  onImport(systemId: string, confirmReplacement: () => boolean): void;
-  onAssign(id: number, systemId: string): void;
-  onRemove(id: number): void;
-}
+import type { DatWorkspaceProps } from './useDatWorkspaceView';
+
+import { useDatWorkspaceView } from './useDatWorkspaceView';
 
 export function DatWorkspace({
   catalogues,
@@ -27,20 +16,26 @@ export function DatWorkspace({
   onAssign,
   onRemove
 }: DatWorkspaceProps) {
-  const [search, setSearch] = useState('');
-  const [systemFilter, setSystemFilter] = useState('');
-  const [selected, setSelected] = useState<number | null>(null);
-  const [importSystem, setImportSystem] = useState('');
-  const [assignment, setAssignment] = useState('');
-  const [importOpen, setImportOpen] = useState(false);
-  const catalogue = catalogues.find((dat) => dat.id === selected);
-  const browsing = catalogues.find((dat) => dat.id === browseId);
-  const filtered = catalogues.filter(
-    (dat) =>
-      (!systemFilter || dat.systemId === systemFilter) &&
-      dat.name.toLowerCase().includes(search.toLowerCase())
-  );
-
+  const {
+    search,
+    setSearch,
+    systemFilter,
+    setSystemFilter,
+    selected,
+    setSelected,
+    importSystem,
+    setImportSystem,
+    assignment,
+    setAssignment,
+    importOpen,
+    setImportOpen,
+    catalogue,
+    browsing,
+    filtered,
+    chooseDat,
+    selectCatalogue,
+    removeCatalogue
+  } = useDatWorkspaceView({ catalogues, systems, browseId, onImport, onRemove });
   if (browsing) {
     return <DatBrowser key={browsing.id} catalogue={browsing} onBack={onBack} onOpenRom={onOpenRom} />;
   }
@@ -81,15 +76,7 @@ export function DatWorkspace({
             </select>
           </label>
           <button onClick={() => setImportOpen(false)}>Cancel</button>
-          <button
-            disabled={!systems.some((system) => system.id === importSystem)}
-            onClick={() => {
-              setImportOpen(false);
-              onImport(importSystem, () =>
-                window.confirm('Replace the existing DAT catalogue? ROM files and metadata will not change.')
-              );
-            }}
-          >
+          <button disabled={!systems.some((system) => system.id === importSystem)} onClick={chooseDat}>
             Choose DAT file…
           </button>
         </fieldset>
@@ -108,13 +95,7 @@ export function DatWorkspace({
               {filtered.map((dat) => (
                 <tr key={dat.id} className={selected === dat.id ? 'release-selected' : undefined}>
                   <td>
-                    <button
-                      disabled={busy}
-                      onClick={() => {
-                        setSelected(dat.id);
-                        setAssignment(dat.systemId);
-                      }}
-                    >
+                    <button disabled={busy} onClick={() => selectCatalogue(dat)}>
                       {dat.name}
                     </button>
                   </td>
@@ -168,16 +149,7 @@ export function DatWorkspace({
             >
               Import replacement…
             </button>
-            <button
-              disabled={busy}
-              onClick={() => {
-                if (
-                  window.confirm('Remove this catalogue? Local ROM files and metadata will not be deleted.')
-                ) {
-                  onRemove(catalogue.id);
-                }
-              }}
-            >
+            <button disabled={busy} onClick={removeCatalogue}>
               Remove catalogue
             </button>
           </aside>

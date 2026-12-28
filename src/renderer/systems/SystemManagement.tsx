@@ -1,11 +1,13 @@
-import { useState } from 'react';
 import type { SystemDefinition } from '../../contracts/systems';
 import { type useSystemManagement, useSystemFields, useSystemListField } from './useSystemManagement';
 
 /** Catalogue changes are saved separately from application preferences. */
+import { useSystemManagementView } from './useSystemManagementView';
+
 export function SystemManagement({ model }: { model: ReturnType<typeof useSystemManagement> }) {
-  const [search, setSearch] = useState('');
   const {
+    search,
+    setSearch,
     draft,
     selected,
     busy,
@@ -16,15 +18,14 @@ export function SystemManagement({ model }: { model: ReturnType<typeof useSystem
     system,
     dirty,
     select,
-    add,
     changeSystem,
     discard,
     requestReset,
     cancelReset,
     save,
-    reset
-  } = model;
-
+    reset,
+    addSystem
+  } = useSystemManagementView(model);
   return (
     <section className="settings-section">
       <h3>Systems</h3>
@@ -52,13 +53,7 @@ export function SystemManagement({ model }: { model: ReturnType<typeof useSystem
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                 />
-                <button
-                  className="primary"
-                  onClick={() => {
-                    setSearch('');
-                    add();
-                  }}
-                >
+                <button className="primary" onClick={addSystem}>
                   Add system
                 </button>
               </div>

@@ -1,36 +1,17 @@
-import { useState } from 'react';
-import { useModalDialog } from '../hooks/useModalDialog';
+import type { ScanDialogProps } from './useScanDialogView';
 
-interface ScanDialogProps {
-  readonly initialSystemId: string | null;
-  readonly systems: readonly { id: string; name: string }[];
-  onClose(): void;
-  onScan(systemId: string): void;
-}
+import { useScanDialogView } from './useScanDialogView';
 
 export function ScanDialog({ initialSystemId, systems, onClose, onScan }: ScanDialogProps) {
-  const [systemId, setSystemId] = useState(initialSystemId ?? '');
-  const dialog = useModalDialog();
-  const canScan = systems.some((system) => system.id === systemId);
-
+  const { systemId, setSystemId, dialog, canScan, cancel, submit } = useScanDialogView({
+    initialSystemId,
+    systems,
+    onClose,
+    onScan
+  });
   return (
-    <dialog
-      ref={dialog}
-      className="scan-dialog"
-      aria-labelledby="scan-heading"
-      onCancel={(event) => {
-        event.preventDefault();
-        onClose();
-      }}
-    >
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (canScan) {
-            onScan(systemId);
-          }
-        }}
-      >
+    <dialog ref={dialog} className="scan-dialog" aria-labelledby="scan-heading" onCancel={cancel}>
+      <form onSubmit={submit}>
         <h2 id="scan-heading">Scan games</h2>
         <p>Choose the system for the games you want to register, then select their folder.</p>
         <label>

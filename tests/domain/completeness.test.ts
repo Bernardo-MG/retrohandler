@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CompletenessEvaluator } from '../../src/domain/services/completeness';
-import type { DatGameComparisonInput } from '../../src/domain/services/dat-definition';
+import type { DatGameComparisonInput } from '../../src/domain/model/dat-definition';
 import type {
   ClassifiedContent,
   FileObservation,

@@ -1,5 +1,5 @@
 import type { QueryExecutor } from '../../components/sqlite';
-import type { DatGameComparisonInput } from '../../../domain/services/dat-definition';
+import type { DatGameComparisonInput } from '../../../domain/model/dat-definition';
 import type { ContentMatch } from '../../../domain/services/inspection-evidence';
 import type { InspectionTarget } from '../../../domain/repositories/rom';
 import type { RomContentComparisonInput } from '../../../domain/services/inspection-evidence';
