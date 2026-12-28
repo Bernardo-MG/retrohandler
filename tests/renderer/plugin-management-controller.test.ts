@@ -1,23 +1,26 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { MappingConfigurationSnapshot, PluginMappings } from '../../src/contracts/plugins/configuration';
-import type { RegistryIdentity } from '../../src/contracts/registry-identity';
+import type { PluginInfo } from '../../src/contracts/plugins/plugin-info';
 import { PluginManagementController } from '../../src/renderer/plugins/PluginManagementController';
 import {
   capabilityLabel,
-  managedPlugins,
   mappingRows,
   mappingValues
 } from '../../src/renderer/plugins/plugin-management-model';
 
 type PluginsApi = ConstructorParameters<typeof PluginManagementController>[0];
 
-const metadataProviders: RegistryIdentity[] = [{ id: 'first', name: 'First' }];
-const artworkProviders = [{ id: 'third', name: 'Third' }];
-const exporters = [{ id: 'second', name: 'Second', configurable: true }];
-const configurations = [
-  { id: 'first', name: 'First' },
-  { id: 'second', name: 'Second' }
+const plugins: PluginInfo[] = [
+  {
+    id: 'first',
+    name: 'First',
+    description: 'Metadata catalogue',
+    capabilities: ['metadata', 'metadata-catalogue'],
+    configurable: true
+  },
+  { id: 'third', name: 'Third', description: 'Artwork', capabilities: ['artwork'], configurable: false },
+  { id: 'second', name: 'Second', description: 'Export', capabilities: ['export'], configurable: true }
 ];
 
 function snapshot(id: string, mappings?: PluginMappings): MappingConfigurationSnapshot {
@@ -32,11 +35,7 @@ function snapshot(id: string, mappings?: PluginMappings): MappingConfigurationSn
 
 function api(overrides: Partial<PluginsApi> = {}): PluginsApi {
   return {
-    listMetadataProviders: async () => metadataProviders,
-    listArtworkProviders: async () =>
-      artworkProviders.map((provider) => ({ ...provider, artworkTypes: ['boxart'] })),
-    listExporters: async () => exporters,
-    listPluginConfigurations: async () => configurations,
+    listPlugins: async () => plugins,
     getPluginConfiguration: async (id) => snapshot(id),
     savePluginConfiguration: async (id, value) => snapshot(id, value),
     resetPluginConfiguration: async (id) => snapshot(id),
@@ -44,34 +43,39 @@ function api(overrides: Partial<PluginsApi> = {}): PluginsApi {
   };
 }
 
-test('management presentation combines capabilities and includes configuration-only registrations', async () => {
-  const configurationOnly = { id: 'standalone', name: 'Standalone' };
-  const rows = managedPlugins(
-    metadataProviders,
-    [{ id: 'first', name: 'First artwork' }, ...artworkProviders],
-    exporters,
-    [...configurations, configurationOnly]
-  );
-  assert.deepEqual(rows, [
-    { id: 'first', name: 'First', capabilities: ['metadata', 'artwork'], configurable: true },
-    { id: 'third', name: 'Third', capabilities: ['artwork'], configurable: false },
-    { id: 'second', name: 'Second', capabilities: ['export'], configurable: true },
-    { id: 'standalone', name: 'Standalone', capabilities: [], configurable: true }
-  ]);
-  rows[0].capabilities.length = 0;
-  assert.equal(managedPlugins(metadataProviders, [], [], [])[0].capabilities.length, 1);
+test('management uses registered plugin information and loads only editable configurations', async () => {
+  const configurationOnly: PluginInfo = {
+    id: 'standalone',
+    name: 'Standalone',
+    description: 'Configuration only',
+    capabilities: [],
+    configurable: true
+  };
+  const discovered = [...plugins, configurationOnly];
+  const loaded: string[] = [];
   const controller = new PluginManagementController(
-    api({ listPluginConfigurations: async () => [...configurations, configurationOnly] })
+    api({
+      listPlugins: async () => discovered,
+      getPluginConfiguration: async (id) => {
+        loaded.push(id);
+        return snapshot(id);
+      }
+    })
   );
   await controller.load();
+  assert.deepEqual(controller.getSnapshot().plugins, discovered);
+  await controller.select('third');
+  assert.equal(controller.getSnapshot().saved, null);
   await controller.select('standalone');
   assert.equal(controller.getSnapshot().saved?.pluginId, 'standalone');
+  assert.deepEqual(loaded, ['first', 'standalone']);
 });
 
 test('mapping editor preserves opaque system IDs and ordered multiline values', () => {
   assert.equal(capabilityLabel('metadata'), 'Metadata provider');
   assert.equal(capabilityLabel('artwork'), 'Artwork provider');
   assert.equal(capabilityLabel('export'), 'Exporter');
+  assert.equal(capabilityLabel('metadata-catalogue'), 'Metadata catalogue');
   const rows = mappingRows({ custom: ['Platform, Inc.', 'Other'], orphan: [] });
   assert.equal(rows[0].value, 'Platform, Inc.\nOther');
   assert.deepEqual(
@@ -194,17 +198,14 @@ test('read-only configurations cannot be changed and invalid drafts never reach 
 test('discovery handles missing plugins, lookup errors and aborted requests', async () => {
   const empty = new PluginManagementController(
     api({
-      listMetadataProviders: async () => [],
-      listArtworkProviders: async () => [],
-      listExporters: async () => [],
-      listPluginConfigurations: async () => []
+      listPlugins: async () => []
     })
   );
   await empty.load();
   assert.equal(empty.getSnapshot().selected, '');
   const failure = new PluginManagementController(
     api({
-      listMetadataProviders: async () => {
+      listPlugins: async () => {
         throw new Error('Discovery failed');
       }
     })
@@ -238,14 +239,14 @@ test('discovery handles missing plugins, lookup errors and aborted requests', as
 });
 
 test('a stale discovery result cannot replace a newer request', async () => {
-  let resolve!: (value: RegistryIdentity[]) => void;
+  let resolve!: (value: PluginInfo[]) => void;
   let calls = 0;
-  const pending = new Promise<RegistryIdentity[]>((done) => {
+  const pending = new Promise<PluginInfo[]>((done) => {
     resolve = done;
   });
   const controller = new PluginManagementController(
     api({
-      listMetadataProviders: () => (++calls === 1 ? pending : Promise.resolve(metadataProviders))
+      listPlugins: () => (++calls === 1 ? pending : Promise.resolve(plugins))
     })
   );
   const request = new AbortController();

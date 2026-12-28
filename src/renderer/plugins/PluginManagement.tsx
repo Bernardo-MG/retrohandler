@@ -32,6 +32,7 @@ export function PluginManagement({ model }: { model: ReturnType<typeof usePlugin
           Refresh plugins
         </button>
       </div>
+      {plugin?.description && <p>{plugin.description}</p>}
       {plugin && plugin.capabilities.length > 0 && (
         <p>{plugin.capabilities.map(capabilityLabel).join(' · ')}</p>
       )}
