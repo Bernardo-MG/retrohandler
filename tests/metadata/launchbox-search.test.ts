@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -59,4 +59,18 @@ test('LaunchBox ranks explicit aliases without merging distinct punctuation', as
     database.search('A Game', 'NES').map(({ id }) => id),
     [2, 3, 1]
   );
+});
+
+test('LaunchBox measures only its published catalogue and regular sidecars', (t) => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-launchbox-storage-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const file = path.join(root, 'catalogue.sqlite');
+  const database = new LaunchBoxDatabase(file, sqliteTestAdapter);
+  assert.equal(database.getCatalogueBytes(), 0);
+  writeFileSync(file, Buffer.alloc(100));
+  writeFileSync(`${file}-wal`, Buffer.alloc(20));
+  writeFileSync(path.join(root, 'unrelated'), Buffer.alloc(999));
+  assert.equal(database.getCatalogueBytes(), 120);
+  mkdirSync(`${file}-shm`);
+  assert.equal(database.getCatalogueBytes(), null);
 });

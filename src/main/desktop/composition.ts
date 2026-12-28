@@ -132,7 +132,9 @@ function registerCommonDesktopIpc(
   const { settings, artwork, configurations, metadataCatalogues, ipc } = dependencies;
   registerSettingsIpc(
     settings,
-    new StorageService(databasePath, settings.filePath, artwork, artworkReferences),
+    new StorageService(databasePath, settings.filePath, artwork, artworkReferences, () =>
+      metadataCatalogues.list()
+    ),
     ipc
   );
   registerPluginConfigurationsIpc(configurations, ipc, () =>

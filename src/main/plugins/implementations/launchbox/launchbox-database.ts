@@ -125,6 +125,23 @@ export class LaunchBoxDatabase {
 
   // Public methods
 
+  public getCatalogueBytes(): number | null {
+    try {
+      resolveSafeDirectorySync(path.dirname(this.filePath));
+      let bytes = 0;
+      for (const suffix of ['', ...LAUNCHBOX_SIDECAR_SUFFIXES]) {
+        const info = lstatSync(`${this.filePath}${suffix}`, { throwIfNoEntry: false });
+        if (info && !info.isFile()) {
+          return null;
+        }
+        bytes += info?.size ?? 0;
+      }
+      return bytes;
+    } catch {
+      return null;
+    }
+  }
+
   public getCatalogueStatus(): MetadataCatalogueStatus {
     try {
       const access = this.open();

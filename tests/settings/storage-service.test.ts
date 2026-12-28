@@ -62,8 +62,24 @@ test('storage reports database and SQLite sidecar sizes without traversing direc
       inspect: () => ({ cacheFiles: 0, cacheBytes: 0, reclaimableFiles: 0, reclaimableBytes: 0 }),
       cleanup: () => ({ removedFiles: 0, removedBytes: 0, failedFiles: 0 })
     },
-    { getReferencedArtworkIds: () => new Set() }
+    { getReferencedArtworkIds: () => new Set() },
+    () => [
+      {
+        id: 'measured',
+        name: 'Measured',
+        getCatalogueBytes: () => 123,
+        getCatalogueStatus: () => 'available',
+        refreshCatalogue: async () => ({ count: 1 })
+      },
+      {
+        id: 'unmeasured',
+        name: 'Unmeasured',
+        getCatalogueStatus: () => 'missing',
+        refreshCatalogue: async () => ({ count: 0 })
+      }
+    ]
   );
+  assert.deepEqual(service.inspect().providerCaches, [{ id: 'measured', name: 'Measured', bytes: 123 }]);
   assert.equal(service.inspect().databaseBytes, null);
   writeFileSync(database, Buffer.alloc(100));
   writeFileSync(`${database}-wal`, Buffer.alloc(20));

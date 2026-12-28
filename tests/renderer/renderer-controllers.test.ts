@@ -63,6 +63,7 @@ test('export prepares current options automatically and reports completion', asy
 const storage: StorageInfo = {
   databasePath: '/db',
   databaseBytes: 456,
+  providerCaches: [],
   settingsPath: '/settings',
   artworkPath: '/artwork',
   artworkFiles: 3,

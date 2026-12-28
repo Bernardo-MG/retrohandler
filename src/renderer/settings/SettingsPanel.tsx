@@ -240,6 +240,12 @@ function SettingsPanelView({ model }: { model: SettingsViewModel }) {
                   <dt>Artwork cache</dt>
                   <dd>{storage.artworkPath}</dd>
                 </dl>
+                {storage.providerCaches.map((provider) => (
+                  <p key={provider.id}>
+                    {provider.name} catalogue:{' '}
+                    {provider.bytes === null ? 'Unavailable' : formatSize(provider.bytes)}.
+                  </p>
+                ))}
                 <p>
                   Managed cache: {storage.artworkFiles.toLocaleString()} files ·{' '}
                   {formatSize(storage.artworkBytes)}.

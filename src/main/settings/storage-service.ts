@@ -1,3 +1,4 @@
+import type { MetadataCatalogueManager } from '../plugins/capabilities';
 import { lstatSync } from 'node:fs';
 import type { CacheCleanupReceipt, StorageInfo } from '../../contracts/settings/storage';
 import type { ArtworkReferences } from './artwork-references';
@@ -9,7 +10,8 @@ export class StorageService {
     private readonly databasePath: string,
     private readonly settingsPath: string,
     private readonly artwork: Pick<ImageCache, 'root' | 'inspect' | 'cleanup'>,
-    private readonly references: ArtworkReferences
+    private readonly references: ArtworkReferences,
+    private readonly catalogues: () => readonly MetadataCatalogueManager[] = () => []
   ) {}
 
   // Public methods
@@ -28,6 +30,11 @@ export class StorageService {
       this.references.getReferencedArtworkIds()
     );
     return {
+      providerCaches: this.catalogues().flatMap((provider) =>
+        provider.getCatalogueBytes
+          ? [{ id: provider.id, name: provider.name, bytes: provider.getCatalogueBytes() }]
+          : []
+      ),
       databasePath: this.databasePath,
       databaseBytes: this.databaseBytes(),
       settingsPath: this.settingsPath,

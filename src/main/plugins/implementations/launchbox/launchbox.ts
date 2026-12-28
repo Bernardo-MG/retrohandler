@@ -88,6 +88,10 @@ export class LaunchBox implements MetadataProvider, MetadataCatalogueManager {
 
   // Public methods
 
+  public getCatalogueBytes(): number | null {
+    return this.database.getCatalogueBytes();
+  }
+
   public getCatalogueStatus(): MetadataCatalogueStatus {
     return this.database.getCatalogueStatus();
   }
