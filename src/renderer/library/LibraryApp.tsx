@@ -7,13 +7,15 @@ import { SettingsPanel } from '../settings/SettingsPanel';
 import { RomProviderPanel } from './RomProviderPanel';
 import { ScanDialog } from './ScanDialog';
 import { AppShell } from '../app/AppShell';
+import { DatWorkspace } from '../dats/DatWorkspace';
 import { AssignedCatalogues } from './AssignedCatalogues';
 import { useLibraryApp } from './useLibraryApp';
 
 export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
   const [bulk, setBulk] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
-  const [datSystemId, setDatSystemId] = useState('');
+  const [browseId, setBrowseId] = useState<number | null>(null);
+  const [browseFromLibrary, setBrowseFromLibrary] = useState(false);
   const [workspace, setWorkspace] = useState<'library' | 'dats'>('library');
   const m = useLibraryApp(initial);
 
@@ -91,6 +93,8 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
           modalOpener.current = opener;
           m.setPanel('settings');
         } else {
+          setBrowseId(null);
+          setBrowseFromLibrary(false);
           setWorkspace(next);
         }
       }}
@@ -110,7 +114,7 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
         <AssignedCatalogues
           catalogues={assignedCatalogues}
           busy={busy}
-          onBrowse={() => setWorkspace('dats')}
+          onBrowse={(id) => { setBrowseId(id); setBrowseFromLibrary(true); setWorkspace('dats'); }}
         />
       )}
       <div className={workspace === 'library' && m.panel !== 'settings' && detail ? 'library-split' : undefined}>
@@ -346,64 +350,11 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
         </div>
       </fieldset>
       {workspace === 'dats' && m.panel !== 'settings' && (
-        <fieldset className="library-browser" disabled={busy || m.panel !== null}>
-          <legend>Manage reference catalogues</legend>
-          <div className="library-toolbar">
-            <label>
-              System{' '}
-              <select
-                value={datSystemId}
-                onChange={(e) => setDatSystemId(e.target.value)}
-              >
-                <option value="">Select system</option>
-                {m.systems.map((system) => (
-                  <option key={system.id} value={system.id}>
-                    {system.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button
-              disabled={!m.systems.some((system) => system.id === datSystemId)}
-              onClick={() =>
-                m.importDat(datSystemId, () =>
-                  window.confirm(
-                    'Replace the existing DAT catalogue? ROM files and metadata will not change.'
-                  )
-                )
-              }
-            >
-              Import DAT
-            </button>
-          </div>
-          <table>
-            <thead>
-              <tr>
-                <th>Catalogue</th>
-                <th>Assigned system</th>
-                <th>Games</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {m.dats.map((dat) => (
-                <tr key={dat.id}>
-                  <td>{dat.name}</td>
-                  <td>{m.systems.find((system) => system.id === dat.systemId)?.name ?? dat.systemId}</td>
-                  <td>{dat.games}</td>
-                  <td>
-                    <button
-                      onClick={() => window.confirm('Remove this DAT catalogue?') && m.removeDat(dat.id)}
-                    >
-                      Remove
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {!m.dats.length && <p>No DAT catalogues imported.</p>}
-        </fieldset>
+        <DatWorkspace catalogues={m.dats} systems={m.systems} busy={busy} browseId={browseId}
+          onBrowse={(id) => { setBrowseFromLibrary(false); setBrowseId(id); }}
+          onBack={() => { setBrowseId(null); if (browseFromLibrary) { setWorkspace('library'); } }}
+          onOpenRom={(id) => { setWorkspace('library'); m.open(id); }}
+          onImport={m.importDat} onAssign={m.assignDatSystem} onRemove={m.removeDat} />
       )}
       <aside className="library-inspector" hidden={workspace !== 'library' || m.panel === 'settings'}>
         <RomDetailView key={releaseId} model={m} />

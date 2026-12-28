@@ -303,6 +303,7 @@ export class LibraryController extends ControllerState<LibraryState> {
             }
           }
         }),
+      assignDatSystem: (id: number, systemId: string) => void this.mutate(() => this.api.assignDatSystem(id, systemId)),
       removeDat: (id: number) => void this.mutate(() => this.api.removeDatCatalogue(id)),
       remove: () =>
         void this.mutate(async () => {
