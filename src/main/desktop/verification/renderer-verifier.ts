@@ -33,6 +33,7 @@ export async function verifyPackagedRenderer(fixture: string): Promise<void> {
       window.retrohandler.listArtworkProviders(),
       window.retrohandler.listMetadataCatalogueProviders(),
       window.retrohandler.listPluginConfigurations(),
+      window.retrohandler.listPlugins(),
       window.retrohandler.listExporters()
     ]).then(results => results[0]?.total?.romCount === 0 && Array.isArray(results[0]?.systems) && results.slice(1).every(Array.isArray))`);
     if (!capabilitiesAvailable) {

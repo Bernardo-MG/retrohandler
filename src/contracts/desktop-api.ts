@@ -3,6 +3,7 @@ import type { AppSettings, SettingsPatch, SettingsSnapshot } from './settings/se
 import type { CacheCleanupReceipt, StorageInfo } from './settings/storage';
 import type { SystemCatalogueDefinition, SystemConfigurationSnapshot } from './systems';
 import type { MetadataCandidate, MetadataProviderApi } from './plugins/metadata';
+import type { PluginDiscoveryApi } from './plugins/plugin-info';
 import type { PluginConfigurationApi } from './plugins/configuration';
 import type { ExporterApi } from './plugins/export';
 import type { MetadataCatalogueApi } from './plugins/metadata-catalogue';
@@ -29,6 +30,7 @@ export interface DesktopApi
     MetadataProviderApi,
     MetadataCatalogueApi,
     PluginConfigurationApi,
+    PluginDiscoveryApi,
     ExporterApi {
   searchMetadata(providerId: string, query: string, system: string): Promise<MetadataCandidate[]>;
 }

@@ -30,6 +30,7 @@ export class LaunchBox implements MetadataProvider, MetadataCatalogueManager {
   private readonly database: LaunchBoxDatabase;
   private readonly downloader: LaunchBoxDownloader;
 
+  public readonly description = 'Game metadata from the LaunchBox catalogue.';
   public readonly id = launchBoxConfiguration.id;
   public readonly name = launchBoxConfiguration.name;
 

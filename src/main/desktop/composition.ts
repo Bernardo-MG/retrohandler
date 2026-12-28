@@ -46,6 +46,7 @@ import { createBuiltinConfigurations } from './builtin-configurations';
 import { resolveLibraryDatabasePath } from './library-database-path';
 import type { PluginConfiguration } from '../plugins/configuration/plugin-configuration';
 import type { MappingConfigurationSnapshot } from '../../contracts/plugins/configuration';
+import { listPlugins } from '../plugins/plugin-info';
 import { registerPluginConfigurationsIpc } from '../plugins/plugins-ipc';
 import { registerMetadataCatalogueIpc } from '../metadata/metadata-catalogue-ipc';
 import { JsonConfigurationFile } from '../components/filesystem/json-configuration-file';
@@ -125,7 +126,8 @@ function createDesktopDependencies(root: string) {
 function registerCommonDesktopIpc(
   dependencies: ReturnType<typeof createDesktopDependencies> & { ipc: IpcLifecycle<IpcMainInvokeEvent> },
   databasePath: string,
-  artworkReferences: ArtworkReferences
+  artworkReferences: ArtworkReferences,
+  exportServices: Registry<ExportService>
 ): void {
   const { settings, artwork, configurations, metadataCatalogues, ipc } = dependencies;
   registerSettingsIpc(
@@ -133,7 +135,17 @@ function registerCommonDesktopIpc(
     new StorageService(databasePath, settings.filePath, artwork, artworkReferences),
     ipc
   );
-  registerPluginConfigurationsIpc(configurations, ipc);
+  registerPluginConfigurationsIpc(configurations, ipc, () =>
+    listPlugins(
+      {
+        metadata: dependencies.metadataProviders.list(),
+        artwork: dependencies.artworkProviders.list(),
+        export: exportServices.list(),
+        'metadata-catalogue': metadataCatalogues.list()
+      },
+      configurations.list()
+    )
+  );
   registerMetadataCatalogueIpc(metadataCatalogues, ipc, ipc.signal);
 }
 
@@ -222,7 +234,7 @@ export async function createDesktop(root: string) {
       ...library.statistics().systems.map(({ systemId }) => systemId),
       ...identification.listDats().map(({ systemId }) => systemId)
     ]);
-    registerCommonDesktopIpc({ ...dependencies, ipc }, databasePath, artworkReferences);
+    registerCommonDesktopIpc({ ...dependencies, ipc }, databasePath, artworkReferences, exportServices);
     const unregisterImages = registerImageProtocol(artwork, ARTWORK_PROTOCOL_OPTIONS);
     let closing: Promise<void> | undefined;
     function close(): Promise<void> {

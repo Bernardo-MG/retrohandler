@@ -23,6 +23,7 @@ interface ExportPlan {
 /** Coordinate validation, selection and sequential single-folder exports. */
 export class ExportService {
 
+  public readonly description: string;
   public readonly id: string;
   public readonly name: string;
 
@@ -31,6 +32,7 @@ export class ExportService {
     private readonly exporter: Exporter,
     private readonly validator: ExportValidator
   ) {
+    this.description = exporter.description ?? '';
     this.id = exporter.id;
     this.name = exporter.name;
   }

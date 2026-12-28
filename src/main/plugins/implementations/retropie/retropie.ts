@@ -26,6 +26,7 @@ export class RetroPie implements Exporter, ExportValidator {
 
   private readonly validator: RetroPieValidator;
 
+  public readonly description = 'Export collections for RetroPie and EmulationStation.';
   public readonly id = retroPieConfiguration.id;
   public readonly name = retroPieConfiguration.name;
 
