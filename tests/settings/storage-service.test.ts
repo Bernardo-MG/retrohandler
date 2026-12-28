@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { test } from 'node:test';
 import { StorageService } from '../../src/main/settings/storage-service';
 
@@ -45,4 +48,31 @@ test('storage cleanup confirms eligibility and refreshes references before delet
     1
   );
   assert.equal(cleaned, 1);
+});
+
+test('storage reports database and SQLite sidecar sizes without traversing directories', (t) => {
+  const root = mkdtempSync(path.join(tmpdir(), 'retrohandler-storage-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const database = path.join(root, 'library.sqlite');
+  const service = new StorageService(
+    database,
+    path.join(root, 'settings.json'),
+    {
+      root,
+      inspect: () => ({ cacheFiles: 0, cacheBytes: 0, reclaimableFiles: 0, reclaimableBytes: 0 }),
+      cleanup: () => ({ removedFiles: 0, removedBytes: 0, failedFiles: 0 })
+    },
+    { getReferencedArtworkIds: () => new Set() }
+  );
+  assert.equal(service.inspect().databaseBytes, null);
+  writeFileSync(database, Buffer.alloc(100));
+  writeFileSync(`${database}-wal`, Buffer.alloc(20));
+  writeFileSync(`${database}-shm`, Buffer.alloc(10));
+  writeFileSync(`${database}-journal`, Buffer.alloc(5));
+  writeFileSync(path.join(root, 'unrelated'), Buffer.alloc(999));
+  assert.equal(service.inspect().databaseBytes, 135);
+  rmSync(`${database}-wal`);
+  assert.equal(service.inspect().databaseBytes, 115);
+  mkdirSync(`${database}-wal`);
+  assert.equal(service.inspect().databaseBytes, null);
 });

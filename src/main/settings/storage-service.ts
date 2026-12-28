@@ -1,3 +1,4 @@
+import { lstatSync } from 'node:fs';
 import type { CacheCleanupReceipt, StorageInfo } from '../../contracts/settings/storage';
 import type { ArtworkReferences } from './artwork-references';
 import type { ImageCache } from '../components/images';
@@ -28,12 +29,30 @@ export class StorageService {
     );
     return {
       databasePath: this.databasePath,
+      databaseBytes: this.databaseBytes(),
       settingsPath: this.settingsPath,
       artworkPath: this.artwork.root,
       artworkFiles: cacheFiles,
       artworkBytes: cacheBytes,
       ...reclaimable
     };
+  }
+
+  // Private methods
+
+  private databaseBytes(): number | null {
+    let bytes = 0;
+    for (const suffix of ['', '-wal', '-shm', '-journal']) {
+      const stats = lstatSync(`${this.databasePath}${suffix}`, { throwIfNoEntry: false });
+      if (stats && !stats.isFile()) {
+        return null;
+      }
+      if (!stats && !suffix) {
+        return null;
+      }
+      bytes += stats?.size ?? 0;
+    }
+    return bytes;
   }
 
 }

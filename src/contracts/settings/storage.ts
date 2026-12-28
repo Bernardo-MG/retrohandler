@@ -1,5 +1,6 @@
 export interface StorageInfo {
   databasePath: string;
+  databaseBytes: number | null;
   settingsPath: string;
   artworkPath: string;
   artworkFiles: number;

@@ -230,6 +230,10 @@ function SettingsPanelView({ model }: { model: SettingsViewModel }) {
                 <dl className="settings-paths">
                   <dt>Library database</dt>
                   <dd>{storage.databasePath}</dd>
+                  <dt>Database size (including SQLite sidecar files)</dt>
+                  <dd>
+                    {storage.databaseBytes === null ? 'Unavailable' : formatSize(storage.databaseBytes)}
+                  </dd>
                   <dt>Settings file</dt>
                   <dd>{storage.settingsPath}</dd>
                   <dt>Artwork cache</dt>
