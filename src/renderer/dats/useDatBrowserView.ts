@@ -1,12 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { DatCoverage, DatGameDetails, DatGameRecord } from '../../contracts/dat-browse';
 import { COMPLETENESS_STATUSES, type CompletenessStatus } from '../../contracts/identification';
 import type { DatCatalogueSummary } from '../../domain/model/dat-catalogue';
 import { desktopApi } from '../api/desktop-api';
-const pageSize = 50;
 import type { ChangeEvent } from 'react';
+import { DatBrowserController } from './DatBrowserController';
+const pageSize = 50;
 
 export function useDatBrowserView(catalogue: DatCatalogueSummary) {
+  const controller = useMemo(() => new DatBrowserController(desktopApi()), []);
   const [coverage, setCoverage] = useState<DatCoverage | null>(null);
   const [filter, setFilter] = useState<CompletenessStatus | undefined>();
   const [search, setSearch] = useState('');
@@ -20,8 +22,8 @@ export function useDatBrowserView(catalogue: DatCatalogueSummary) {
 
   useEffect(() => {
     let active = true;
-    void desktopApi()
-      .getDatCoverage(catalogue.id)
+    void controller
+      .coverage(catalogue.id)
       .then((value) => {
         if (active) {
           setCoverage(value);
@@ -35,14 +37,14 @@ export function useDatBrowserView(catalogue: DatCatalogueSummary) {
     return () => {
       active = false;
     };
-  }, [catalogue.id]);
+  }, [controller, catalogue.id]);
 
   useEffect(() => {
     let active = true;
     setPage(null);
     setError('');
-    void desktopApi()
-      .queryDatGames({ datId: catalogue.id, search, coverage: filter, offset, limit: pageSize })
+    void controller
+      .page({ datId: catalogue.id, search, coverage: filter, offset, limit: pageSize })
       .then((value) => {
         if (active) {
           setPage(value);
@@ -56,21 +58,19 @@ export function useDatBrowserView(catalogue: DatCatalogueSummary) {
     return () => {
       active = false;
     };
-  }, [catalogue.id, search, filter, offset]);
+  }, [controller, catalogue.id, search, filter, offset]);
 
   useEffect(() => {
     let active = true;
     setDetail(null);
     setDetailError('');
     if (selected !== null) {
-      void desktopApi()
-        .getDatGame(selected)
+      void controller
+        .detail(selected)
         .then((value) => {
           if (active) {
-            setDetail(value);
-            if (!value) {
-              setDetailError('Reference game no longer exists.');
-            }
+            setDetail(value.detail);
+            setDetailError(value.error);
           }
         })
         .catch((reason: unknown) => {
@@ -82,7 +82,7 @@ export function useDatBrowserView(catalogue: DatCatalogueSummary) {
     return () => {
       active = false;
     };
-  }, [selected]);
+  }, [controller, selected]);
 
   function changeSearch(event: ChangeEvent<HTMLInputElement>) {
     setSearch(event.target.value);

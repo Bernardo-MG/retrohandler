@@ -28,5 +28,20 @@
   "src/renderer/systems/useSystemManagement.ts": "Requires React rendering or browser lifecycle integration",
   "src/renderer/hooks/useControllerState.ts": "Requires React rendering or browser lifecycle integration",
   "src/renderer/main.tsx": "Requires React rendering or browser lifecycle integration",
-  "src/renderer/hooks/useSystemCatalogue.ts": "Requires React rendering or browser lifecycle integration"
+  "src/renderer/hooks/useSystemCatalogue.ts": "Requires React rendering or browser lifecycle integration",
+  "src/renderer/app/AppShell.tsx": "Requires React rendering or browser lifecycle integration",
+  "src/renderer/dats/DatBrowser.tsx": "Requires React rendering or browser lifecycle integration",
+  "src/renderer/dats/DatWorkspace.tsx": "Requires React rendering or browser lifecycle integration",
+  "src/renderer/dats/useDatBrowserView.ts": "Requires React rendering or browser lifecycle integration",
+  "src/renderer/dats/useDatWorkspaceView.ts": "Requires React rendering or browser lifecycle integration",
+  "src/renderer/export/useExportDialog.ts": "Requires React rendering or browser lifecycle integration",
+  "src/renderer/hooks/useModalDialog.ts": "Requires React rendering or browser lifecycle integration",
+  "src/renderer/library/AssignedCatalogues.tsx": "Requires React rendering or browser lifecycle integration",
+  "src/renderer/library/ScanDialog.tsx": "Requires React rendering or browser lifecycle integration",
+  "src/renderer/library/useAssignedCataloguesView.ts": "Requires React rendering or browser lifecycle integration",
+  "src/renderer/library/useLibraryAppView.ts": "Requires React rendering or browser lifecycle integration",
+  "src/renderer/library/useRomDetailView.ts": "Requires React rendering or browser lifecycle integration",
+  "src/renderer/library/useScanDialogView.ts": "Requires React rendering or browser lifecycle integration",
+  "src/renderer/settings/useSettingsPanelView.ts": "Requires React rendering or browser lifecycle integration",
+  "src/renderer/systems/useSystemManagementView.ts": "Requires React rendering or browser lifecycle integration"
 }

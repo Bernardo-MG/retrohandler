@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { DatCoverage } from '../../contracts/dat-browse';
 import { desktopApi } from '../api/desktop-api';
+import { DatBrowserController } from '../dats/DatBrowserController';
 
 export function useAssignedCataloguesView(
   catalogues: readonly { id: number; name: string; games: number }[],
   busy: boolean
 ) {
+  const controller = useMemo(() => new DatBrowserController(desktopApi()), []);
   const [expanded, setExpanded] = useState(false);
   const [coverage, setCoverage] = useState<Record<number, DatCoverage>>({});
   const [error, setError] = useState('');
@@ -17,10 +19,11 @@ export function useAssignedCataloguesView(
     let active = true;
     setCoverage({});
     setError('');
-    void Promise.all(catalogues.map(async ({ id }) => [id, await desktopApi().getDatCoverage(id)] as const))
+    void controller
+      .assignedCoverage(catalogues)
       .then((entries) => {
         if (active) {
-          setCoverage(Object.fromEntries(entries));
+          setCoverage(entries);
         }
       })
       .catch((reason: unknown) => {
@@ -31,7 +34,7 @@ export function useAssignedCataloguesView(
     return () => {
       active = false;
     };
-  }, [catalogues, expanded, busy]);
+  }, [controller, catalogues, expanded, busy]);
 
   return { setExpanded, coverage, error };
 }

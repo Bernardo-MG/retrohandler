@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { useLibraryApp } from './useLibraryApp';
 
-export function useRomDetailViewView(m: ReturnType<typeof useLibraryApp>) {
+export function useRomDetailView(m: ReturnType<typeof useLibraryApp>) {
   const { detail, busy } = m;
   const [tab, setTab] = useState<'overview' | 'files' | 'identification' | 'artwork'>('overview');
   const [editing, setEditing] = useState(false);

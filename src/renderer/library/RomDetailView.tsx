@@ -1,10 +1,10 @@
 import { ARTWORK_TYPES } from '../../contracts/metadata/rom-metadata';
 import type { useLibraryApp } from './useLibraryApp';
 
-import { useRomDetailViewView } from './useRomDetailViewView';
+import { useRomDetailView } from './useRomDetailView';
 
 export function RomDetailView({ model: m }: { model: ReturnType<typeof useLibraryApp> }) {
-  const { detail, busy, tab, setTab, editing, setEditing, heading } = useRomDetailViewView(m);
+  const { detail, busy, tab, setTab, editing, setEditing, heading } = useRomDetailView(m);
   if (!detail) {
     return null;
   }
