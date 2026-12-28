@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { SettingsSnapshot } from '../../contracts/settings/settings';
 import { RomDetailView } from './RomDetailView';
 import { IDENTIFICATION_STATUSES, COMPLETENESS_STATUSES } from '../../contracts/identification';
@@ -8,6 +8,8 @@ import { RomProviderPanel } from './RomProviderPanel';
 import { useLibraryApp } from './useLibraryApp';
 
 export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
+  const [datSystemId, setDatSystemId] = useState('');
+  const [workspace, setWorkspace] = useState<'library' | 'dats'>('library');
   const m = useLibraryApp(initial);
 
   const { query, detail, busy } = m;
@@ -31,9 +33,40 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
 
   return (
     <div className="app">
+      <aside className="app-sidebar">
+        <div className="app-brand">
+          <strong>Retrohandler</strong>
+          <small>ROM collection manager</small>
+        </div>
+        <nav aria-label="Main navigation">
+          <button
+            aria-current={workspace === 'library' ? 'page' : undefined}
+            disabled={busy || m.panel !== null}
+            onClick={() => setWorkspace('library')}
+          >
+            Library
+          </button>
+          <button
+            aria-current={workspace === 'dats' ? 'page' : undefined}
+            disabled={busy || m.panel !== null}
+            onClick={() => setWorkspace('dats')}
+          >
+            DATs
+          </button>
+          <button
+            disabled={busy || m.panel !== null}
+            onClick={(event) => {
+              modalOpener.current = event.currentTarget;
+              m.setPanel('settings');
+            }}
+          >
+            Configuration
+          </button>
+        </nav>
+      </aside>
       <main className="library-workspace">
         <header className="library-header">
-          <h1>RetroHandler — Library</h1>
+          <h1>{workspace === 'library' ? 'Library' : 'DAT catalogues'}</h1>
         </header>
         {m.error && (
           <p role="alert" className="error">
@@ -46,7 +79,11 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
             {m.progress || 'Working…'} {m.canCancel && <button onClick={m.cancel}>Cancel job</button>}
           </p>
         )}
-        <fieldset className="library-browser" disabled={busy || m.panel !== null}>
+        <fieldset
+          hidden={workspace !== 'library'}
+          className="library-browser"
+          disabled={busy || m.panel !== null}
+        >
           <legend>Library</legend>
           <div className="library-toolbar">
             <label>
@@ -68,14 +105,6 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
             </button>
             <button disabled={!query.systemId} onClick={() => m.inspectSystem(query.systemId!)}>
               Inspect system
-            </button>
-            <button
-              onClick={(event) => {
-                modalOpener.current = event.currentTarget;
-                m.setPanel('settings');
-              }}
-            >
-              Settings
             </button>
             <button
               onClick={(event) => {
@@ -197,29 +226,7 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
               ))}
               <button onClick={() => m.changeFilters({ gameId: undefined })}>Clear group filter</button>
             </details>
-            <details>
-              <summary>DAT catalogues</summary>
-              <button
-                disabled={!query.systemId}
-                onClick={() =>
-                  m.importDat(query.systemId!, () =>
-                    window.confirm(
-                      'Replace the existing DAT catalogue? ROM files and metadata will not change.'
-                    )
-                  )
-                }
-              >
-                Import DAT
-              </button>
-              {m.dats.map((d) => (
-                <div key={d.id}>
-                  {d.name} — {d.games} releases{' '}
-                  <button onClick={() => window.confirm('Remove this DAT catalogue?') && m.removeDat(d.id)}>
-                    Remove
-                  </button>
-                </div>
-              ))}
-            </details>
+
           </div>
           <div className="library-results">
             {m.rows.length === 0 ? (
@@ -316,8 +323,70 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
             </button>
           </div>
         </fieldset>
-        <RomDetailView model={m} />
-        {m.panel === null && (
+        {workspace === 'dats' && (
+          <fieldset className="library-browser" disabled={busy || m.panel !== null}>
+            <legend>Manage reference catalogues</legend>
+            <div className="library-toolbar">
+              <label>
+                System{' '}
+                <select
+                  value={datSystemId}
+                  onChange={(e) => setDatSystemId(e.target.value)}
+                >
+                  <option value="">Select system</option>
+                  {m.systems.map((system) => (
+                    <option key={system.id} value={system.id}>
+                      {system.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                disabled={!m.systems.some((system) => system.id === datSystemId)}
+                onClick={() =>
+                  m.importDat(datSystemId, () =>
+                    window.confirm(
+                      'Replace the existing DAT catalogue? ROM files and metadata will not change.'
+                    )
+                  )
+                }
+              >
+                Import DAT
+              </button>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>Catalogue</th>
+                  <th>Assigned system</th>
+                  <th>Games</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {m.dats.map((dat) => (
+                  <tr key={dat.id}>
+                    <td>{dat.name}</td>
+                    <td>{m.systems.find((system) => system.id === dat.systemId)?.name ?? dat.systemId}</td>
+                    <td>{dat.games}</td>
+                    <td>
+                      <button
+                        onClick={() => window.confirm('Remove this DAT catalogue?') && m.removeDat(dat.id)}
+                      >
+                        Remove
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {!m.dats.length && <p>No DAT catalogues imported.</p>}
+          </fieldset>
+        )}
+        <div hidden={workspace !== 'library'}>
+          <RomDetailView model={m} />
+        </div>
+        {workspace === 'library' && m.panel === null && (
           <RomProviderPanel
             key={JSON.stringify([detail?.romId ?? null, detail?.systemId ?? null])}
             preferences={m.settings.metadata}

@@ -1,8 +1,8 @@
 :root {
   color-scheme: light;
   --accent-hover: #5035aa;
-  --background: #f4f6fa;
-  --border: #cbd4e3;
+  --background: #ffffff;
+  --border: #dfe2e9;
   --button-background: #edf1f7;
   --button-hover: #dce3ed;
   --control-background: #f9fafc;
@@ -16,7 +16,7 @@
   --focus: #6245c6;
   --muted: #485773;
   --overlay: rgba(31, 41, 55, 0.52);
-  --primary: #6245c6;
+  --primary: #7255ce;
   --settings-border: #dce3ed;
   --settings-input: #f9fafc;
   --settings-input-border: #b6c1d4;
@@ -31,5 +31,5 @@
   --table-heading: #edf1f7;
   --table-heading-text: #43516a;
   --table-text: #26344d;
-  --text: #19243a;
+  --text: #252936;
 }

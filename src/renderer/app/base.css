@@ -1,6 +1,5 @@
 :root {
   font-family:
-    Inter,
     Segoe UI,
     Arial,
     sans-serif;
@@ -36,7 +35,7 @@ button {
 main {
   min-width: 0;
   flex: 1;
-  padding: 44px clamp(24px, 4vw, 72px);
+  padding: 24px 28px;
 }
 
 header {
@@ -48,7 +47,7 @@ header {
 }
 
 h1 {
-  font-size: 34px;
+  font-size: 26px;
   letter-spacing: -1px;
   margin: 0 0 10px;
 }
@@ -150,4 +149,53 @@ button:disabled {
 :focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
+}
+
+.app-sidebar {
+  position: sticky;
+  top: 0;
+  flex: 0 0 240px;
+  height: 100vh;
+  padding: 24px 16px;
+  background: #f4f5f8;
+  border-right: 1px solid var(--border);
+}
+
+.app-brand {
+  display: grid;
+  gap: 4px;
+  padding: 0 12px 28px;
+}
+
+.app-brand strong {
+  font-size: 20px;
+}
+
+.app-brand small {
+  color: var(--muted);
+}
+
+.app-sidebar nav {
+  display: grid;
+  gap: 4px;
+}
+
+.app-sidebar nav button {
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+
+.app-sidebar nav button:not(:disabled):hover {
+  background: var(--button-hover);
+}
+
+.app-sidebar nav button[aria-current='page'] {
+  background: #e9e3fa;
+  color: #5035aa;
+  font-weight: 600;
 }
