@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -73,4 +73,22 @@ test('LaunchBox measures only its published catalogue and regular sidecars', (t)
   assert.equal(database.getCatalogueBytes(), 120);
   mkdirSync(`${file}-shm`);
   assert.equal(database.getCatalogueBytes(), null);
+});
+
+test('LaunchBox clears only the published catalogue and refuses SQLite sidecars', (t) => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-launchbox-clear-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const file = path.join(root, 'catalogue.sqlite');
+  const database = new LaunchBoxDatabase(file, sqliteTestAdapter);
+  assert.equal(database.clearCatalogue(), false);
+  writeFileSync(file, 'catalogue');
+  writeFileSync(`${file}-wal`, 'journal');
+  writeFileSync(path.join(root, 'unrelated'), 'keep');
+  assert.throws(() => database.clearCatalogue(), /cannot be accessed safely/);
+  assert.equal(database.getCatalogueBytes(), 16);
+  rmSync(`${file}-wal`);
+  assert.equal(database.clearCatalogue(), true);
+  assert.equal(database.getCatalogueStatus(), 'missing');
+  assert.equal(database.clearCatalogue(), false);
+  assert.equal(readFileSync(path.join(root, 'unrelated'), 'utf8'), 'keep');
 });

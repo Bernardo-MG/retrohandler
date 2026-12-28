@@ -9,6 +9,7 @@ export function createMetadataProviderApi(
   | 'searchMetadata'
   | 'listMetadataCatalogueProviders'
   | 'getMetadataCatalogueStatus'
+  | 'clearMetadataCatalogue'
   | 'refreshMetadataCatalogue'
   | 'cancelMetadataCatalogueUpdate'
   | 'onMetadataCatalogueProgress'
@@ -18,6 +19,7 @@ export function createMetadataProviderApi(
     searchMetadata: (providerId, query, system) => client.invoke('searchMetadata', providerId, query, system),
     listMetadataCatalogueProviders: () => client.invoke('listMetadataCatalogueProviders'),
     getMetadataCatalogueStatus: (providerId) => client.invoke('getMetadataCatalogueStatus', providerId),
+    clearMetadataCatalogue: (providerId) => client.invoke('clearMetadataCatalogue', providerId),
     refreshMetadataCatalogue: (providerId, jobId) =>
       client.invoke('refreshMetadataCatalogue', providerId, jobId),
     cancelMetadataCatalogueUpdate: (jobId) => client.invoke('cancelMetadataCatalogueUpdate', jobId),

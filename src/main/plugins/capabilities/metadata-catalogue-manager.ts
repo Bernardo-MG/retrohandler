@@ -12,6 +12,7 @@ export interface CatalogueOperationControl {
 
 /** Independent capability for providers that maintain a local metadata catalogue. */
 export interface MetadataCatalogueManager extends RegistryIdentity {
+  clearCatalogue?(): boolean;
   getCatalogueBytes?(): number | null;
   getCatalogueStatus(): MetadataCatalogueStatus | Promise<MetadataCatalogueStatus>;
   refreshCatalogue(control: CatalogueOperationControl): Promise<MetadataCatalogueResult>;

@@ -1,6 +1,7 @@
 import type { AppSettings, LibraryPreferences, SettingsPatch } from '../../contracts/settings/settings';
 import type { StorageInfo } from '../../contracts/settings/storage';
 import type { SettingsApi } from '../../contracts/desktop-api';
+import type { MetadataCatalogueApi } from '../../contracts/plugins/metadata-catalogue';
 import type { ExporterApi } from '../../contracts/plugins/export';
 import { ControllerState } from '../controllers/controller-state';
 import { formatSize } from '../utils/format-size';
@@ -21,7 +22,9 @@ export class SettingsController extends ControllerState<SettingsState> {
   private storageRequest = 0;
 
   constructor(
-    private readonly api: SettingsApi & Pick<ExporterApi, 'chooseExportFolder'>,
+    private readonly api: SettingsApi &
+      Pick<ExporterApi, 'chooseExportFolder'> &
+      Pick<MetadataCatalogueApi, 'clearMetadataCatalogue'>,
     settings: AppSettings
   ) {
     super({
@@ -62,6 +65,22 @@ export class SettingsController extends ControllerState<SettingsState> {
       }
     } catch (reason) {
       this.update({ error: String(reason) });
+    } finally {
+      this.update({ busy: false });
+    }
+  };
+
+  public readonly clearCatalogue = async (providerId: string): Promise<void> => {
+    if (this.getSnapshot().busy) {
+      return;
+    }
+    this.update({ busy: true, storageError: '', notice: '' });
+    try {
+      const removed = await this.api.clearMetadataCatalogue(providerId);
+      this.update({ notice: removed ? 'Catalogue removed.' : 'No catalogue removed.' });
+      await this.refreshStorage();
+    } catch (reason) {
+      this.update({ storageError: String(reason) });
     } finally {
       this.update({ busy: false });
     }

@@ -19,6 +19,7 @@ export type MetadataCatalogueStatus = 'missing' | 'available' | 'incompatible' |
 export interface MetadataCatalogueApi {
   listMetadataCatalogueProviders(): Promise<RegistryIdentity[]>;
   getMetadataCatalogueStatus(providerId: string): Promise<MetadataCatalogueStatus>;
+  clearMetadataCatalogue(providerId: string): Promise<boolean>;
   refreshMetadataCatalogue(providerId: string, jobId: string): Promise<MetadataCatalogueResult>;
   cancelMetadataCatalogueUpdate(jobId: string): Promise<boolean>;
   onMetadataCatalogueProgress(listener: (update: MetadataCatalogueProgress) => void): () => void;

@@ -53,6 +53,7 @@ export function useSettings({ settings, onClose, onSaved }: SettingsPanelProps) 
     removeMapping: controller.removeMapping,
     refreshStorage: () => controller.refreshStorage(),
     cleanup: controller.cleanup,
+    clearCatalogue: controller.clearCatalogue,
     openStorageFolder: controller.openStorageFolder,
     save: () => controller.save(onSaved),
     reset: () => controller.reset(onSaved),

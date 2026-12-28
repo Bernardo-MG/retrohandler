@@ -1,5 +1,5 @@
 export interface StorageInfo {
-  providerCaches: readonly { id: string; name: string; bytes: number | null }[];
+  providerCaches: readonly { id: string; name: string; bytes: number | null; clearable?: boolean }[];
   databasePath: string;
   databaseBytes: number | null;
   settingsPath: string;

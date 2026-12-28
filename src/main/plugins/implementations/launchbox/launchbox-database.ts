@@ -125,6 +125,23 @@ export class LaunchBoxDatabase {
 
   // Public methods
 
+  public clearCatalogue(): boolean {
+    if (this.writing) {
+      throw new Error('LaunchBox import already in progress.');
+    }
+    if (!this.checkCatalogueFile(this.filePath)) {
+      return false;
+    }
+    const directory = DirectoryIdentity.observe(path.dirname(this.filePath));
+    const file = path.join(directory.canonical, path.basename(this.filePath));
+    const identity = lstatSync(file);
+    directory.assertUnchanged();
+    this.checkCatalogueFile(file);
+    RegularFileIdentity.assertOwnedSync(file, identity);
+    rmSync(file);
+    return true;
+  }
+
   public getCatalogueBytes(): number | null {
     try {
       resolveSafeDirectorySync(path.dirname(this.filePath));

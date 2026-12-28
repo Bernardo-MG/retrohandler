@@ -12,6 +12,7 @@ describe('SettingsController', () => {
     const controller = new SettingsController(
       {
         getSettings: async () => assert.fail('Unexpected settings read'),
+        clearMetadataCatalogue: async () => assert.fail('Unexpected catalogue cleanup'),
         openStorageFolder: reject,
         getStorageInfo: reject,
         chooseExportFolder: reject,

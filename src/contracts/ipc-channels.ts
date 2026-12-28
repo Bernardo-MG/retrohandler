@@ -24,6 +24,7 @@ export const channels = {
   searchMetadata: 'metadata:search',
   listMetadataCatalogueProviders: 'metadata:catalogue-providers',
   getMetadataCatalogueStatus: 'metadata:catalogue-status',
+  clearMetadataCatalogue: 'metadata:catalogue-clear',
   refreshMetadataCatalogue: 'metadata:catalogue-refresh',
   cancelMetadataCatalogueUpdate: 'metadata:catalogue-cancel',
   onMetadataCatalogueProgress: 'metadata:catalogue-progress',

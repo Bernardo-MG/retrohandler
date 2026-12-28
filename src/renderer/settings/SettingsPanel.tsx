@@ -36,6 +36,7 @@ function SettingsPanelView({ model }: { model: SettingsViewModel }) {
     removeMapping,
     refreshStorage,
     cleanup,
+    clearCatalogue,
     openStorageFolder,
     save,
     reset,
@@ -243,7 +244,16 @@ function SettingsPanelView({ model }: { model: SettingsViewModel }) {
                 {storage.providerCaches.map((provider) => (
                   <p key={provider.id}>
                     {provider.name} catalogue:{' '}
-                    {provider.bytes === null ? 'Unavailable' : formatSize(provider.bytes)}.
+                    {provider.bytes === null ? 'Unavailable' : formatSize(provider.bytes)}.{' '}
+                    {provider.clearable && (
+                      <button
+                        className="secondary"
+                        disabled={storageLoading || provider.bytes === 0}
+                        onClick={() => void clearCatalogue(provider.id)}
+                      >
+                        Clear catalogue…
+                      </button>
+                    )}
                   </p>
                 ))}
                 <p>
