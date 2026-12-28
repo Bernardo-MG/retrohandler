@@ -34,10 +34,9 @@
 .library-browser {
   min-width: 0;
   margin: 0 0 20px;
-  padding: 16px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--surface);
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
 
 .library-toolbar,
@@ -47,8 +46,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: end;
-  gap: 10px;
-  padding: 12px 0;
+  gap: 8px;
+  padding: 8px 0;
 }
 
 .library-filters,
@@ -135,14 +134,12 @@
   overflow-wrap: anywhere;
 }
 
-.library-results th:first-child,
-.library-results td:first-child {
+.library-results .release-select-column {
   width: 1%;
-  text-align: center;
 }
 
-.library-results td:nth-child(2) {
-  width: 34%;
+.library-results .release-title-column {
+  width: 42%;
 }
 
 .library-results td button {
@@ -266,21 +263,9 @@
   overflow: auto;
 }
 
-.library-results table {
-  min-width: 0;
-}
-
 .library-results .release-selected,
 .library-card-grid .release-selected {
   background: var(--selection);
-}
-
-.release-thumbnail {
-  width: 32px;
-  height: 40px;
-  object-fit: contain;
-  vertical-align: middle;
-  margin-right: 8px;
 }
 
 .assigned-catalogues {
@@ -312,7 +297,8 @@
 
 .release-tabs button[aria-pressed='true'],
 .library-toolbar button[aria-pressed='true'] {
-  background: var(--selection);
+  background: var(--primary);
+  color: white;
 }
 
 .dat-filters {
@@ -340,4 +326,54 @@
 .dat-inspector > button {
   display: block;
   margin-bottom: 12px;
+}
+
+.library-browser > legend {
+  padding: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.library-results {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.library-results td button {
+  background: transparent;
+  border: 0;
+  padding: 3px 0;
+  font-weight: 600;
+}
+
+.library-results td {
+  padding: 8px 12px;
+}
+
+.release-status {
+  display: inline-block;
+  background: var(--button-background);
+  border-radius: 5px;
+  padding: 3px 8px;
+  text-transform: capitalize;
+}
+
+.library-pagination > span {
+  margin-right: auto;
+  color: var(--muted);
+}
+
+.assigned-catalogues {
+  background: var(--surface);
+}
+
+@media (max-width: 1200px) {
+  .library-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .library-split .library-inspector {
+    position: static;
+    max-height: none;
+  }
 }

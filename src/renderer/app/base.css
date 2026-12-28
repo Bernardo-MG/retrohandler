@@ -36,7 +36,7 @@ button {
 .app-workspace {
   min-width: 0;
   flex: 1;
-  padding: 24px 28px;
+  padding: 24px;
 }
 
 .app-header {
@@ -44,7 +44,7 @@ button {
   gap: 16px;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 20px;
+  margin-bottom: 16px;
 }
 
 h1 {
@@ -199,7 +199,7 @@ button:disabled {
 
 .app-sidebar nav button[aria-current='page'] {
   background: var(--selection);
-  color: var(--accent-hover);
+  color: var(--text);
   font-weight: 600;
 }
 
@@ -219,7 +219,7 @@ th {
 }
 
 td {
-  padding: 10px 12px;
+  padding: 8px 12px;
   border-top: 1px solid var(--table-border);
   color: var(--table-text);
   font-size: 13px;
@@ -229,4 +229,41 @@ td {
 .app-subtitle {
   margin: 4px 0 0;
   color: var(--muted);
+}
+
+button:not([class]),
+button.configuration-row {
+  font: inherit;
+}
+
+button:not([class]) {
+  color: var(--text);
+  background: var(--button-background);
+  border: 1px solid var(--control-border);
+  border-radius: 6px;
+  padding: 7px 10px;
+}
+
+button:not([class]):not(:disabled):hover {
+  background: var(--button-hover);
+}
+
+input[type='checkbox'],
+input[type='radio'] {
+  accent-color: var(--primary);
+}
+
+tbody tr:nth-child(even) {
+  background: var(--surface);
+}
+
+@media (max-width: 760px) {
+  .app-sidebar {
+    flex-basis: 180px;
+    padding-inline: 10px;
+  }
+
+  .app-workspace {
+    padding: 16px;
+  }
 }

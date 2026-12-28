@@ -275,8 +275,8 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
               <table>
                 <thead>
                   <tr>
-                    {bulk && <th>Select</th>}
-                    <th>Title</th>
+                    {bulk && <th className="release-select-column">Select</th>}
+                    <th className="release-title-column">Title</th>
                     {!m.appliedQuery.systemId && <th>System</th>}
                     <th>Group</th>
                     <th>Files</th>
@@ -298,21 +298,14 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
                         </td>
                       )}
                       <td>
-                        <button onClick={(event) => openRelease(event, r.id)}>
-                          {r.boxartFilename && (
-                            <img
-                              className="release-thumbnail"
-                              src={`retro-art://cover/${r.boxartFilename}`}
-                              alt=""
-                            />
-                          )}
-                          {r.title}
-                        </button>
+                        <button onClick={(event) => openRelease(event, r.id)}>{r.title}</button>
                       </td>
                       {!m.appliedQuery.systemId && <td>{r.systemId}</td>}
                       <td>{r.gameTitle ?? '—'}</td>
                       <td>{r.fileCount}</td>
-                      <td>{r.identificationStatus}</td>
+                      <td>
+                        <span className="release-status">{r.identificationStatus}</span>
+                      </td>
                       <td>{r.completeness?.status ?? 'unknown'}</td>
                     </tr>
                   ))}
@@ -321,6 +314,7 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
             )}
           </div>
           <div className="library-pagination">
+            <span>{m.total.toLocaleString()} releases</span>
             <button disabled={!m.canPrevious} onClick={m.previous}>
               Previous
             </button>
