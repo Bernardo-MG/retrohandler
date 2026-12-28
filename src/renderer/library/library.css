@@ -1,24 +1,3 @@
-table {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: left;
-}
-
-th {
-  background: var(--table-heading);
-  color: var(--table-heading-text);
-  font-size: 10px;
-  letter-spacing: 1.2px;
-  padding: 15px 22px;
-}
-
-td {
-  padding: 12px 22px;
-  border-top: 1px solid var(--table-border);
-  color: var(--table-text);
-  font-size: 12px;
-}
-
 .library-card-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
@@ -52,22 +31,12 @@ td {
 }
 
 /* Library workspace */
-.library-workspace {
-  width: 100%;
-  max-width: 1800px;
-  margin: 0 auto;
-}
-
-.library-header {
-  margin-bottom: 20px;
-}
-
 .library-browser {
   min-width: 0;
   margin: 0 0 20px;
   padding: 16px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 6px;
   background: var(--surface);
 }
 
@@ -184,7 +153,7 @@ td {
 
 .library-card-grid li {
   min-width: 0;
-  border-radius: 8px;
+  border-radius: 6px;
   overflow-wrap: anywhere;
 }
 

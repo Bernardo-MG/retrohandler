@@ -6,6 +6,7 @@
   color: var(--text);
   background: var(--background);
   font-synthesis: none;
+  font-size: 14px;
 }
 
 * {
@@ -32,24 +33,24 @@ button {
   min-height: 100vh;
 }
 
-main {
+.app-workspace {
   min-width: 0;
   flex: 1;
   padding: 24px 28px;
 }
 
-header {
+.app-header {
   display: flex;
   gap: 16px;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 32px;
+  margin-bottom: 20px;
 }
 
 h1 {
   font-size: 26px;
-  letter-spacing: -1px;
-  margin: 0 0 10px;
+  font-weight: 600;
+  margin: 0;
 }
 
 .primary,
@@ -61,10 +62,11 @@ h1 {
   border: 1px solid transparent;
   color: white;
   background: var(--primary);
-  border-radius: 9px;
+  border-radius: 6px;
   font-size: 13px;
-  font-weight: 750;
-  padding: 13px 17px;
+  font-weight: 600;
+  min-height: 36px;
+  padding: 8px 14px;
   max-width: 100%;
   white-space: normal;
   overflow-wrap: anywhere;
@@ -100,13 +102,13 @@ button:disabled {
   color: var(--error-text);
   border: 1px solid var(--error-border);
   padding: 12px;
-  border-radius: 9px;
+  border-radius: 6px;
   margin-bottom: 20px;
   font-size: 13px;
 }
 
 @media (max-width: 900px) {
-  main {
+  .app-workspace {
     padding: 28px 20px;
   }
 }
@@ -116,7 +118,7 @@ button:disabled {
   background: var(--success-background);
   color: var(--success-text);
   padding: 12px;
-  border-radius: 9px;
+  border-radius: 6px;
   margin: 10px 0;
 }
 
@@ -156,8 +158,9 @@ button:disabled {
   top: 0;
   flex: 0 0 240px;
   height: 100vh;
+  overflow-y: auto;
   padding: 24px 16px;
-  background: #f4f5f8;
+  background: var(--sidebar);
   border-right: 1px solid var(--border);
 }
 
@@ -195,7 +198,30 @@ button:disabled {
 }
 
 .app-sidebar nav button[aria-current='page'] {
-  background: #e9e3fa;
-  color: #5035aa;
+  background: var(--selection);
+  color: var(--accent-hover);
   font-weight: 600;
+}
+
+/* Shared data tables */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+th {
+  background: var(--table-heading);
+  color: var(--table-heading-text);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 10px 12px;
+}
+
+td {
+  padding: 10px 12px;
+  border-top: 1px solid var(--table-border);
+  color: var(--table-text);
+  font-size: 13px;
+  overflow-wrap: anywhere;
 }

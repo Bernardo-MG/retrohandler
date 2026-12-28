@@ -36,8 +36,8 @@ export function AppShell({ children, navigationDisabled, workspace, onNavigate }
           ))}
         </nav>
       </aside>
-      <main className="library-workspace">
-        <header className="library-header">
+      <main className="app-workspace">
+        <header className="app-header">
           <h1>{workspaces.find(({ id }) => id === workspace)?.heading}</h1>
         </header>
         {children}
