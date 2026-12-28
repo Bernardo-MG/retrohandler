@@ -73,6 +73,20 @@ export class SettingsController extends ControllerState<SettingsState> {
 
   public readonly clearMappings = (): void => this.updateExport({ overrides: {} });
 
+  public readonly openStorageFolder = async (): Promise<void> => {
+    if (this.getSnapshot().busy) {
+      return;
+    }
+    this.update({ busy: true, storageError: '' });
+    try {
+      await this.api.openStorageFolder();
+    } catch (reason) {
+      this.update({ storageError: String(reason) });
+    } finally {
+      this.update({ busy: false });
+    }
+  };
+
   public readonly removeMapping = (systemId: string): void => {
     const overrides = { ...this.getSnapshot().draft.export.overrides };
     delete overrides[systemId];

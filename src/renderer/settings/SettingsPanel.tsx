@@ -36,6 +36,7 @@ function SettingsPanelView({ model }: { model: SettingsViewModel }) {
     removeMapping,
     refreshStorage,
     cleanup,
+    openStorageFolder,
     save,
     reset,
     clearDestination,
@@ -257,6 +258,9 @@ function SettingsPanelView({ model }: { model: SettingsViewModel }) {
             <div className="settings-actions">
               <button className="secondary" disabled={storageLoading} onClick={() => void refreshStorage()}>
                 Refresh storage
+              </button>
+              <button className="secondary" onClick={() => void openStorageFolder()}>
+                Open application data folder
               </button>
               <button
                 className="secondary"

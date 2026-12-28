@@ -13,6 +13,7 @@ describe('Settings draft', () => {
     const controller = new SettingsController(
       {
         getSettings: async () => assert.fail('Unexpected settings read'),
+        openStorageFolder: unexpected,
         getStorageInfo: unexpected,
         chooseExportFolder: unexpected,
         cleanupArtworkCache: unexpected,

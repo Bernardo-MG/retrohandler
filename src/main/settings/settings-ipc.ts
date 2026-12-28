@@ -1,4 +1,5 @@
-import { BrowserWindow, dialog, screen, type IpcMain } from 'electron';
+import path from 'node:path';
+import { BrowserWindow, dialog, screen, shell, type IpcMain } from 'electron';
 import { channels } from '../../contracts/ipc-channels';
 import type { CacheCleanupReceipt } from '../../contracts/settings/storage';
 import type { StorageService } from './storage-service';
@@ -30,6 +31,12 @@ export function registerSettingsIpc(
     return settings;
   });
   ipcMain.handle(channels.getStorageInfo, () => storage.inspect());
+  ipcMain.handle(channels.openStorageFolder, async () => {
+    const error = await shell.openPath(path.dirname(store.filePath));
+    if (error) {
+      throw new Error(error);
+    }
+  });
   let cleaning = false;
   ipcMain.handle(channels.cleanupArtworkCache, async (): Promise<CacheCleanupReceipt> => {
     if (cleaning) {

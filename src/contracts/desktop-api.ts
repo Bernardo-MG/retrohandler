@@ -18,6 +18,7 @@ export interface SettingsApi {
   getSettings(): Promise<SettingsSnapshot>;
   saveSettings(patch: SettingsPatch): Promise<AppSettings>;
   resetSettings(): Promise<AppSettings>;
+  openStorageFolder(): Promise<void>;
   getStorageInfo(): Promise<StorageInfo>;
   cleanupArtworkCache(): Promise<CacheCleanupReceipt>;
 }

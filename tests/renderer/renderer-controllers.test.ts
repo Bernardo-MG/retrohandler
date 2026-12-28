@@ -77,6 +77,7 @@ test('settings edits are independent of saved settings; persistence sends only e
   const controller = new SettingsController(
     {
       getSettings: async () => assert.fail('Unexpected settings read'),
+      openStorageFolder: async () => {},
       getStorageInfo: async () => storage,
       chooseExportFolder: async () => '/export',
       cleanupArtworkCache: async () => ({ removedFiles: 1, removedBytes: 10, failedFiles: 0 }),
@@ -105,6 +106,7 @@ test('settings failure releases busy and stale storage responses are ignored', a
   const controller = new SettingsController(
     {
       getSettings: async () => assert.fail('Unexpected settings read'),
+      openStorageFolder: async () => {},
       getStorageInfo: () => (++requests === 1 ? pending.promise : Promise.resolve(storage)),
       chooseExportFolder: async () => null,
       cleanupArtworkCache: async () => ({ removedFiles: 0, removedBytes: 0, failedFiles: 0 }),

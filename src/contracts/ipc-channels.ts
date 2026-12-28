@@ -6,6 +6,7 @@ export const channels = {
   saveSettings: 'settings:save',
   resetSettings: 'settings:reset',
   getStorageInfo: 'settings:storage',
+  openStorageFolder: 'settings:open-storage',
   cleanupArtworkCache: 'settings:cleanup-artwork',
 
   getSystemConfiguration: 'systems:get',

@@ -30,6 +30,7 @@ const requests: [keyof DesktopApi, string, unknown[]][] = [
   ['saveSettings', 'settings:save', ['patch']],
   ['resetSettings', 'settings:reset', []],
   ['getStorageInfo', 'settings:storage', []],
+  ['openStorageFolder', 'settings:open-storage', []],
   ['cleanupArtworkCache', 'settings:cleanup-artwork', []],
   ['chooseExportFolder', 'export:choose', []],
   ['prepareExport', 'export:prepare', ['retropie', 'options']],
