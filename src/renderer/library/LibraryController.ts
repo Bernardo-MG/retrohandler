@@ -132,7 +132,9 @@ export class LibraryController extends ControllerState<LibraryState> {
       this.api.onRomScanProgress(({ jobId, progress: p }) => {
         if (this.job.matches(jobId)) {
           this.setProgress(
-            `${p.filesVisited} files visited; ${p.romsFound} releases; ${p.warnings} warnings`
+            p.phase === 'registering'
+              ? `Registering ${p.romsFound} releases…`
+              : `${p.filesVisited} files visited; ${p.romsFound} releases; ${p.warnings} warnings`
           );
         }
       }),
@@ -294,6 +296,7 @@ export class LibraryController extends ControllerState<LibraryState> {
           const folder = await this.api.chooseRomFolder();
           if (folder) {
             const id = crypto.randomUUID();
+            this.setProgress('Scanning ROMs…');
             const receipt = await this.executeJob(
               id,
               () => this.api.cancelRomScan(id),
@@ -302,6 +305,7 @@ export class LibraryController extends ControllerState<LibraryState> {
             this.setNotice(
               `${receipt.roms.length} releases registered; ${receipt.warnings.length} warnings.`
             );
+            this.setProgress('Refreshing library…');
             this.changeFilters({ systemId: system });
             await this.refresh({ ...this.getSnapshot().appliedQuery, systemId: system, offset: 0 });
           }

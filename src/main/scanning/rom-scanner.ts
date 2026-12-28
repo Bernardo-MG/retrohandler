@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { setImmediate } from 'node:timers/promises';
 import type { SystemDefinition } from '../../contracts/systems';
 import type { ScanProgress, ScanWarning } from '../../contracts/library/rom-scan';
 import { isArchiveExtension } from '../components/archives';
@@ -78,7 +79,16 @@ export class RomScanner {
       progress.warnings = warnings.length;
     };
     report(root);
-    for await (const listing of this.walker.walk(root, { signal: options.signal, onWarning: warn })) {
+    for await (const listing of this.walker.walk(root, {
+      signal: options.signal,
+      onWarning: warn,
+      onFileVisited: (filename) => {
+        progress.filesVisited++;
+        if (progress.filesVisited % 50 === 0) {
+          report(filename);
+        }
+      }
+    })) {
       progress.directoriesVisited++;
       for (const filename of listing.files) {
         throwIfCancelled(options.signal, 'Scan cancelled.');
@@ -90,12 +100,9 @@ export class RomScanner {
           throw new Error(`Scan limit (${MAX_FILES.toLocaleString()} files) exceeded.`);
         }
         files.set(key, filename);
-        progress.filesVisited++;
-        if (progress.filesVisited % 50 === 0) {
-          report(filename);
-        }
       }
       report(listing.directory);
+      await setImmediate();
     }
     const roms: DiscoveredRom[] = [];
     const remaining = this.collectDirectories(root, system, files, roms);
@@ -132,6 +139,7 @@ export class RomScanner {
       }
       await assertUnredirectedPath(root, filename);
       graph.set(fileKey(filename), dependencies);
+      report(filename);
     }
     const claimed = new Set<string>();
     const visitedDescriptors = new Set<string>();
@@ -150,6 +158,7 @@ export class RomScanner {
         progress.romsFound = roms.length;
         if (roms.length % 50 === 0) {
           report(filename);
+          await setImmediate();
         }
       }
     }

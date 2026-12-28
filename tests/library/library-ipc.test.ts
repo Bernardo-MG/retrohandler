@@ -309,7 +309,7 @@ test('library IPC scans, browses, groups, assigns systems, relocates and removes
     assert.equal(await api.chooseRomFolder(), romDirectory);
     const scan = await api.scanRoms(romDirectory, 'nes', 'scan');
     assert.equal(scan.roms.length, 1);
-    assert.equal(progress.length, 1);
+    assert.equal(progress.length, 2);
     unsubscribe();
     const id = scan.roms[0].id;
     assert.equal((await api.getLibraryStatistics()).total.romCount, 1);

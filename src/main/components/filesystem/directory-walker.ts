@@ -11,6 +11,7 @@ export interface DirectoryListing {
 interface WalkOptions {
   signal?: AbortSignal;
   onWarning?: (filename: string, error: unknown) => void;
+  onFileVisited?: (filename: string) => void;
   onDirectoryFinished?: (directory: string) => void;
 }
 
@@ -64,7 +65,7 @@ export class DirectoryWalker {
     root: string,
     directory: string,
     budget: { visited: number },
-    signal?: AbortSignal
+    options: WalkOptions
   ): Promise<DirectoryContents> {
     await assertUnredirectedPath(root, directory);
     if (!(await lstat(directory)).isDirectory()) {
@@ -73,7 +74,7 @@ export class DirectoryWalker {
     const files: string[] = [];
     const subdirectories: string[] = [];
     for await (const entry of await opendir(directory)) {
-      throwIfCancelled(signal);
+      throwIfCancelled(options.signal);
       if (++budget.visited > this.maxEntries) {
         throw new Error(`Scan traversal limit (${this.maxEntries.toLocaleString()} entries) exceeded.`);
       }
@@ -81,6 +82,7 @@ export class DirectoryWalker {
         const filename = path.join(directory, entry.name);
         if (entry.isFile()) {
           files.push(filename);
+          options.onFileVisited?.(filename);
         } else if (entry.isDirectory()) {
           subdirectories.push(filename);
         }
@@ -97,7 +99,7 @@ export class DirectoryWalker {
     budget: { visited: number }
   ): Promise<DirectoryContents | null> {
     try {
-      return await this.readDirectory(root, directory, budget, options.signal);
+      return await this.readDirectory(root, directory, budget, options);
     } catch (error) {
       throwIfCancelled(options.signal);
       if (directory === root || budget.visited > this.maxEntries) {
