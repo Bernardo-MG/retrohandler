@@ -1,4 +1,4 @@
-import { BrowserWindow, dialog, nativeTheme, screen, type IpcMain } from 'electron';
+import { BrowserWindow, dialog, screen, type IpcMain } from 'electron';
 import { channels } from '../../contracts/ipc-channels';
 import type { CacheCleanupReceipt } from '../../contracts/settings/storage';
 import type { StorageService } from './storage-service';
@@ -11,14 +11,9 @@ export function registerSettingsIpc(
   ipcMain: Pick<IpcMain, 'handle'>
 ): void {
   ipcMain.handle(channels.getSettings, () => store.snapshot());
-  ipcMain.handle(channels.saveSettings, (_event, raw: unknown) => {
-    const settings = store.update(raw);
-    nativeTheme.themeSource = settings.appearance.theme;
-    return settings;
-  });
+  ipcMain.handle(channels.saveSettings, (_event, raw: unknown) => store.update(raw));
   ipcMain.handle(channels.resetSettings, (event) => {
     const settings = store.reset();
-    nativeTheme.themeSource = settings.appearance.theme;
     const window = BrowserWindow.fromWebContents(event.sender);
     if (window && !window.isDestroyed()) {
       if (window.isMaximized()) {

@@ -50,9 +50,6 @@ export class SettingsController extends ControllerState<SettingsState> {
     this.changeDraft({ metadata: { ...this.getSnapshot().draft.metadata, startWith } });
   };
 
-  public readonly changeTheme = (theme: AppSettings['appearance']['theme']): void =>
-    this.changeDraft({ appearance: { theme } });
-
   public readonly chooseDestination = async (): Promise<void> => {
     if (this.getSnapshot().busy) {
       return;
@@ -89,8 +86,8 @@ export class SettingsController extends ControllerState<SettingsState> {
   }
 
   public save(onSaved: (settings: AppSettings) => void): Promise<void> {
-    const { library, appearance, export: exportPreferences, metadata } = this.getSnapshot().draft;
-    const patch: SettingsPatch = { library, appearance, export: exportPreferences, metadata };
+    const { library, export: exportPreferences, metadata } = this.getSnapshot().draft;
+    const patch: SettingsPatch = { library, export: exportPreferences, metadata };
     return this.persist(() => this.api.saveSettings(patch), onSaved);
   }
 

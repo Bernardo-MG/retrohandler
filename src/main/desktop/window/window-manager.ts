@@ -1,4 +1,4 @@
-import { BrowserWindow, nativeTheme, screen } from 'electron';
+import { BrowserWindow, screen } from 'electron';
 import type { SettingsStore } from '../../settings/settings-store';
 import { restoreWindowBounds } from '../../settings/window-bounds';
 import { restrictNavigation, secureWebPreferences } from './window-security';
@@ -22,7 +22,7 @@ export class WindowManager {
       ...bounds,
       minWidth: Math.min(bounds.width, 880),
       minHeight: Math.min(bounds.height, 600),
-      backgroundColor: this.backgroundColor(),
+      backgroundColor: '#f4f6fa',
       webPreferences: secureWebPreferences()
     });
     this.bindPreferences(win, saved.maximized);
@@ -47,16 +47,10 @@ export class WindowManager {
 
   // Private methods
 
-  private backgroundColor(): string {
-    return nativeTheme.shouldUseDarkColors ? '#0d111b' : '#f4f6fa';
-  }
-
   private bindPreferences(win: BrowserWindow, maximized: boolean): void {
     if (maximized) {
       win.maximize();
     }
-    const updateBackground = () => win.setBackgroundColor(this.backgroundColor());
-    nativeTheme.on('updated', updateBackground);
     win.on('close', () => {
       try {
         this.settings.saveWindow({ bounds: win.getNormalBounds(), maximized: win.isMaximized() });
@@ -64,7 +58,6 @@ export class WindowManager {
         console.error('Could not save window preferences:', error);
       }
     });
-    win.once('closed', () => nativeTheme.removeListener('updated', updateBackground));
   }
 
 }

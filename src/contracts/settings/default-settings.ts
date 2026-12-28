@@ -18,7 +18,6 @@ export function defaultSettings(): AppSettings {
       exporterId: 'retropie'
     },
     metadata: { startWith: 'manual', artwork: 'libretro' },
-    appearance: { theme: 'dark' },
     window: { bounds: null, maximized: false }
   };
 }

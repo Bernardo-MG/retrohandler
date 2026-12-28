@@ -38,7 +38,6 @@ function SettingsPanelView({ model }: { model: SettingsViewModel }) {
     cleanup,
     save,
     reset,
-    changeTheme,
     clearDestination,
     changeArtwork,
     clearMappings,
@@ -73,24 +72,6 @@ function SettingsPanelView({ model }: { model: SettingsViewModel }) {
         <fieldset disabled={busy} className="settings-fields">
           <SystemManagement model={systems} />
           <PluginManagement model={plugins} />
-          <section className="settings-section">
-            <h3>Appearance</h3>
-            <label>
-              Theme{' '}
-              <select
-                value={draft.appearance.theme}
-                onChange={(event) => changeTheme(event.target.value as AppSettings['appearance']['theme'])}
-              >
-                <option value="dark">Dark</option>
-                <option value="light">Light</option>
-                <option value="system">Follow system</option>
-              </select>
-            </label>
-            <p>
-              Changes apply when you save. Window size, position and maximized state are saved when the
-              application closes.
-            </p>
-          </section>
           <section className="settings-section">
             <h3>Library</h3>
             <p>RetroHandler remembers the selected system, view, sort order and filters automatically.</p>
@@ -295,8 +276,8 @@ function SettingsPanelView({ model }: { model: SettingsViewModel }) {
           <section className="settings-section">
             <h3>Restore defaults</h3>
             <p>
-              Reset appearance, library preferences, metadata preferences, export options and window geometry.
-              This does not delete ROMs, the database, game metadata, or artwork.
+              Reset library preferences, metadata preferences, export options and window geometry. This does
+              not delete ROMs, the database, game metadata, or artwork.
             </p>
             {!confirmReset ? (
               <button className="secondary" onClick={requestReset}>

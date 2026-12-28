@@ -55,7 +55,6 @@ export function useSettings({ settings, onClose, onSaved }: SettingsPanelProps) 
     cleanup: controller.cleanup,
     save: () => controller.save(onSaved),
     reset: () => controller.reset(onSaved),
-    changeTheme: controller.changeTheme,
     clearDestination: controller.clearDestination,
     changeArtwork: controller.changeArtwork,
     clearMappings: controller.clearMappings,

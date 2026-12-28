@@ -139,9 +139,9 @@ button:disabled {
   overflow-wrap: anywhere;
 }
 
-:root[data-theme='light'] input:not([type='checkbox']):not([type='radio']),
-:root[data-theme='light'] select,
-:root[data-theme='light'] textarea {
+:root input:not([type='checkbox']):not([type='radio']),
+:root select,
+:root textarea {
   background: var(--control-background);
   color: var(--text);
   border-color: var(--control-border);

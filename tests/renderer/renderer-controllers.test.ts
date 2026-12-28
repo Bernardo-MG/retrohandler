@@ -87,16 +87,14 @@ test('settings edits are independent of saved settings; persistence sends only e
     },
     initial
   );
-  controller.changeTheme('light');
   controller.updateLibrary({ systemId: 'nes' });
   await controller.chooseDestination();
   await controller.cleanup();
   assert.match(controller.getSnapshot().notice, /1 files removed/);
   assert.equal(controller.getSnapshot().storage, storage);
-  assert.equal(initial.appearance.theme, 'dark');
   assert.equal(initial.export.destination, '');
-  await controller.save((saved) => assert.equal(saved.appearance.theme, 'light'));
-  assert.deepEqual(Object.keys(patches[0]).sort(), ['appearance', 'export', 'library', 'metadata']);
+  await controller.save((saved) => assert.equal(saved.library.systemId, 'nes'));
+  assert.deepEqual(Object.keys(patches[0]).sort(), ['export', 'library', 'metadata']);
   assert.equal(patches[0].export?.destination, '/export');
 });
 

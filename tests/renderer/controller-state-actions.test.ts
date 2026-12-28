@@ -23,7 +23,6 @@ describe('Settings draft', () => {
     );
     controller.updateLibrary({ search: 'Mario', systemId: 'nes' });
     controller.clearFilters();
-    controller.changeTheme('light');
     controller.changeArtwork(false);
     controller.clearDestination();
     controller.clearMappings();
@@ -36,7 +35,6 @@ describe('Settings draft', () => {
     assert.equal(confirmReset, false);
     assert.equal(draft.library.systemId, 'nes');
     assert.equal(draft.library.search, '');
-    assert.equal(draft.appearance.theme, 'light');
     assert.equal(draft.export.includeArtwork, false);
     assert.equal(draft.export.destination, '');
     assert.deepEqual(draft.export.overrides, {});

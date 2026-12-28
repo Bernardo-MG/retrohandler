@@ -14,7 +14,7 @@ async function startDesktop(): Promise<void> {
     stopped = true;
   }
   try {
-    nativeTheme.themeSource = core.settings.snapshot().settings.appearance.theme;
+    nativeTheme.themeSource = 'light';
     const windows = new WindowManager(core.settings);
     app.on('before-quit', (event) => {
       if (!stopped) {
