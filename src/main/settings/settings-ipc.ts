@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { BrowserWindow, dialog, screen, shell, type IpcMain } from 'electron';
 import { channels } from '../../contracts/ipc-channels';
-import type { CacheCleanupReceipt } from '../../contracts/settings/storage';
+import type { ArtworkCleanupResult } from '../../contracts/settings/storage';
 import type { StorageService } from './storage-service';
 import { SettingsStore } from './settings-store';
 import { restoreWindowBounds } from './window-bounds';
@@ -38,7 +38,7 @@ export function registerSettingsIpc(
     }
   });
   let cleaning = false;
-  ipcMain.handle(channels.cleanupArtworkCache, async (): Promise<CacheCleanupReceipt> => {
+  ipcMain.handle(channels.cleanupArtworkCache, async (): Promise<ArtworkCleanupResult> => {
     if (cleaning) {
       throw new Error('Artwork cleanup is already running.');
     }

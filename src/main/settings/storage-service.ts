@@ -1,6 +1,6 @@
 import type { MetadataCatalogueManager } from '../plugins/capabilities';
 import { lstatSync } from 'node:fs';
-import type { CacheCleanupReceipt, StorageInfo } from '../../contracts/settings/storage';
+import type { ArtworkCleanupResult, StorageInfo } from '../../contracts/settings/storage';
 import type { ArtworkReferences } from './artwork-references';
 import type { ImageCache } from '../components/images';
 
@@ -16,7 +16,7 @@ export class StorageService {
 
   // Public methods
 
-  public async cleanup(confirm: (info: StorageInfo) => Promise<boolean>): Promise<CacheCleanupReceipt> {
+  public async cleanup(confirm: (info: StorageInfo) => Promise<boolean>): Promise<ArtworkCleanupResult> {
     const info = this.inspect();
     if (!info.reclaimableFiles || !(await confirm(info))) {
       return { removedFiles: 0, removedBytes: 0, failedFiles: 0 };

@@ -34,7 +34,6 @@
     "src/main/settings/window-bounds.ts",
     "src/renderer/api/**/*.ts",
     "src/renderer/app/bootstrap.ts",
-    "src/renderer/app/theme.ts",
     "src/renderer/controllers/**/*.ts",
     "src/renderer/**/*Controller.ts",
     "src/renderer/**/*-model.ts",

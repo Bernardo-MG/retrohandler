@@ -1,6 +1,6 @@
 import type { LibraryApi } from './library/library-api';
 import type { AppSettings, SettingsPatch, SettingsSnapshot } from './settings/settings';
-import type { CacheCleanupReceipt, StorageInfo } from './settings/storage';
+import type { ArtworkCleanupResult, StorageInfo } from './settings/storage';
 import type { SystemCatalogueDefinition, SystemConfigurationSnapshot } from './systems';
 import type { MetadataCandidate, MetadataProviderApi } from './plugins/metadata';
 import type { PluginDiscoveryApi } from './plugins/plugin-info';
@@ -20,7 +20,7 @@ export interface SettingsApi {
   resetSettings(): Promise<AppSettings>;
   openStorageFolder(): Promise<void>;
   getStorageInfo(): Promise<StorageInfo>;
-  cleanupArtworkCache(): Promise<CacheCleanupReceipt>;
+  cleanupArtworkCache(): Promise<ArtworkCleanupResult>;
 }
 
 /** The desktop bridge composed from library and plugin capabilities. */

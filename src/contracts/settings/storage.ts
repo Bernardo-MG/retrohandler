@@ -9,7 +9,7 @@ export interface StorageInfo {
   reclaimableFiles: number;
   reclaimableBytes: number;
 }
-export interface CacheCleanupReceipt {
+export interface ArtworkCleanupResult {
   removedFiles: number;
   removedBytes: number;
   failedFiles: number;

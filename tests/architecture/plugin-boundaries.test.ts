@@ -19,7 +19,7 @@ test('application contracts have explicit owners', () => {
   for (const [file, names] of Object.entries({
     'settings/settings': ['AppSettings', 'SettingsPatch', 'SettingsSnapshot', 'LibraryPreferences'],
     systems: ['SystemDefinition', 'SystemCatalogueDefinition', 'SystemConfigurationSnapshot'],
-    'settings/storage': ['StorageInfo', 'CacheCleanupReceipt'],
+    'settings/storage': ['StorageInfo', 'ArtworkCleanupResult'],
     'library/library': ['LibrarySort'],
     'library/library-browse': ['LibraryStatistics', 'LibrarySystemCounts']
   })) {
