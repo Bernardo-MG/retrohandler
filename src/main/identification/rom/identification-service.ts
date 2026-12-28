@@ -74,14 +74,19 @@ export class IdentificationService {
       return null;
     }
     const contexts = this.recordedContexts(details.definition.datId);
-    return { ...details, recordedCoverage: this.recordedCoverage(details.definition, contexts) };
+    return {
+      ...details,
+      recordedCoverage: this.evaluator.recordedCoverage([details.definition], contexts).get(id) ?? 'unknown'
+    };
   }
 
   public getDatCoverage(datId: number): DatCoverage {
     const counts: DatCoverage = { complete: 0, partial: 0, missing: 0, unknown: 0 };
     const contexts = this.recordedContexts(datId);
-    for (const game of this.reader.definitionsForCatalogue(datId, '')) {
-      counts[this.recordedCoverage(game, contexts)]++;
+    for (const status of this.evaluator
+      .recordedCoverage(this.reader.definitionsForCatalogue(datId, ''), contexts)
+      .values()) {
+      counts[status]++;
     }
     return counts;
   }
@@ -90,24 +95,27 @@ export class IdentificationService {
     const contexts = this.recordedContexts(query.datId);
     if (!query.coverage) {
       const page = this.reader.queryDatGames(query);
+      const games = page.items.map((item) => {
+        const game = this.reader.getDatGame(item.id);
+        if (!game) {
+          throw new Error('DAT game not found.');
+        }
+        return game.definition;
+      });
+      const coverage = this.evaluator.recordedCoverage(games, contexts);
       return {
         total: page.total,
-        items: page.items.map((item) => {
-          const game = this.reader.getDatGame(item.id);
-          if (!game) {
-            throw new Error('DAT game not found.');
-          }
-          return { ...item, recordedCoverage: this.recordedCoverage(game.definition, contexts) };
-        })
+        items: page.items.map((item) => ({ ...item, recordedCoverage: coverage.get(item.id) ?? 'unknown' }))
       };
     }
-    const items = this.reader
-      .definitionsForCatalogue(query.datId, query.search)
+    const games = this.reader.definitionsForCatalogue(query.datId, query.search);
+    const coverage = this.evaluator.recordedCoverage(games, contexts);
+    const items = games
       .map((game) => ({
         id: game.id,
         name: game.name,
         parentId: game.parentId,
-        recordedCoverage: this.recordedCoverage(game, contexts)
+        recordedCoverage: coverage.get(game.id) ?? 'unknown'
       }))
       .filter((item) => item.recordedCoverage === query.coverage);
     // Match SQLite NOCASE ordering (ASCII only).
@@ -206,26 +214,6 @@ export class IdentificationService {
       releases.set(file.romId, files);
     }
     return [...releases].map(([romId, files]) => this.comparisonContext(romId, files));
-  }
-
-  private recordedCoverage(
-    game: import('../../../domain/services/dat-definition').DatGameComparisonInput,
-    contexts: ReturnType<IdentificationService['recordedContexts']>
-  ): DatGameDetails['recordedCoverage'] {
-    if (!game.entries.length) {
-      return 'unknown';
-    }
-    let partial = false;
-    let allMissing = true;
-    for (const context of contexts) {
-      const { completeness } = this.evaluator.compare(game, context);
-      if (completeness.status === 'complete') {
-        return 'complete';
-      }
-      partial ||= completeness.status === 'partial';
-      allMissing &&= completeness.status === 'missing';
-    }
-    return partial ? 'partial' : allMissing ? 'missing' : 'unknown';
   }
 
   private async inspectTarget(
