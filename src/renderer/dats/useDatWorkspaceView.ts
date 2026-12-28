@@ -14,7 +14,7 @@ export interface DatWorkspaceProps {
 }
 
 export function useDatWorkspaceView(
-  props: Pick<DatWorkspaceProps, 'catalogues' | 'systems' | 'browseId' | 'onImport' | 'onRemove'>
+  props: Pick<DatWorkspaceProps, 'catalogues' | 'browseId' | 'onImport' | 'onRemove'>
 ) {
   const { catalogues, browseId, onImport, onRemove } = props;
   const [search, setSearch] = useState('');
@@ -44,10 +44,11 @@ export function useDatWorkspaceView(
   }
 
   function removeCatalogue() {
-    if (window.confirm('Remove this catalogue? Local ROM files and metadata will not be deleted.')) {
-      if (catalogue) {
-        onRemove(catalogue.id);
-      }
+    if (
+      catalogue &&
+      window.confirm('Remove this catalogue? Local ROM files and metadata will not be deleted.')
+    ) {
+      onRemove(catalogue.id);
     }
   }
   return {

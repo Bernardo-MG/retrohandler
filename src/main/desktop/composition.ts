@@ -7,7 +7,7 @@ import { IpcLifecycle } from '../ipc/ipc-lifecycle';
 import { RomContentInspector, IdentificationService } from '../identification';
 import { CompositeArchiveReader, SevenZipArchiveReader, ZipArchiveReader } from '../components/archives';
 import { MAX_ROM_BYTES } from '../identification/rom/limits';
-import type { ArtworkReferences } from '../settings/artwork-references';
+import type { ArtworkReferences } from '../../domain/repositories/artwork';
 import { RomArtworkService } from '../metadata/rom-artwork-service';
 import { LibraryService } from '../library/library-service';
 import { GameGroupService } from '../library/game-group-service';

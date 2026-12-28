@@ -35,7 +35,7 @@ export function DatWorkspace({
     chooseDat,
     selectCatalogue,
     removeCatalogue
-  } = useDatWorkspaceView({ catalogues, systems, browseId, onImport, onRemove });
+  } = useDatWorkspaceView({ catalogues, browseId, onImport, onRemove });
   if (browsing) {
     return <DatBrowser key={browsing.id} catalogue={browsing} onBack={onBack} onOpenRom={onOpenRom} />;
   }

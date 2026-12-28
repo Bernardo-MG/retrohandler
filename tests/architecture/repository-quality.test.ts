@@ -129,7 +129,7 @@ test('application modules parse, resolve relative dependencies and have no runti
   assert.deepEqual(inspectModules(path.join(root, 'src')), []);
 });
 
-test('dependency inspection distinguishes type references from runtime cycles', async () =>
+test('dependency inspection distinguishes type references, runtime cycles and unresolved imports', async () =>
   withTestDirectory('rh-dependency-', async (directory) => {
     const first = path.join(directory, 'first.ts');
     const second = path.join(directory, 'second.ts');
@@ -147,10 +147,7 @@ test('dependency inspection distinguishes type references from runtime cycles', 
     assert.deepEqual(inspectModules(directory), [
       'Runtime dependency cycle: first.ts -> second.ts -> first.ts'
     ]);
-  }));
-
-test('dependency inspection rejects unresolved imports but accepts direct assets', async () =>
-  withTestDirectory('rh-dependency-', async (directory) => {
+    await writeFile(first, 'export const first = 1;');
     await mkdir(path.join(directory, 'missing'));
     await writeFile(path.join(directory, 'view.css'), '');
     await writeFile(path.join(directory, 'entry.ts'), "import './view.css';\nimport './missing';\n");

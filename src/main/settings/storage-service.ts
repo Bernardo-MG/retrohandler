@@ -1,7 +1,7 @@
 import type { MetadataCatalogueManager } from '../plugins/capabilities';
 import { lstatSync } from 'node:fs';
 import type { ArtworkCleanupResult, StorageInfo } from '../../contracts/settings/storage';
-import type { ArtworkReferences } from './artwork-references';
+import type { ArtworkReferences } from '../../domain/repositories/artwork';
 import type { ImageCache } from '../components/images';
 
 export class StorageService {

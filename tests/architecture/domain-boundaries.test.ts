@@ -136,8 +136,10 @@ test('coverage exclusions reference existing application sources', () => {
 test('artwork association persistence is separate from cache maintenance', () => {
   const port = readFileSync(path.join(root, 'repositories', 'artwork.ts'), 'utf8');
   const adapter = readFileSync(path.resolve(root, '../main/database/repositories/rom-artwork.ts'), 'utf8');
-  const maintenance = readFileSync(path.resolve(root, '../main/settings/artwork-references.ts'), 'utf8');
-  assert.doesNotMatch(port, /getReferencedArtworkIds/);
-  assert.match(maintenance, /getReferencedArtworkIds\(\): Set<string>/);
+  assert.doesNotMatch(
+    port.match(/interface RomArtworkRepository \{[^}]*\}/)?.[0] ?? '',
+    /getReferencedArtworkIds/
+  );
+  assert.match(port, /interface ArtworkReferences \{\s*getReferencedArtworkIds\(\): Set<string>/);
   assert.match(adapter, /implements RomArtworkRepository, ArtworkReferences/);
 });

@@ -62,7 +62,7 @@ test('boundary checker catches type imports, dynamic imports and native driver r
     import { DatabaseConnection } from '../components/sqlite';
     const registry = import('../components/sqlite/sql-query-registry');
     export type T = import('../components/sqlite/types').Statement;
-    import type { ArtworkReferences } from '../settings/artwork-references';
+    import type { ArtworkReferences } from '../../domain/repositories/artwork';
   `
     ),
     [

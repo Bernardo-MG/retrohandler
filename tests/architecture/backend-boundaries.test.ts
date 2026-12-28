@@ -31,7 +31,6 @@ test('application ports have no implementation or runtime dependencies', () => {
     'identification/identification-reader.ts',
     'library/library-ports.ts',
     'metadata/metadata-editor-port.ts',
-    'settings/artwork-references.ts',
     'export/library-export-reader.ts'
   ].map((file) => path.join(mainRoot, file));
   const violations: string[] = [];
