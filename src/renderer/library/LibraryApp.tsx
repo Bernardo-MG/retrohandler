@@ -386,7 +386,7 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
         />
       )}
       {m.panel === 'settings' && (
-        <SettingsPanel settings={m.settings} onClose={() => m.setPanel(null)} onSaved={m.saveSettings} />
+        <SettingsPanel settings={m.settings} onClose={() => m.setPanel(null)} />
       )}
       {m.panel === 'export' && (
         <ExportPanel

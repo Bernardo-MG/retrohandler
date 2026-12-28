@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import type { SystemDefinition } from '../../contracts/systems';
 import { type useSystemManagement, useSystemFields, useSystemListField } from './useSystemManagement';
 
 /** Catalogue changes are saved separately from application preferences. */
 export function SystemManagement({ model }: { model: ReturnType<typeof useSystemManagement> }) {
+  const [search, setSearch] = useState('');
   const {
     draft,
     selected,
@@ -41,23 +43,27 @@ export function SystemManagement({ model }: { model: ReturnType<typeof useSystem
       {notice && <p role="status">{notice}</p>}
       {draft && (
         <fieldset className="settings-fields" disabled={busy || !!warning}>
-          <div className="settings-line">
-            <label>
-              System
-              <select value={selected} onChange={select}>
-                {!draft.systems.length && <option value="">No systems</option>}
-                {draft.systems.map((entry) => (
-                  <option key={entry.id} value={entry.id}>
-                    {entry.name} ({entry.id})
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button className="secondary" onClick={add}>
-              Add system
-            </button>
+          <div className="configuration-split">
+            <div className="configuration-list">
+              <div className="settings-line">
+                <input aria-label="Search systems" placeholder="Search systems" value={search}
+                  onChange={(event) => setSearch(event.target.value)} />
+                <button className="primary" onClick={() => { setSearch(''); add(); }}>Add system</button>
+              </div>
+              <table>
+                <thead><tr><th>System</th></tr></thead>
+                <tbody>
+                  {draft.systems.filter((entry) => entry.name.toLowerCase().includes(search.toLowerCase())).map((entry) => (
+                    <tr key={entry.id}><td><button className="configuration-row" aria-pressed={selected === entry.id}
+                      onClick={() => select(entry.id)}>{entry.name}</button></td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="configuration-editor">
+              {system ? <SystemFields key={system.id} system={system} update={changeSystem} /> : <p>Select a system.</p>}
+            </div>
           </div>
-          {system && <SystemFields key={system.id} system={system} update={changeSystem} />}
           {dirty && <p role="status">Unsaved system changes.</p>}
           <div className="settings-actions">
             <button className="primary" disabled={!dirty} onClick={save}>

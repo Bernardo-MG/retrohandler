@@ -16,21 +16,21 @@ export function PluginManagement({ model }: { model: ReturnType<typeof usePlugin
         </p>
       )}
       {notice && <p role="status">{notice}</p>}
-      <div className="settings-line">
-        <label>
-          Installed plugin
-          <select value={selected} disabled={!model.canSelect} onChange={model.select}>
-            {!plugins.length && <option value="">No plugins available</option>}
+      <div className="configuration-list">
+        <button className="secondary" disabled={!model.canSelect} onClick={model.reload}>Refresh plugins</button>
+        <table>
+          <thead><tr><th>Plugin</th><th>Description</th><th>Capabilities</th></tr></thead>
+          <tbody>
             {plugins.map((entry) => (
-              <option key={entry.id} value={entry.id}>
-                {entry.name} ({entry.id})
-              </option>
+              <tr key={entry.id}>
+                <td><button className="configuration-row" aria-pressed={selected === entry.id}
+                  disabled={!model.canSelect} onClick={() => model.select(entry.id)}>{entry.name}</button></td>
+                <td>{entry.description}</td>
+                <td>{entry.capabilities.map(capabilityLabel).join(' · ')}</td>
+              </tr>
             ))}
-          </select>
-        </label>
-        <button className="secondary" disabled={!model.canSelect} onClick={model.reload}>
-          Refresh plugins
-        </button>
+          </tbody>
+        </table>
       </div>
       {plugin?.description && <p>{plugin.description}</p>}
       {plugin && plugin.capabilities.length > 0 && (

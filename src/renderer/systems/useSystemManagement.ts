@@ -18,7 +18,7 @@ export function useSystemManagement() {
     ...state,
     system: state.draft?.systems.find((system) => system.id === state.selected),
     dirty: controller.isDirty(),
-    select: (event: ChangeEvent<HTMLSelectElement>) => controller.select(event.target.value),
+    select: (id: string) => controller.select(id),
     add: controller.add,
     changeSystem: controller.changeSystem,
     discard: controller.discard,
