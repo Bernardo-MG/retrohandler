@@ -10,8 +10,18 @@ export function SettingsPanel(props: SettingsPanelProps) {
   const [section, setSection] = useState<(typeof sections)[number]>('Systems');
   const model = useSettings(props);
   const {
-    onClose, storage, storageLoading, storageError, notice, busy, systems, plugins,
-    refreshStorage, cleanup, clearCatalogue, openStorageFolder
+    onClose,
+    storage,
+    storageLoading,
+    storageError,
+    notice,
+    busy,
+    systems,
+    plugins,
+    refreshStorage,
+    cleanup,
+    clearCatalogue,
+    openStorageFolder
   } = model;
   const dirty = systems.dirty || plugins.dirty;
 
@@ -25,10 +35,19 @@ export function SettingsPanel(props: SettingsPanelProps) {
     <section className="settings-panel" aria-label="Configuration">
       <nav className="configuration-navigation" aria-label="Configuration sections">
         {sections.map((entry) => (
-          <button key={entry} className="secondary" aria-current={section === entry ? 'page' : undefined}
-            disabled={busy} onClick={() => setSection(entry)}>{entry}</button>
+          <button
+            key={entry}
+            className="secondary"
+            aria-current={section === entry ? 'page' : undefined}
+            disabled={busy}
+            onClick={() => setSection(entry)}
+          >
+            {entry}
+          </button>
         ))}
-        <button className="secondary configuration-close" disabled={busy} onClick={close}>Close</button>
+        <button className="secondary configuration-close" disabled={busy} onClick={close}>
+          Close
+        </button>
       </nav>
       <fieldset disabled={busy} className="settings-fields">
         {section === 'Systems' && <SystemManagement model={systems} />}
@@ -109,7 +128,9 @@ export function SettingsPanel(props: SettingsPanelProps) {
           </section>
         )}
       </fieldset>
-      {dirty && <p role="status">Unsaved configuration changes. Save or discard them in the relevant section.</p>}
+      {dirty && (
+        <p role="status">Unsaved configuration changes. Save or discard them in the relevant section.</p>
+      )}
     </section>
   );
 }

@@ -20,7 +20,10 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
   const m = useLibraryApp(initial);
 
   const { query, detail, busy } = m;
-  const assignedCatalogues = useMemo(() => m.dats.filter((dat) => dat.systemId === m.appliedQuery.systemId), [m.dats, m.appliedQuery.systemId]);
+  const assignedCatalogues = useMemo(
+    () => m.dats.filter((dat) => dat.systemId === m.appliedQuery.systemId),
+    [m.dats, m.appliedQuery.systemId]
+  );
   const modalOpener = useRef<HTMLButtonElement | null>(null);
   const releaseOpener = useRef<HTMLButtonElement | null>(null);
   const releaseId = detail?.romId;
@@ -47,47 +50,53 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
     <AppShell
       workspace={m.panel === 'settings' ? 'configuration' : workspace}
       navigationDisabled={busy || m.panel !== null || scanOpen}
-      heading={workspace === 'library' && m.panel !== 'settings' ? systemName ?? 'Library' : undefined}
+      heading={workspace === 'library' && m.panel !== 'settings' ? (systemName ?? 'Library') : undefined}
       subtitle={workspace === 'library' && m.panel !== 'settings' ? `${releaseCount} releases` : undefined}
-      actions={workspace === 'library' && m.panel !== 'settings' && (
-        <button
-          className="primary"
-          disabled={busy || m.panel !== null || !m.systems.length}
-          onClick={() => setScanOpen(true)}
-        >
-          Scan games
-        </button>
-      )}
-      sidebar={workspace === 'library' && m.panel !== 'settings' && (
-        <nav className="library-systems" aria-label="Library systems">
-          <h2>Systems</h2>
+      actions={
+        workspace === 'library' &&
+        m.panel !== 'settings' && (
           <button
-            aria-current={m.appliedQuery.systemId === null ? 'page' : undefined}
-            disabled={busy || m.panel !== null}
-            onClick={() => {
-              void m.selectSystem(null);
-            }}
+            className="primary"
+            disabled={busy || m.panel !== null || !m.systems.length}
+            onClick={() => setScanOpen(true)}
           >
-            All systems
+            Scan games
           </button>
-          {m.systems.map((system) => {
-            const count = m.systemCounts.find((row) => row.systemId === system.id)?.romCount ?? 0;
-            return count > 0 ? (
-              <button
-                key={system.id}
-                aria-current={m.appliedQuery.systemId === system.id ? 'page' : undefined}
-                disabled={busy || m.panel !== null}
-                onClick={() => {
-                  void m.selectSystem(system.id);
-                }}
-              >
-                <span>{system.name}</span>
-                <small>{count}</small>
-              </button>
-            ) : null;
-          })}
-        </nav>
-      )}
+        )
+      }
+      sidebar={
+        workspace === 'library' &&
+        m.panel !== 'settings' && (
+          <nav className="library-systems" aria-label="Library systems">
+            <h2>Systems</h2>
+            <button
+              aria-current={m.appliedQuery.systemId === null ? 'page' : undefined}
+              disabled={busy || m.panel !== null}
+              onClick={() => {
+                void m.selectSystem(null);
+              }}
+            >
+              All systems
+            </button>
+            {m.systems.map((system) => {
+              const count = m.systemCounts.find((row) => row.systemId === system.id)?.romCount ?? 0;
+              return count > 0 ? (
+                <button
+                  key={system.id}
+                  aria-current={m.appliedQuery.systemId === system.id ? 'page' : undefined}
+                  disabled={busy || m.panel !== null}
+                  onClick={() => {
+                    void m.selectSystem(system.id);
+                  }}
+                >
+                  <span>{system.name}</span>
+                  <small>{count}</small>
+                </button>
+              ) : null;
+            })}
+          </nav>
+        )
+      }
       onNavigate={(next, opener) => {
         if (next === 'configuration') {
           modalOpener.current = opener;
@@ -114,265 +123,312 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
         <AssignedCatalogues
           catalogues={assignedCatalogues}
           busy={busy}
-          onBrowse={(id) => { setBrowseId(id); setBrowseFromLibrary(true); setWorkspace('dats'); }}
+          onBrowse={(id) => {
+            setBrowseId(id);
+            setBrowseFromLibrary(true);
+            setWorkspace('dats');
+          }}
         />
       )}
-      <div className={workspace === 'library' && m.panel !== 'settings' && detail ? 'library-split' : undefined}>
-      <fieldset
-        hidden={workspace !== 'library' || m.panel === 'settings'}
-        className="library-browser"
-        disabled={busy || m.panel !== null}
+      <div
+        className={workspace === 'library' && m.panel !== 'settings' && detail ? 'library-split' : undefined}
       >
-        <legend>Releases</legend>
-        <div className="library-toolbar">
-          <button aria-pressed={m.settings.library.view === 'list'} onClick={() => m.setView('list')}>List</button>
-          <button aria-pressed={m.settings.library.view === 'grid'} onClick={() => m.setView('grid')}>Gallery</button>
-          <button aria-pressed={bulk} onClick={() => setBulk(!bulk)}>{bulk ? 'Hide selection' : 'Select releases'}</button>
-          <button disabled={!query.systemId} onClick={() => m.inspectSystem(query.systemId!)}>
-            Inspect system
-          </button>
-          <button
-            onClick={(event) => {
-              modalOpener.current = event.currentTarget;
-              m.setPanel('export');
-            }}
-          >
-            Export
-          </button>
-        </div>
-        <div className="library-filters">
-          <label>
-            Search{' '}
-            <input value={query.search} onChange={(e) => m.changeFilters({ search: e.target.value })} />
-          </label>
-          <label>
-            Identification{' '}
-            <select
-              value={query.identification ?? ''}
-              onChange={(e) =>
-                m.changeFilters({
-                  identification: IDENTIFICATION_STATUSES.find((s) => s === e.target.value) ?? null
-                })
-              }
+        <fieldset
+          hidden={workspace !== 'library' || m.panel === 'settings'}
+          className="library-browser"
+          disabled={busy || m.panel !== null}
+        >
+          <legend>Releases</legend>
+          <div className="library-toolbar">
+            <button aria-pressed={m.settings.library.view === 'list'} onClick={() => m.setView('list')}>
+              List
+            </button>
+            <button aria-pressed={m.settings.library.view === 'grid'} onClick={() => m.setView('grid')}>
+              Gallery
+            </button>
+            <button aria-pressed={bulk} onClick={() => setBulk(!bulk)}>
+              {bulk ? 'Hide selection' : 'Select releases'}
+            </button>
+            <button disabled={!query.systemId} onClick={() => m.inspectSystem(query.systemId!)}>
+              Inspect system
+            </button>
+            <button
+              onClick={(event) => {
+                modalOpener.current = event.currentTarget;
+                m.setPanel('export');
+              }}
             >
-              <option value="">Any</option>
-              {IDENTIFICATION_STATUSES.map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Completeness{' '}
-            <select
-              value={query.completeness ?? ''}
-              onChange={(e) =>
-                m.changeFilters({
-                  completeness: COMPLETENESS_STATUSES.find((s) => s === e.target.value) ?? null
-                })
-              }
-            >
-              <option value="">Any</option>
-              {COMPLETENESS_STATUSES.map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Sort{' '}
-            <select
-              value={query.sort}
-              onChange={(e) =>
-                m.changeFilters({
-                  sort:
-                    e.target.value === 'bytes' ? 'bytes' : e.target.value === 'system' ? 'system' : 'title'
-                })
-              }
-            >
-              <option>title</option>
-              <option>system</option>
-              <option>bytes</option>
-            </select>
-          </label>
-          <label>
-            <input
-              type="checkbox"
-              checked={query.descending}
-              onChange={(e) => m.changeFilters({ descending: e.target.checked })}
-            />{' '}
-            Descending
-          </label>
-          <button onClick={m.search}>Apply filters</button>
-        </div>
-        <div className="library-selection" hidden={!bulk}>
-          <p>
-            {m.total} releases · {m.selected.length} selected
-          </p>
-          <button
-            disabled={!m.selected.length}
-            onClick={() =>
-              window.confirm('Remove selected records? Physical files will not be deleted.') && m.remove()
-            }
-          >
-            Remove selected
-          </button>
-          <button
-            disabled={!m.selected.length || !query.systemId}
-            onClick={() => m.assignSystem(query.systemId!)}
-          >
-            Assign selected to system
-          </button>
-          <button disabled={!m.selected.length} onClick={() => m.assignGroup(null)}>
-            Ungroup selected
-          </button>
-          <label>
-            New group <input value={m.groupTitle} onChange={(e) => m.setGroupTitle(e.target.value)} />
-          </label>
-          <button type="button" disabled={!m.selected.length} onClick={() => m.createGroup(m.groupTitle)}>
-            Create from selection
-          </button>
-        </div>
-        <div className="library-catalogues">
-          <details hidden={!bulk}>
-            <summary>Game groups</summary>
-            {m.groups.map((g) => (
-              <div key={g.id}>
-                {g.title} ({g.romCount}){' '}
-                <button disabled={!m.selected.length} onClick={() => m.assignGroup(g.id)}>
-                  Assign selected
-                </button>
-                <button onClick={() => m.changeFilters({ gameId: g.id })}>Filter</button>
-                <button disabled={!m.groupTitle.trim()} onClick={() => m.renameGroup(g.id, m.groupTitle)}>
-                  Rename using group title
-                </button>
-                <button onClick={() => window.confirm('Remove group only?') && m.removeGroup(g.id)}>
-                  Remove group
-                </button>
-              </div>
-            ))}
-            <button onClick={() => m.changeFilters({ gameId: undefined })}>Clear group filter</button>
-          </details>
-
-        </div>
-        <div className="library-results">
-          {m.rows.length === 0 ? (
-            <p className="library-empty" role="status">
-              No releases to display.
+              Export
+            </button>
+          </div>
+          <div className="library-filters">
+            <label>
+              Search{' '}
+              <input value={query.search} onChange={(e) => m.changeFilters({ search: e.target.value })} />
+            </label>
+            <label>
+              Identification{' '}
+              <select
+                value={query.identification ?? ''}
+                onChange={(e) =>
+                  m.changeFilters({
+                    identification: IDENTIFICATION_STATUSES.find((s) => s === e.target.value) ?? null
+                  })
+                }
+              >
+                <option value="">Any</option>
+                {IDENTIFICATION_STATUSES.map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Completeness{' '}
+              <select
+                value={query.completeness ?? ''}
+                onChange={(e) =>
+                  m.changeFilters({
+                    completeness: COMPLETENESS_STATUSES.find((s) => s === e.target.value) ?? null
+                  })
+                }
+              >
+                <option value="">Any</option>
+                {COMPLETENESS_STATUSES.map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Sort{' '}
+              <select
+                value={query.sort}
+                onChange={(e) =>
+                  m.changeFilters({
+                    sort:
+                      e.target.value === 'bytes' ? 'bytes' : e.target.value === 'system' ? 'system' : 'title'
+                  })
+                }
+              >
+                <option>title</option>
+                <option>system</option>
+                <option>bytes</option>
+              </select>
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={query.descending}
+                onChange={(e) => m.changeFilters({ descending: e.target.checked })}
+              />{' '}
+              Descending
+            </label>
+            <button onClick={m.search}>Apply filters</button>
+          </div>
+          <div className="library-selection" hidden={!bulk}>
+            <p>
+              {m.total} releases · {m.selected.length} selected
             </p>
-          ) : m.settings.library.view === 'grid' ? (
-            <ul className="library-card-grid">
-              {m.rows.map((r) => (
-                <li key={r.id} className={releaseId === r.id ? 'release-selected' : undefined}>
-                  <label hidden={!bulk}>
-                    <input
-                      type="checkbox"
-                      checked={m.selected.includes(r.id)}
-                      onChange={() => m.toggle(r.id)}
-                    />
-                    Select {r.title}
-                  </label>
-                  <div className="library-card-artwork">
-                    {r.boxartFilename ? (
-                      <img src={`retro-art://cover/${r.boxartFilename}`} alt="" />
-                    ) : (
-                      <span>No artwork</span>
-                    )}
-                  </div>
-                  <button
-                    onClick={(event) => {
-                      releaseOpener.current = event.currentTarget;
-                      m.open(r.id);
-                    }}
-                  >
-                    {r.title}
+            <button
+              disabled={!m.selected.length}
+              onClick={() =>
+                window.confirm('Remove selected records? Physical files will not be deleted.') && m.remove()
+              }
+            >
+              Remove selected
+            </button>
+            <button
+              disabled={!m.selected.length || !query.systemId}
+              onClick={() => m.assignSystem(query.systemId!)}
+            >
+              Assign selected to system
+            </button>
+            <button disabled={!m.selected.length} onClick={() => m.assignGroup(null)}>
+              Ungroup selected
+            </button>
+            <label>
+              New group <input value={m.groupTitle} onChange={(e) => m.setGroupTitle(e.target.value)} />
+            </label>
+            <button type="button" disabled={!m.selected.length} onClick={() => m.createGroup(m.groupTitle)}>
+              Create from selection
+            </button>
+          </div>
+          <div className="library-catalogues">
+            <details hidden={!bulk}>
+              <summary>Game groups</summary>
+              {m.groups.map((g) => (
+                <div key={g.id}>
+                  {g.title} ({g.romCount}){' '}
+                  <button disabled={!m.selected.length} onClick={() => m.assignGroup(g.id)}>
+                    Assign selected
                   </button>
-                  <span>
-                    {r.systemId} · {r.gameTitle ?? '—'} · {r.fileCount} files
-                  </span>
-                  <span>
-                    {r.identificationStatus} · {r.completeness?.status ?? 'unknown'}
-                  </span>
-                </li>
+                  <button onClick={() => m.changeFilters({ gameId: g.id })}>Filter</button>
+                  <button disabled={!m.groupTitle.trim()} onClick={() => m.renameGroup(g.id, m.groupTitle)}>
+                    Rename using group title
+                  </button>
+                  <button onClick={() => window.confirm('Remove group only?') && m.removeGroup(g.id)}>
+                    Remove group
+                  </button>
+                </div>
               ))}
-            </ul>
-          ) : (
-            <table>
-              <thead>
-                <tr>
-                  {bulk && <th>Select</th>}
-                  <th>Title</th>
-                  {!m.appliedQuery.systemId && <th>System</th>}
-                  <th>Group</th>
-                  <th>Files</th>
-                  <th>Identification</th>
-                  <th>Completeness</th>
-                </tr>
-              </thead>
-              <tbody>
+              <button onClick={() => m.changeFilters({ gameId: undefined })}>Clear group filter</button>
+            </details>
+          </div>
+          <div className="library-results">
+            {m.rows.length === 0 ? (
+              <p className="library-empty" role="status">
+                No releases to display.
+              </p>
+            ) : m.settings.library.view === 'grid' ? (
+              <ul className="library-card-grid">
                 {m.rows.map((r) => (
-                  <tr key={r.id} className={releaseId === r.id ? 'release-selected' : undefined}>
-                    {bulk && <td>
+                  <li key={r.id} className={releaseId === r.id ? 'release-selected' : undefined}>
+                    <label hidden={!bulk}>
                       <input
-                        aria-label={`Select ${r.title}`}
                         type="checkbox"
                         checked={m.selected.includes(r.id)}
                         onChange={() => m.toggle(r.id)}
                       />
-                    </td>}
-                    <td>
-                      <button
-                        onClick={(event) => {
-                          releaseOpener.current = event.currentTarget;
-                          m.open(r.id);
-                        }}
-                      >
-                        {r.boxartFilename && <img className="release-thumbnail" src={`retro-art://cover/${r.boxartFilename}`} alt="" />}
-                        {r.title}
-                      </button>
-                    </td>
-                    {!m.appliedQuery.systemId && <td>{r.systemId}</td>}
-                    <td>{r.gameTitle ?? '—'}</td>
-                    <td>{r.fileCount}</td>
-                    <td>{r.identificationStatus}</td>
-                    <td>{r.completeness?.status ?? 'unknown'}</td>
-                  </tr>
+                      Select {r.title}
+                    </label>
+                    <div className="library-card-artwork">
+                      {r.boxartFilename ? (
+                        <img src={`retro-art://cover/${r.boxartFilename}`} alt="" />
+                      ) : (
+                        <span>No artwork</span>
+                      )}
+                    </div>
+                    <button
+                      onClick={(event) => {
+                        releaseOpener.current = event.currentTarget;
+                        m.open(r.id);
+                      }}
+                    >
+                      {r.title}
+                    </button>
+                    <span>
+                      {r.systemId} · {r.gameTitle ?? '—'} · {r.fileCount} files
+                    </span>
+                    <span>
+                      {r.identificationStatus} · {r.completeness?.status ?? 'unknown'}
+                    </span>
+                  </li>
                 ))}
-              </tbody>
-            </table>
+              </ul>
+            ) : (
+              <table>
+                <thead>
+                  <tr>
+                    {bulk && <th>Select</th>}
+                    <th>Title</th>
+                    {!m.appliedQuery.systemId && <th>System</th>}
+                    <th>Group</th>
+                    <th>Files</th>
+                    <th>Identification</th>
+                    <th>Completeness</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {m.rows.map((r) => (
+                    <tr key={r.id} className={releaseId === r.id ? 'release-selected' : undefined}>
+                      {bulk && (
+                        <td>
+                          <input
+                            aria-label={`Select ${r.title}`}
+                            type="checkbox"
+                            checked={m.selected.includes(r.id)}
+                            onChange={() => m.toggle(r.id)}
+                          />
+                        </td>
+                      )}
+                      <td>
+                        <button
+                          onClick={(event) => {
+                            releaseOpener.current = event.currentTarget;
+                            m.open(r.id);
+                          }}
+                        >
+                          {r.boxartFilename && (
+                            <img
+                              className="release-thumbnail"
+                              src={`retro-art://cover/${r.boxartFilename}`}
+                              alt=""
+                            />
+                          )}
+                          {r.title}
+                        </button>
+                      </td>
+                      {!m.appliedQuery.systemId && <td>{r.systemId}</td>}
+                      <td>{r.gameTitle ?? '—'}</td>
+                      <td>{r.fileCount}</td>
+                      <td>{r.identificationStatus}</td>
+                      <td>{r.completeness?.status ?? 'unknown'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+          <div className="library-pagination">
+            <button disabled={!m.canPrevious} onClick={m.previous}>
+              Previous
+            </button>
+            <button disabled={!m.canNext} onClick={m.next}>
+              Next
+            </button>
+          </div>
+        </fieldset>
+        {workspace === 'dats' && m.panel !== 'settings' && (
+          <DatWorkspace
+            catalogues={m.dats}
+            systems={m.systems}
+            busy={busy}
+            browseId={browseId}
+            onBrowse={(id) => {
+              setBrowseFromLibrary(false);
+              setBrowseId(id);
+            }}
+            onBack={() => {
+              setBrowseId(null);
+              if (browseFromLibrary) {
+                setWorkspace('library');
+              }
+            }}
+            onOpenRom={(id) => {
+              setWorkspace('library');
+              m.open(id);
+            }}
+            onImport={m.importDat}
+            onAssign={m.assignDatSystem}
+            onRemove={m.removeDat}
+          />
+        )}
+        <aside className="library-inspector" hidden={workspace !== 'library' || m.panel === 'settings'}>
+          <RomDetailView key={releaseId} model={m} />
+          {workspace === 'library' && m.panel === null && detail && (
+            <RomProviderPanel
+              key={JSON.stringify([detail?.romId ?? null, detail?.systemId ?? null])}
+              preferences={m.settings.metadata}
+              detail={detail}
+              systemId={query.systemId}
+              busy={busy}
+              onApply={m.applyMetadata}
+              onEnrich={m.enrich}
+            />
           )}
-        </div>
-        <div className="library-pagination">
-          <button disabled={!m.canPrevious} onClick={m.previous}>
-            Previous
-          </button>
-          <button disabled={!m.canNext} onClick={m.next}>
-            Next
-          </button>
-        </div>
-      </fieldset>
-      {workspace === 'dats' && m.panel !== 'settings' && (
-        <DatWorkspace catalogues={m.dats} systems={m.systems} busy={busy} browseId={browseId}
-          onBrowse={(id) => { setBrowseFromLibrary(false); setBrowseId(id); }}
-          onBack={() => { setBrowseId(null); if (browseFromLibrary) { setWorkspace('library'); } }}
-          onOpenRom={(id) => { setWorkspace('library'); m.open(id); }}
-          onImport={m.importDat} onAssign={m.assignDatSystem} onRemove={m.removeDat} />
-      )}
-      <aside className="library-inspector" hidden={workspace !== 'library' || m.panel === 'settings'}>
-        <RomDetailView key={releaseId} model={m} />
-      {workspace === 'library' && m.panel === null && detail && (
-        <RomProviderPanel
-          key={JSON.stringify([detail?.romId ?? null, detail?.systemId ?? null])}
-          preferences={m.settings.metadata}
-          detail={detail}
-          systemId={query.systemId}
-          busy={busy}
-          onApply={m.applyMetadata}
-          onEnrich={m.enrich}
-        />
-      )}
-      </aside>
+        </aside>
       </div>
       {workspace === 'library' && m.panel === null && !detail && (
-        <details><summary>Provider enrichment</summary><RomProviderPanel preferences={m.settings.metadata} detail={detail} systemId={query.systemId} busy={busy} onApply={m.applyMetadata} onEnrich={m.enrich} /></details>
+        <details>
+          <summary>Provider enrichment</summary>
+          <RomProviderPanel
+            preferences={m.settings.metadata}
+            detail={detail}
+            systemId={query.systemId}
+            busy={busy}
+            onApply={m.applyMetadata}
+            onEnrich={m.enrich}
+          />
+        </details>
       )}
       {scanOpen && (
         <ScanDialog
@@ -385,9 +441,7 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
           }}
         />
       )}
-      {m.panel === 'settings' && (
-        <SettingsPanel onClose={() => m.setPanel(null)} />
-      )}
+      {m.panel === 'settings' && <SettingsPanel onClose={() => m.setPanel(null)} />}
       {m.panel === 'export' && (
         <ExportPanel
           systemId={query.systemId}

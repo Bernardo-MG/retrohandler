@@ -1,7 +1,12 @@
 import type { DesktopApi } from '../../contracts/desktop-api';
 import { ControllerState } from '../controllers/controller-state';
 import type { SettingsSnapshot, AppSettings } from '../../contracts/settings/settings';
-import type { LibraryBrowseQuery, LibraryEntry, GameGroup, LibrarySystemCounts } from '../../contracts/library/library-browse';
+import type {
+  LibraryBrowseQuery,
+  LibraryEntry,
+  GameGroup,
+  LibrarySystemCounts
+} from '../../contracts/library/library-browse';
 import type {
   ReferenceCatalogues,
   ArtworkType,
@@ -303,7 +308,8 @@ export class LibraryController extends ControllerState<LibraryState> {
             }
           }
         }),
-      assignDatSystem: (id: number, systemId: string) => void this.mutate(() => this.api.assignDatSystem(id, systemId)),
+      assignDatSystem: (id: number, systemId: string) =>
+        void this.mutate(() => this.api.assignDatSystem(id, systemId)),
       removeDat: (id: number) => void this.mutate(() => this.api.removeDatCatalogue(id)),
       remove: () =>
         void this.mutate(async () => {

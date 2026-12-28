@@ -46,22 +46,53 @@ export function SystemManagement({ model }: { model: ReturnType<typeof useSystem
           <div className="configuration-split">
             <div className="configuration-list">
               <div className="settings-line">
-                <input aria-label="Search systems" placeholder="Search systems" value={search}
-                  onChange={(event) => setSearch(event.target.value)} />
-                <button className="primary" onClick={() => { setSearch(''); add(); }}>Add system</button>
+                <input
+                  aria-label="Search systems"
+                  placeholder="Search systems"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                />
+                <button
+                  className="primary"
+                  onClick={() => {
+                    setSearch('');
+                    add();
+                  }}
+                >
+                  Add system
+                </button>
               </div>
               <table>
-                <thead><tr><th>System</th></tr></thead>
+                <thead>
+                  <tr>
+                    <th>System</th>
+                  </tr>
+                </thead>
                 <tbody>
-                  {draft.systems.filter((entry) => entry.name.toLowerCase().includes(search.toLowerCase())).map((entry) => (
-                    <tr key={entry.id}><td><button className="configuration-row" aria-pressed={selected === entry.id}
-                      onClick={() => select(entry.id)}>{entry.name}</button></td></tr>
-                  ))}
+                  {draft.systems
+                    .filter((entry) => entry.name.toLowerCase().includes(search.toLowerCase()))
+                    .map((entry) => (
+                      <tr key={entry.id}>
+                        <td>
+                          <button
+                            className="configuration-row"
+                            aria-pressed={selected === entry.id}
+                            onClick={() => select(entry.id)}
+                          >
+                            {entry.name}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
                 </tbody>
               </table>
             </div>
             <div className="configuration-editor">
-              {system ? <SystemFields key={system.id} system={system} update={changeSystem} /> : <p>Select a system.</p>}
+              {system ? (
+                <SystemFields key={system.id} system={system} update={changeSystem} />
+              ) : (
+                <p>Select a system.</p>
+              )}
             </div>
           </div>
           {dirty && <p role="status">Unsaved system changes.</p>}

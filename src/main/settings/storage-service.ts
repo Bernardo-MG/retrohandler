@@ -32,12 +32,14 @@ export class StorageService {
     return {
       providerCaches: this.catalogues().flatMap((provider) =>
         provider.getCatalogueBytes
-          ? [{
-              id: provider.id,
-              name: provider.name,
-              bytes: provider.getCatalogueBytes(),
-              ...(provider.clearCatalogue ? { clearable: true } : {})
-            }]
+          ? [
+              {
+                id: provider.id,
+                name: provider.name,
+                bytes: provider.getCatalogueBytes(),
+                ...(provider.clearCatalogue ? { clearable: true } : {})
+              }
+            ]
           : []
       ),
       databasePath: this.databasePath,

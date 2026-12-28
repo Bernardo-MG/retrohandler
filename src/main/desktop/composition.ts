@@ -153,7 +153,8 @@ function registerCommonDesktopIpc(
       type: 'warning',
       title: 'Clear metadata catalogue',
       message: `Remove the local ${name} catalogue?`,
-      detail: 'Metadata search will require a new catalogue download. Saved ROM metadata and artwork are retained.',
+      detail:
+        'Metadata search will require a new catalogue download. Saved ROM metadata and artwork are retained.',
       buttons: ['Cancel', 'Remove catalogue'],
       defaultId: 0,
       cancelId: 0,

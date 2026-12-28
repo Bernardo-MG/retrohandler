@@ -17,14 +17,30 @@ export function PluginManagement({ model }: { model: ReturnType<typeof usePlugin
       )}
       {notice && <p role="status">{notice}</p>}
       <div className="configuration-list">
-        <button className="secondary" disabled={!model.canSelect} onClick={model.reload}>Refresh plugins</button>
+        <button className="secondary" disabled={!model.canSelect} onClick={model.reload}>
+          Refresh plugins
+        </button>
         <table>
-          <thead><tr><th>Plugin</th><th>Description</th><th>Capabilities</th></tr></thead>
+          <thead>
+            <tr>
+              <th>Plugin</th>
+              <th>Description</th>
+              <th>Capabilities</th>
+            </tr>
+          </thead>
           <tbody>
             {plugins.map((entry) => (
               <tr key={entry.id}>
-                <td><button className="configuration-row" aria-pressed={selected === entry.id}
-                  disabled={!model.canSelect} onClick={() => model.select(entry.id)}>{entry.name}</button></td>
+                <td>
+                  <button
+                    className="configuration-row"
+                    aria-pressed={selected === entry.id}
+                    disabled={!model.canSelect}
+                    onClick={() => model.select(entry.id)}
+                  >
+                    {entry.name}
+                  </button>
+                </td>
                 <td>{entry.description}</td>
                 <td>{entry.capabilities.map(capabilityLabel).join(' · ')}</td>
               </tr>
