@@ -5,11 +5,12 @@ import { IDENTIFICATION_STATUSES, COMPLETENESS_STATUSES } from '../../contracts/
 import { ExportPanel } from '../export/ExportPanel';
 import { SettingsPanel } from '../settings/SettingsPanel';
 import { RomProviderPanel } from './RomProviderPanel';
+import { ScanDialog } from './ScanDialog';
 import { AppShell } from '../app/AppShell';
 import { useLibraryApp } from './useLibraryApp';
 
 export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
-  const [scanSystemId, setScanSystemId] = useState('');
+  const [scanOpen, setScanOpen] = useState(false);
   const [datSystemId, setDatSystemId] = useState('');
   const [workspace, setWorkspace] = useState<'library' | 'dats'>('library');
   const m = useLibraryApp(initial);
@@ -18,6 +19,10 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
   const modalOpener = useRef<HTMLButtonElement | null>(null);
   const releaseOpener = useRef<HTMLButtonElement | null>(null);
   const releaseId = detail?.romId;
+  const systemName = m.systems.find((system) => system.id === m.appliedQuery.systemId)?.name;
+  const releaseCount = m.systemCounts
+    .filter((system) => !m.appliedQuery.systemId || system.systemId === m.appliedQuery.systemId)
+    .reduce((count, system) => count + system.romCount, 0);
 
   useEffect(() => {
     if (m.panel === null && modalOpener.current) {
@@ -36,7 +41,18 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
   return (
     <AppShell
       workspace={m.panel === 'settings' ? 'configuration' : workspace}
-      navigationDisabled={busy || m.panel !== null}
+      navigationDisabled={busy || m.panel !== null || scanOpen}
+      heading={workspace === 'library' && m.panel !== 'settings' ? systemName ?? 'Library' : undefined}
+      subtitle={workspace === 'library' && m.panel !== 'settings' ? `${releaseCount} releases` : undefined}
+      actions={workspace === 'library' && m.panel !== 'settings' && (
+        <button
+          className="primary"
+          disabled={busy || m.panel !== null || !m.systems.length}
+          onClick={() => setScanOpen(true)}
+        >
+          Scan games
+        </button>
+      )}
       sidebar={workspace === 'library' && m.panel !== 'settings' && (
         <nav className="library-systems" aria-label="Library systems">
           <h2>Systems</h2>
@@ -44,7 +60,6 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
             aria-current={m.appliedQuery.systemId === null ? 'page' : undefined}
             disabled={busy || m.panel !== null}
             onClick={() => {
-              setScanSystemId('');
               void m.selectSystem(null);
             }}
           >
@@ -58,7 +73,6 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
                 aria-current={m.appliedQuery.systemId === system.id ? 'page' : undefined}
                 disabled={busy || m.panel !== null}
                 onClick={() => {
-                  setScanSystemId('');
                   void m.selectSystem(system.id);
                 }}
               >
@@ -94,29 +108,8 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
         className="library-browser"
         disabled={busy || m.panel !== null}
       >
-        <legend>Library</legend>
+        <legend>Releases</legend>
         <div className="library-toolbar">
-          <label>
-            Scan system{' '}
-            <select
-              value={scanSystemId || m.appliedQuery.systemId || ''}
-              onChange={(e) => setScanSystemId(e.target.value)}
-            >
-              <option value="">Select system</option>
-              {m.systems.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button
-            className="primary"
-            disabled={!m.systems.some((s) => s.id === (scanSystemId || m.appliedQuery.systemId))}
-            onClick={() => m.scan(scanSystemId || m.appliedQuery.systemId!)}
-          >
-            Scan games
-          </button>
           <button disabled={!query.systemId} onClick={() => m.inspectSystem(query.systemId!)}>
             Inspect system
           </button>
@@ -409,6 +402,17 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
           busy={busy}
           onApply={m.applyMetadata}
           onEnrich={m.enrich}
+        />
+      )}
+      {scanOpen && (
+        <ScanDialog
+          systems={m.systems}
+          initialSystemId={m.appliedQuery.systemId}
+          onClose={() => setScanOpen(false)}
+          onScan={(systemId) => {
+            setScanOpen(false);
+            m.scan(systemId);
+          }}
         />
       )}
       {m.panel === 'settings' && (

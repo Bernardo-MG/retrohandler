@@ -9,14 +9,26 @@ const workspaces: readonly { id: Workspace; label: string; heading: string }[] =
 ];
 
 interface AppShellProps {
+  readonly actions?: ReactNode;
   readonly children: ReactNode;
+  readonly heading?: string;
+  readonly subtitle?: string;
   readonly sidebar?: ReactNode;
   readonly navigationDisabled: boolean;
   readonly workspace: Workspace;
   onNavigate(workspace: Workspace, opener: HTMLButtonElement): void;
 }
 
-export function AppShell({ children, navigationDisabled, sidebar, workspace, onNavigate }: AppShellProps) {
+export function AppShell({
+  actions,
+  children,
+  heading,
+  navigationDisabled,
+  sidebar,
+  subtitle,
+  workspace,
+  onNavigate
+}: AppShellProps) {
   return (
     <div className="app">
       <aside className="app-sidebar">
@@ -40,7 +52,11 @@ export function AppShell({ children, navigationDisabled, sidebar, workspace, onN
       </aside>
       <main className="app-workspace">
         <header className="app-header">
-          <h1>{workspaces.find(({ id }) => id === workspace)?.heading}</h1>
+          <div>
+            <h1>{heading ?? workspaces.find(({ id }) => id === workspace)?.heading}</h1>
+            {subtitle && <p className="app-subtitle">{subtitle}</p>}
+          </div>
+          {actions}
         </header>
         {children}
       </main>

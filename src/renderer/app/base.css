@@ -225,3 +225,8 @@ td {
   font-size: 13px;
   overflow-wrap: anywhere;
 }
+
+.app-subtitle {
+  margin: 4px 0 0;
+  color: var(--muted);
+}
