@@ -186,8 +186,38 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
           </div>
           <div className="library-toolbar library-collection-actions">
             <span>{m.total.toLocaleString()} releases</span>
-            <button aria-pressed={bulk} onClick={() => setBulk(!bulk)}>{bulk ? 'Hide selection' : 'Select releases'}</button>
-            <button onClick={openExport}>Export</button>
+            <button aria-pressed={bulk} onClick={() => setBulk(!bulk)}>
+              <svg
+                aria-hidden="true"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="m3 6 2 2 4-4M11 6h10M3 13l2 2 4-4M11 13h10M11 20h10" />
+              </svg>
+              {bulk ? 'Hide selection' : 'Select releases'}
+            </button>
+            <button onClick={openExport}>
+              <svg
+                aria-hidden="true"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" />
+              </svg>
+              Export
+            </button>
           </div>
           <div className="library-selection" hidden={!bulk}>
             <p>
