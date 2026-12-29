@@ -416,9 +416,10 @@ test('cancelled browsing never returns a partial page or changes library records
     await assert.rejects(service.queryLibrary(query({ identification: 'verified' }), controller.signal), {
       name: 'AbortError'
     });
-    assert.equal(seen.length, 1);
+    // Cancellation drains the in-flight batch but does not start another.
+    assert.equal(seen.length, 4);
     await assert.rejects(service.queryLibrary(query(), controller.signal), { name: 'AbortError' });
-    assert.equal(seen.length, 1);
+    assert.equal(seen.length, 4);
     assert.equal(repository.queryLibrary(query()).total, 4);
   }));
 

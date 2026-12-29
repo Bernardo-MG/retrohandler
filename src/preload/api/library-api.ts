@@ -5,6 +5,7 @@ export function createLibraryApi(client: IpcClient): LibraryApi {
   return {
     queryLibrary: (query, jobId) => client.invoke('queryLibrary', query, jobId),
     cancelLibraryQuery: (jobId) => client.invoke('cancelLibraryQuery', jobId),
+    onLibraryQueryProgress: (listener) => client.subscribe('onLibraryQueryProgress', listener),
     getLibraryStatistics: () => client.invoke('getLibraryStatistics'),
     getRomFiles: (romId) => client.invoke('getRomFiles', romId),
     chooseRomFolder: () => client.invoke('chooseRomFolder'),

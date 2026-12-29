@@ -333,14 +333,18 @@ export class SqliteRomRepository implements RomRepository, RomFileReader {
       if (!path.isAbsolute(input)) {
         throw new Error('Physical file path must be absolute.');
       }
-      const parent = resolveSafeDirectorySync(path.dirname(input));
+      const sameEntry = entryInfo.isFile() && this.locationKey(input) === this.locationKey(entry);
+      const parent = sameEntry ? root : resolveSafeDirectorySync(path.dirname(input));
       const filename = path.basename(input);
       const absolute = path.join(parent, filename);
       if (!isFilenameSegment(filename) || !childOf(boundary, absolute)) {
         throw new Error('Physical file is outside the ROM boundary.');
       }
-      const info = lstatSync(absolute);
-      if (!info.isFile() || this.locationKey(realpathSync.native(absolute)) !== this.locationKey(absolute)) {
+      const info = sameEntry ? entryInfo : lstatSync(absolute);
+      if (
+        !info.isFile() ||
+        (!sameEntry && this.locationKey(realpathSync.native(absolute)) !== this.locationKey(absolute))
+      ) {
         throw new Error('Unsafe physical ROM file.');
       }
       files.set(this.locationKey(absolute), {

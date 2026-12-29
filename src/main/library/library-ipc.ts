@@ -45,7 +45,11 @@ export function registerLibraryIpc(
     const query = parseLibraryQuery(raw);
     const jobId = parseJobId(rawJob);
     return operations.run('Library query', () =>
-      queries.run(event.sender, jobId, (signal) => library.queryLibrary(query, signal))
+      queries.run(event.sender, jobId, (signal) =>
+        library.queryLibrary(query, signal, (progress) =>
+          sendProgress(event.sender, channels.onLibraryQueryProgress, { jobId, progress })
+        )
+      )
     );
   });
   ipcMain.handle(channels.cancelLibraryQuery, (event, jobId: unknown) =>

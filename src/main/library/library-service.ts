@@ -35,7 +35,8 @@ export class LibraryService {
 
   public async queryLibrary(
     query: LibraryBrowseQuery,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    onProgress?: (progress: { processed: number; total: number }) => void
   ): Promise<LibraryPage<LibraryEntry>> {
     const { identification, completeness, ...selection } = query;
     if (
@@ -58,20 +59,36 @@ export class LibraryService {
     // filtered total requires evaluating all candidates, but only one page of rows is retained.
     const ids = this.library.matchingRomIds(selection);
     let total = 0;
-    for (const id of ids) {
-      const result = await this.evaluate(id, signal);
-      if (
-        (identification == null || result.status === identification) &&
-        (completeness == null || (result.completeness?.status ?? 'unknown') === completeness)
-      ) {
-        if (total >= selection.offset && items.length < selection.limit) {
-          const record = this.library.findEntry(id);
-          if (!record) {
-            throw new Error('ROM changed during the library query.');
-          }
-          items.push(this.entry(record, result));
+    let processed = 0;
+    onProgress?.({ processed, total: ids.length });
+    // Bound concurrent filesystem observations while preserving the sorted result order.
+    for (let offset = 0; offset < ids.length; offset += 8) {
+      throwIfCancelled(signal);
+      const batch = ids.slice(offset, offset + 8);
+      const results = await Promise.allSettled(batch.map((id) => this.evaluate(id, signal)));
+      for (const [index, outcome] of results.entries()) {
+        if (outcome.status === 'rejected') {
+          throw outcome.reason;
         }
-        total++;
+        const id = batch[index];
+        const result = outcome.value;
+        processed++;
+        if (processed % 50 === 0 || processed === ids.length) {
+          onProgress?.({ processed, total: ids.length });
+        }
+        if (
+          (identification == null || result.status === identification) &&
+          (completeness == null || (result.completeness?.status ?? 'unknown') === completeness)
+        ) {
+          if (total >= selection.offset && items.length < selection.limit) {
+            const record = this.library.findEntry(id);
+            if (!record) {
+              throw new Error('ROM changed during the library query.');
+            }
+            items.push(this.entry(record, result));
+          }
+          total++;
+        }
       }
     }
     return { items, total };

@@ -57,6 +57,7 @@ export class RomScanner {
     const warnings: ScanWarning[] = [];
     const files = new Map<string, string>();
     const progress: ScanProgress = {
+      phase: 'discovering',
       filesVisited: 0,
       romsFound: 0,
       directoriesVisited: 0,
@@ -104,6 +105,8 @@ export class RomScanner {
       report(listing.directory);
       await setImmediate();
     }
+    progress.phase = 'preparing';
+    report(root);
     const roms: DiscoveredRom[] = [];
     const remaining = this.collectDirectories(root, system, files, roms);
     const candidates = [...remaining.values()]

@@ -3,7 +3,7 @@ export interface ScanWarning {
   message: string;
 }
 export interface ScanProgress {
-  phase?: 'registering';
+  phase?: 'discovering' | 'preparing' | 'registering';
   filesVisited: number;
   romsFound: number;
   directoriesVisited: number;
