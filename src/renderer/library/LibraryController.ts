@@ -45,6 +45,8 @@ export class LibraryController extends ControllerState<LibraryState> {
 
   private readonly job = new LibraryJob();
   private active = false;
+  private choosingFolder = false;
+  private choosingLocation = false;
   private initialLoad: Promise<void> = Promise.resolve();
 
   constructor(
@@ -77,6 +79,7 @@ export class LibraryController extends ControllerState<LibraryState> {
       | 'listRomArtworks'
       | 'onInspectionProgress'
       | 'onRomEnrichmentProgress'
+      | 'onLibraryQueryProgress'
       | 'onRomScanProgress'
       | 'queryLibrary'
       | 'relocateRom'
@@ -129,12 +132,23 @@ export class LibraryController extends ControllerState<LibraryState> {
 
   public subscribeProgress() {
     const subscriptions = [
+      this.api.onLibraryQueryProgress(({ jobId, progress }) => {
+        if (this.job.matches(jobId)) {
+          this.setProgress(
+            `${this.choosingFolder ? 'Step 4 of 5 · ' : ''}Loading releases… ${progress.processed} / ${progress.total} evaluated`
+          );
+        }
+      }),
       this.api.onRomScanProgress(({ jobId, progress: p }) => {
         if (this.job.matches(jobId)) {
           this.setProgress(
             p.phase === 'registering'
-              ? `Registering ${p.romsFound} releases…`
-              : `${p.filesVisited} files visited; ${p.romsFound} releases; ${p.warnings} warnings`
+              ? `Step 3 of 5 · Validating and registering ${p.romsFound} releases…`
+              : p.phase === 'preparing'
+                ? p.inspected === undefined
+                  ? `Step 2 of 5 · Preparing releases… ${p.romsFound} found`
+                  : `Step 2 of 5 · Fingerprinting… ${p.inspected} files`
+                : `Step 1 of 5 · Discovering files… ${p.filesVisited} visited`
           );
         }
       }),
@@ -192,7 +206,7 @@ export class LibraryController extends ControllerState<LibraryState> {
   }
 
   private async refresh(next: LibraryBrowseQuery, signal?: AbortSignal) {
-    this.setProgress('Loading library…');
+    this.setProgress(this.choosingFolder ? 'Step 4 of 5 · Loading releases…' : 'Loading library…');
     const id = crypto.randomUUID();
     const page = await this.executeJob(
       id,
@@ -202,7 +216,11 @@ export class LibraryController extends ControllerState<LibraryState> {
     if (signal?.aborted) {
       return;
     }
-    this.setProgress('Refreshing library information…');
+    this.setProgress(
+      this.choosingFolder
+        ? 'Step 5 of 5 · Refreshing library information…'
+        : 'Refreshing library information…'
+    );
     const [configuration, games, catalogues, refs, statistics] = await Promise.all([
       this.api.getSystemConfiguration(),
       this.api.listGameGroups(),
@@ -293,25 +311,7 @@ export class LibraryController extends ControllerState<LibraryState> {
       cancel: () => {
         void this.job.cancel().catch((reason) => this.setError(String(reason)));
       },
-      scan: (system: string) =>
-        void this.run(async () => {
-          const folder = await this.api.chooseRomFolder();
-          if (folder) {
-            const id = crypto.randomUUID();
-            this.setProgress('Scanning ROMs…');
-            const receipt = await this.executeJob(
-              id,
-              () => this.api.cancelRomScan(id),
-              () => this.api.scanRoms(folder, system, id)
-            );
-            this.setNotice(
-              `${receipt.roms.length} releases registered; ${receipt.warnings.length} warnings.`
-            );
-            this.setProgress('Refreshing library…');
-            this.changeFilters({ systemId: system });
-            await this.refresh({ ...this.getSnapshot().appliedQuery, systemId: system, offset: 0 });
-          }
-        }),
+      scan: (system: string) => void this.scan(system),
       inspect: (id: string) =>
         void this.updateDetail(async () => {
           const job = crypto.randomUUID();
@@ -352,15 +352,16 @@ export class LibraryController extends ControllerState<LibraryState> {
           await this.refresh(this.getSnapshot().appliedQuery);
         }),
       importDat: (systemId: string, confirmReplacement: () => boolean) =>
-        void this.mutate(async () => {
-          const filename = await this.api.chooseDatFile();
-          if (filename) {
-            const result = await this.api.importDatCatalogue(filename, systemId, false);
-            if (!result && confirmReplacement()) {
-              await this.api.importDatCatalogue(filename, systemId, true);
-            }
-          }
-        }),
+        void this.selectLocation(
+          () => this.api.chooseDatFile(),
+          (filename) =>
+            this.mutate(async () => {
+              const result = await this.api.importDatCatalogue(filename, systemId, false);
+              if (!result && confirmReplacement()) {
+                await this.api.importDatCatalogue(filename, systemId, true);
+              }
+            })
+        ),
       assignDatSystem: (id: number, systemId: string) =>
         void this.mutate(() => this.api.assignDatSystem(id, systemId)),
       removeDat: (id: number) => void this.mutate(() => this.api.removeDatCatalogue(id)),
@@ -390,12 +391,10 @@ export class LibraryController extends ControllerState<LibraryState> {
       open: (id: string) => void this.run(() => this.romDetail.open(id)),
       saveMetadata: () => void this.updateDetail(() => this.romDetail.save()),
       relocate: (id: string, entry: string) =>
-        void this.updateDetail(async () => {
-          const folder = await this.api.chooseRomFolder();
-          if (folder) {
-            await this.api.relocateRom(id, folder, entry);
-          }
-        }),
+        void this.selectLocation(
+          () => this.api.chooseRomFolder(),
+          (folder) => this.updateDetail(() => this.api.relocateRom(id, folder, entry))
+        ),
       findArtwork: (type: ArtworkType) =>
         void this.run(() =>
           this.romDetail.findArtwork(type, this.preferences.getSnapshot().metadata.artwork)
@@ -407,6 +406,56 @@ export class LibraryController extends ControllerState<LibraryState> {
   }
 
   // Private methods
+
+  private async selectLocation(
+    choose: () => Promise<string | null>,
+    action: (location: string) => Promise<void>
+  ) {
+    if (this.active || this.choosingFolder || this.choosingLocation) {
+      return;
+    }
+    this.choosingLocation = true;
+    try {
+      const location = await choose();
+      if (location) {
+        await action(location);
+      }
+    } catch (reason) {
+      this.setError(String(reason));
+    } finally {
+      this.choosingLocation = false;
+    }
+  }
+
+  private async scan(system: string) {
+    if (this.active || this.choosingFolder || this.choosingLocation) {
+      return;
+    }
+    this.choosingFolder = true;
+    try {
+      const folder = await this.api.chooseRomFolder();
+      if (!folder) {
+        return;
+      }
+      await this.run(async () => {
+        const id = crypto.randomUUID();
+        this.setProgress('Step 1 of 5 · Discovering files…');
+        const receipt = await this.executeJob(
+          id,
+          () => this.api.cancelRomScan(id),
+          () => this.api.scanRoms(folder, system, id)
+        );
+        this.setNotice(`${receipt.roms.length} releases registered; ${receipt.warnings.length} warnings.`);
+        this.setProgress('Refreshing library…');
+        this.changeFilters({ systemId: system });
+        await this.refresh({ ...this.getSnapshot().appliedQuery, systemId: system, offset: 0 });
+      });
+    } catch (reason) {
+      this.setError(String(reason));
+    } finally {
+      this.choosingFolder = false;
+    }
+  }
 
   private async executeJob<T>(id: string, cancel: () => Promise<boolean>, action: () => Promise<T>) {
     this.setCanCancel(true);

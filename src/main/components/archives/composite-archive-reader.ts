@@ -1,3 +1,4 @@
+import type { RegularFileIdentity } from '../filesystem/regular-file-identity';
 import type { Readable } from 'node:stream';
 import { throwIfCancelled } from '../cancellation';
 import type { ArchiveEntry } from './archive-entry';
@@ -27,6 +28,26 @@ export class CompositeArchiveReader implements ArchiveReader {
     const reader = await this.readerFor(filename, signal);
     throwIfCancelled(signal);
     return reader.list(filename, signal);
+  }
+
+  public async withArchive<T>(
+    filename: string,
+    consume: (reader: ArchiveReader, verifiedHandle?: boolean) => Promise<T>,
+    signal?: AbortSignal,
+    identity?: RegularFileIdentity
+  ): Promise<{ result: T }> {
+    for (const reader of this.readers) {
+      throwIfCancelled(signal);
+      if (reader.withArchive) {
+        const result = await reader.withArchive(filename, consume, signal, identity);
+        if (result) {
+          return result;
+        }
+      } else if (await reader.supports(filename, signal)) {
+        return { result: await consume(reader) };
+      }
+    }
+    throw new Error(`Unsupported archive format: ${archiveExtension(filename) || '(no extension)'}.`);
   }
 
   // Private methods

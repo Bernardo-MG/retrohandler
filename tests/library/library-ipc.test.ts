@@ -168,7 +168,7 @@ async function libraryFixture(
     getCover: async () => imageId,
     search: async ({ query: title }) => [{ title, artworkId: imageId }]
   });
-  const library = new LibraryService(reader, { evaluateRom: async () => pending }, roms);
+  const library = new LibraryService(reader, { evaluateRoms: async (ids) => ids.map(() => pending) }, roms);
   const scanner = new RomScanService(roms, {
     scan: async (folder, systemId, options) => {
       options?.onProgress?.({

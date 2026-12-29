@@ -12,7 +12,8 @@ export class ArchiveSource {
 
   constructor(
     private readonly reader: ArchiveReader,
-    private readonly identity: RegularFileIdentity
+    private readonly identity: RegularFileIdentity,
+    private readonly verifiedHandle = false
   ) {}
 
   // Public methods
@@ -81,7 +82,9 @@ export class ArchiveSource {
 
   private async assertUnchanged(signal?: AbortSignal): Promise<void> {
     throwIfCancelled(signal);
-    await this.identity.assertUnchanged(CHANGED);
+    if (!this.verifiedHandle) {
+      await this.identity.assertUnchanged(CHANGED);
+    }
     throwIfCancelled(signal);
   }
 

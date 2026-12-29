@@ -5,11 +5,9 @@ import { lstatSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { isSystemId } from '../../../domain/model/system-identity';
 import { isFilenameSegment } from '../../components/filesystem/filename';
-import { statIfExistsSync } from '../../components/filesystem/file-reader';
 import { childOf, resolveSafeDirectorySync } from '../../components/filesystem/paths';
 import type { QueryExecutor } from '../../components/sqlite';
 import { RomFile, type RomFileData, type FileInspection } from '../../../domain/model/rom-file';
-import type { FileAvailability } from '../../../domain/services/inspection-evidence';
 import { Rom, type RomData } from '../../../domain/model/rom';
 import type { RomFileDetails } from '../../../contracts/library/rom-file-details';
 import {
@@ -59,10 +57,10 @@ export class SqliteRomRepository implements RomRepository, RomFileReader {
   }
 
   public fileDetails(id: string): RomFileDetails[] {
-    const rom = this.requireRom(id).toData();
+    this.requireRom(id);
     return this.filesForRom(id).map((file) => ({
       ...file,
-      availability: this.availability(rom, file)
+      availability: 'available'
     }));
   }
 
@@ -75,15 +73,50 @@ export class SqliteRomRepository implements RomRepository, RomFileReader {
     return row ? new Rom(row) : null;
   }
 
-  public register(discoveries: readonly RomRegistrationInput[]): Rom[] {
+  public inspectionInventory(): ReadonlyMap<string, RomFileData> {
+    return this.inventory().files;
+  }
+
+  public register(
+    discoveries: readonly RomRegistrationInput[],
+    inspections?: ReadonlyMap<string, FileInspection>
+  ): Rom[] {
+    if (inspections && !inspections.size) {
+      const { locations } = this.inventory();
+      return discoveries
+        .map((d) => locations.get(this.locationKey(path.join(d.path, d.entryName))))
+        .filter((rom): rom is RomData => rom !== undefined)
+        .map((rom) => new Rom(rom));
+    }
     return this.executor.transaction(() => {
       const { locations, files } = this.inventory();
       const registered = new Map<string, RomData>();
+      const affected = new Set<string>();
       for (const discovery of discoveries) {
-        const observed = this.observe(discovery);
+        const observed = inspections
+          ? {
+              ...discovery,
+              files: discovery.files.flatMap((filename) => {
+                const inspection = inspections.get(this.locationKey(filename));
+                return inspection
+                  ? [
+                      {
+                        relativePath: path.relative(discovery.path, path.dirname(filename)) || '.',
+                        filename: path.basename(filename),
+                        bytes: inspection.bytes,
+                        modifiedAt: inspection.modifiedAt!
+                      }
+                    ]
+                  : [];
+              })
+            }
+          : this.observe(discovery);
         const key = this.locationKey(path.join(observed.path, observed.entryName));
         let rom = locations.get(key);
         if (!rom) {
+          if (inspections && observed.files.length !== discovery.files.length) {
+            throw new Error('New ROM overlaps an existing physical inventory.');
+          }
           rom = this.insertRom(observed);
           locations.set(key, rom);
         }
@@ -110,7 +143,7 @@ export class SqliteRomRepository implements RomRepository, RomFileReader {
               file.filename
             );
             files.set(filename, new RomFile(inserted).toData());
-          } else {
+          } else if (!inspections) {
             const model = new RomFile(existing);
             if (model.observe(file.bytes, file.modifiedAt)) {
               const updated = model.toData();
@@ -119,8 +152,21 @@ export class SqliteRomRepository implements RomRepository, RomFileReader {
               files.set(filename, updated);
             }
           }
+          const inspection = inspections?.get(filename);
+          if (inspection) {
+            const target = files.get(filename)!;
+            this.writeInspection(target, inspection);
+            affected.add(rom.systemId);
+          }
+        }
+        if (discovery.descriptorKnown !== undefined) {
+          this.executor.execute('rom.setDescriptorEvidence', Number(discovery.descriptorKnown), rom.id);
         }
         registered.set(rom.id, rom);
+      }
+      for (const system of affected) {
+        this.executor.execute('identification.deleteSystemMatches', system);
+        refreshDatMatches(this.executor, 'matchSystemScope', system);
       }
       return [...registered.values()].map((rom) => new Rom(rom));
     });
@@ -217,62 +263,67 @@ export class SqliteRomRepository implements RomRepository, RomFileReader {
     });
   }
 
-  public saveInspection(target: InspectionTarget, input: FileInspection): void {
-    const file = new RomFile(target);
-    const inspection = file.inspect(input);
-    const updated = file.toData();
+  public rebuildMatches(scope: 'file' | 'rom' | 'system', id: number | string): void {
+    const scopes = {
+      file: ['deleteFileMatches', 'matchFileScope'],
+      rom: ['deleteRomMatches', 'matchRomScope'],
+      system: ['deleteSystemMatches', 'matchSystemScope']
+    } as const;
+    const [remove, match] = scopes[scope];
     this.executor.transaction(() => {
-      const current = this.executor.findOne<InspectionTarget>('identification.findTarget', target.id);
-      if (!current || !sameInspectionTarget(current, target)) {
-        throw new Error('Registered physical file changed during inspection.');
-      }
-      this.executor.execute('identification.deleteContents', target.id);
-      for (const content of inspection.contents) {
-        const id = this.executor.findRequired<{ id: number }>(
-          'identification.insertContent',
-          target.id,
-          content.entryPath,
-          content.bytes
-        ).id;
-        for (const { algorithm, hash } of content.fingerprints) {
-          this.executor.execute('identification.insertFingerprint', id, algorithm, hash);
-        }
-      }
-      this.executor.execute(
-        'identification.updateInspection',
-        updated.bytes,
-        updated.modifiedAt,
-        updated.inspectionStatus,
-        target.id
-      );
-      refreshDatMatches(this.executor, 'matchFileScope', target.id);
+      this.executor.execute(`identification.${remove}`, id);
+      refreshDatMatches(this.executor, match, id);
     });
   }
 
-  // Private methods
-
-  private availability(rom: RomData, file: RomFileData): FileAvailability {
-    try {
-      const filename = path.resolve(rom.path, file.relativePath, file.filename);
-      if (!isFilenameSegment(file.filename) || !childOf(rom.path, filename)) {
-        return 'unavailable';
-      }
-      const parent = resolveSafeDirectorySync(path.dirname(filename));
-      if (this.locationKey(parent) !== this.locationKey(path.dirname(filename))) {
-        return 'unavailable';
-      }
-      const info = statIfExistsSync(filename);
-      if (!info) {
-        return 'missing';
-      }
-      if (!info.isFile() || this.locationKey(realpathSync.native(filename)) !== this.locationKey(filename)) {
-        return 'unavailable';
-      }
-      return info.size === file.bytes && info.mtimeMs === file.modifiedAt ? 'available' : 'changed';
-    } catch {
-      return 'unavailable';
-    }
+  public saveInspection(target: InspectionTarget, input: FileInspection): void {
+    this.saveInspections([{ target, inspection: input }]);
   }
+
+  public saveInspections(
+    inspections: readonly { target: InspectionTarget; inspection: FileInspection }[]
+  ): void {
+    if (!inspections.length) {
+      return;
+    }
+    this.executor.transaction(() => {
+      for (const { target, inspection: input } of inspections) {
+        const current = this.executor.findOne<InspectionTarget>('identification.findTarget', target.id);
+        if (!current || !sameInspectionTarget(current, target)) {
+          throw new Error('Registered physical file changed during inspection.');
+        }
+        this.writeInspection(target, input);
+        refreshDatMatches(this.executor, 'matchFileScope', target.id);
+      }
+    });
+  }
+
+  private writeInspection(target: RomFileData, input: FileInspection): void {
+    const file = new RomFile(target);
+    const inspection = file.inspect(input);
+    const updated = file.toData();
+    this.executor.execute('identification.deleteContents', target.id);
+    for (const content of inspection.contents) {
+      const id = this.executor.findRequired<{ id: number }>(
+        'identification.insertContent',
+        target.id,
+        content.entryPath,
+        content.bytes
+      ).id;
+      for (const { algorithm, hash } of content.fingerprints) {
+        this.executor.execute('identification.insertFingerprint', id, algorithm, hash);
+      }
+    }
+    this.executor.execute(
+      'identification.updateInspection',
+      updated.bytes,
+      updated.modifiedAt,
+      updated.inspectionStatus,
+      target.id
+    );
+  }
+
+  // Private methods
 
   private fileKey(rom: RomData, file: RomFileData): string {
     return this.locationKey(path.join(rom.path, file.relativePath, file.filename));
@@ -333,14 +384,18 @@ export class SqliteRomRepository implements RomRepository, RomFileReader {
       if (!path.isAbsolute(input)) {
         throw new Error('Physical file path must be absolute.');
       }
-      const parent = resolveSafeDirectorySync(path.dirname(input));
+      const sameEntry = entryInfo.isFile() && this.locationKey(input) === this.locationKey(entry);
+      const parent = sameEntry ? root : resolveSafeDirectorySync(path.dirname(input));
       const filename = path.basename(input);
       const absolute = path.join(parent, filename);
       if (!isFilenameSegment(filename) || !childOf(boundary, absolute)) {
         throw new Error('Physical file is outside the ROM boundary.');
       }
-      const info = lstatSync(absolute);
-      if (!info.isFile() || this.locationKey(realpathSync.native(absolute)) !== this.locationKey(absolute)) {
+      const info = sameEntry ? entryInfo : lstatSync(absolute);
+      if (
+        !info.isFile() ||
+        (!sameEntry && this.locationKey(realpathSync.native(absolute)) !== this.locationKey(absolute))
+      ) {
         throw new Error('Unsafe physical ROM file.');
       }
       files.set(this.locationKey(absolute), {

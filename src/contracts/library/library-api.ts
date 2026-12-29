@@ -68,6 +68,9 @@ export interface RomArtworkProvider extends RegistryIdentity {
 export interface LibraryApi {
   queryLibrary(query: LibraryBrowseQuery, jobId: string): Promise<LibraryPage<LibraryEntry>>;
   cancelLibraryQuery(jobId: string): Promise<boolean>;
+  onLibraryQueryProgress(
+    listener: (update: { jobId: string; progress: { processed: number; total: number } }) => void
+  ): () => void;
   getLibraryStatistics(): Promise<LibraryStatistics>;
   getRomFiles(romId: string): Promise<RomFileDetails[]>;
   chooseRomFolder(): Promise<string | null>;

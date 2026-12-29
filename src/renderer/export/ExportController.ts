@@ -19,6 +19,7 @@ interface ExportState extends ExportPreferences {
 export class ExportController extends ControllerState<ExportState> {
 
   private selectionRevision = 0;
+  private choosingDestination = false;
   private systemId: string | null;
   private systemsRequest = 0;
 
@@ -63,13 +64,25 @@ export class ExportController extends ControllerState<ExportState> {
     }
   };
 
-  public readonly choose = (): Promise<void> =>
-    this.execute(async (revision) => {
+  public readonly choose = async (): Promise<void> => {
+    if (this.getSnapshot().busy || this.choosingDestination) {
+      return;
+    }
+    this.choosingDestination = true;
+    const revision = this.selectionRevision;
+    try {
       const destination = await this.api.chooseExportFolder();
       if (destination && revision === this.selectionRevision) {
         this.changeOptions({ destination });
       }
-    });
+    } catch (reason) {
+      if (revision === this.selectionRevision) {
+        this.update({ error: String(reason) });
+      }
+    } finally {
+      this.choosingDestination = false;
+    }
+  };
 
   public readonly discardPreparation = (): void => {
     const { review } = this.getSnapshot();

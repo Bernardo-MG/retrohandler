@@ -16,6 +16,7 @@ async function withLibrary<T>(
   const database = path.resolve(__dirname, '../../src/main/database');
   registry.load('librarySchema', path.join(database, 'schema/library.sql'));
   registry.load('rom', path.join(database, 'queries/rom.sql'));
+  registry.load('identification', path.join(database, 'queries/identification.sql'));
   registry.load('company', path.join(database, 'queries/company.sql'));
   const handle = sqliteTestAdapter(':memory:');
   try {
@@ -262,7 +263,7 @@ test('scan a playlist with nested disc descriptors and register a single logical
       assert.equal(again.warnings.length, 1);
       assert.equal(
         repository.fileDetails(rom.id).find((file) => file.filename === 'track.bin')?.availability,
-        'missing'
+        'available'
       );
     });
   }));
@@ -294,7 +295,7 @@ test('scan folder-based releases, discover additions, relocate and remove withou
       await mkdir(destination);
       const relocatedFolder = path.join(destination, 'Renamed');
       await rename(folder, relocatedFolder);
-      assert.ok(repository.fileDetails(rom.id).every((file) => file.availability === 'missing'));
+      assert.ok(repository.fileDetails(rom.id).every((file) => file.availability === 'available'));
       const moved = repository.relocate(rom.id, destination, 'Renamed').toData();
       assert.equal(moved.id, rom.id);
       assert.equal(moved.title, 'Custom Doom');
@@ -474,5 +475,62 @@ test('failed registration and removal batches preserve existing ROM inspection e
       assert.deepEqual(evidence(), originalEvidence);
       assert.deepEqual(executor.findAll({ sql: 'PRAGMA foreign_key_check' }), []);
       assert.equal(await readFile(file, 'utf8'), 'changed contents');
+    });
+  }));
+
+test('scan persists fingerprints once and skips registered inspected files', () =>
+  withTestDirectory('library-', async (root) => {
+    await writeFile(path.join(root, 'game.nes'), 'rom');
+    await withLibrary(async (repository, executor) => {
+      let reads = 0;
+      const service = new RomScanService(repository, new RomScanner(), {
+        inspectNew: async () => {
+          reads++;
+          return {
+            bytes: 3,
+            modifiedAt: 1,
+            status: 'inspected',
+            contents: [
+              { entryPath: null, bytes: 3, fingerprints: [{ algorithm: 'crc32', hash: '12345678' }] }
+            ]
+          };
+        }
+      });
+      const first = await service.scanFolder(root, 'nes');
+      assert.equal(first.roms.length, 1);
+      assert.equal(repository.filesForRom(first.roms[0].id)[0].inspectionStatus, 'inspected');
+      assert.equal(executor.findAll({ sql: 'SELECT * FROM rom_fingerprints' }).length, 1);
+      await service.scanFolder(root, 'nes');
+      assert.equal(reads, 1);
+    });
+  }));
+
+test('repeat scan does not reopen a registered disc descriptor', () =>
+  withTestDirectory('library-', async (root) => {
+    const cue = path.join(root, 'game.cue');
+    await writeFile(cue, 'FILE "game.bin" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n');
+    await writeFile(path.join(root, 'game.bin'), 'rom');
+    await withLibrary(async (repository) => {
+      let reads = 0;
+      const service = new RomScanService(repository, new RomScanner(), {
+        inspectNew: async () => {
+          reads++;
+          return {
+            bytes: 3,
+            modifiedAt: 1,
+            status: 'inspected',
+            contents: [
+              { entryPath: null, bytes: 3, fingerprints: [{ algorithm: 'crc32', hash: '12345678' }] }
+            ]
+          };
+        }
+      });
+      const first = await service.scanFolder(root, 'psx');
+      assert.equal(first.roms.length, 1);
+      assert.equal(reads, 2);
+      await writeFile(cue, 'FILE "game.cue" BINARY\n');
+      const again = await service.scanFolder(root, 'psx');
+      assert.equal(again.roms.length, 0);
+      assert.equal(reads, 2);
     });
   }));

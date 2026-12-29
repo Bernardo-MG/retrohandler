@@ -19,7 +19,7 @@ export interface LibraryReader {
 }
 
 export interface RomIdentificationEvaluator {
-  evaluateRom(romId: string, signal?: AbortSignal): Promise<Identification>;
+  evaluateRoms(ids: readonly string[], signal?: AbortSignal): Promise<Identification[]>;
 }
 
 export interface RomFileReader {

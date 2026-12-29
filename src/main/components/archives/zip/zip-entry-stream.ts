@@ -1,4 +1,6 @@
 import { createReadStream } from 'node:fs';
+import type { FileHandle } from 'node:fs/promises';
+import { throwIfCancelled } from '../../cancellation';
 import { addAbortSignal, pipeline, Readable, type Transform } from 'node:stream';
 import { crc32, createInflateRaw } from 'node:zlib';
 import { StreamSizeVerifier } from '../../streams/stream-size-verifier';
@@ -10,7 +12,6 @@ export class ZipEntryStream {
   // Lifecycle hooks
 
   public static open(filename: string, entry: ZipEntry, signal?: AbortSignal): Readable {
-    const verifier = this.createVerifier(entry);
     // Empty entries have no inclusive byte range but still need integrity checks.
     const source =
       entry.compressed === 0
@@ -20,6 +21,28 @@ export class ZipEntryStream {
             end: entry.start + entry.compressed - 1,
             signal
           });
+    return this.verify(source, entry, signal);
+  }
+
+  public static openHandle(handle: FileHandle, entry: ZipEntry, signal?: AbortSignal): Readable {
+    async function* chunks() {
+      let offset = 0;
+      while (offset < entry.compressed) {
+        throwIfCancelled(signal);
+        const buffer = Buffer.allocUnsafe(Math.min(65536, entry.compressed - offset));
+        const { bytesRead } = await handle.read(buffer, 0, buffer.length, entry.start + offset);
+        if (!bytesRead) {
+          throw new Error('Truncated ZIP entry.');
+        }
+        offset += bytesRead;
+        yield buffer.subarray(0, bytesRead);
+      }
+    }
+    return this.verify(Readable.from(chunks(), { objectMode: false }), entry, signal);
+  }
+
+  private static verify(source: Readable, entry: ZipEntry, signal?: AbortSignal): Readable {
+    const verifier = this.createVerifier(entry);
     // Expose a distinct stream boundary: the verifier belongs to the decompression pipeline,
     // while the readable wrapper can safely become the source of a consumer pipeline.
     const output = Readable.from(verifier, { objectMode: false });

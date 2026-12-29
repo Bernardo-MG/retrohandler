@@ -9,6 +9,12 @@ import type { LibraryPage } from '../../contracts/library/library-browse';
 export interface IdentificationReader {
   queryDatGames(query: DatGameQuery): LibraryPage<Omit<DatGameRecord, 'recordedCoverage'>>;
   getDatGame(id: number): Omit<DatGameDetails, 'recordedCoverage'> | null;
+  descriptorEvidence(romId: string): boolean | null;
+  targetsForRoms(ids: readonly string[]): InspectionTarget[];
+  contentsForRoms(ids: readonly string[]): RomContentComparisonInput[];
+  matchesForRoms(ids: readonly string[]): ContentMatch[];
+  definitionsForGames(ids: readonly number[]): DatGameComparisonInput[];
+  descriptorEvidenceForRoms(ids: readonly string[]): Map<string, boolean>;
   targetsForRom(romId: string): InspectionTarget[];
   targetsForSystem(systemId: string): InspectionTarget[];
   findTarget(fileId: number): InspectionTarget | null;

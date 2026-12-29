@@ -9,7 +9,7 @@ import {
 } from '../../components/archives';
 import { statIfExists } from '../../components/filesystem/file-reader';
 import { isFilenameSegment } from '../../components/filesystem/filename';
-import { assertUnredirectedPath, childOf, resolveSafeDirectory } from '../../components/filesystem/paths';
+import { childOf, resolveSafeDirectory } from '../../components/filesystem/paths';
 import { RegularFileIdentity } from '../../components/filesystem/regular-file-identity';
 import { FingerprintReader } from '../../components/hashing/fingerprint-reader';
 import type { FileInspection } from '../../../domain/model/rom-file';
@@ -22,6 +22,8 @@ import { ChdFingerprintReader } from './chd-fingerprint';
 import { streamFingerprints } from './fingerprints';
 
 const MAX_ARCHIVE_TOTAL_BYTES = 16 * 1024 * 1024 * 1024;
+
+type InspectionLocation = Pick<InspectionTarget, 'path' | 'entryName' | 'relativePath' | 'filename'>;
 
 export interface InspectionObservation {
   identity: RegularFileIdentity;
@@ -55,12 +57,34 @@ export class RomContentInspector {
   public async inspect(target: InspectionTarget, signal?: AbortSignal): Promise<InspectionObservation> {
     throwIfCancelled(signal);
     const identity = await this.observe(target);
-    const { size: bytes, mtimeMs: modifiedAt } = identity.stats;
     if (target.inspectionStatus === 'inspected' && this.sameVersion(target, identity)) {
       throwIfCancelled(signal);
       return { identity, inspection: null };
     }
-    const extension = path.extname(target.filename).toLowerCase();
+    return this.inspectObserved(identity, target.filename, signal);
+  }
+
+  public async inspectNew(
+    target: InspectionLocation,
+    signal?: AbortSignal,
+    directories?: Map<string, Promise<string>>
+  ): Promise<FileInspection> {
+    throwIfCancelled(signal);
+    const result = await this.inspectObserved(
+      await this.observe(target, directories),
+      target.filename,
+      signal
+    );
+    return result.inspection!;
+  }
+
+  private async inspectObserved(
+    identity: RegularFileIdentity,
+    filename: string,
+    signal?: AbortSignal
+  ): Promise<InspectionObservation> {
+    const { size: bytes, mtimeMs: modifiedAt } = identity.stats;
+    const extension = path.extname(filename).toLowerCase();
     const contents = isArchiveExtension(extension)
       ? await this.inspectArchive(identity, signal)
       : [await this.inspectDirect(identity, extension, signal)];
@@ -79,7 +103,22 @@ export class RomContentInspector {
     identity: RegularFileIdentity,
     signal?: AbortSignal
   ): Promise<FileInspection['contents'][number][]> {
-    const source = new ArchiveSource(this.archives, identity);
+    const scoped = await this.archives.withArchive?.(
+      identity.filename,
+      (reader, verifiedHandle) =>
+        this.inspectArchiveEntries(new ArchiveSource(reader, identity, verifiedHandle), signal),
+      signal,
+      identity
+    );
+    return scoped
+      ? scoped.result
+      : this.inspectArchiveEntries(new ArchiveSource(this.archives, identity), signal);
+  }
+
+  private async inspectArchiveEntries(
+    source: ArchiveSource,
+    signal?: AbortSignal
+  ): Promise<FileInspection['contents'][number][]> {
     const entries = await source.list(signal);
     assertArchiveEntryCount(entries.length, DEFAULT_MAX_ARCHIVE_ENTRIES);
     const paths = new Set<string>();
@@ -134,7 +173,22 @@ export class RomContentInspector {
     return { entryPath: null, bytes: hashes.size, fingerprints: streamFingerprints(hashes) };
   }
 
-  private async observe(target: InspectionTarget): Promise<RegularFileIdentity> {
+  private async observe(
+    target: InspectionLocation,
+    directories?: Map<string, Promise<string>>
+  ): Promise<RegularFileIdentity> {
+    const resolveDirectory = (folder: string): Promise<string> => {
+      if (!directories) {
+        return resolveSafeDirectory(folder);
+      }
+      const key = path.resolve(folder);
+      let resolved = directories.get(key);
+      if (!resolved) {
+        resolved = resolveSafeDirectory(key);
+        directories.set(key, resolved);
+      }
+      return resolved;
+    };
     if (
       !path.isAbsolute(target.path) ||
       !isFilenameSegment(target.filename) ||
@@ -146,7 +200,7 @@ export class RomContentInspector {
     ) {
       throw new Error('Invalid registered physical file path.');
     }
-    const root = await resolveSafeDirectory(target.path);
+    const root = await resolveDirectory(target.path);
     const filename = path.resolve(root, target.relativePath, target.filename);
     if (path.relative(root, target.path) || !childOf(root, filename)) {
       throw new Error('Physical file is outside the registered ROM directory.');
@@ -160,12 +214,14 @@ export class RomContentInspector {
     ) {
       throw new Error('Physical file is outside the ROM entry boundary.');
     }
-    const directory = await resolveSafeDirectory(path.dirname(filename));
+    const directory = await resolveDirectory(path.dirname(filename));
     if (path.relative(directory, path.dirname(filename))) {
       throw new Error('Physical file directory was redirected.');
     }
     const identity = await RegularFileIdentity.observe(filename, 'Physical file changed during inspection.');
-    await assertUnredirectedPath(root, filename);
+    if (path.relative(filename, identity.canonicalFilename) || !childOf(root, identity.canonicalFilename)) {
+      throw new Error(`Path redirected or outside root: ${filename}`);
+    }
     return identity;
   }
 

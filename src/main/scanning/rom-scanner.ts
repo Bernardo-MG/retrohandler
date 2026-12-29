@@ -21,6 +21,7 @@ export interface DiscoveredRom {
   path: string;
   entryName: string;
   files: readonly string[];
+  descriptorKnown?: boolean;
 }
 
 export interface RomScanResult {
@@ -57,6 +58,7 @@ export class RomScanner {
     const warnings: ScanWarning[] = [];
     const files = new Map<string, string>();
     const progress: ScanProgress = {
+      phase: 'discovering',
       filesVisited: 0,
       romsFound: 0,
       directoriesVisited: 0,
@@ -93,17 +95,21 @@ export class RomScanner {
       for (const filename of listing.files) {
         throwIfCancelled(options.signal, 'Scan cancelled.');
         const key = fileKey(filename);
-        if (files.has(key)) {
-          throw new Error(`Duplicate filesystem location: ${filename}`);
+        if (!options.registeredFiles?.has(key)) {
+          if (files.has(key)) {
+            throw new Error(`Duplicate filesystem location: ${filename}`);
+          }
+          if (files.size >= MAX_FILES) {
+            throw new Error(`Scan limit (${MAX_FILES.toLocaleString()} files) exceeded.`);
+          }
+          files.set(key, filename);
         }
-        if (files.size >= MAX_FILES) {
-          throw new Error(`Scan limit (${MAX_FILES.toLocaleString()} files) exceeded.`);
-        }
-        files.set(key, filename);
       }
       report(listing.directory);
       await setImmediate();
     }
+    progress.phase = 'preparing';
+    report(root);
     const roms: DiscoveredRom[] = [];
     const remaining = this.collectDirectories(root, system, files, roms);
     const candidates = [...remaining.values()]
@@ -113,19 +119,28 @@ export class RomScanner {
     const pending = candidates.filter((filename) => this.isDescriptor(filename));
     const scheduled = new Set(pending.map(fileKey));
     const referenced = new Set<string>();
+    const incomplete = new Set<string>();
     let references = 0;
     for (const filename of pending) {
       throwIfCancelled(options.signal, 'Scan cancelled.');
       await assertUnredirectedPath(root, filename);
       const dependencies: string[] = [];
-      for (const name of await this.descriptors.readReferences(filename)) {
+      const names = await this.descriptors.readReferences(filename);
+      if (!names.size) {
+        incomplete.add(fileKey(filename));
+      }
+      for (const name of names) {
         throwIfCancelled(options.signal, 'Scan cancelled.');
         if (++references > MAX_FILES) {
           throw new Error('Scan descriptor reference limit exceeded.');
         }
         const target = this.descriptors.resolveReference(root, filename, name);
+        if (options.registeredFiles?.has(fileKey(target))) {
+          throw new Error(`Descriptor references an already registered ROM file: ${name}`);
+        }
         const actual = remaining.get(fileKey(target));
         if (actual === undefined) {
+          incomplete.add(fileKey(filename));
           warn(filename, new Error(`Missing descriptor dependency: ${name}`));
         } else {
           dependencies.push(actual);
@@ -154,7 +169,10 @@ export class RomScanner {
           }
           claimed.add(key);
         }
-        roms.push(this.release(system.id, filename, members));
+        roms.push({
+          ...this.release(system.id, filename, members),
+          descriptorKnown: members.every((member) => !incomplete.has(fileKey(member)))
+        });
         progress.romsFound = roms.length;
         if (roms.length % 50 === 0) {
           report(filename);

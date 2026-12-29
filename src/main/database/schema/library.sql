@@ -38,6 +38,7 @@ CREATE TABLE roms (
   version TEXT,
   path TEXT NOT NULL CHECK (length(path) > 0),
   entry_name TEXT NOT NULL CHECK (length(entry_name) > 0),
+  descriptor_known INTEGER CHECK (descriptor_known IN (0, 1)),
 
   UNIQUE (path, entry_name)
 ) STRICT;
@@ -171,6 +172,8 @@ CREATE TABLE rom_dat_matches (
 CREATE INDEX dat_fingerprints_lookup ON dat_fingerprints (algorithm, hash);
 
 CREATE INDEX dat_games_parent ON dat_games (dat_id, parent_id);
+
+CREATE INDEX rom_contents_file ON rom_contents (file_id);
 
 CREATE UNIQUE INDEX rom_contents_archive ON rom_contents (file_id, entry_path) WHERE entry_path IS NOT NULL;
 

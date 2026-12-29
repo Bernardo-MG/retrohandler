@@ -36,6 +36,7 @@ export const channels = {
 
   queryLibrary: 'library:query',
   cancelLibraryQuery: 'library:query-cancel',
+  onLibraryQueryProgress: 'library:query-progress',
   getLibraryStatistics: 'library:statistics',
   getRomFiles: 'rom:files',
   chooseRomFolder: 'rom:choose-folder',
@@ -81,6 +82,7 @@ export const channels = {
 
 export type ProgressMethod =
   | 'onMetadataCatalogueProgress'
+  | 'onLibraryQueryProgress'
   | 'onRomScanProgress'
   | 'onInspectionProgress'
   | 'onRomEnrichmentProgress';

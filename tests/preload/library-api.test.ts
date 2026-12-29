@@ -78,7 +78,12 @@ test('library bridge forwards every library request', async () => {
 test('library progress exposes only the payload and independent unsubscribe functions', () => {
   const transport = new Transport();
   const api = createDesktopApi(transport);
-  for (const method of ['onRomScanProgress', 'onInspectionProgress', 'onRomEnrichmentProgress'] as const) {
+  for (const method of [
+    'onLibraryQueryProgress',
+    'onRomScanProgress',
+    'onInspectionProgress',
+    'onRomEnrichmentProgress'
+  ] as const) {
     const received: unknown[][] = [];
     const unsubscribe = Reflect.apply(api[method], api, [(...args: unknown[]) => received.push(args)]);
     const payload = { jobId: 'job', progress: { processed: 1 } };

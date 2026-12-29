@@ -12,3 +12,12 @@ WHERE name NOT GLOB 'sqlite_*';
 SELECT 1
 FROM pragma_foreign_key_check
 LIMIT 1;
+
+-- name: ensureContentFileIndex
+CREATE INDEX IF NOT EXISTS rom_contents_file ON rom_contents (file_id);
+
+-- name: hasDescriptorEvidence
+SELECT 1 FROM pragma_table_info('roms') WHERE name = 'descriptor_known';
+
+-- name: addDescriptorEvidence
+ALTER TABLE roms ADD COLUMN descriptor_known INTEGER CHECK (descriptor_known IN (0, 1));

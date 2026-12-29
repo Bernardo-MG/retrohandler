@@ -60,3 +60,6 @@ DELETE FROM games WHERE NOT EXISTS (SELECT 1 FROM roms WHERE roms.game_id = game
 
 -- name: assignSystem
 UPDATE roms SET system_id = ? WHERE id = ?;
+
+-- name: setDescriptorEvidence
+UPDATE roms SET descriptor_known = ? WHERE id = ?;
