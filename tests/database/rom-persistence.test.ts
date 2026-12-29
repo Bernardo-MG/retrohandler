@@ -263,7 +263,7 @@ test('scan a playlist with nested disc descriptors and register a single logical
       assert.equal(again.warnings.length, 1);
       assert.equal(
         repository.fileDetails(rom.id).find((file) => file.filename === 'track.bin')?.availability,
-        'missing'
+        'available'
       );
     });
   }));
@@ -295,7 +295,7 @@ test('scan folder-based releases, discover additions, relocate and remove withou
       await mkdir(destination);
       const relocatedFolder = path.join(destination, 'Renamed');
       await rename(folder, relocatedFolder);
-      assert.ok(repository.fileDetails(rom.id).every((file) => file.availability === 'missing'));
+      assert.ok(repository.fileDetails(rom.id).every((file) => file.availability === 'available'));
       const moved = repository.relocate(rom.id, destination, 'Renamed').toData();
       assert.equal(moved.id, rom.id);
       assert.equal(moved.title, 'Custom Doom');

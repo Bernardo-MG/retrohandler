@@ -36,7 +36,8 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
     browseDat,
     backFromDat,
     openDatRom,
-    scan
+    scan,
+    identify
   } = useLibraryAppView(initial);
   return (
     <AppShell
@@ -57,11 +58,7 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
             </button>
             <button
               disabled={busy || m.panel !== null || scanOpen || !m.appliedQuery.systemId}
-              onClick={() => {
-                if (m.appliedQuery.systemId) {
-                  m.inspectSystem(m.appliedQuery.systemId);
-                }
-              }}
+              onClick={identify}
             >
               Identify ROMs
             </button>

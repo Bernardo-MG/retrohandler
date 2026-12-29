@@ -140,7 +140,7 @@ test('deleting a game ungroups its ROMs while deleting a ROM removes only its ow
       const executor = database.executor;
       for (const sql of [
         "INSERT INTO games VALUES (1, 'Group')",
-        "INSERT INTO roms VALUES ('r', 1, 'nes', 'ROM', NULL, '/games', 'r.nes')",
+        "INSERT INTO roms (id, game_id, system_id, title, version, path, entry_name) VALUES ('r', 1, 'nes', 'ROM', NULL, '/games', 'r.nes')",
         "INSERT INTO rom_files (id, rom_id, relative_path, filename, bytes) VALUES (1, 'r', '.', 'r.nes', 1)",
         'INSERT INTO rom_contents VALUES (1, 1, NULL, 1)',
         "INSERT INTO rom_fingerprints VALUES (1, 'crc32', '12345678')",
@@ -208,7 +208,7 @@ test('DAT ownership permits multiple match candidates and rolls back cross-catal
     try {
       const executor = database.executor;
       for (const sql of [
-        "INSERT INTO roms VALUES ('r', NULL, 'nes', 'ROM', NULL, '/games', 'r.nes')",
+        "INSERT INTO roms (id, game_id, system_id, title, version, path, entry_name) VALUES ('r', NULL, 'nes', 'ROM', NULL, '/games', 'r.nes')",
         "INSERT INTO rom_files (id, rom_id, relative_path, filename, bytes) VALUES (1, 'r', '.', 'r.nes', 1)",
         'INSERT INTO rom_contents VALUES (1, 1, NULL, 1)',
         "INSERT INTO rom_fingerprints VALUES (1, 'crc32', '12345678')",
