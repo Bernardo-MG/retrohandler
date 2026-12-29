@@ -95,7 +95,15 @@ export class RomContentInspector {
     identity: RegularFileIdentity,
     signal?: AbortSignal
   ): Promise<FileInspection['contents'][number][]> {
-    const source = new ArchiveSource(this.archives, identity);
+    const scoped = await this.archives.withArchive?.(
+      identity.filename, (reader) => this.inspectArchiveEntries(new ArchiveSource(reader, identity), signal), signal
+    );
+    return scoped ? scoped.result : this.inspectArchiveEntries(new ArchiveSource(this.archives, identity), signal);
+  }
+
+  private async inspectArchiveEntries(
+    source: ArchiveSource, signal?: AbortSignal
+  ): Promise<FileInspection['contents'][number][]> {
     const entries = await source.list(signal);
     assertArchiveEntryCount(entries.length, DEFAULT_MAX_ARCHIVE_ENTRIES);
     const paths = new Set<string>();

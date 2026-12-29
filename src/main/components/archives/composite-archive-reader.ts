@@ -29,6 +29,21 @@ export class CompositeArchiveReader implements ArchiveReader {
     return reader.list(filename, signal);
   }
 
+  public async withArchive<T>(
+    filename: string, consume: (reader: ArchiveReader) => Promise<T>, signal?: AbortSignal
+  ): Promise<{ result: T }> {
+    for (const reader of this.readers) {
+      throwIfCancelled(signal);
+      if (reader.withArchive) {
+        const result = await reader.withArchive(filename, consume, signal);
+        if (result) return result;
+      } else if (await reader.supports(filename, signal)) {
+        return { result: await consume(reader) };
+      }
+    }
+    throw new Error(`Unsupported archive format: ${archiveExtension(filename) || '(no extension)'}.`);
+  }
+
   // Private methods
 
   private async readerFor(filename: string, signal?: AbortSignal): Promise<ArchiveFormatReader> {

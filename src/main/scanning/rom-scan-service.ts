@@ -48,36 +48,46 @@ export class RomScanService {
       inspections = new Map();
       const key = (filename: string) =>
         process.platform === 'win32' ? path.normalize(filename).toLowerCase() : path.normalize(filename);
-      let processed = 0;
+      const jobs = new Map<string, { path: string; entryName: string; relativePath: string; filename: string }>();
       for (const rom of result.roms) {
         for (const filename of rom.files) {
           throwIfCancelled(options?.signal);
           const existing = inventory.get(key(filename));
-          if (
-            existing?.inspectionStatus === 'inspected' ||
-            existing?.inspectionStatus === 'unsupported' ||
-            inspections.has(key(filename))
-          )
-            continue;
-          const inspection = await this.inspector.inspectNew(
-            {
-              path: rom.path,
-              entryName: rom.entryName,
-              relativePath: path.relative(rom.path, path.dirname(filename)) || '.',
-              filename: path.basename(filename)
-            },
-            options?.signal
-          );
-          inspections.set(key(filename), inspection);
-          processed++;
-          if (latest && processed % 25 === 0)
-            options?.onProgress?.({
-              ...latest,
-              phase: 'preparing',
-              currentPath: filename,
-              inspected: processed
-            });
+          if (existing?.inspectionStatus === 'inspected' || existing?.inspectionStatus === 'unsupported') continue;
+          jobs.set(key(filename), {
+            path: rom.path,
+            entryName: rom.entryName,
+            relativePath: path.relative(rom.path, path.dirname(filename)) || '.',
+            filename: path.basename(filename)
+          });
         }
+      }
+      const queue = [...jobs];
+      const inspector = this.inspector;
+      const collected = inspections;
+      let next = 0;
+      let processed = 0;
+      let failed = false;
+      const worker = async () => {
+        try {
+          while (!failed && next < queue.length) {
+            throwIfCancelled(options?.signal);
+            const [filename, location] = queue[next++];
+            const inspection = await inspector.inspectNew(location, options?.signal);
+            collected.set(filename, inspection);
+            processed++;
+            if (latest && (processed % 25 === 0 || processed === queue.length)) {
+              options?.onProgress?.({ ...latest, phase: 'preparing', currentPath: filename, inspected: processed });
+            }
+          }
+        } catch (error) {
+          failed = true;
+          throw error;
+        }
+      };
+      const outcomes = await Promise.allSettled(Array.from({ length: Math.min(8, queue.length) }, worker));
+      for (const outcome of outcomes) {
+        if (outcome.status === 'rejected') throw outcome.reason;
       }
     }
     if (latest) {

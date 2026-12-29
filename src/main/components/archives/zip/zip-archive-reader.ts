@@ -5,7 +5,7 @@ import { readExactly } from '../../filesystem/binary-reader';
 import type { ArchiveEntry } from '../archive-entry';
 import { ARCHIVE_EXTENSIONS, archiveExtension } from '../archive-formats';
 import type { ArchiveLimits } from '../archive-limits';
-import type { ArchiveFormatReader } from '../archive-reader';
+import type { ArchiveReader, ArchiveFormatReader } from '../archive-reader';
 import { ZipCentralDirectory } from './zip-central-directory';
 import { UnsupportedZipFeatureError } from './unsupported-zip-feature-error';
 import type { DirectoryEntry, ZipEntry } from './zip-entry';
@@ -69,6 +69,39 @@ export class ZipArchiveReader implements ArchiveFormatReader {
         return false;
       }
       throw error;
+    }
+  }
+
+  public async withArchive<T>(
+    filename: string, consume: (reader: ArchiveReader) => Promise<T>, signal?: AbortSignal
+  ): Promise<{ result: T } | undefined> {
+    throwIfCancelled(signal);
+    if (archiveExtension(filename) !== ARCHIVE_EXTENSIONS.zip) return undefined;
+    const handle = await open(filename, 'r');
+    try {
+      let directory: ZipCentralDirectory;
+      try {
+        directory = await ZipCentralDirectory.read(handle, this.limits, signal);
+        if (!directory.supportsEntries(signal)) return undefined;
+      } catch (error) {
+        throwIfCancelled(signal);
+        if (error instanceof UnsupportedZipFeatureError) return undefined;
+        throw error;
+      }
+      const reader: ArchiveReader = {
+        list: async () => Array.from(directory.entries(), (entry) => ({
+          name: entry.name, size: entry.size, directory: entry.name.endsWith('/')
+        })),
+        open: async (_filename, name, entrySignal) => {
+          throwIfCancelled(entrySignal);
+          if (name.endsWith('/')) throw new Error('Cannot open a ZIP directory.');
+          const entry = await this.readLocalHeader(handle, directory.selectEntry(name), directory.offset);
+          return ZipEntryStream.openHandle(handle, entry, entrySignal);
+        }
+      };
+      return { result: await consume(reader) };
+    } finally {
+      await handle.close();
     }
   }
 
