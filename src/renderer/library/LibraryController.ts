@@ -46,6 +46,7 @@ export class LibraryController extends ControllerState<LibraryState> {
   private readonly job = new LibraryJob();
   private active = false;
   private choosingFolder = false;
+  private choosingLocation = false;
   private initialLoad: Promise<void> = Promise.resolve();
 
   constructor(
@@ -349,15 +350,14 @@ export class LibraryController extends ControllerState<LibraryState> {
           await this.refresh(this.getSnapshot().appliedQuery);
         }),
       importDat: (systemId: string, confirmReplacement: () => boolean) =>
-        void this.mutate(async () => {
-          const filename = await this.api.chooseDatFile();
-          if (filename) {
+        void this.selectLocation(() => this.api.chooseDatFile(), (filename) =>
+          this.mutate(async () => {
             const result = await this.api.importDatCatalogue(filename, systemId, false);
             if (!result && confirmReplacement()) {
               await this.api.importDatCatalogue(filename, systemId, true);
             }
-          }
-        }),
+          })
+        ),
       assignDatSystem: (id: number, systemId: string) =>
         void this.mutate(() => this.api.assignDatSystem(id, systemId)),
       removeDat: (id: number) => void this.mutate(() => this.api.removeDatCatalogue(id)),
@@ -387,12 +387,9 @@ export class LibraryController extends ControllerState<LibraryState> {
       open: (id: string) => void this.run(() => this.romDetail.open(id)),
       saveMetadata: () => void this.updateDetail(() => this.romDetail.save()),
       relocate: (id: string, entry: string) =>
-        void this.updateDetail(async () => {
-          const folder = await this.api.chooseRomFolder();
-          if (folder) {
-            await this.api.relocateRom(id, folder, entry);
-          }
-        }),
+        void this.selectLocation(() => this.api.chooseRomFolder(), (folder) =>
+          this.updateDetail(() => this.api.relocateRom(id, folder, entry))
+        ),
       findArtwork: (type: ArtworkType) =>
         void this.run(() =>
           this.romDetail.findArtwork(type, this.preferences.getSnapshot().metadata.artwork)
@@ -405,8 +402,28 @@ export class LibraryController extends ControllerState<LibraryState> {
 
   // Private methods
 
+  private async selectLocation(
+    choose: () => Promise<string | null>,
+    action: (location: string) => Promise<void>
+  ) {
+    if (this.active || this.choosingFolder || this.choosingLocation) {
+      return;
+    }
+    this.choosingLocation = true;
+    try {
+      const location = await choose();
+      if (location) {
+        await action(location);
+      }
+    } catch (reason) {
+      this.setError(String(reason));
+    } finally {
+      this.choosingLocation = false;
+    }
+  }
+
   private async scan(system: string) {
-    if (this.active || this.choosingFolder) {
+    if (this.active || this.choosingFolder || this.choosingLocation) {
       return;
     }
     this.choosingFolder = true;
