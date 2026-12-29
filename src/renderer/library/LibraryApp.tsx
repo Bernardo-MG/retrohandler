@@ -94,9 +94,13 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
       )}
       {m.notice && <p role="status">{m.notice}</p>}
       {busy && (
-        <p role="status">
-          {m.progress || 'Working…'} {m.canCancel && <button onClick={m.cancel}>Cancel job</button>}
-        </p>
+        <div className="library-job-status">
+          <div className="library-job-message">
+            <span role="status">{m.progress || 'Working…'}</span>
+            {m.canCancel && <button onClick={m.cancel}>Cancel job</button>}
+          </div>
+          <progress aria-label="Operation in progress" />
+        </div>
       )}
       {workspace === 'library' && m.panel !== 'settings' && (
         <AssignedCatalogues catalogues={assignedCatalogues} busy={busy} onBrowse={browseAssigned} />

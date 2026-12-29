@@ -192,6 +192,7 @@ export class LibraryController extends ControllerState<LibraryState> {
   }
 
   private async refresh(next: LibraryBrowseQuery, signal?: AbortSignal) {
+    this.setProgress('Loading library…');
     const id = crypto.randomUUID();
     const page = await this.executeJob(
       id,
@@ -201,6 +202,7 @@ export class LibraryController extends ControllerState<LibraryState> {
     if (signal?.aborted) {
       return;
     }
+    this.setProgress('Refreshing library information…');
     const [configuration, games, catalogues, refs, statistics] = await Promise.all([
       this.api.getSystemConfiguration(),
       this.api.listGameGroups(),
