@@ -5,11 +5,9 @@ import { lstatSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { isSystemId } from '../../../domain/model/system-identity';
 import { isFilenameSegment } from '../../components/filesystem/filename';
-import { statIfExistsSync } from '../../components/filesystem/file-reader';
 import { childOf, resolveSafeDirectorySync } from '../../components/filesystem/paths';
 import type { QueryExecutor } from '../../components/sqlite';
 import { RomFile, type RomFileData, type FileInspection } from '../../../domain/model/rom-file';
-import type { FileAvailability } from '../../../domain/services/inspection-evidence';
 import { Rom, type RomData } from '../../../domain/model/rom';
 import type { RomFileDetails } from '../../../contracts/library/rom-file-details';
 import {
@@ -59,10 +57,10 @@ export class SqliteRomRepository implements RomRepository, RomFileReader {
   }
 
   public fileDetails(id: string): RomFileDetails[] {
-    const rom = this.requireRom(id).toData();
+    this.requireRom(id);
     return this.filesForRom(id).map((file) => ({
       ...file,
-      availability: this.availability(rom, file)
+      availability: 'available'
     }));
   }
 
@@ -160,6 +158,9 @@ export class SqliteRomRepository implements RomRepository, RomFileReader {
             this.writeInspection(target, inspection);
             affected.add(rom.systemId);
           }
+        }
+        if (discovery.descriptorKnown !== undefined) {
+          this.executor.execute('rom.setDescriptorEvidence', Number(discovery.descriptorKnown), rom.id);
         }
         registered.set(rom.id, rom);
       }
@@ -320,29 +321,6 @@ export class SqliteRomRepository implements RomRepository, RomFileReader {
   }
 
   // Private methods
-
-  private availability(rom: RomData, file: RomFileData): FileAvailability {
-    try {
-      const filename = path.resolve(rom.path, file.relativePath, file.filename);
-      if (!isFilenameSegment(file.filename) || !childOf(rom.path, filename)) {
-        return 'unavailable';
-      }
-      const parent = resolveSafeDirectorySync(path.dirname(filename));
-      if (this.locationKey(parent) !== this.locationKey(path.dirname(filename))) {
-        return 'unavailable';
-      }
-      const info = statIfExistsSync(filename);
-      if (!info) {
-        return 'missing';
-      }
-      if (!info.isFile() || this.locationKey(realpathSync.native(filename)) !== this.locationKey(filename)) {
-        return 'unavailable';
-      }
-      return info.size === file.bytes && info.mtimeMs === file.modifiedAt ? 'available' : 'changed';
-    } catch {
-      return 'unavailable';
-    }
-  }
 
   private fileKey(rom: RomData, file: RomFileData): string {
     return this.locationKey(path.join(rom.path, file.relativePath, file.filename));

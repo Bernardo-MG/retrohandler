@@ -8,6 +8,7 @@ export interface RomRegistrationInput {
   path: string;
   entryName: string;
   files: readonly string[];
+  descriptorKnown?: boolean;
 }
 
 /** Expected registered location and file version for an atomic inspection update. */

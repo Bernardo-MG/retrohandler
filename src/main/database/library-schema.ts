@@ -57,5 +57,8 @@ export function initializeLibrarySchema(executor: QueryExecutor): void {
       );
     }
     executor.executeBatch('schema.ensureContentFileIndex');
+    if (!executor.findOne('schema.hasDescriptorEvidence')) {
+      executor.executeBatch('schema.addDescriptorEvidence');
+    }
   });
 }

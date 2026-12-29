@@ -13,7 +13,6 @@ import { DatCatalogueReader } from '../dat/dat-catalogue-reader';
 import { CompletenessEvaluator } from '../../../domain/services/completeness';
 import type { RomContentInspector } from './content-inspector';
 import { DiscDescriptorReader } from '../../rom/disc-descriptor-reader';
-import { DescriptorInventoryReader } from './descriptor-inventory';
 
 import type { DatGameQuery, DatGameRecord, DatGameDetails, DatCoverage } from '../../../contracts/dat-browse';
 import type { LibraryPage } from '../../../contracts/library/library-browse';
@@ -33,7 +32,6 @@ export class IdentificationService {
     _inspector: RomContentInspector,
     private readonly datReader = new DatCatalogueReader(),
     private readonly evaluator = new CompletenessEvaluator(),
-    private readonly descriptors = new DescriptorInventoryReader(),
     private readonly descriptorFormats = new DiscDescriptorReader()
   ) {}
 
@@ -56,7 +54,9 @@ export class IdentificationService {
 
   public async evaluateRom(romId: string, signal?: AbortSignal): Promise<Identification> {
     const files = await this.observeRom(romId, signal);
-    const descriptors = await this.descriptors.read(files, signal);
+    const playlist = files.some(({ file }) => this.descriptorFormats.isPlaylist(file.filename));
+    const hasDescriptor = playlist || files.some(({ file }) => this.descriptorFormats.supports(file.filename));
+    const descriptors = { playlist, known: !hasDescriptor || this.reader.descriptorEvidence(romId) === true };
     throwIfCancelled(signal);
     return this.evaluator.evaluate(
       this.reader.definitionsForRom(romId),

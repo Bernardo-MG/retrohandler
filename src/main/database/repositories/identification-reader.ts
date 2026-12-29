@@ -34,6 +34,11 @@ export class SqliteIdentificationReader implements IdentificationReader {
 
   // Public methods
 
+  public descriptorEvidence(romId: string): boolean | null {
+    const row = this.executor.findOne<{ known: number | null }>('identification.descriptorEvidence', romId);
+    return row?.known == null ? null : row.known === 1;
+  }
+
   public contentsForRom(romId: string): RomContentComparisonInput[] {
     const contents = new Map<
       number,

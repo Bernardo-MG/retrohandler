@@ -200,3 +200,6 @@ DELETE FROM rom_dat_matches WHERE content_id IN (
 DELETE FROM rom_dat_matches WHERE content_id IN (
   SELECT id FROM rom_contents WHERE file_id = ?
 );
+
+-- name: descriptorEvidence
+SELECT descriptor_known AS known FROM roms WHERE id = ?;

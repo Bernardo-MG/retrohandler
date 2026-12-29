@@ -38,6 +38,7 @@ CREATE TABLE roms (
   version TEXT,
   path TEXT NOT NULL CHECK (length(path) > 0),
   entry_name TEXT NOT NULL CHECK (length(entry_name) > 0),
+  descriptor_known INTEGER CHECK (descriptor_known IN (0, 1)),
 
   UNIQUE (path, entry_name)
 ) STRICT;
