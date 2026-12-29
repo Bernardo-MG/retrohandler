@@ -415,3 +415,128 @@
     max-height: none;
   }
 }
+
+/* Compact collection workspace */
+.library-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.app-header:has(.library-toolbar) {
+  margin-bottom: 4px;
+}
+
+.assigned-catalogues {
+  width: fit-content;
+  max-width: 100%;
+  padding: 4px 0;
+  margin-bottom: 12px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+}
+
+.assigned-catalogues[open] {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.library-view-toolbar {
+  gap: 4px;
+  padding: 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.library-view-toolbar button {
+  padding: 10px 16px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 6px 6px 0 0;
+  background: transparent;
+}
+
+.library-view-toolbar button[aria-pressed='true'] {
+  border-bottom-color: var(--focus);
+  background: var(--selection);
+  color: var(--text);
+}
+
+.library-filters {
+  align-items: center;
+  gap: 10px;
+  padding: 14px 0;
+  border-top: 0;
+}
+
+.library-search {
+  flex: 1 1 220px;
+}
+
+.library-search input {
+  width: 100%;
+}
+
+.library-catalogues:has(> details[hidden]) {
+  display: none;
+}
+
+.library-results .release-title-column {
+  width: auto;
+}
+
+.library-results .release-group-column {
+  width: 18%;
+}
+
+.library-results .release-files-column {
+  width: 8%;
+}
+
+.library-results .release-status-column {
+  width: 14%;
+}
+
+.library-results td,
+.library-results th {
+  padding: 9px 14px;
+}
+
+.library-results tbody tr:hover {
+  background: var(--button-hover);
+}
+
+.library-results tbody tr.release-selected {
+  background: var(--selection);
+}
+
+.library-results td .release-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.release-title img {
+  width: 24px;
+  height: 30px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.library-results .release-status {
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.library-pagination {
+  align-items: center;
+  padding-top: 12px;
+}

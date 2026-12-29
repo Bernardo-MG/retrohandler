@@ -55,7 +55,7 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
       workspace={m.panel === 'settings' ? 'configuration' : workspace}
       navigationDisabled={busy || m.panel !== null || scanOpen}
       heading={workspace === 'library' && m.panel !== 'settings' ? (systemName ?? 'Library') : undefined}
-      subtitle={workspace === 'library' && m.panel !== 'settings' ? `${releaseCount} releases` : undefined}
+      subtitle={workspace === 'library' && m.panel !== 'settings' ? `${releaseCount.toLocaleString()} releases` : undefined}
       actions={
         workspace === 'library' &&
         m.panel !== 'settings' && (
@@ -162,13 +162,13 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
           className="library-browser"
           disabled={busy || m.panel !== null}
         >
-          <legend>Releases</legend>
-          <div className="library-toolbar">
+          <legend className="library-visually-hidden">Releases</legend>
+          <div className="library-toolbar library-view-toolbar">
             <button aria-pressed={m.settings.library.view === 'list'} onClick={() => m.setView('list')}>
-              List
+              <span aria-hidden="true">☰</span> List
             </button>
             <button aria-pressed={m.settings.library.view === 'grid'} onClick={() => m.setView('grid')}>
-              Gallery
+              <span aria-hidden="true">▦</span> Gallery
             </button>
             <button aria-pressed={bulk} onClick={() => setBulk(!bulk)}>
               {bulk ? 'Hide selection' : 'Select releases'}
@@ -176,9 +176,13 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
             <button onClick={openExport}>Export</button>
           </div>
           <div className="library-filters">
-            <label>
-              Search{' '}
-              <input value={query.search} onChange={(e) => m.changeFilters({ search: e.target.value })} />
+            <label className="library-search">
+              <span className="library-visually-hidden">Search releases</span>
+              <input
+                placeholder="Search releases…"
+                value={query.search}
+                onChange={(e) => m.changeFilters({ search: e.target.value })}
+              />
             </label>
             <label>
               Identification{' '}
@@ -223,9 +227,9 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
                   })
                 }
               >
-                <option>title</option>
-                <option>system</option>
-                <option>bytes</option>
+                <option value="title">Title</option>
+                <option value="system">System</option>
+                <option value="bytes">Size</option>
               </select>
             </label>
             <label>
@@ -328,9 +332,9 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
                     {bulk && <th className="release-select-column">Select</th>}
                     <th className="release-title-column">Title</th>
                     {!m.appliedQuery.systemId && <th>System</th>}
-                    <th>Group</th>
-                    <th>Files</th>
-                    <th>Status</th>
+                    <th className="release-group-column">Group</th>
+                    <th className="release-files-column">Files</th>
+                    <th className="release-status-column">Status</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -347,7 +351,10 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
                         </td>
                       )}
                       <td>
-                        <button onClick={(event) => openRelease(event, r.id)}>{r.title}</button>
+                        <button className="release-title" onClick={(event) => openRelease(event, r.id)}>
+                          {r.boxartFilename && <img src={`retro-art://cover/${r.boxartFilename}`} alt="" />}
+                          <span>{r.title}</span>
+                        </button>
                       </td>
                       {!m.appliedQuery.systemId && <td>{r.systemId}</td>}
                       <td>{r.gameTitle ?? '—'}</td>
@@ -364,12 +371,16 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
             )}
           </div>
           <div className="library-pagination">
-            <span>{m.total.toLocaleString()} releases</span>
+            <span>
+              {m.total ? (m.appliedQuery.offset + 1).toLocaleString() : '0'}–
+              {Math.min(m.appliedQuery.offset + m.rows.length, m.total).toLocaleString()} of{' '}
+              {m.total.toLocaleString()} releases
+            </span>
             <button disabled={!m.canPrevious} onClick={m.previous}>
-              Previous
+              ‹ Previous
             </button>
             <button disabled={!m.canNext} onClick={m.next}>
-              Next
+              Next ›
             </button>
           </div>
         </fieldset>
