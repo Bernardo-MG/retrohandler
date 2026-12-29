@@ -56,14 +56,14 @@ export class RomScanService {
         for (const filename of rom.files) {
           throwIfCancelled(options?.signal);
           const existing = inventory.get(key(filename));
-          if (existing?.inspectionStatus === 'inspected' || existing?.inspectionStatus === 'unsupported')
-            {continue;}
-          jobs.set(key(filename), {
-            path: rom.path,
-            entryName: rom.entryName,
-            relativePath: path.relative(rom.path, path.dirname(filename)) || '.',
-            filename: path.basename(filename)
-          });
+          if (existing?.inspectionStatus !== 'inspected' && existing?.inspectionStatus !== 'unsupported') {
+            jobs.set(key(filename), {
+              path: rom.path,
+              entryName: rom.entryName,
+              relativePath: path.relative(rom.path, path.dirname(filename)) || '.',
+              filename: path.basename(filename)
+            });
+          }
         }
       }
       const queue = [...jobs];

@@ -95,16 +95,15 @@ export class RomScanner {
       for (const filename of listing.files) {
         throwIfCancelled(options.signal, 'Scan cancelled.');
         const key = fileKey(filename);
-        if (options.registeredFiles?.has(key)) {
-          continue;
+        if (!options.registeredFiles?.has(key)) {
+          if (files.has(key)) {
+            throw new Error(`Duplicate filesystem location: ${filename}`);
+          }
+          if (files.size >= MAX_FILES) {
+            throw new Error(`Scan limit (${MAX_FILES.toLocaleString()} files) exceeded.`);
+          }
+          files.set(key, filename);
         }
-        if (files.has(key)) {
-          throw new Error(`Duplicate filesystem location: ${filename}`);
-        }
-        if (files.size >= MAX_FILES) {
-          throw new Error(`Scan limit (${MAX_FILES.toLocaleString()} files) exceeded.`);
-        }
-        files.set(key, filename);
       }
       report(listing.directory);
       await setImmediate();
