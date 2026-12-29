@@ -89,8 +89,13 @@ function register(
     .toData().id;
 }
 
-async function scanRom(scan: RomScanService, root: string, entryName: string): Promise<string> {
-  const result = await scan.scanFolder(root, 'nes');
+async function scanRom(
+  scan: RomScanService,
+  root: string,
+  entryName: string,
+  systemId = 'nes'
+): Promise<string> {
+  const result = await scan.scanFolder(root, systemId);
   const release = result.roms.find((item) => item.entryName === entryName);
   assert.ok(release);
   return release.id;
