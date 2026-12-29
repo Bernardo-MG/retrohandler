@@ -21,18 +21,31 @@ export class RomScanService {
   // Public methods
 
   public async scanFolder(folder: string, systemId: string, options?: ScanOptions): Promise<RomScanReceipt> {
+    const inventory = this.inspector ? this.repository.inspectionInventory?.() : undefined;
+    const pending = new Set<string>();
+    for (const file of inventory?.values() ?? []) {
+      if (file.inspectionStatus !== 'inspected' && file.inspectionStatus !== 'unsupported') {
+        pending.add(file.romId);
+      }
+    }
+    const registeredFiles = new Set<string>();
+    for (const [filename, file] of inventory ?? []) {
+      if (!pending.has(file.romId)) {
+        registeredFiles.add(filename);
+      }
+    }
     let latest: ScanProgress | undefined;
     const result = await this.scanner.scan(folder, systemId, {
       ...options,
+      registeredFiles,
       onProgress: (progress) => {
         latest = progress;
         options?.onProgress?.(progress);
       }
     });
     let inspections: Map<string, FileInspection> | undefined;
-    if (this.inspector && this.repository.inspectionInventory) {
+    if (this.inspector && inventory) {
       inspections = new Map();
-      const inventory = this.repository.inspectionInventory();
       const key = (filename: string) =>
         process.platform === 'win32' ? path.normalize(filename).toLowerCase() : path.normalize(filename);
       let processed = 0;

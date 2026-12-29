@@ -95,6 +95,9 @@ export class RomScanner {
       for (const filename of listing.files) {
         throwIfCancelled(options.signal, 'Scan cancelled.');
         const key = fileKey(filename);
+        if (options.registeredFiles?.has(key)) {
+          continue;
+        }
         if (files.has(key)) {
           throw new Error(`Duplicate filesystem location: ${filename}`);
         }
@@ -131,6 +134,9 @@ export class RomScanner {
           throw new Error('Scan descriptor reference limit exceeded.');
         }
         const target = this.descriptors.resolveReference(root, filename, name);
+        if (options.registeredFiles?.has(fileKey(target))) {
+          throw new Error(`Descriptor references an already registered ROM file: ${name}`);
+        }
         const actual = remaining.get(fileKey(target));
         if (actual === undefined) {
           incomplete.add(fileKey(filename));
