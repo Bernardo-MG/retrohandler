@@ -56,16 +56,24 @@ export class SqliteIdentificationReader implements IdentificationReader {
   }
 
   public descriptorEvidenceForRoms(ids: readonly string[]): Map<string, boolean> {
-    return new Map(this.executor.findAll<{ id: string; known: number | null }>(
-      'identification.descriptorEvidenceForRoms', JSON.stringify(ids)
-    ).map(({ id, known }) => [id, known === 1]));
+    return new Map(
+      this.executor
+        .findAll<{
+          id: string;
+          known: number | null;
+        }>('identification.descriptorEvidenceForRoms', JSON.stringify(ids))
+        .map(({ id, known }) => [id, known === 1])
+    );
   }
 
   public definitionsForGames(ids: readonly number[]): DatGameComparisonInput[] {
     return this.definitions('gameIdsScope', JSON.stringify(ids));
   }
 
-  private readContents(query: 'contentsForRom' | 'contentsForRoms', value: string): RomContentComparisonInput[] {
+  private readContents(
+    query: 'contentsForRom' | 'contentsForRoms',
+    value: string
+  ): RomContentComparisonInput[] {
     const contents = new Map<
       number,
       Omit<RomContentComparisonInput, 'fingerprints'> & { fingerprints: FingerprintData[] }
@@ -142,7 +150,12 @@ export class SqliteIdentificationReader implements IdentificationReader {
   // Private methods
 
   private definitions(
-    scope: 'matchedDefinitionsScope' | 'definitionScope' | 'datGameScope' | 'catalogueDefinitionsScope' | 'gameIdsScope',
+    scope:
+      | 'matchedDefinitionsScope'
+      | 'definitionScope'
+      | 'datGameScope'
+      | 'catalogueDefinitionsScope'
+      | 'gameIdsScope',
     ...values: (string | number)[]
   ): DatGameComparisonInput[] {
     const sql = this.executor.queries.render('identification.definitions', {

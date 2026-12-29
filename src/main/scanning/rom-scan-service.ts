@@ -48,12 +48,16 @@ export class RomScanService {
       inspections = new Map();
       const key = (filename: string) =>
         process.platform === 'win32' ? path.normalize(filename).toLowerCase() : path.normalize(filename);
-      const jobs = new Map<string, { path: string; entryName: string; relativePath: string; filename: string }>();
+      const jobs = new Map<
+        string,
+        { path: string; entryName: string; relativePath: string; filename: string }
+      >();
       for (const rom of result.roms) {
         for (const filename of rom.files) {
           throwIfCancelled(options?.signal);
           const existing = inventory.get(key(filename));
-          if (existing?.inspectionStatus === 'inspected' || existing?.inspectionStatus === 'unsupported') continue;
+          if (existing?.inspectionStatus === 'inspected' || existing?.inspectionStatus === 'unsupported')
+            continue;
           jobs.set(key(filename), {
             path: rom.path,
             entryName: rom.entryName,
@@ -78,7 +82,12 @@ export class RomScanService {
             collected.set(filename, inspection);
             processed++;
             if (latest && (processed % 25 === 0 || processed === queue.length)) {
-              options?.onProgress?.({ ...latest, phase: 'preparing', currentPath: filename, inspected: processed });
+              options?.onProgress?.({
+                ...latest,
+                phase: 'preparing',
+                currentPath: filename,
+                inspected: processed
+              });
             }
           }
         } catch (error) {

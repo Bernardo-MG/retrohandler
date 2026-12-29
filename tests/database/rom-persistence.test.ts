@@ -505,7 +505,6 @@ test('scan persists fingerprints once and skips registered inspected files', () 
     });
   }));
 
-
 test('repeat scan does not reopen a registered disc descriptor', () =>
   withTestDirectory('library-', async (root) => {
     const cue = path.join(root, 'game.cue');

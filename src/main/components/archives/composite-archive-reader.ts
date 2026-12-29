@@ -31,7 +31,10 @@ export class CompositeArchiveReader implements ArchiveReader {
   }
 
   public async withArchive<T>(
-    filename: string, consume: (reader: ArchiveReader, verifiedHandle?: boolean) => Promise<T>, signal?: AbortSignal, identity?: RegularFileIdentity
+    filename: string,
+    consume: (reader: ArchiveReader, verifiedHandle?: boolean) => Promise<T>,
+    signal?: AbortSignal,
+    identity?: RegularFileIdentity
   ): Promise<{ result: T }> {
     for (const reader of this.readers) {
       throwIfCancelled(signal);

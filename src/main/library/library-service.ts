@@ -50,7 +50,10 @@ export class LibraryService {
     const items: LibraryEntry[] = [];
     if (identification == null && completeness == null) {
       const page = this.library.queryLibrary(selection);
-      const results = await this.identification.evaluateRoms(page.items.map((record) => record.id), signal);
+      const results = await this.identification.evaluateRoms(
+        page.items.map((record) => record.id),
+        signal
+      );
       throwIfCancelled(signal);
       page.items.forEach((record, index) => items.push(this.entry(record, results[index])));
       return { items, total: page.total };

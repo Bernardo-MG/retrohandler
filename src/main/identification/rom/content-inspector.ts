@@ -65,10 +65,16 @@ export class RomContentInspector {
   }
 
   public async inspectNew(
-    target: InspectionLocation, signal?: AbortSignal, directories?: Map<string, Promise<string>>
+    target: InspectionLocation,
+    signal?: AbortSignal,
+    directories?: Map<string, Promise<string>>
   ): Promise<FileInspection> {
     throwIfCancelled(signal);
-    const result = await this.inspectObserved(await this.observe(target, directories), target.filename, signal);
+    const result = await this.inspectObserved(
+      await this.observe(target, directories),
+      target.filename,
+      signal
+    );
     return result.inspection!;
   }
 
@@ -99,14 +105,19 @@ export class RomContentInspector {
   ): Promise<FileInspection['contents'][number][]> {
     const scoped = await this.archives.withArchive?.(
       identity.filename,
-      (reader, verifiedHandle) => this.inspectArchiveEntries(new ArchiveSource(reader, identity, verifiedHandle), signal),
-      signal, identity
+      (reader, verifiedHandle) =>
+        this.inspectArchiveEntries(new ArchiveSource(reader, identity, verifiedHandle), signal),
+      signal,
+      identity
     );
-    return scoped ? scoped.result : this.inspectArchiveEntries(new ArchiveSource(this.archives, identity), signal);
+    return scoped
+      ? scoped.result
+      : this.inspectArchiveEntries(new ArchiveSource(this.archives, identity), signal);
   }
 
   private async inspectArchiveEntries(
-    source: ArchiveSource, signal?: AbortSignal
+    source: ArchiveSource,
+    signal?: AbortSignal
   ): Promise<FileInspection['contents'][number][]> {
     const entries = await source.list(signal);
     assertArchiveEntryCount(entries.length, DEFAULT_MAX_ARCHIVE_ENTRIES);
@@ -163,7 +174,8 @@ export class RomContentInspector {
   }
 
   private async observe(
-    target: InspectionLocation, directories?: Map<string, Promise<string>>
+    target: InspectionLocation,
+    directories?: Map<string, Promise<string>>
   ): Promise<RegularFileIdentity> {
     const resolveDirectory = (folder: string): Promise<string> => {
       if (!directories) return resolveSafeDirectory(folder);

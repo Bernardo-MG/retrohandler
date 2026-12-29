@@ -74,7 +74,10 @@ export class ZipArchiveReader implements ArchiveFormatReader {
   }
 
   public async withArchive<T>(
-    filename: string, consume: (reader: ArchiveReader, verifiedHandle?: boolean) => Promise<T>, signal?: AbortSignal, identity?: RegularFileIdentity
+    filename: string,
+    consume: (reader: ArchiveReader, verifiedHandle?: boolean) => Promise<T>,
+    signal?: AbortSignal,
+    identity?: RegularFileIdentity
   ): Promise<{ result: T } | undefined> {
     throwIfCancelled(signal);
     if (archiveExtension(filename) !== ARCHIVE_EXTENSIONS.zip) return undefined;
@@ -93,9 +96,12 @@ export class ZipArchiveReader implements ArchiveFormatReader {
         throw error;
       }
       const reader: ArchiveReader = {
-        list: async () => Array.from(directory.entries(), (entry) => ({
-          name: entry.name, size: entry.size, directory: entry.name.endsWith('/')
-        })),
+        list: async () =>
+          Array.from(directory.entries(), (entry) => ({
+            name: entry.name,
+            size: entry.size,
+            directory: entry.name.endsWith('/')
+          })),
         open: async (_filename, name, entrySignal) => {
           throwIfCancelled(entrySignal);
           if (name.endsWith('/')) throw new Error('Cannot open a ZIP directory.');
