@@ -456,7 +456,7 @@ test('unknown completeness includes inconclusive comparisons and absent definiti
       repository,
       {
         async evaluateRoms(ids) {
-          return ids.map((id) => id === 'd' ? result('pending') : result('probable', 'unknown'));
+          return ids.map((id) => (id === 'd' ? result('pending') : result('probable', 'unknown')));
         }
       },
       new SqliteRomRepository(executor)

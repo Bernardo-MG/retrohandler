@@ -58,11 +58,7 @@ async function withLibrary<T>(
     const romRepository = new SqliteRomRepository(executor);
     const repository = new SqliteIdentificationReader(executor);
     const catalogues = new SqliteDatCatalogueRepository(executor);
-    const service = new IdentificationService(
-      repository,
-      catalogues,
-      romRepository
-    );
+    const service = new IdentificationService(repository, catalogues, romRepository);
     return await run({ romRepository, repository, catalogues, service, executor });
   } finally {
     handle.close();
