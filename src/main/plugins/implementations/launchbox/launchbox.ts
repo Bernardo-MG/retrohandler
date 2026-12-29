@@ -30,6 +30,7 @@ export class LaunchBox implements MetadataProvider, MetadataCatalogueManager {
   private readonly database: LaunchBoxDatabase;
   private readonly downloader: LaunchBoxDownloader;
 
+  public readonly description = 'Game metadata from the LaunchBox catalogue.';
   public readonly id = launchBoxConfiguration.id;
   public readonly name = launchBoxConfiguration.name;
 
@@ -86,6 +87,14 @@ export class LaunchBox implements MetadataProvider, MetadataCatalogueManager {
   }
 
   // Public methods
+
+  public clearCatalogue(): boolean {
+    return this.database.clearCatalogue();
+  }
+
+  public getCatalogueBytes(): number | null {
+    return this.database.getCatalogueBytes();
+  }
 
   public getCatalogueStatus(): MetadataCatalogueStatus {
     return this.database.getCatalogueStatus();

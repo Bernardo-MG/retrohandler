@@ -1,8 +1,12 @@
 import type { DesktopApi } from '../../contracts/desktop-api';
 import { ControllerState } from '../controllers/controller-state';
 import type { SettingsSnapshot, AppSettings } from '../../contracts/settings/settings';
-import type { LibraryBrowseQuery, LibraryEntry, GameGroup } from '../../contracts/library/library-browse';
-import type { DatCatalogueReceipt } from '../../contracts/identification';
+import type {
+  LibraryBrowseQuery,
+  LibraryEntry,
+  GameGroup,
+  LibrarySystemCounts
+} from '../../contracts/library/library-browse';
 import type {
   ReferenceCatalogues,
   ArtworkType,
@@ -20,8 +24,9 @@ interface LibraryState {
   rows: LibraryEntry[];
   total: number;
   systems: readonly { id: string; name: string }[];
+  systemCounts: LibrarySystemCounts[];
   groups: GameGroup[];
-  dats: DatCatalogueReceipt[];
+  dats: Awaited<ReturnType<DesktopApi['listDatCatalogues']>>;
   groupTitle: string;
   selected: string[];
   references: ReferenceCatalogues | null;
@@ -43,7 +48,49 @@ export class LibraryController extends ControllerState<LibraryState> {
   private initialLoad: Promise<void> = Promise.resolve();
 
   constructor(
-    private readonly api: DesktopApi,
+    private readonly api: Pick<
+      DesktopApi,
+      | 'applyRomMetadata'
+      | 'assignDatSystem'
+      | 'assignRomArtwork'
+      | 'assignRomSystem'
+      | 'cancelInspection'
+      | 'cancelLibraryQuery'
+      | 'cancelRomEnrichment'
+      | 'cancelRomScan'
+      | 'chooseDatFile'
+      | 'chooseRomFolder'
+      | 'createGameGroup'
+      | 'enrichRomMetadata'
+      | 'getLibraryStatistics'
+      | 'getReferenceCatalogues'
+      | 'getRomFiles'
+      | 'getRomIdentification'
+      | 'getRomMetadata'
+      | 'getSystemConfiguration'
+      | 'importDatCatalogue'
+      | 'inspectRom'
+      | 'inspectSystem'
+      | 'listArtworkProviders'
+      | 'listDatCatalogues'
+      | 'listGameGroups'
+      | 'listRomArtworks'
+      | 'onInspectionProgress'
+      | 'onRomEnrichmentProgress'
+      | 'onRomScanProgress'
+      | 'queryLibrary'
+      | 'relocateRom'
+      | 'removeDatCatalogue'
+      | 'removeGameGroup'
+      | 'removeRomArtwork'
+      | 'removeRoms'
+      | 'renameGameGroup'
+      | 'saveSettings'
+      | 'scanRoms'
+      | 'searchRomArtwork'
+      | 'setGameGroup'
+      | 'updateRomMetadata'
+    >,
     initial: SettingsSnapshot
   ) {
     const query: LibraryBrowseQuery = {
@@ -61,6 +108,7 @@ export class LibraryController extends ControllerState<LibraryState> {
       rows: [],
       total: 0,
       systems: [],
+      systemCounts: [],
       groups: [],
       dats: [],
       groupTitle: '',
@@ -84,7 +132,9 @@ export class LibraryController extends ControllerState<LibraryState> {
       this.api.onRomScanProgress(({ jobId, progress: p }) => {
         if (this.job.matches(jobId)) {
           this.setProgress(
-            `${p.filesVisited} files visited; ${p.romsFound} releases; ${p.warnings} warnings`
+            p.phase === 'registering'
+              ? `Registering ${p.romsFound} releases…`
+              : `${p.filesVisited} files visited; ${p.romsFound} releases; ${p.warnings} warnings`
           );
         }
       }),
@@ -142,6 +192,7 @@ export class LibraryController extends ControllerState<LibraryState> {
   }
 
   private async refresh(next: LibraryBrowseQuery, signal?: AbortSignal) {
+    this.setProgress('Loading library…');
     const id = crypto.randomUUID();
     const page = await this.executeJob(
       id,
@@ -151,11 +202,13 @@ export class LibraryController extends ControllerState<LibraryState> {
     if (signal?.aborted) {
       return;
     }
-    const [configuration, games, catalogues, refs] = await Promise.all([
+    this.setProgress('Refreshing library information…');
+    const [configuration, games, catalogues, refs, statistics] = await Promise.all([
       this.api.getSystemConfiguration(),
       this.api.listGameGroups(),
       this.api.listDatCatalogues(),
-      this.api.getReferenceCatalogues()
+      this.api.getReferenceCatalogues(),
+      this.api.getLibraryStatistics()
     ]);
     if (signal?.aborted) {
       return;
@@ -166,6 +219,7 @@ export class LibraryController extends ControllerState<LibraryState> {
       appliedQuery: next,
       selected: [],
       systems: configuration.catalogue.systems,
+      systemCounts: statistics.systems,
       groups: games,
       dats: catalogues,
       references: refs
@@ -175,9 +229,7 @@ export class LibraryController extends ControllerState<LibraryState> {
   // Public methods
 
   public actions() {
-    const { query, appliedQuery, selected, total } = this.getSnapshot();
-    const { detail } = this.romDetail.getSnapshot();
-    const detailRevision = this.romDetail.generation;
+    const { appliedQuery, total } = this.getSnapshot();
     return {
       setPanel: this.setPanel,
       changeFilters: this.changeFilters,
@@ -187,6 +239,7 @@ export class LibraryController extends ControllerState<LibraryState> {
       setError: this.setError,
       setGroupTitle: this.setGroupTitle,
       saveSettings: (value: AppSettings) => {
+        const { appliedQuery } = this.getSnapshot();
         this.preferences.applyPreferences(value);
         const { search, systemId, sort, descending, identification } = value.library;
         const next = { ...appliedQuery, search, systemId, sort, descending, identification, offset: 0 };
@@ -194,9 +247,20 @@ export class LibraryController extends ControllerState<LibraryState> {
         this.setPanel(null);
         void this.run(() => this.refresh(next));
       },
+      setView: (view: 'list' | 'grid') =>
+        this.preferences.rememberLibrary({ ...this.preferences.getSnapshot().library, view }),
       rememberExport: this.preferences.rememberExport,
+      selectSystem: (systemId: string | null) =>
+        this.run(async () => {
+          const next = { ...this.getSnapshot().appliedQuery, systemId, offset: 0 };
+          await this.refresh(next);
+          this.romDetail.close();
+          this.update({ query: next });
+          this.preferences.rememberLibrary({ ...this.preferences.getSnapshot().library, systemId });
+        }),
       search: () =>
         this.run(async () => {
+          const { query } = this.getSnapshot();
           await this.refresh({ ...query, offset: 0 });
           const { search, systemId, sort, descending, identification } = query;
           this.preferences.rememberLibrary({
@@ -209,6 +273,7 @@ export class LibraryController extends ControllerState<LibraryState> {
           });
         }),
       previous: () => {
+        const { appliedQuery } = this.getSnapshot();
         if (appliedQuery.offset > 0) {
           return this.run(() =>
             this.refresh({ ...appliedQuery, offset: Math.max(0, appliedQuery.offset - appliedQuery.limit) })
@@ -216,6 +281,7 @@ export class LibraryController extends ControllerState<LibraryState> {
         }
       },
       next: () => {
+        const { appliedQuery, total } = this.getSnapshot();
         if (appliedQuery.offset + appliedQuery.limit < total) {
           return this.run(() =>
             this.refresh({ ...appliedQuery, offset: appliedQuery.offset + appliedQuery.limit })
@@ -232,6 +298,7 @@ export class LibraryController extends ControllerState<LibraryState> {
           const folder = await this.api.chooseRomFolder();
           if (folder) {
             const id = crypto.randomUUID();
+            this.setProgress('Scanning ROMs…');
             const receipt = await this.executeJob(
               id,
               () => this.api.cancelRomScan(id),
@@ -240,8 +307,9 @@ export class LibraryController extends ControllerState<LibraryState> {
             this.setNotice(
               `${receipt.roms.length} releases registered; ${receipt.warnings.length} warnings.`
             );
+            this.setProgress('Refreshing library…');
             this.changeFilters({ systemId: system });
-            await this.refresh({ ...appliedQuery, systemId: system, offset: 0 });
+            await this.refresh({ ...this.getSnapshot().appliedQuery, systemId: system, offset: 0 });
           }
         }),
       inspect: (id: string) =>
@@ -263,10 +331,13 @@ export class LibraryController extends ControllerState<LibraryState> {
           );
         }),
       applyMetadata: (provider: string, candidate: string, fields: readonly MetadataField[]) =>
-        detail && void this.updateDetail(() => this.romDetail.applyMetadata(provider, candidate, fields)),
+        this.romDetail.getSnapshot().detail &&
+        void this.updateDetail(() => this.romDetail.applyMetadata(provider, candidate, fields)),
       enrich: (request: RomEnrichmentRequest) =>
         void this.run(async () => {
           const id = crypto.randomUUID();
+          const { detail } = this.romDetail.getSnapshot();
+          const detailRevision = this.romDetail.generation;
           const result = await this.executeJob(
             id,
             () => this.api.cancelRomEnrichment(id),
@@ -278,25 +349,42 @@ export class LibraryController extends ControllerState<LibraryState> {
           if (detail && detailRevision === this.romDetail.generation) {
             await this.romDetail.open(detail.romId);
           }
-          await this.refresh(appliedQuery);
+          await this.refresh(this.getSnapshot().appliedQuery);
         }),
-      importDat: () => void this.mutate(() => this.api.importDatCatalogue()),
+      importDat: (systemId: string, confirmReplacement: () => boolean) =>
+        void this.mutate(async () => {
+          const filename = await this.api.chooseDatFile();
+          if (filename) {
+            const result = await this.api.importDatCatalogue(filename, systemId, false);
+            if (!result && confirmReplacement()) {
+              await this.api.importDatCatalogue(filename, systemId, true);
+            }
+          }
+        }),
+      assignDatSystem: (id: number, systemId: string) =>
+        void this.mutate(() => this.api.assignDatSystem(id, systemId)),
       removeDat: (id: number) => void this.mutate(() => this.api.removeDatCatalogue(id)),
       remove: () =>
         void this.mutate(async () => {
+          const { selected } = this.getSnapshot();
           await this.api.removeRoms(selected);
           this.romDetail.afterRemoval(selected);
         }),
       closeDetail: () => this.romDetail.close(),
       assignSystem: (id: string) =>
         void this.mutate(async () => {
+          const { selected } = this.getSnapshot();
+          const { detail } = this.romDetail.getSnapshot();
+          const detailRevision = this.romDetail.generation;
           await this.api.assignRomSystem(id, selected);
           if (detail && detailRevision === this.romDetail.generation && selected.includes(detail.romId)) {
             await this.romDetail.open(detail.romId);
           }
         }),
-      createGroup: (title: string) => void this.mutate(() => this.api.createGameGroup(title, selected)),
-      assignGroup: (id: number | null) => void this.mutate(() => this.api.setGameGroup(id, selected)),
+      createGroup: (title: string) =>
+        void this.mutate(() => this.api.createGameGroup(title, this.getSnapshot().selected)),
+      assignGroup: (id: number | null) =>
+        void this.mutate(() => this.api.setGameGroup(id, this.getSnapshot().selected)),
       renameGroup: (id: number, title: string) => void this.mutate(() => this.api.renameGameGroup(id, title)),
       removeGroup: (id: number) => void this.mutate(() => this.api.removeGameGroup(id)),
       open: (id: string) => void this.run(() => this.romDetail.open(id)),

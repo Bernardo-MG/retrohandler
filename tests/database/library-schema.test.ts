@@ -212,7 +212,7 @@ test('DAT ownership permits multiple match candidates and rolls back cross-catal
         "INSERT INTO rom_files (id, rom_id, relative_path, filename, bytes) VALUES (1, 'r', '.', 'r.nes', 1)",
         'INSERT INTO rom_contents VALUES (1, 1, NULL, 1)',
         "INSERT INTO rom_fingerprints VALUES (1, 'crc32', '12345678')",
-        "INSERT INTO dat_sets VALUES (1, 'First'), (2, 'Second')",
+        "INSERT INTO dat_sets VALUES (1, 'First', 'nes'), (2, 'Second', 'nes')",
         "INSERT INTO dat_games VALUES (1, 1, 'Parent', NULL), (2, 1, 'Child', 1), (3, 2, 'Parent', NULL)",
         "INSERT INTO dat_entries VALUES (1, 1, 'a'), (2, 2, 'a'), (3, 3, 'a')",
         "INSERT INTO dat_fingerprints VALUES (1, 'crc32', '12345678'), (2, 'crc32', '12345678'), (3, 'crc32', '12345678')",

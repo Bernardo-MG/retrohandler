@@ -1,14 +1,12 @@
-import type { DatCatalogueDefinition } from '../model/dat-catalogue';
-
-export interface DatCatalogueSummary {
-  id: number;
-  name: string;
-  games: number;
-  entries: number;
-}
+import type { DatCatalogueDefinition, DatCatalogueSummary } from '../model/dat-catalogue';
 
 export interface DatCatalogueRepository {
-  importDat(dat: DatCatalogueDefinition, replaceExisting: boolean): DatCatalogueSummary | null;
+  importDat(
+    dat: DatCatalogueDefinition,
+    systemId: string,
+    replaceExisting: boolean
+  ): DatCatalogueSummary | null;
+  assignSystem(id: number, systemId: string): boolean;
   removeDat(id: number): boolean;
   listDats(): DatCatalogueSummary[];
 }

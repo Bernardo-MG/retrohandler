@@ -33,13 +33,18 @@ function provider(id: string): MetadataCatalogueManager {
 }
 
 function fixture(...entries: MetadataCatalogueManager[]) {
+  return fixtureWithConfirmation(async () => true, ...entries);
+}
+
+function fixtureWithConfirmation(confirm: () => Promise<boolean>, ...entries: MetadataCatalogueManager[]) {
   const registry = new Registry<MetadataCatalogueManager>();
   entries.forEach((entry) => registry.register(entry));
   const handlers = new Map<string, Parameters<IpcMain['handle']>[1]>();
   registerMetadataCatalogueIpc(
     registry,
     { handle: (channel, handler) => void handlers.set(channel, handler) },
-    new AbortController().signal
+    new AbortController().signal,
+    confirm
   );
   return {
     invoke: async (sender: Sender, channel: string, ...args: unknown[]): Promise<unknown> => {
@@ -125,4 +130,41 @@ test('catalogue refresh validates provider and job IDs', async () => {
     /Unknown metadata/
   );
   assert.deepEqual(await f.invoke(sender, channels.refreshMetadataCatalogue, 'first', 'a'), { count: 1 });
+});
+
+test('catalogue cleanup reserves the provider during confirmation and respects cancellation', async () => {
+  const sender = new Sender(1);
+  let removed = 0;
+  let answer!: (value: boolean) => void;
+  const confirmation = new Promise<boolean>((resolve) => {
+    answer = resolve;
+  });
+  const f = fixtureWithConfirmation(() => confirmation, {
+    ...provider('first'),
+    clearCatalogue: () => {
+      removed++;
+      return true;
+    }
+  });
+  const pending = f.invoke(sender, channels.clearMetadataCatalogue, 'first');
+  await assert.rejects(f.invoke(sender, channels.refreshMetadataCatalogue, 'first', 'a'), /already running/);
+  answer(false);
+  assert.equal(await pending, false);
+  assert.equal(removed, 0);
+  assert.deepEqual(await f.invoke(sender, channels.refreshMetadataCatalogue, 'first', 'a'), { count: 1 });
+});
+
+test('confirmed catalogue cleanup invokes only the selected supported provider', async () => {
+  const sender = new Sender(1);
+  let removed = 0;
+  const f = fixture(provider('first'), {
+    ...provider('second'),
+    clearCatalogue: () => {
+      removed++;
+      return true;
+    }
+  });
+  await assert.rejects(f.invoke(sender, channels.clearMetadataCatalogue, 'first'), /does not support/);
+  assert.equal(await f.invoke(sender, channels.clearMetadataCatalogue, 'second'), true);
+  assert.equal(removed, 1);
 });

@@ -7,7 +7,7 @@ import { IpcLifecycle } from '../ipc/ipc-lifecycle';
 import { RomContentInspector, IdentificationService } from '../identification';
 import { CompositeArchiveReader, SevenZipArchiveReader, ZipArchiveReader } from '../components/archives';
 import { MAX_ROM_BYTES } from '../identification/rom/limits';
-import type { ArtworkReferences } from '../settings/artwork-references';
+import type { ArtworkReferences } from '../../domain/repositories/artwork';
 import { RomArtworkService } from '../metadata/rom-artwork-service';
 import { LibraryService } from '../library/library-service';
 import { GameGroupService } from '../library/game-group-service';
@@ -46,6 +46,7 @@ import { createBuiltinConfigurations } from './builtin-configurations';
 import { resolveLibraryDatabasePath } from './library-database-path';
 import type { PluginConfiguration } from '../plugins/configuration/plugin-configuration';
 import type { MappingConfigurationSnapshot } from '../../contracts/plugins/configuration';
+import { listPlugins } from '../plugins/plugin-info';
 import { registerPluginConfigurationsIpc } from '../plugins/plugins-ipc';
 import { registerMetadataCatalogueIpc } from '../metadata/metadata-catalogue-ipc';
 import { JsonConfigurationFile } from '../components/filesystem/json-configuration-file';
@@ -125,17 +126,42 @@ function createDesktopDependencies(root: string) {
 function registerCommonDesktopIpc(
   dependencies: ReturnType<typeof createDesktopDependencies> & { ipc: IpcLifecycle<IpcMainInvokeEvent> },
   databasePath: string,
-  artworkReferences: ArtworkReferences
+  artworkReferences: ArtworkReferences,
+  exportServices: Registry<ExportService>
 ): void {
-  const { systems, settings, artwork, configurations, metadataCatalogues, ipc } = dependencies;
-  registerSystemsIpc(systems, ipc);
+  const { settings, artwork, configurations, metadataCatalogues, ipc } = dependencies;
   registerSettingsIpc(
     settings,
-    new StorageService(databasePath, settings.filePath, artwork, artworkReferences),
+    new StorageService(databasePath, settings.filePath, artwork, artworkReferences, () =>
+      metadataCatalogues.list()
+    ),
     ipc
   );
-  registerPluginConfigurationsIpc(configurations, ipc);
-  registerMetadataCatalogueIpc(metadataCatalogues, ipc, ipc.signal);
+  registerPluginConfigurationsIpc(configurations, ipc, () =>
+    listPlugins(
+      {
+        metadata: dependencies.metadataProviders.list(),
+        artwork: dependencies.artworkProviders.list(),
+        export: exportServices.list(),
+        'metadata-catalogue': metadataCatalogues.list()
+      },
+      configurations.list()
+    )
+  );
+  registerMetadataCatalogueIpc(metadataCatalogues, ipc, ipc.signal, async (name) => {
+    const confirmation = await dialog.showMessageBox({
+      type: 'warning',
+      title: 'Clear metadata catalogue',
+      message: `Remove the local ${name} catalogue?`,
+      detail:
+        'Metadata search will require a new catalogue download. Saved ROM metadata and artwork are retained.',
+      buttons: ['Cancel', 'Remove catalogue'],
+      defaultId: 0,
+      cancelId: 0,
+      noLink: true
+    });
+    return confirmation.response === 1;
+  });
 }
 
 /** Desktop composition and IPC registration. */
@@ -195,7 +221,14 @@ export async function createDesktop(root: string) {
       operations,
       ipc.signal
     );
-    registerIdentificationIpc(identification, ipc, dialog, operations, ipc.signal);
+    registerIdentificationIpc(
+      identification,
+      ipc,
+      dialog,
+      operations,
+      ipc.signal,
+      (id) => !!catalogue().get(id)
+    );
     registerMetadataProviderIpc(metadataProviders, ipc);
     registerRomMetadataIpc(
       {
@@ -212,7 +245,11 @@ export async function createDesktop(root: string) {
       ipc.signal
     );
     registerExportIpc(new ExportWorkflowService(exportServices), ipc, dialog, operations);
-    registerCommonDesktopIpc({ ...dependencies, ipc }, databasePath, artworkReferences);
+    registerSystemsIpc(dependencies.systems, ipc, operations, () => [
+      ...library.statistics().systems.map(({ systemId }) => systemId),
+      ...identification.listDats().map(({ systemId }) => systemId)
+    ]);
+    registerCommonDesktopIpc({ ...dependencies, ipc }, databasePath, artworkReferences, exportServices);
     const unregisterImages = registerImageProtocol(artwork, ARTWORK_PROTOCOL_OPTIONS);
     let closing: Promise<void> | undefined;
     function close(): Promise<void> {

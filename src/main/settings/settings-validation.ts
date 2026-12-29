@@ -2,7 +2,6 @@ import path from 'node:path';
 import { isRegistryId } from '../components/registry';
 import type {
   AppSettings,
-  AppearancePreferences,
   LibraryPreferences,
   SettingsPatch,
   WindowBounds,
@@ -16,7 +15,7 @@ import { LIBRARY_SORTS } from '../../contracts/library/library';
 import { IDENTIFICATION_STATUSES } from '../../contracts/identification';
 import { isIntegerInRange, isOneOf } from '../../contracts/validation';
 
-const SECTIONS = ['library', 'export', 'metadata', 'appearance'] as const;
+const SECTIONS = ['library', 'export', 'metadata'] as const;
 const invalid = (): never => {
   throw new Error('Invalid application settings.');
 };
@@ -96,10 +95,6 @@ function metadata(value: unknown): MetadataPreferences {
   }
   return { startWith: v.startWith, artwork: v.artwork };
 }
-function appearance(value: unknown): AppearancePreferences {
-  const v = record(value, ['theme']);
-  return { theme: oneOf(v.theme, ['dark', 'light', 'system']) };
-}
 function integer(value: unknown, min: number, max: number): number {
   return isIntegerInRange(value, min, max) ? value : invalid();
 }
@@ -127,7 +122,6 @@ export function validateSettings(value: unknown): AppSettings {
     library: library(v.library),
     export: exportPreferences(v.export),
     metadata: metadata(v.metadata),
-    appearance: appearance(v.appearance),
     window: validateWindowPreferences(v.window)
   };
 }
@@ -146,9 +140,6 @@ export function validateSettingsPatch(value: unknown): SettingsPatch {
   }
   if ('metadata' in v) {
     result.metadata = metadata(v.metadata);
-  }
-  if ('appearance' in v) {
-    result.appearance = appearance(v.appearance);
   }
   return result;
 }

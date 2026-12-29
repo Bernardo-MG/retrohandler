@@ -54,6 +54,7 @@ test('paging uses applied filters without discarding pending edits', async () =>
     getSystemConfiguration: async () => ({ catalogue: { systems: [] } }),
     listGameGroups: async () => [],
     listDatCatalogues: async () => [],
+    getLibraryStatistics: async () => ({ systems: [] }),
     getReferenceCatalogues: async () => ({})
   } as unknown as DesktopApi;
   const controller = new LibraryController(api, { settings: defaultSettings(), warning: null });
@@ -99,6 +100,7 @@ test('restarting library initialization waits for cancellation and ignores the o
     getSystemConfiguration: async () => ({ catalogue: { systems: [] } }),
     listGameGroups: async () => [],
     listDatCatalogues: async () => [],
+    getLibraryStatistics: async () => ({ systems: [] }),
     getReferenceCatalogues: async () => ({})
   } as unknown as DesktopApi;
   const controller = new LibraryController(api, { settings: defaultSettings(), warning: null });

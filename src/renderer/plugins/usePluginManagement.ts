@@ -1,4 +1,4 @@
-import { useEffect, type ChangeEvent } from 'react';
+import { useEffect } from 'react';
 import { desktopApi } from '../api/desktop-api';
 import { useControllerState } from '../hooks/useControllerState';
 import { PluginManagementController } from './PluginManagementController';
@@ -18,7 +18,7 @@ export function usePluginManagement() {
     dirty: controller.isDirty(),
     canSelect: controller.canSelect(),
     editable: controller.editable(),
-    select: (event: ChangeEvent<HTMLSelectElement>) => void controller.select(event.target.value),
+    select: (id: string) => void controller.select(id),
     reload: () => void controller.load(),
     add: controller.add,
     changeRow: controller.changeRow,

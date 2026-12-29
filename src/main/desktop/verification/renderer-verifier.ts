@@ -13,9 +13,9 @@ export async function verifyPackagedRenderer(fixture: string): Promise<void> {
     const ready = await win.webContents.executeJavaScript(`new Promise(resolve => {
       let attempts = 0;
       const timer = setInterval(() => {
-        const library = document.querySelector('.library-workspace fieldset');
+        const library = document.querySelector('.app-workspace fieldset');
         const system = library?.querySelector('select');
-        if (document.querySelector('.library-workspace [role="alert"]')) {
+        if (document.querySelector('.app-workspace [role="alert"]')) {
           clearInterval(timer); resolve(false);
         } else if (typeof window.retrohandler?.getLibraryStatistics === 'function' &&
           library && !library.disabled && system?.options.length > 1) {
@@ -33,6 +33,7 @@ export async function verifyPackagedRenderer(fixture: string): Promise<void> {
       window.retrohandler.listArtworkProviders(),
       window.retrohandler.listMetadataCatalogueProviders(),
       window.retrohandler.listPluginConfigurations(),
+      window.retrohandler.listPlugins(),
       window.retrohandler.listExporters()
     ]).then(results => results[0]?.total?.romCount === 0 && Array.isArray(results[0]?.systems) && results.slice(1).every(Array.isArray))`);
     if (!capabilitiesAvailable) {

@@ -40,12 +40,11 @@ test('a missing settings file starts with independent defaults', () =>
     assert.deepEqual(store.snapshot(), { settings: defaultSettings(), warning: null });
     const copy = store.snapshot().settings;
     copy.export.overrides.nes = 'wrong';
-    copy.appearance.theme = 'light';
     assert.deepEqual(store.snapshot().settings, defaultSettings());
     assert.equal(existsSync(file), false);
   }));
 
-test('library, export, metadata, appearance and window preferences survive a new store', () =>
+test('library, export, metadata and window preferences survive a new store', () =>
   fixture((root, file) => {
     const store = new SettingsStore(new JsonConfigurationFile(file));
     const library = {
@@ -65,7 +64,6 @@ test('library, export, metadata, appearance and window preferences survive a new
     store.update({
       library,
       export: exportOptions,
-      appearance: { theme: 'system' },
       metadata: { startWith: 'launchbox', artwork: 'saved-only' }
     });
     const window = {
@@ -83,7 +81,6 @@ test('library, export, metadata, appearance and window preferences survive a new
       version: 1,
       library,
       export: exportOptions,
-      appearance: { theme: 'system' },
       metadata: { startWith: 'launchbox', artwork: 'saved-only' },
       window
     });
@@ -105,18 +102,18 @@ test('section updates preserve all unrelated preferences', () =>
       },
       maximized: true
     });
-    store.update({ appearance: { theme: 'light' } });
+    store.update({ metadata: { startWith: 'launchbox', artwork: 'libretro' } });
     const saved = new SettingsStore(new JsonConfigurationFile(file)).snapshot().settings;
     assert.equal(saved.library.view, 'grid');
     assert.equal(saved.export.destination, path.join(root, 'export'));
     assert.equal(saved.window.maximized, true);
-    assert.equal(saved.appearance.theme, 'light');
+    assert.equal(saved.metadata.startWith, 'launchbox');
   }));
 
 test('invalid settings patches are rejected before touching the current file', () =>
   fixture((_root, file) => {
     const store = new SettingsStore(new JsonConfigurationFile(file));
-    store.update({ appearance: { theme: 'light' } });
+    store.update({ metadata: { startWith: 'launchbox', artwork: 'libretro' } });
     const previous = readFileSync(file);
     const invalid: unknown[] = [
       null,
@@ -124,8 +121,6 @@ test('invalid settings patches are rejected before touching the current file', (
       {},
       { version: 2 },
       { window: { bounds: null, maximized: false } },
-      { appearance: { theme: 'blue' } },
-      { appearance: { theme: 'dark', unexpected: true } },
       { library: { ...defaultSettings().library, sort: 'wrong' } },
       { library: { ...defaultSettings().library, search: 'a'.repeat(257) } },
       { library: { ...defaultSettings().library, systemId: '../roms' } },
@@ -155,7 +150,7 @@ test('invalid settings patches are rejected before touching the current file', (
       /Invalid/
     );
     assert.deepEqual(readFileSync(file), previous);
-    assert.equal(store.snapshot().settings.appearance.theme, 'light');
+    assert.equal(store.snapshot().settings.metadata.startWith, 'launchbox');
   }));
 
 test('full settings validation rejects unsupported schemas and unknown fields', () => {
@@ -190,10 +185,10 @@ test('a corrupt settings file is backed up byte for byte before recovery', () =>
     const backup = readdirSync(root).find((name) => name.startsWith('settings.json.corrupt-'));
     assert.ok(backup);
     assert.equal(readFileSync(path.join(root, backup), 'utf8'), bad);
-    store.update({ appearance: { theme: 'light' } });
+    store.update({ metadata: { startWith: 'launchbox', artwork: 'libretro' } });
     assert.equal(
-      new SettingsStore(new JsonConfigurationFile(file)).snapshot().settings.appearance.theme,
-      'light'
+      new SettingsStore(new JsonConfigurationFile(file)).snapshot().settings.metadata.startWith,
+      'launchbox'
     );
     assert.equal(readFileSync(path.join(root, backup), 'utf8'), bad);
   }));
@@ -216,9 +211,12 @@ test('oversized settings are backed up without parsing and the configured limit 
 
 test('a syntactically valid file with invalid values also recovers safely', () =>
   fixture((root, file) => {
-    writeFileSync(file, JSON.stringify({ ...defaultSettings(), appearance: { theme: 'invalid' } }));
+    writeFileSync(
+      file,
+      JSON.stringify({ ...defaultSettings(), metadata: { startWith: '', artwork: 'libretro' } })
+    );
     const store = new SettingsStore(new JsonConfigurationFile(file));
-    assert.equal(store.snapshot().settings.appearance.theme, 'dark');
+    assert.equal(store.snapshot().settings.metadata.startWith, 'manual');
     assert.ok(readdirSync(root).some((name) => name.startsWith('settings.json.corrupt-')));
   }));
 
@@ -229,7 +227,10 @@ test('a newer settings schema is not renamed, reset or overwritten', () =>
     const store = new SettingsStore(new JsonConfigurationFile(file));
     assert.match(store.snapshot().warning ?? '', /newer RetroHandler/);
     assert.throws(() => store.reset(), /newer RetroHandler/);
-    assert.throws(() => store.update({ appearance: { theme: 'light' } }), /newer RetroHandler/);
+    assert.throws(
+      () => store.update({ metadata: { startWith: 'launchbox', artwork: 'libretro' } }),
+      /newer RetroHandler/
+    );
     assert.equal(readFileSync(file, 'utf8'), future);
     assert.deepEqual(readdirSync(root), ['settings.json']);
   }));
@@ -237,11 +238,14 @@ test('a newer settings schema is not renamed, reset or overwritten', () =>
 test('failed writes do not change the in-memory settings or leave temporary files', () =>
   fixture((root, file) => {
     const store = new SettingsStore(new JsonConfigurationFile(file));
-    store.update({ appearance: { theme: 'light' } });
+    store.update({ metadata: { startWith: 'launchbox', artwork: 'libretro' } });
     rmSync(file);
     mkdirSync(file); // A replacement directory must not be overwritten or removed.
-    assert.throws(() => store.update({ appearance: { theme: 'system' } }), /regular file/);
-    assert.equal(store.snapshot().settings.appearance.theme, 'light');
+    assert.throws(
+      () => store.update({ metadata: { startWith: 'manual', artwork: 'libretro' } }),
+      /regular file/
+    );
+    assert.equal(store.snapshot().settings.metadata.startWith, 'launchbox');
     assert.deepEqual(readdirSync(root), ['settings.json']);
   }));
 
@@ -256,7 +260,6 @@ test('settings reset does not delete the database, ROMs or artwork', () =>
     writeFileSync(path.join(artwork, 'cover.png'), 'cover');
     const store = new SettingsStore(new JsonConfigurationFile(file));
     store.update({
-      appearance: { theme: 'system' },
       export: { ...defaultSettings().export, destination: root }
     });
     store.saveWindow({

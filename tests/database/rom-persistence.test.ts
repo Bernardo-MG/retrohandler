@@ -214,7 +214,7 @@ test('removing a ROM removes its fingerprints and DAT matches but preserves the 
     });
     executor.execute({ sql: 'INSERT INTO rom_contents (id, file_id, bytes) VALUES (1, 1, 3)' });
     executor.execute({ sql: "INSERT INTO rom_fingerprints VALUES (1, 'crc32', '01234567')" });
-    executor.execute({ sql: "INSERT INTO dat_sets VALUES (1, 'Example')" });
+    executor.execute({ sql: "INSERT INTO dat_sets VALUES (1, 'Example', 'nes')" });
     executor.execute({ sql: "INSERT INTO dat_games (id, dat_id, name) VALUES (1, 1, 'Game')" });
     executor.execute({ sql: "INSERT INTO dat_entries VALUES (1, 1, 'game.nes')" });
     executor.execute({ sql: "INSERT INTO dat_fingerprints VALUES (1, 'crc32', '01234567')" });
@@ -452,7 +452,7 @@ test('failed registration and removal batches preserve existing ROM inspection e
         physical.id
       );
       executor.execute({ sql: "INSERT INTO rom_fingerprints VALUES (1, 'crc32', '01234567')" });
-      executor.execute({ sql: "INSERT INTO dat_sets VALUES (1, 'Example')" });
+      executor.execute({ sql: "INSERT INTO dat_sets VALUES (1, 'Example', 'psx')" });
       executor.execute({ sql: "INSERT INTO dat_games (id, dat_id, name) VALUES (1, 1, 'Game')" });
       executor.execute({ sql: "INSERT INTO dat_entries VALUES (1, 1, 'game.bin')" });
       executor.execute({ sql: 'INSERT INTO rom_dat_matches VALUES (1, 1)' });

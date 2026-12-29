@@ -1,14 +1,20 @@
 import type { InspectionTarget } from '../../domain/repositories/rom';
 import type { RomContentComparisonInput } from '../../domain/services/inspection-evidence';
-import type { DatGameComparisonInput } from '../../domain/services/dat-definition';
+import type { DatGameComparisonInput } from '../../domain/model/dat-definition';
 import type { ContentMatch } from '../../domain/services/inspection-evidence';
 
+import type { DatGameQuery, DatGameRecord, DatGameDetails } from '../../contracts/dat-browse';
+import type { LibraryPage } from '../../contracts/library/library-browse';
+
 export interface IdentificationReader {
+  queryDatGames(query: DatGameQuery): LibraryPage<Omit<DatGameRecord, 'recordedCoverage'>>;
+  getDatGame(id: number): Omit<DatGameDetails, 'recordedCoverage'> | null;
   targetsForRom(romId: string): InspectionTarget[];
   targetsForSystem(systemId: string): InspectionTarget[];
   findTarget(fileId: number): InspectionTarget | null;
   contentsForRom(romId: string): RomContentComparisonInput[];
   matchesForRom(romId: string): ContentMatch[];
+  definitionsForCatalogue(datId: number, search: string): DatGameComparisonInput[];
   definitionsForRom(romId: string): DatGameComparisonInput[];
-  findDefinition(id: number): DatGameComparisonInput | null;
+  findDefinitionForRom(id: number, romId: string): DatGameComparisonInput | null;
 }

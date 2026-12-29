@@ -3,7 +3,6 @@ import type { SettingsSnapshot } from '../../contracts/settings/settings';
 import { desktopApi } from '../api/desktop-api';
 import { useControllerState } from '../hooks/useControllerState';
 import { LibraryController } from './LibraryController';
-import { watchTheme } from '../app/theme';
 
 export function useLibraryApp(initial: SettingsSnapshot) {
   const [controller, state] = useControllerState(() => new LibraryController(desktopApi(), initial));
@@ -20,7 +19,6 @@ export function useLibraryApp(initial: SettingsSnapshot) {
       controller.romDetail.close();
     };
   }, [controller]);
-  useEffect(() => watchTheme(settings.appearance.theme), [settings.appearance.theme]);
 
   return { ...state, settings, ...detail, ...controller.actions() };
 }

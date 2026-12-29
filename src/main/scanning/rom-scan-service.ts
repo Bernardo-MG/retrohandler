@@ -1,3 +1,5 @@
+import { setImmediate } from 'node:timers/promises';
+import type { ScanProgress } from '../../contracts/library/rom-scan';
 import type { RomScanReceipt } from '../../contracts/library/library-api';
 import type { RomRepository } from '../../domain/repositories/rom';
 import type { RomScanner, ScanOptions } from '.';
@@ -14,7 +16,18 @@ export class RomScanService {
   // Public methods
 
   public async scanFolder(folder: string, systemId: string, options?: ScanOptions): Promise<RomScanReceipt> {
-    const result = await this.scanner.scan(folder, systemId, options);
+    let latest: ScanProgress | undefined;
+    const result = await this.scanner.scan(folder, systemId, {
+      ...options,
+      onProgress: (progress) => {
+        latest = progress;
+        options?.onProgress?.(progress);
+      }
+    });
+    if (latest) {
+      options?.onProgress?.({ ...latest, phase: 'registering' });
+    }
+    await setImmediate();
     throwIfCancelled(options?.signal, 'Scan cancelled.');
     return { ...result, roms: this.repository.register(result.roms).map((rom) => rom.toData()) };
   }

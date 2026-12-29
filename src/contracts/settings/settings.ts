@@ -20,9 +20,6 @@ export interface LibraryPreferences {
   identification: IdentificationStatus | null;
   view: 'list' | 'grid';
 }
-export interface AppearancePreferences {
-  theme: 'dark' | 'light' | 'system';
-}
 export interface WindowBounds {
   x: number;
   y: number;
@@ -38,10 +35,9 @@ export interface AppSettings {
   library: LibraryPreferences;
   export: ExportPreferences;
   metadata: MetadataPreferences;
-  appearance: AppearancePreferences;
   window: WindowPreferences;
 }
-export type SettingsPatch = Partial<Pick<AppSettings, 'library' | 'export' | 'metadata' | 'appearance'>>;
+export type SettingsPatch = Partial<Pick<AppSettings, 'library' | 'export' | 'metadata'>>;
 export interface SettingsSnapshot {
   settings: AppSettings;
   warning: string | null;

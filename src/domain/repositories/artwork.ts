@@ -6,3 +6,7 @@ export interface RomArtworkRepository {
   assign(romId: string, type: ArtworkType, filename: string, mode?: MetadataUpdateMode): boolean;
   remove(romId: string, type: ArtworkType): boolean;
 }
+
+export interface ArtworkReferences {
+  getReferencedArtworkIds(): Set<string>;
+}

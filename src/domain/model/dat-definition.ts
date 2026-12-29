@@ -1,4 +1,4 @@
-import type { DatEntryDefinition } from '../model/dat-catalogue';
+import type { DatEntryDefinition } from './dat-catalogue';
 
 /** Read projection enriched with the catalogue display name. */
 export interface DatGameComparisonInput {

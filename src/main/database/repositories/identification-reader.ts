@@ -1,5 +1,5 @@
 import type { QueryExecutor } from '../../components/sqlite';
-import type { DatGameComparisonInput } from '../../../domain/services/dat-definition';
+import type { DatGameComparisonInput } from '../../../domain/model/dat-definition';
 import type { ContentMatch } from '../../../domain/services/inspection-evidence';
 import type { InspectionTarget } from '../../../domain/repositories/rom';
 import type { RomContentComparisonInput } from '../../../domain/services/inspection-evidence';
@@ -8,6 +8,10 @@ import { RomContent } from '../../../domain/model/rom-content';
 import { DatGame } from '../../../domain/model/dat-game';
 import { DatEntry } from '../../../domain/model/dat-entry';
 import type { IdentificationReader } from '../../identification/identification-reader';
+
+import type { DatGameQuery, DatGameRecord, DatGameDetails } from '../../../contracts/dat-browse';
+import type { LibraryPage } from '../../../contracts/library/library-browse';
+import type { RomData } from '../../../domain/model/rom';
 
 interface DigestRow {
   algorithm: FingerprintAlgorithm | null;
@@ -52,16 +56,44 @@ export class SqliteIdentificationReader implements IdentificationReader {
     }));
   }
 
+  public definitionsForCatalogue(datId: number, search: string): DatGameComparisonInput[] {
+    return this.definitions('catalogueDefinitionsScope', datId, search.trim());
+  }
+
   public definitionsForRom(romId: string): DatGameComparisonInput[] {
     return this.definitions('matchedDefinitionsScope', romId);
   }
 
-  public findDefinition(id: number): DatGameComparisonInput | null {
-    return this.definitions('definitionScope', id)[0] ?? null;
+  public findDefinitionForRom(id: number, romId: string): DatGameComparisonInput | null {
+    return this.definitions('definitionScope', id, romId)[0] ?? null;
   }
 
   public findTarget(fileId: number): InspectionTarget | null {
     return this.executor.findOne<InspectionTarget>('identification.findTarget', fileId);
+  }
+
+  public getDatGame(id: number): Omit<DatGameDetails, 'recordedCoverage'> | null {
+    const definition = this.definitions('datGameScope', id)[0];
+    return definition
+      ? {
+          definition,
+          matchingRoms: this.executor.findAll<RomData>('identification.matchingRomsForDatGame', id)
+        }
+      : null;
+  }
+
+  public queryDatGames(query: DatGameQuery): LibraryPage<Omit<DatGameRecord, 'recordedCoverage'>> {
+    const search = query.search.trim();
+    const params = [query.datId, search];
+    return {
+      items: this.executor.findAll<Omit<DatGameRecord, 'recordedCoverage'>>(
+        'identification.queryDatGames',
+        ...params,
+        query.limit,
+        query.offset
+      ),
+      total: this.executor.findRequired<{ total: number }>('identification.countDatGames', ...params).total
+    };
   }
 
   public matchesForRom(romId: string): ContentMatch[] {
@@ -79,15 +111,15 @@ export class SqliteIdentificationReader implements IdentificationReader {
   // Private methods
 
   private definitions(
-    scope: 'matchedDefinitionsScope' | 'definitionScope',
-    value: string | number
+    scope: 'matchedDefinitionsScope' | 'definitionScope' | 'datGameScope' | 'catalogueDefinitionsScope',
+    ...values: (string | number)[]
   ): DatGameComparisonInput[] {
     const sql = this.executor.queries.render('identification.definitions', {
       scope: this.executor.queries.sql(`identification.${scope}`)
     });
     const games = new Map<number, DatGameComparisonInput>();
     const entries = new Map<number, { id: number; filename: string; fingerprints: FingerprintData[] }>();
-    for (const row of this.executor.findAll<DefinitionRow>({ sql }, value)) {
+    for (const row of this.executor.findAll<DefinitionRow>({ sql }, ...values)) {
       let game = games.get(row.gameId);
       if (!game) {
         game = {

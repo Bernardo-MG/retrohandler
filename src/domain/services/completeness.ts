@@ -1,9 +1,9 @@
 import type { Identification, DatComparison } from './identification-result';
-import type { Completeness } from './completeness-result';
+import type { Completeness, CompletenessStatus } from './completeness-result';
 import type { ContentMatch } from './inspection-evidence';
 import type { FileObservation, ClassifiedContent } from './inspection-evidence';
 import { type FingerprintAlgorithm, isStrongFingerprint } from '../model/fingerprint';
-import type { DatGameComparisonInput } from './dat-definition';
+import type { DatGameComparisonInput } from '../model/dat-definition';
 import { bestAssignment, fingerprintStrength } from './content-assignment';
 import type { DescriptorInventory } from './descriptor-inventory';
 
@@ -37,6 +37,58 @@ export class CompletenessEvaluator {
 
   public compare(game: DatGameComparisonInput, context: ComparisonContext): DatComparison {
     return this.candidate(game, this.prepare(context)).result;
+  }
+
+  /** Evaluate recorded coverage without preparing every release again for each definition. */
+  public recordedCoverage(
+    games: readonly DatGameComparisonInput[],
+    contexts: readonly ComparisonContext[]
+  ): Map<number, CompletenessStatus> {
+    const groups = new Map<string, PreparedContext[]>();
+    const matches = new Map<number, PreparedContext[]>();
+    for (const context of contexts) {
+      const prepared = this.prepare(context);
+      // Without matching edges, only these properties affect the completeness status.
+      const key = JSON.stringify([
+        prepared.uncertain,
+        prepared.available.length === 0,
+        [...prepared.algorithms].sort()
+      ]);
+      const group = groups.get(key) ?? [];
+      group.push(prepared);
+      groups.set(key, group);
+      for (const id of prepared.matchesByGame.keys()) {
+        const candidates = matches.get(id) ?? [];
+        candidates.push(prepared);
+        matches.set(id, candidates);
+      }
+    }
+    const results = new Map<number, CompletenessStatus>();
+    for (const game of games) {
+      const candidates = matches.get(game.id) ?? [];
+      let status: CompletenessStatus = game.entries.length ? 'missing' : 'unknown';
+      for (const context of candidates) {
+        const current = this.candidate(game, context).result.completeness.status;
+        if (current === 'complete') {
+          status = current;
+          break;
+        }
+        if (current === 'partial' || (current === 'unknown' && status === 'missing')) {
+          status = current;
+        }
+      }
+      if (status === 'missing') {
+        for (const group of groups.values()) {
+          const unmatched = group.find((context) => !context.matchesByGame.has(game.id));
+          if (unmatched && this.candidate(game, unmatched).result.completeness.status === 'unknown') {
+            status = 'unknown';
+            break;
+          }
+        }
+      }
+      results.set(game.id, status);
+    }
+    return results;
   }
 
   public evaluate(

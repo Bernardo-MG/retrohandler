@@ -1,0 +1,125 @@
+.dat-filters {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.dat-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+  gap: 16px;
+}
+
+.dat-inspector {
+  border-left: 1px solid var(--border);
+  padding: 16px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.dat-inspector label,
+.dat-inspector > button {
+  display: block;
+  margin-bottom: 12px;
+}
+
+.dat-workspace {
+  min-width: 0;
+}
+
+.dat-workspace h2 {
+  margin: 16px 0 6px;
+  overflow-wrap: anywhere;
+}
+
+.dat-workspace p {
+  color: var(--muted);
+}
+
+.dat-filters label,
+.dat-import label,
+.dat-inspector label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.dat-filters input,
+.dat-workspace select {
+  min-width: 0;
+  max-width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--control-border);
+  border-radius: 6px;
+}
+
+.dat-filters label:first-child {
+  flex: 1 1 220px;
+}
+
+.dat-results {
+  min-width: 0;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.dat-results table {
+  min-width: 360px;
+}
+
+.dat-results th:first-child {
+  width: 55%;
+}
+
+.dat-results td button {
+  background: transparent;
+  border: 0;
+  padding: 3px 0;
+  text-align: left;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+
+.dat-results .release-selected {
+  background: var(--selection);
+}
+
+.dat-results > p {
+  padding: 12px;
+}
+
+.dat-results .library-pagination {
+  padding: 12px;
+}
+
+.dat-inspector,
+.dat-import {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.dat-inspector select {
+  width: 100%;
+}
+
+.dat-import {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-width: 0;
+  margin: 0 0 16px;
+  padding: 16px;
+}
+
+@media (max-width: 1050px) {
+  .dat-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

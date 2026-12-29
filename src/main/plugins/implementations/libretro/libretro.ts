@@ -18,6 +18,7 @@ const ARTWORK_DIRECTORIES: Readonly<Partial<Record<ArtworkType, LibretroArtworkD
 
 export class Libretro implements ArtworkProvider {
 
+  public readonly description = 'Artwork from the Libretro thumbnail catalogue.';
   public readonly id = libretroConfiguration.id;
   public readonly name = libretroConfiguration.name;
   public readonly artworkTypes: readonly ArtworkType[] = Object.freeze(

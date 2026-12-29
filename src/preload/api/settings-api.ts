@@ -6,6 +6,7 @@ export function createSettingsApi(client: IpcClient): SettingsApi {
     getSettings: () => client.invoke('getSettings'),
     saveSettings: (patch) => client.invoke('saveSettings', patch),
     resetSettings: () => client.invoke('resetSettings'),
+    openStorageFolder: () => client.invoke('openStorageFolder'),
     getStorageInfo: () => client.invoke('getStorageInfo'),
     cleanupArtworkCache: () => client.invoke('cleanupArtworkCache')
   };

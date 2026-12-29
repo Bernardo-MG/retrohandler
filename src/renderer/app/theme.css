@@ -1,273 +1,37 @@
-/* Shared settings styles and theme overrides, loaded after the library stylesheet. */
-
 :root {
   color-scheme: dark;
-}
-
-.settings-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 1200;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 18px;
-  background: rgba(4, 8, 18, 0.82);
-}
-
-.settings-panel {
-  width: min(790px, 100%);
-  max-height: calc(100vh - 36px);
-  overflow: auto;
-  overscroll-behavior: contain;
-  background: #151c2b;
-  border: 1px solid #52607f;
-  border-radius: 12px;
-  padding: 24px;
-  box-shadow: 0 25px 80px #000a;
-  outline: none;
-}
-
-.settings-fields {
-  min-width: 0;
-  border: 0;
-  padding: 0;
-  margin: 0;
-}
-
-.settings-section {
-  display: grid;
-  gap: 10px;
-  padding: 17px 0;
-  border-top: 1px solid #34415a;
-}
-
-.settings-section h3 {
-  margin: 0;
-  font-size: 16px;
-}
-
-.settings-section h4 {
-  margin: 4px 0 0;
-  font-size: 13px;
-}
-
-.settings-section p {
-  margin: 0;
-  color: #aebbd3;
-  font-size: 12px;
-  line-height: 1.6;
-  overflow-wrap: anywhere;
-}
-
-.settings-section label {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-  font-size: 12px;
-  color: #c0cce2;
-}
-
-.settings-section input:not([type='checkbox']),
-.settings-section select {
-  width: 100%;
-  min-width: 0;
-  padding: 9px;
-  border-radius: 6px;
-  border: 1px solid #40506b;
-  background: #101827;
-  color: #f2f4fc;
-}
-
-.settings-section .settings-check {
-  flex-direction: row;
-  align-items: center;
-  gap: 7px;
-}
-
-.settings-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.settings-line,
-.settings-actions,
-.settings-footer {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  flex-wrap: wrap;
-}
-
-.settings-line {
-  justify-content: space-between;
-}
-
-.settings-line span {
-  font-size: 12px;
-  overflow-wrap: anywhere;
-  min-width: 0;
-}
-
-.settings-line p {
-  flex: 1;
-}
-
-.settings-actions button,
-.settings-section > button {
-  justify-self: start;
-}
-
-.settings-section .secondary,
-.settings-section .primary {
-  padding: 8px 12px;
-  font-size: 12px;
-}
-
-.settings-mappings {
-  display: grid;
-  gap: 8px;
-  max-height: 200px;
-  overflow-y: auto;
-}
-
-.settings-mappings > div {
-  padding: 6px 0;
-  border-bottom: 1px solid #34415a;
-}
-
-.settings-paths {
-  display: grid;
-  grid-template-columns: minmax(90px, auto) 1fr;
-  gap: 8px 12px;
-  margin: 0;
-  font-size: 12px;
-}
-
-.settings-paths dt {
-  font-weight: 700;
-}
-
-.settings-paths dd {
-  min-width: 0;
-  margin: 0;
-  overflow-wrap: anywhere;
-  color: #aebbd3;
-  user-select: text;
-}
-
-.settings-footer {
-  justify-content: flex-end;
-  position: sticky;
-  bottom: -24px;
-  margin: 10px -24px -24px;
-  padding: 15px 24px;
-  background: #151c2b;
-  border-top: 1px solid #34415a;
-}
-
-.settings-panel .error,
-.settings-panel .identity-message {
-  color: inherit;
-  padding: 10px;
-}
-
-.settings-panel .error {
-  color: #ffd9de;
-}
-
-.settings-panel .identity-message {
-  color: #c5f6df;
-}
-
-@media (max-width: 700px) {
-  .settings-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .settings-paths {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* Explicit colors for the existing library, metadata editor and export dialog.
-   Native inputs and scrollbars follow color-scheme, but artwork stays unchanged. */
-
-:root[data-theme='light'] {
-  color-scheme: light;
-  color: #19243a;
-  background: #f4f6fa;
-}
-
-:root[data-theme='light'] .export-panel,
-:root[data-theme='light'] .settings-panel,
-:root[data-theme='light'] .settings-footer {
-  background: #fff;
-  color: #19243a;
-  border-color: #cbd4e3;
-}
-
-:root[data-theme='light'] .settings-section,
-:root[data-theme='light'] .settings-mappings > div,
-:root[data-theme='light'] .export-preview,
-:root[data-theme='light'] td {
-  border-color: #dce3ed;
-}
-
-:root[data-theme='light'] .metadata-heading small,
-:root[data-theme='light'] .export-panel p,
-:root[data-theme='light'] .export-panel h3,
-:root[data-theme='light'] .settings-section p,
-:root[data-theme='light'] .settings-section label,
-:root[data-theme='light'] .settings-paths dd {
-  color: #485773;
-}
-
-:root[data-theme='light'] input:not([type='checkbox']):not([type='radio']),
-:root[data-theme='light'] select,
-:root[data-theme='light'] textarea {
-  background: #f9fafc;
-  color: #19243a;
-  border-color: #b6c1d4;
-}
-
-:root[data-theme='light'] th {
-  background: #edf1f7;
-  color: #43516a;
-}
-
-:root[data-theme='light'] td {
-  color: #26344d;
-}
-
-:root[data-theme='light'] .primary,
-:root[data-theme='light'] .secondary {
-  background: #6245c6;
-  color: #fff;
-}
-
-:root[data-theme='light'] .primary:hover,
-:root[data-theme='light'] .secondary:hover {
-  background: #5035aa;
-}
-
-:root[data-theme='light'] .error,
-:root[data-theme='light'] .settings-panel .error {
-  background: #fff0f2;
-  border-color: #e3a1ab;
-  color: #922d40;
-}
-
-:root[data-theme='light'] .identity-message,
-:root[data-theme='light'] .settings-panel .identity-message {
-  background: #e7f8ef;
-  border-color: #9ed7b9;
-  color: #17613d;
-}
-
-:root[data-theme='light'] .export-overlay,
-:root[data-theme='light'] .settings-overlay {
-  background: rgba(31, 41, 55, 0.52);
+  --accent-hover: #8651db;
+  --background: #11121d;
+  --border: #303244;
+  --button-background: #222435;
+  --button-hover: #30334a;
+  --control-background: #1b1d2b;
+  --control-border: #41445a;
+  --dialog-border: #41445a;
+  --dialog-text: #c4c7d7;
+  --error-background: #391f2c;
+  --error-border: #804456;
+  --error-text: #ffb5c2;
+  --export-input: #1b1d2b;
+  --focus: #bd9aff;
+  --muted: #aeb2c7;
+  --overlay: rgba(0, 0, 0, 0.65);
+  --primary: #7138c5;
+  --selection: #38235e;
+  --settings-border: #303244;
+  --settings-input: #1b1d2b;
+  --settings-input-border: #41445a;
+  --settings-input-text: #f0eff7;
+  --settings-label: #c4c7d7;
+  --settings-text: #b8bdd0;
+  --sidebar: #151622;
+  --success-background: #19382e;
+  --success-border: #386b55;
+  --success-text: #a5e5c4;
+  --surface: #191b29;
+  --table-border: #303244;
+  --table-heading: #242637;
+  --table-heading-text: #d6d8e6;
+  --table-text: #e3e4ee;
+  --text: #f0eff7;
 }

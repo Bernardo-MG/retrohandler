@@ -1,5 +1,5 @@
+import type { DatCatalogueSummary } from '../../../domain/model/dat-catalogue';
 import type { Identification, DatComparison } from '../../../domain/services/identification-result';
-import type { DatCatalogueReceipt } from '../../../contracts/identification';
 import {
   sameInspectionTarget,
   type InspectionTarget,
@@ -15,6 +15,9 @@ import { CompletenessEvaluator } from '../../../domain/services/completeness';
 import type { RomContentInspector, InspectionObservation } from './content-inspector';
 import { DiscDescriptorReader } from '../../rom/disc-descriptor-reader';
 import { DescriptorInventoryReader } from './descriptor-inventory';
+
+import type { DatGameQuery, DatGameRecord, DatGameDetails, DatCoverage } from '../../../contracts/dat-browse';
+import type { LibraryPage } from '../../../contracts/library/library-browse';
 
 export interface IdentificationOptions {
   signal?: AbortSignal;
@@ -37,14 +40,18 @@ export class IdentificationService {
 
   // Public methods
 
+  public assignDatSystem(id: number, systemId: string): boolean {
+    return this.catalogues.assignSystem(id, systemId);
+  }
+
   /** A selected catalogue definition remains comparable even when no content matches it. */
   public async compareRom(romId: string, datGameId: number, signal?: AbortSignal): Promise<DatComparison> {
     const files = await this.observeRom(romId, signal);
     this.assertSnapshot(romId, files);
     throwIfCancelled(signal);
-    const game = this.reader.findDefinition(datGameId);
+    const game = this.reader.findDefinitionForRom(datGameId, romId);
     if (!game) {
-      throw new Error('DAT game definition not found.');
+      throw new Error('DAT game definition not found for the ROM system.');
     }
     return this.evaluator.compare(game, this.comparisonContext(romId, files));
   }
@@ -61,20 +68,71 @@ export class IdentificationService {
     );
   }
 
+  public getDatGame(id: number): DatGameDetails | null {
+    const details = this.reader.getDatGame(id);
+    if (!details) {
+      return null;
+    }
+    const contexts = this.recordedContexts(details.definition.datId);
+    return {
+      ...details,
+      recordedCoverage: this.evaluator.recordedCoverage([details.definition], contexts).get(id) ?? 'unknown'
+    };
+  }
+
+  public getDatCoverage(datId: number): DatCoverage {
+    const counts: DatCoverage = { complete: 0, partial: 0, missing: 0, unknown: 0 };
+    const contexts = this.recordedContexts(datId);
+    for (const status of this.evaluator
+      .recordedCoverage(this.reader.definitionsForCatalogue(datId, ''), contexts)
+      .values()) {
+      counts[status]++;
+    }
+    return counts;
+  }
+
+  public queryDatGames(query: DatGameQuery): LibraryPage<DatGameRecord> {
+    const contexts = this.recordedContexts(query.datId);
+    if (!query.coverage) {
+      const page = this.reader.queryDatGames(query);
+      const games = page.items.map((item) => {
+        const game = this.reader.getDatGame(item.id);
+        if (!game) {
+          throw new Error('DAT game not found.');
+        }
+        return game.definition;
+      });
+      const coverage = this.evaluator.recordedCoverage(games, contexts);
+      return {
+        total: page.total,
+        items: page.items.map((item) => ({ ...item, recordedCoverage: coverage.get(item.id) ?? 'unknown' }))
+      };
+    }
+    const games = this.reader.definitionsForCatalogue(query.datId, query.search);
+    const coverage = this.evaluator.recordedCoverage(games, contexts);
+    const items = games
+      .map((game) => ({
+        id: game.id,
+        name: game.name,
+        parentId: game.parentId,
+        recordedCoverage: coverage.get(game.id) ?? 'unknown'
+      }))
+      .filter((item) => item.recordedCoverage === query.coverage);
+    // Match SQLite NOCASE ordering (ASCII only).
+    const fold = (name: string) => name.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
+    items.sort((a, b) => Buffer.compare(Buffer.from(fold(a.name)), Buffer.from(fold(b.name))) || a.id - b.id);
+    return { total: items.length, items: items.slice(query.offset, query.offset + query.limit) };
+  }
+
   public async importDat(
     filename: string,
-    confirmReplacement: (name: string) => Promise<boolean>,
+    systemId: string,
+    replaceExisting: boolean,
     signal?: AbortSignal
-  ): Promise<DatCatalogueReceipt | null> {
+  ): Promise<DatCatalogueSummary | null> {
     const dat = await this.datReader.read(filename, signal);
     throwIfCancelled(signal);
-    const receipt = this.catalogues.importDat(dat, false);
-    if (receipt) {
-      return receipt;
-    }
-    const confirmed = await confirmReplacement(dat.name);
-    throwIfCancelled(signal);
-    return confirmed ? this.catalogues.importDat(dat, true) : null;
+    return this.catalogues.importDat(dat, systemId, replaceExisting);
   }
 
   public async inspectFile(id: number, signal?: AbortSignal): Promise<FileInspectionReceipt> {
@@ -99,7 +157,7 @@ export class IdentificationService {
     return this.inspectTargets(this.reader.targetsForSystem(systemId), options);
   }
 
-  public listDats(): DatCatalogueReceipt[] {
+  public listDats(): DatCatalogueSummary[] {
     return this.catalogues.listDats();
   }
 
@@ -142,6 +200,20 @@ export class IdentificationService {
       })),
       matches: this.reader.matchesForRom(romId)
     };
+  }
+
+  private recordedContexts(datId: number) {
+    const catalogue = this.catalogues.listDats().find((item) => item.id === datId);
+    if (!catalogue) {
+      return [];
+    }
+    const releases = new Map<string, FileObservation[]>();
+    for (const file of this.reader.targetsForSystem(catalogue.systemId)) {
+      const files = releases.get(file.romId) ?? [];
+      files.push({ file, availability: 'available' });
+      releases.set(file.romId, files);
+    }
+    return [...releases].map(([romId, files]) => this.comparisonContext(romId, files));
   }
 
   private async inspectTarget(

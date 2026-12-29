@@ -1,5 +1,7 @@
 export interface StorageInfo {
+  providerCaches: readonly { id: string; name: string; bytes: number | null; clearable?: boolean }[];
   databasePath: string;
+  databaseBytes: number | null;
   settingsPath: string;
   artworkPath: string;
   artworkFiles: number;
@@ -7,7 +9,7 @@ export interface StorageInfo {
   reclaimableFiles: number;
   reclaimableBytes: number;
 }
-export interface CacheCleanupReceipt {
+export interface ArtworkCleanupResult {
   removedFiles: number;
   removedBytes: number;
   failedFiles: number;

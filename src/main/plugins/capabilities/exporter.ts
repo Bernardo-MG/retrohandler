@@ -30,6 +30,7 @@ export interface FolderExport {
 }
 
 export interface Exporter extends RegistryIdentity {
+  readonly description?: string;
   export(folderExport: FolderExport): Promise<ExportReceipt>;
 }
 

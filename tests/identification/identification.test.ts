@@ -172,16 +172,14 @@ test('DAT catalogue replacement is explicit, parent relationships are local, and
           `<game name="Child" cloneof="Parent">${rom('a', SHA)}</game>${game('Parent', rom('b', OTHER_SHA))}`
         )
       );
-      const receipt = await service.importDat(source, async () => {
-        throw new Error('Fresh import must not prompt.');
-      });
+      const receipt = await service.importDat(source, 'nes', false);
       assert.ok(receipt);
       assert.equal(receipt.games, 2);
       assert.equal(receipt.entries, 2);
       await service.inspectRom(id);
       const child = repository.definitionsForRom(id)[0];
       assert.equal(child.name, 'Child');
-      assert.equal(repository.findDefinition(child.parentId!)?.name, 'Parent');
+      assert.equal(repository.findDefinitionForRom(child.parentId!, id)?.name, 'Parent');
       assert.equal(repository.matchesForRom(id).length, 1);
       const invalid: DatCatalogueDefinition = {
         name: 'Catalogue',
@@ -194,21 +192,27 @@ test('DAT catalogue replacement is explicit, parent relationships are local, and
           { name: 'B', parent: 'A', entries: [] }
         ]
       };
-      assert.throws(() => catalogues.importDat(invalid, true), /Circular DAT parent/);
+      assert.throws(() => catalogues.importDat(invalid, 'nes', true), /Circular DAT parent/);
       assert.throws(
-        () => catalogues.importDat({ ...invalid, games: [{ ...invalid.games[0], parent: 'Missing' }] }, true),
+        () =>
+          catalogues.importDat(
+            { ...invalid, games: [{ ...invalid.games[0], parent: 'Missing' }] },
+            'nes',
+            true
+          ),
         /parent not found/
       );
       await writeFile(source, dat('Catalogue', game('Other', rom('a', OTHER_SHA))));
-      assert.equal(await service.importDat(source, async () => false), null);
+      assert.equal(await service.importDat(source, 'nes', false), null);
       assert.equal(repository.matchesForRom(id).length, 1);
-      const replaced = await service.importDat(source, async () => true);
+      const replaced = await service.importDat(source, 'nes', true);
       assert.equal(replaced?.id, receipt.id);
       assert.equal(repository.matchesForRom(id).length, 0);
       assert.equal(repository.contentsForRom(id).length, 1);
       assert.equal(service.listDats()[0].games, 1);
       const newMatch = catalogues.importDat(
         reader.parse(dat('Another', game('Alias', rom('a', SHA)))),
+        'nes',
         false
       );
       assert.ok(newMatch);
@@ -231,13 +235,19 @@ test('direct inspection caches normalized fingerprints and rejects every contrad
         reader.parse(
           dat('Exact', game('Release', `<rom name="a" crc="${CRC}" md5="${MD5}" sha1="${SHA}"/>`))
         ),
+        'nes',
         false
       );
       catalogues.importDat(
         reader.parse(dat('Conflicting', game('Wrong', `<rom name="a" crc="${CRC}" sha1="${OTHER_SHA}"/>`))),
+        'nes',
         false
       );
-      catalogues.importDat(reader.parse(dat('CRC', game('Weaker', `<rom name="a" crc="${CRC}"/>`))), false);
+      catalogues.importDat(
+        reader.parse(dat('CRC', game('Weaker', `<rom name="a" crc="${CRC}"/>`))),
+        'nes',
+        false
+      );
       assert.equal((await service.inspectSystem('nes'))[0].status, 'inspected');
       const fingerprints = repository.contentsForRom(id)[0].fingerprints;
       assert.deepEqual(fingerprints, [
@@ -273,14 +283,15 @@ test('content-equivalent catalogue definitions remain distinct matches but confl
     await withLibrary(async ({ romRepository, service, catalogues }) => {
       const id = register(romRepository, root, 'a.nes');
       await service.inspectRom(id);
-      catalogues.importDat(reader.parse(dat('A', game('Release', rom('a', SHA)))), false);
-      catalogues.importDat(reader.parse(dat('B', game('Alias', rom('renamed', SHA)))), false);
+      catalogues.importDat(reader.parse(dat('A', game('Release', rom('a', SHA)))), 'nes', false);
+      catalogues.importDat(reader.parse(dat('B', game('Alias', rom('renamed', SHA)))), 'nes', false);
       const aliases = await service.evaluateRom(id);
       assert.equal(aliases.status, 'verified');
       assert.equal(aliases.comparisons.length, 2);
       assert.equal(aliases.completeness?.exact, true);
       catalogues.importDat(
         reader.parse(dat('C', game('Other release', rom('a', SHA) + rom('b', OTHER_SHA)))),
+        'nes',
         false
       );
       const conflict = await service.evaluateRom(id);
@@ -305,6 +316,7 @@ test('real ZIP inspection hashes each member and counts extra content independen
       const id = register(romRepository, root, 'game.zip');
       catalogues.importDat(
         reader.parse(dat('Disc', game('Release', rom('a', sha1('one')) + rom('b', sha1('two'))))),
+        'nes',
         false
       );
       assert.equal((await service.inspectRom(id))[0].status, 'inspected');
@@ -332,6 +344,7 @@ test('one actual file cannot satisfy two identical DAT entries; a non-greedy ass
       const id = register(romRepository, root, 'a.nes');
       catalogues.importDat(
         reader.parse(dat('Repeat', game('Release', rom('a', SHA) + rom('b', SHA)))),
+        'nes',
         false
       );
       await service.inspectRom(id);
@@ -368,6 +381,7 @@ test('hashless expected entries and incomplete inspection cannot establish missi
         reader.parse(
           dat('Unknown dump', game('Release', rom('a', SHA) + '<rom name="unknown" status="nodump"/>'))
         ),
+        'psx',
         false
       );
       const targets = repository.targetsForRom(id);
@@ -389,7 +403,7 @@ test('missing physical files retain historical identity, while changed files inv
     await writeFile(filename, '123456789');
     await withLibrary(async ({ romRepository, repository, service, catalogues }) => {
       const id = register(romRepository, root, 'a.nes');
-      catalogues.importDat(reader.parse(dat('Exact', game('Release', rom('a', SHA)))), false);
+      catalogues.importDat(reader.parse(dat('Exact', game('Release', rom('a', SHA)))), 'nes', false);
       await service.inspectRom(id);
       const gameId = repository.definitionsForRom(id)[0].id;
       await unlink(filename);
@@ -419,9 +433,10 @@ test('CHD v4 and archived v5 headers use a separate digest and cannot verify dis
       const archived = register(romRepository, root, 'disc.zip', ['disc.zip'], 'psx');
       catalogues.importDat(
         reader.parse(dat('Disk', game('Disc', `<disk name="disc" sha1="${SHA}"/>`))),
+        'psx',
         false
       );
-      catalogues.importDat(reader.parse(dat('Raw', game('Raw ROM', rom('a', SHA)))), false);
+      catalogues.importDat(reader.parse(dat('Raw', game('Raw ROM', rom('a', SHA)))), 'psx', false);
       for (const id of [direct, archived]) {
         assert.equal((await service.inspectRom(id))[0].status, 'inspected');
         assert.deepEqual(repository.contentsForRom(id)[0].fingerprints, [
@@ -458,6 +473,7 @@ test('separate disc definitions do not establish playlist completeness; a cohere
             game('Disc 1', rom('one', sha1('one'))) + game('Disc 2', rom('two', sha1('two')))
           )
         ),
+        'psx',
         false
       );
       await service.inspectRom(id);
@@ -467,6 +483,7 @@ test('separate disc definitions do not establish playlist completeness; a cohere
       assert.ok(separate.comparisons.every(({ completeness }) => completeness.status === 'complete'));
       catalogues.importDat(
         reader.parse(dat('Full release', game('Release', rom('one', sha1('one')) + rom('two', sha1('two'))))),
+        'psx',
         false
       );
       const coherent = await service.evaluateRom(id);
@@ -534,3 +551,84 @@ test('a stale registered file snapshot cannot publish an inspection', () =>
       assert.equal(repository.contentsForRom(id).length, 0);
     });
   }));
+
+test('DAT matching follows system assignment without reinspection', () =>
+  withTestDirectory('library-dat-system-', async (root) => {
+    await writeFile(path.join(root, 'a.nes'), '123456789');
+    await withLibrary(async ({ romRepository, repository, service, catalogues }) => {
+      const id = register(romRepository, root, 'a.nes');
+      const definition = reader.parse(dat('Shared', game('Release', rom('a', SHA))));
+      const other = catalogues.importDat(definition, 'snes', false)!;
+      await service.inspectRom(id);
+      assert.equal(repository.matchesForRom(id).length, 0);
+      const own = catalogues.importDat(definition, 'nes', false)!;
+      assert.notEqual(own.id, other.id);
+      const ownGame = repository.definitionsForRom(id)[0];
+      assert.equal(ownGame.datId, own.id);
+      assert.equal((await service.compareRom(id, ownGame.id)).completeness.status, 'complete');
+      const contents = repository.contentsForRom(id);
+      romRepository.assignSystem('snes', [id]);
+      const otherGame = repository.definitionsForRom(id)[0];
+      assert.equal(otherGame.datId, other.id);
+      await assert.rejects(() => service.compareRom(id, ownGame.id), /not found for the ROM system/);
+      assert.equal((await service.compareRom(id, otherGame.id)).completeness.status, 'complete');
+      await assert.rejects(() => service.compareRom(id, 999999), /not found for the ROM system/);
+      assert.deepEqual(repository.contentsForRom(id), contents);
+      romRepository.assignSystem('psx', [id]);
+      await assert.rejects(() => service.compareRom(id, otherGame.id), /not found for the ROM system/);
+      assert.equal(repository.matchesForRom(id).length, 0);
+      assert.deepEqual(repository.contentsForRom(id), contents);
+    });
+  }));
+
+test('DAT browsing scopes literal searches and pages to a catalogue and returns recorded matches', async () => {
+  await withTestDirectory('dat-browse-', async (root) => {
+    await withLibrary(async ({ catalogues, service, romRepository }) => {
+      const definition: DatCatalogueDefinition = {
+        name: 'Browse',
+        games: ['Alpha', 'Beta %', 'Gamma'].map((name) => ({
+          name,
+          parent: null,
+          entries: [{ filename: 'game.nes', fingerprints: [{ algorithm: 'sha1', hash: SHA }] }]
+        }))
+      };
+      const catalogue = catalogues.importDat(definition, 'nes', false)!;
+      catalogues.importDat(definition, 'snes', false);
+      const query = { datId: catalogue.id, search: '', offset: 1, limit: 1 };
+      const page = service.queryDatGames(query);
+      assert.equal(page.total, 3);
+      assert.deepEqual(
+        page.items.map(({ name }) => name),
+        ['Beta %']
+      );
+      assert.equal(service.queryDatGames({ ...query, search: '%', offset: 0 }).total, 1);
+      assert.equal(service.queryDatGames({ ...query, search: 'ALPHA', offset: 0 }).total, 1);
+      assert.deepEqual(service.queryDatGames({ ...query, offset: 3 }), { items: [], total: 3 });
+      const id = page.items[0].id;
+      assert.deepEqual(service.getDatGame(id)?.matchingRoms, []);
+      assert.equal(service.getDatGame(id)?.recordedCoverage, 'missing');
+      await writeFile(path.join(root, 'game.nes'), '123456789');
+      const romId = register(romRepository, root, 'game.nes');
+      assert.equal(service.getDatGame(id)?.recordedCoverage, 'unknown');
+      await service.inspectRom(romId);
+      const details = service.getDatGame(id);
+      assert.equal(details?.recordedCoverage, 'complete');
+      assert.deepEqual(service.getDatCoverage(catalogue.id), {
+        complete: 3,
+        partial: 0,
+        missing: 0,
+        unknown: 0
+      });
+      assert.equal(service.queryDatGames({ ...query, coverage: 'complete' }).total, 3);
+      assert.equal(service.queryDatGames({ ...query, coverage: 'missing' }).total, 0);
+      assert.equal(service.queryDatGames({ ...query, coverage: 'complete' }).items[0].name, 'Beta %');
+      assert.equal(details?.definition.name, 'Beta %');
+      assert.deepEqual(details?.definition.entries[0].fingerprints, [{ algorithm: 'sha1', hash: SHA }]);
+      assert.deepEqual(
+        details?.matchingRoms.map((release) => release.id),
+        [romId]
+      );
+      assert.equal(service.getDatGame(Number.MAX_SAFE_INTEGER), null);
+    });
+  });
+});

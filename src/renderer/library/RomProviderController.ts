@@ -36,7 +36,10 @@ export class RomProviderController extends ControllerState<ProviderState> {
   private discovery = 0;
 
   constructor(
-    private readonly api: DesktopApi,
+    private readonly api: Pick<
+      DesktopApi,
+      'listArtworkProviders' | 'listMetadataProviders' | 'searchMetadata'
+    >,
     title: string,
     private readonly preferences?: MetadataPreferences
   ) {

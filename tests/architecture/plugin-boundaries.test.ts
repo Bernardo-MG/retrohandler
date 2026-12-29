@@ -19,7 +19,7 @@ test('application contracts have explicit owners', () => {
   for (const [file, names] of Object.entries({
     'settings/settings': ['AppSettings', 'SettingsPatch', 'SettingsSnapshot', 'LibraryPreferences'],
     systems: ['SystemDefinition', 'SystemCatalogueDefinition', 'SystemConfigurationSnapshot'],
-    'settings/storage': ['StorageInfo', 'CacheCleanupReceipt'],
+    'settings/storage': ['StorageInfo', 'ArtworkCleanupResult'],
     'library/library': ['LibrarySort'],
     'library/library-browse': ['LibraryStatistics', 'LibrarySystemCounts']
   })) {
@@ -53,7 +53,7 @@ test('plugin contracts are separate from implementation packages', () => {
     const source = readFileSync(file, 'utf8');
     const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
     const imports = tree.statements.filter(ts.isImportDeclaration);
-    if (path.basename(file) === 'metadata.ts') {
+    if (['metadata.ts', 'plugin-info.ts'].includes(path.basename(file))) {
       assert.deepEqual(
         imports.map((statement) => statement.getText(tree)),
         ["import type { RegistryIdentity } from '../registry-identity';"]
@@ -352,6 +352,6 @@ test('LaunchBox database owns persistence without depending on acquisition or pa
       .filter((method) => method.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.PublicKeyword))
       .map((method) => method.name.getText(source))
       .sort(),
-    ['getCatalogueStatus', 'getGame', 'refreshInfo', 'search', 'write']
+    ['clearCatalogue', 'getCatalogueBytes', 'getCatalogueStatus', 'getGame', 'refreshInfo', 'search', 'write']
   );
 });

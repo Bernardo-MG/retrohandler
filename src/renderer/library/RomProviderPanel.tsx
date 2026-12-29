@@ -39,9 +39,13 @@ export function RomProviderPanel(props: RomProviderProps) {
   }
 
   return (
-    <fieldset disabled={busy || searching}>
+    <fieldset className="release-panel" disabled={busy || searching}>
       <legend>Provider metadata and enrichment</legend>
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
       <label>
         Metadata provider{' '}
         <select value={provider} onChange={(e) => changeProvider(e.target.value)}>
@@ -54,7 +58,7 @@ export function RomProviderPanel(props: RomProviderProps) {
         </select>
       </label>
       {detail && (
-        <div>
+        <div className="provider-search">
           <label>
             Search title <input value={query} onChange={(e) => changeQuery(e.target.value)} />
           </label>
@@ -73,17 +77,19 @@ export function RomProviderPanel(props: RomProviderProps) {
               ))}
             </select>
           </label>
-          {METADATA_FIELDS.map((field) => (
-            <label key={field}>
-              <input
-                type="checkbox"
-                checked={fields.includes(field)}
-                onChange={(e) => toggleField(field, e.target.checked)}
-              />
-              {field}
-            </label>
-          ))}
-          <button disabled={!canApply} onClick={apply}>
+          <div className="provider-options">
+            {METADATA_FIELDS.map((field) => (
+              <label key={field}>
+                <input
+                  type="checkbox"
+                  checked={fields.includes(field)}
+                  onChange={(e) => toggleField(field, e.target.checked)}
+                />
+                {field}
+              </label>
+            ))}
+          </div>
+          <button className="primary" disabled={!canApply} onClick={apply}>
             Apply selected fields
           </button>
         </div>
@@ -99,17 +105,19 @@ export function RomProviderPanel(props: RomProviderProps) {
           ))}
         </select>
       </label>
-      {ARTWORK_TYPES.filter((type) => supported.includes(type)).map((type) => (
-        <label key={type}>
-          <input
-            type="checkbox"
-            checked={types.includes(type)}
-            onChange={(e) => toggleType(type, e.target.checked)}
-          />
-          {type}
-        </label>
-      ))}
-      <button disabled={!canEnrich} onClick={confirmEnrichment}>
+      <div className="provider-options">
+        {ARTWORK_TYPES.filter((type) => supported.includes(type)).map((type) => (
+          <label key={type}>
+            <input
+              type="checkbox"
+              checked={types.includes(type)}
+              onChange={(e) => toggleType(type, e.target.checked)}
+            />
+            {type}
+          </label>
+        ))}
+      </div>
+      <button className="primary" disabled={!canEnrich} onClick={confirmEnrichment}>
         Enrich {systemId ?? 'all systems'}
       </button>
     </fieldset>

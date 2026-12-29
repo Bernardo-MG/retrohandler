@@ -47,18 +47,34 @@ test('DAT import and ROM inspection refresh matches within their respective tran
     };
     roms.saveInspection(target, inspection);
     assert.equal(reader.matchesForRom('rom').length, 0);
-    const receipt = catalogues.importDat(definition, false)!;
+    const receipt = catalogues.importDat(definition, 'nes', false)!;
     assert.equal(reader.matchesForRom('rom').length, 1);
-    assert.equal(catalogues.importDat(definition, false), null);
+    assert.equal(catalogues.importDat(definition, 'nes', false), null);
     executor.execute({
       sql: "CREATE TRIGGER reject_match BEFORE INSERT ON rom_dat_matches BEGIN SELECT RAISE(ABORT, 'match rejected'); END"
     });
-    assert.throws(() => catalogues.importDat(definition, true), /match rejected/);
+    assert.throws(() => catalogues.importDat(definition, 'nes', true), /match rejected/);
     assert.equal(reader.matchesForRom('rom').length, 1);
     assert.throws(() => roms.saveInspection(reader.targetsForRom('rom')[0], inspection), /match rejected/);
     assert.equal(reader.matchesForRom('rom').length, 1);
     assert.equal(reader.contentsForRom('rom').length, 1);
     executor.execute({ sql: 'DROP TRIGGER reject_match' });
+    assert.equal(catalogues.assignSystem(receipt.id, 'snes'), true);
+    assert.equal(reader.matchesForRom('rom').length, 0);
+    assert.equal(catalogues.listDats()[0].systemId, 'snes');
+    const conflict = catalogues.importDat(definition, 'nes', false)!;
+    assert.throws(() => catalogues.assignSystem(receipt.id, 'nes'), /already exists/);
+    assert.equal(catalogues.removeDat(conflict.id), true);
+    executor.execute({
+      sql: "CREATE TRIGGER reject_match BEFORE INSERT ON rom_dat_matches BEGIN SELECT RAISE(ABORT, 'match rejected'); END"
+    });
+    assert.throws(() => catalogues.assignSystem(receipt.id, 'nes'), /match rejected/);
+    assert.equal(catalogues.listDats()[0].systemId, 'snes');
+    assert.equal(reader.matchesForRom('rom').length, 0);
+    executor.execute({ sql: 'DROP TRIGGER reject_match' });
+    assert.equal(catalogues.assignSystem(receipt.id, 'nes'), true);
+    assert.equal(catalogues.assignSystem(receipt.id, 'nes'), true);
+    assert.equal(reader.matchesForRom('rom').length, 1);
     assert.equal(catalogues.removeDat(receipt.id), true);
     assert.equal(reader.matchesForRom('rom').length, 0);
   } finally {

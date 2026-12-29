@@ -27,12 +27,12 @@ export class SystemConfigurationStore {
     return this.current;
   }
 
-  public reset(): SystemConfigurationSnapshot {
-    return this.commit(createDefaultSystemCatalogue());
+  public reset(referencedSystems: readonly string[] = []): SystemConfigurationSnapshot {
+    return this.commit(createDefaultSystemCatalogue(), referencedSystems);
   }
 
-  public save(value: unknown): SystemConfigurationSnapshot {
-    return this.commit(new SystemCatalogue(value));
+  public save(value: unknown, referencedSystems: readonly string[] = []): SystemConfigurationSnapshot {
+    return this.commit(new SystemCatalogue(value), referencedSystems);
   }
 
   public snapshot(): SystemConfigurationSnapshot {
@@ -41,9 +41,14 @@ export class SystemConfigurationStore {
 
   // Private methods
 
-  private commit(next: SystemCatalogue): SystemConfigurationSnapshot {
+  private commit(next: SystemCatalogue, referencedSystems: readonly string[]): SystemConfigurationSnapshot {
     if (!this.writable) {
       throw new Error(this.warning ?? 'System configuration is read-only.');
+    }
+    for (const id of referencedSystems) {
+      if (!next.get(id)) {
+        throw new Error(`System ${id} is referenced by registered ROMs or DAT catalogues.`);
+      }
     }
     this.file.write(next.snapshot());
     this.current = next;

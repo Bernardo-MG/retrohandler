@@ -1,6 +1,7 @@
-import { BrowserWindow, dialog, nativeTheme, screen, type IpcMain } from 'electron';
+import path from 'node:path';
+import { BrowserWindow, dialog, screen, shell, type IpcMain } from 'electron';
 import { channels } from '../../contracts/ipc-channels';
-import type { CacheCleanupReceipt } from '../../contracts/settings/storage';
+import type { ArtworkCleanupResult } from '../../contracts/settings/storage';
 import type { StorageService } from './storage-service';
 import { SettingsStore } from './settings-store';
 import { restoreWindowBounds } from './window-bounds';
@@ -11,14 +12,9 @@ export function registerSettingsIpc(
   ipcMain: Pick<IpcMain, 'handle'>
 ): void {
   ipcMain.handle(channels.getSettings, () => store.snapshot());
-  ipcMain.handle(channels.saveSettings, (_event, raw: unknown) => {
-    const settings = store.update(raw);
-    nativeTheme.themeSource = settings.appearance.theme;
-    return settings;
-  });
+  ipcMain.handle(channels.saveSettings, (_event, raw: unknown) => store.update(raw));
   ipcMain.handle(channels.resetSettings, (event) => {
     const settings = store.reset();
-    nativeTheme.themeSource = settings.appearance.theme;
     const window = BrowserWindow.fromWebContents(event.sender);
     if (window && !window.isDestroyed()) {
       if (window.isMaximized()) {
@@ -35,8 +31,14 @@ export function registerSettingsIpc(
     return settings;
   });
   ipcMain.handle(channels.getStorageInfo, () => storage.inspect());
+  ipcMain.handle(channels.openStorageFolder, async () => {
+    const error = await shell.openPath(path.dirname(store.filePath));
+    if (error) {
+      throw new Error(error);
+    }
+  });
   let cleaning = false;
-  ipcMain.handle(channels.cleanupArtworkCache, async (): Promise<CacheCleanupReceipt> => {
+  ipcMain.handle(channels.cleanupArtworkCache, async (): Promise<ArtworkCleanupResult> => {
     if (cleaning) {
       throw new Error('Artwork cleanup is already running.');
     }

@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { defaultSettings } from '../../src/contracts/settings/default-settings';
 import { SettingsController } from '../../src/renderer/settings/SettingsController';
 
 const reject = async (): Promise<never> => {
@@ -8,18 +7,13 @@ const reject = async (): Promise<never> => {
 };
 
 describe('SettingsController', () => {
-  it('surfaces storage and reset failures without leaving the dialog busy', async () => {
-    const controller = new SettingsController(
-      {
-        getSettings: async () => assert.fail('Unexpected settings read'),
-        getStorageInfo: reject,
-        chooseExportFolder: reject,
-        cleanupArtworkCache: reject,
-        saveSettings: reject,
-        resetSettings: reject
-      },
-      defaultSettings()
-    );
+  it('surfaces storage operation failures without leaving the dialog busy', async () => {
+    const controller = new SettingsController({
+      clearMetadataCatalogue: async () => assert.fail('Unexpected catalogue cleanup'),
+      openStorageFolder: reject,
+      getStorageInfo: reject,
+      cleanupArtworkCache: reject
+    });
 
     await controller.refreshStorage();
     assert.equal(controller.getSnapshot().storageLoading, false);
@@ -27,10 +21,8 @@ describe('SettingsController', () => {
     assert.match(controller.getSnapshot().storageError, /Unavailable/);
     await controller.cleanup();
     assert.equal(controller.getSnapshot().busy, false);
-    await controller.chooseDestination();
-    assert.match(controller.getSnapshot().error, /Unavailable/);
-    await controller.reset(() => assert.fail('Unexpected reset'));
+    await controller.openStorageFolder();
     assert.equal(controller.getSnapshot().busy, false);
-    assert.match(controller.getSnapshot().error, /Unavailable/);
+    assert.match(controller.getSnapshot().storageError, /Unavailable/);
   });
 });

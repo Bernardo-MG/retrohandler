@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CompletenessEvaluator } from '../../src/domain/services/completeness';
-import type { DatGameComparisonInput } from '../../src/domain/services/dat-definition';
+import type { DatGameComparisonInput } from '../../src/domain/model/dat-definition';
 import type {
   ClassifiedContent,
   FileObservation,
@@ -62,4 +62,39 @@ test('completeness uses classified evidence rather than filename extensions', ()
     ).status,
     'unknown'
   );
+});
+
+test('recorded coverage preserves independent releases and uncertain evidence', () => {
+  const evaluator = new CompletenessEvaluator();
+  const twoEntries = { ...game, entries: [...game.entries, { ...game.entries[0], id: 2 }] };
+  const first = { files, contents: [payload], matches };
+  const second = { ...first, matches: [{ ...matches[0], datEntryId: 2 }] };
+  const unmatched = { ...first, matches: [] };
+  const pending = {
+    ...unmatched,
+    files: files.map((item) => ({ ...item, file: { ...item.file, inspectionStatus: 'pending' as const } }))
+  };
+  const unsupported = {
+    ...unmatched,
+    files: files.map((item) => ({
+      ...item,
+      file: { ...item.file, inspectionStatus: 'unsupported' as const }
+    }))
+  };
+  const other = { ...game, id: 2 };
+  assert.equal(evaluator.recordedCoverage([twoEntries], [first, second]).get(1), 'partial');
+  assert.equal(evaluator.recordedCoverage([game], [pending, first]).get(1), 'complete');
+  assert.equal(evaluator.recordedCoverage([other], [unmatched, pending]).get(2), 'unknown');
+  assert.equal(evaluator.recordedCoverage([other], [unsupported]).get(2), 'unknown');
+  assert.equal(evaluator.recordedCoverage([other], [first, unmatched]).get(2), 'missing');
+  assert.equal(evaluator.recordedCoverage([{ ...game, entries: [] }], []).get(1), 'unknown');
+});
+
+test('recorded coverage handles large catalogues with shared unmatched evidence', () => {
+  const evaluator = new CompletenessEvaluator();
+  const games = Array.from({ length: 10000 }, (_, index) => ({ ...game, id: index + 1 }));
+  const contexts = Array.from({ length: 1000 }, () => ({ files, contents: [payload], matches: [] }));
+  const results = evaluator.recordedCoverage(games, contexts);
+  assert.equal(results.size, games.length);
+  assert.ok([...results.values()].every((status) => status === 'missing'));
 });

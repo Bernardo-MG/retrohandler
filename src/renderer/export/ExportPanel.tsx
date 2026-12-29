@@ -1,3 +1,4 @@
+import { useExportDialog } from './useExportDialog';
 import { MAX_EXPORT_MAPPING_LENGTH } from '../../contracts/plugins/export';
 import { useExport, type ExportViewModel, type ExportPanelProps } from './useExport';
 
@@ -8,6 +9,8 @@ export function ExportPanel(props: ExportPanelProps) {
 }
 
 function ExportPanelView({ model }: { model: ExportViewModel }) {
+  const { dialog, cancel } = useExportDialog(model);
+
   const {
     systemId,
     onClose,
@@ -37,8 +40,8 @@ function ExportPanelView({ model }: { model: ExportViewModel }) {
   } = model;
 
   return (
-    <div className="export-overlay">
-      <section className="export-panel" role="dialog" aria-modal="true" aria-label="Configuration export">
+    <dialog ref={dialog} className="export-overlay" aria-label="Configuration export" onCancel={cancel}>
+      <section className="export-panel">
         <div className="metadata-heading">
           <div>
             <h2>Configuration export</h2>
@@ -204,6 +207,6 @@ function ExportPanelView({ model }: { model: ExportViewModel }) {
           </div>
         )}
       </section>
-    </div>
+    </dialog>
   );
 }

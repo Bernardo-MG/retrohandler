@@ -214,7 +214,6 @@ async function libraryFixture(
   const started = new Promise<void>((resolve) => {
     inspectionStarted = resolve;
   });
-  let replace = false;
   const definition = {
     name: 'Catalogue',
     games: [
@@ -228,10 +227,12 @@ async function libraryFixture(
   registerIdentificationIpc(
     {
       listDats: () => dats.listDats(),
+      queryDatGames: () => ({ items: [], total: 0 }),
+      getDatCoverage: () => ({ complete: 0, partial: 0, missing: 0, unknown: 0 }),
+      getDatGame: () => null,
+      assignDatSystem: (id, systemId) => dats.assignSystem(id, systemId),
       removeDat: (id) => dats.removeDat(id),
-      importDat: async (_filename, confirm) =>
-        dats.importDat(definition, false) ??
-        ((await confirm(definition.name)) ? dats.importDat(definition, true) : null),
+      importDat: async (_filename, systemId, replace) => dats.importDat(definition, systemId, replace),
       evaluateRom: async () => pending,
       compareRom: async () => ({
         gameId: 1,
@@ -251,11 +252,11 @@ async function libraryFixture(
     },
     lifecycle,
     {
-      showOpenDialog: async () => ({ canceled: false, filePaths: [path.join(root, 'catalogue.dat')] }),
-      showMessageBox: async () => ({ response: replace ? 1 : 0, checkboxChecked: false })
+      showOpenDialog: async () => ({ canceled: false, filePaths: [path.join(root, 'catalogue.dat')] })
     },
     operations,
-    lifecycle.signal
+    lifecycle.signal,
+    (id) => id === 'nes'
   );
   const exportLibrary = new SqliteLibraryExportRepository(database.executor);
   const exporters = new Registry<ExportService>();
@@ -297,9 +298,6 @@ async function libraryFixture(
     database,
     imageId,
     started,
-    allowReplacement: () => {
-      replace = true;
-    },
     exported: () => exported
   };
 }
@@ -311,7 +309,7 @@ test('library IPC scans, browses, groups, assigns systems, relocates and removes
     assert.equal(await api.chooseRomFolder(), romDirectory);
     const scan = await api.scanRoms(romDirectory, 'nes', 'scan');
     assert.equal(scan.roms.length, 1);
-    assert.equal(progress.length, 1);
+    assert.equal(progress.length, 2);
     unsubscribe();
     const id = scan.roms[0].id;
     assert.equal((await api.getLibraryStatistics()).total.romCount, 1);
@@ -389,14 +387,17 @@ test('library IPC applies selected metadata and independent artwork types, and r
   }));
 
 test('library DAT replacement is confirmed and inspection cancellation is sender-owned', () =>
-  withLibrary(async ({ api, other, romDirectory, started, allowReplacement }) => {
+  withLibrary(async ({ api, other, romDirectory, started }) => {
     const [rom] = (await api.scanRoms(romDirectory, 'nes', 'scan')).roms;
-    const imported = await api.importDatCatalogue();
+    const filename = await api.chooseDatFile();
+    assert.ok(filename);
+    await assert.rejects(api.importDatCatalogue(filename, 'unknown', false), /Unknown system ID/);
+    await assert.rejects(api.importDatCatalogue('relative.dat', 'nes', false), /Invalid DAT import/);
+    const imported = await api.importDatCatalogue(filename, 'nes', false);
     assert.ok(imported);
-    assert.equal(await api.importDatCatalogue(), null);
+    assert.equal(await api.importDatCatalogue(filename, 'nes', false), null);
     assert.equal((await api.listDatCatalogues()).length, 1);
-    allowReplacement();
-    assert.equal((await api.importDatCatalogue())?.id, imported.id);
+    assert.equal((await api.importDatCatalogue(filename, 'nes', true))?.id, imported.id);
     const progress: unknown[] = [];
     const unsubscribe = api.onInspectionProgress((update) => progress.push(update));
     const inspection = api.inspectRom(rom.id, 'inspect');
@@ -410,6 +411,8 @@ test('library DAT replacement is confirmed and inspection cancellation is sender
     unsubscribe();
     assert.equal((await api.getRomIdentification(rom.id)).status, 'pending');
     assert.equal((await api.compareRom(rom.id, 1)).completeness.status, 'missing');
+    await assert.rejects(api.assignDatSystem(imported.id, 'unknown'), /Unknown system ID/);
+    assert.equal(await api.assignDatSystem(imported.id, 'nes'), true);
     assert.equal(await api.removeDatCatalogue(imported.id), true);
     assert.deepEqual(await api.listDatCatalogues(), []);
   }));

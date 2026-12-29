@@ -1,12 +1,8 @@
+import type { DatCatalogueSummary } from '../../domain/model/dat-catalogue';
 import type { RomData } from '../../domain/model/rom';
 import type { ScanProgress, ScanWarning } from './rom-scan';
 import type { RomFileDetails } from './rom-file-details';
-import type {
-  Identification,
-  DatCatalogueReceipt,
-  DatComparison,
-  FileInspectionReceipt
-} from '../identification';
+import type { Identification, DatComparison, FileInspectionReceipt } from '../identification';
 import type {
   LibraryBrowseQuery,
   LibraryEntry,
@@ -25,6 +21,8 @@ import type {
 } from '../metadata/rom-metadata';
 import type { CoverLookup, CoverSearch } from '../plugins/artwork';
 import type { RegistryIdentity } from '../registry-identity';
+
+import type { DatGameQuery, DatGameRecord, DatGameDetails, DatCoverage } from '../dat-browse';
 
 export interface RomScanReceipt {
   root: string;
@@ -84,8 +82,17 @@ export interface LibraryApi {
   renameGameGroup(id: number, title: string): Promise<GameGroup>;
   setGameGroup(gameId: number | null, romIds: readonly string[]): Promise<number>;
   removeGameGroup(id: number): Promise<boolean>;
-  listDatCatalogues(): Promise<DatCatalogueReceipt[]>;
-  importDatCatalogue(): Promise<DatCatalogueReceipt | null>;
+  queryDatGames(query: DatGameQuery): Promise<LibraryPage<DatGameRecord>>;
+  getDatCoverage(datId: number): Promise<DatCoverage>;
+  getDatGame(id: number): Promise<DatGameDetails | null>;
+  listDatCatalogues(): Promise<DatCatalogueSummary[]>;
+  chooseDatFile(): Promise<string | null>;
+  importDatCatalogue(
+    filename: string,
+    systemId: string,
+    replaceExisting: boolean
+  ): Promise<DatCatalogueSummary | null>;
+  assignDatSystem(id: number, systemId: string): Promise<boolean>;
   removeDatCatalogue(id: number): Promise<boolean>;
   inspectRom(romId: string, jobId: string): Promise<FileInspectionReceipt[]>;
   inspectSystem(systemId: string, jobId: string): Promise<FileInspectionReceipt[]>;

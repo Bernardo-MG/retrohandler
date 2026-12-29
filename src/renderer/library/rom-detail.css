@@ -1,0 +1,160 @@
+.release-panel {
+  min-width: 0;
+  margin: 0 0 20px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.release-panel legend {
+  padding: 0 8px;
+  font-weight: 700;
+}
+
+.release-actions,
+.provider-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.release-actions p {
+  flex: 1 1 180px;
+  margin: 0;
+}
+
+.release-files {
+  max-height: 240px;
+  overflow: auto;
+  padding-left: 24px;
+}
+
+.release-form,
+.release-artwork {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 12px;
+  margin: 12px 0;
+}
+
+.release-panel label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.release-panel input:not([type='checkbox']),
+.release-panel select,
+.release-panel textarea {
+  min-width: 0;
+  max-width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--control-border);
+  border-radius: 6px;
+  background: var(--control-background);
+  color: var(--text);
+  font: inherit;
+}
+
+.release-panel button:not(.primary) {
+  min-width: 0;
+  max-width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--control-border);
+  border-radius: 6px;
+  background: var(--button-background);
+  color: var(--text);
+  font: inherit;
+}
+
+.release-panel textarea {
+  min-height: 100px;
+  resize: vertical;
+}
+
+.release-panel button:not(.primary):not(:disabled):hover {
+  background: var(--button-hover);
+}
+
+.release-artwork-card,
+.release-artwork-item {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.release-artwork-card {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.release-artwork img {
+  width: 100%;
+  max-width: 180px;
+  height: 120px;
+  object-fit: contain;
+}
+
+.provider-search {
+  display: grid;
+  gap: 12px;
+  margin: 12px 0;
+  padding: 12px 0;
+  border-block: 1px solid var(--border);
+}
+
+.provider-search button {
+  justify-self: start;
+}
+
+.provider-options {
+  margin: 12px 0;
+}
+
+.provider-options label {
+  flex-direction: row;
+  align-items: center;
+}
+
+.release-description {
+  grid-column: 1 / -1;
+}
+
+.release-artwork-card {
+  overflow-wrap: anywhere;
+}
+
+.release-artwork-item {
+  width: 100%;
+}
+
+.release-panel > label,
+.provider-search > label {
+  max-width: 640px;
+}
+
+.release-tabs button {
+  text-transform: capitalize;
+}
+
+.release-panel h3 {
+  font-size: 18px;
+  margin: 12px 0;
+}
+
+.release-panel section > p {
+  line-height: 1.6;
+}
+
+.release-panel .release-tabs button[aria-pressed='true'] {
+  background: var(--primary);
+  color: white;
+}

@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { SettingsPatch } from '../../src/contracts/settings/settings';
 import type { StorageInfo } from '../../src/contracts/settings/storage';
 import type { ExportOptions } from '../../src/contracts/plugins/export';
 import { defaultSettings } from '../../src/contracts/settings/default-settings';
@@ -62,6 +61,8 @@ test('export prepares current options automatically and reports completion', asy
 
 const storage: StorageInfo = {
   databasePath: '/db',
+  databaseBytes: 456,
+  providerCaches: [],
   settingsPath: '/settings',
   artworkPath: '/artwork',
   artworkFiles: 3,
@@ -70,60 +71,33 @@ const storage: StorageInfo = {
   reclaimableBytes: 10
 };
 
-test('settings edits are independent of saved settings; persistence sends only editable fields', async () => {
-  const initial = defaultSettings();
-  const patches: SettingsPatch[] = [];
-  const controller = new SettingsController(
-    {
-      getSettings: async () => assert.fail('Unexpected settings read'),
-      getStorageInfo: async () => storage,
-      chooseExportFolder: async () => '/export',
-      cleanupArtworkCache: async () => ({ removedFiles: 1, removedBytes: 10, failedFiles: 0 }),
-      saveSettings: async (patch) => {
-        patches.push(patch);
-        return { ...initial, ...patch };
-      },
-      resetSettings: async () => defaultSettings()
-    },
-    initial
-  );
-  controller.changeTheme('light');
-  controller.updateLibrary({ systemId: 'nes' });
-  await controller.chooseDestination();
+test('artwork cleanup reports the result and refreshes storage', async () => {
+  const controller = new SettingsController({
+    clearMetadataCatalogue: async () => assert.fail('Unexpected catalogue cleanup'),
+    openStorageFolder: async () => {},
+    getStorageInfo: async () => storage,
+    cleanupArtworkCache: async () => ({ removedFiles: 1, removedBytes: 10, failedFiles: 0 })
+  });
   await controller.cleanup();
   assert.match(controller.getSnapshot().notice, /1 files removed/);
   assert.equal(controller.getSnapshot().storage, storage);
-  assert.equal(initial.appearance.theme, 'dark');
-  assert.equal(initial.export.destination, '');
-  await controller.save((saved) => assert.equal(saved.appearance.theme, 'light'));
-  assert.deepEqual(Object.keys(patches[0]).sort(), ['appearance', 'export', 'library', 'metadata']);
-  assert.equal(patches[0].export?.destination, '/export');
+  assert.equal(controller.getSnapshot().busy, false);
 });
 
-test('settings failure releases busy and stale storage responses are ignored', async () => {
+test('stale storage responses are ignored', async () => {
   const pending = deferred<StorageInfo>();
   let requests = 0;
-  const controller = new SettingsController(
-    {
-      getSettings: async () => assert.fail('Unexpected settings read'),
-      getStorageInfo: () => (++requests === 1 ? pending.promise : Promise.resolve(storage)),
-      chooseExportFolder: async () => null,
-      cleanupArtworkCache: async () => ({ removedFiles: 0, removedBytes: 0, failedFiles: 0 }),
-      saveSettings: async () => {
-        throw new Error('disk error');
-      },
-      resetSettings: async () => defaultSettings()
-    },
-    defaultSettings()
-  );
+  const controller = new SettingsController({
+    clearMetadataCatalogue: async () => assert.fail('Unexpected catalogue cleanup'),
+    openStorageFolder: async () => {},
+    getStorageInfo: () => (++requests === 1 ? pending.promise : Promise.resolve(storage)),
+    cleanupArtworkCache: async () => ({ removedFiles: 0, removedBytes: 0, failedFiles: 0 })
+  });
   const old = controller.refreshStorage();
   await controller.refreshStorage();
   pending.resolve({ ...storage, artworkFiles: 999 });
   await old;
   assert.equal(controller.getSnapshot().storage?.artworkFiles, 3);
-  await controller.save(() => assert.fail('saved'));
-  assert.equal(controller.getSnapshot().busy, false);
-  assert.match(controller.getSnapshot().error, /disk error/);
 });
 
 test('preferences serialize export saves, accept saved snapshots and report failures', async () => {

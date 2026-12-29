@@ -12,10 +12,3 @@ export interface FileInspectionReceipt {
   status: 'cached' | 'inspected' | 'unsupported' | 'error' | 'missing';
   message?: string;
 }
-
-export interface DatCatalogueReceipt {
-  id: number;
-  name: string;
-  games: number;
-  entries: number;
-}

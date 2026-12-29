@@ -19,6 +19,7 @@ const requests: [keyof DesktopApi, string, unknown[]][] = [
   ['getSystemConfiguration', 'systems:get', []],
   ['saveSystemConfiguration', 'systems:save', ['catalogue']],
   ['resetSystemConfiguration', 'systems:reset', []],
+  ['listPlugins', 'plugins:list', []],
   ['listPluginConfigurations', 'plugins:list-configurations', []],
   ['listExporters', 'plugins:list-exporters', []],
   ['listMetadataProviders', 'plugins:list-metadata-providers', []],
@@ -29,6 +30,7 @@ const requests: [keyof DesktopApi, string, unknown[]][] = [
   ['saveSettings', 'settings:save', ['patch']],
   ['resetSettings', 'settings:reset', []],
   ['getStorageInfo', 'settings:storage', []],
+  ['openStorageFolder', 'settings:open-storage', []],
   ['cleanupArtworkCache', 'settings:cleanup-artwork', []],
   ['chooseExportFolder', 'export:choose', []],
   ['prepareExport', 'export:prepare', ['retropie', 'options']],
@@ -36,6 +38,7 @@ const requests: [keyof DesktopApi, string, unknown[]][] = [
   ['discardExport', 'export:discard', ['preparation']],
   ['listMetadataCatalogueProviders', 'metadata:catalogue-providers', []],
   ['getMetadataCatalogueStatus', 'metadata:catalogue-status', ['provider']],
+  ['clearMetadataCatalogue', 'metadata:catalogue-clear', ['provider']],
   ['refreshMetadataCatalogue', 'metadata:catalogue-refresh', ['provider', 'job']],
   ['cancelMetadataCatalogueUpdate', 'metadata:catalogue-cancel', ['job']],
   ['searchMetadata', 'metadata:search', ['launchbox', 'query', 'system']]
