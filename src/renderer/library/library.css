@@ -369,6 +369,33 @@
   text-transform: capitalize;
 }
 
+.release-status[data-status='verified'],
+.release-status[data-status='complete'] {
+  background: var(--success-background);
+  color: var(--success-text);
+}
+
+.release-status[data-status='probable'],
+.release-status[data-status='partial'],
+.release-status[data-status='ambiguous'] {
+  background: #40331e;
+  color: #f5d28a;
+}
+
+.release-status[data-status='missing'] {
+  background: var(--error-background);
+  color: var(--error-text);
+}
+
+.release-status[data-status='pending'] {
+  background: #25364e;
+  color: #b6d5ff;
+}
+
+.release-status[data-status='unknown'] {
+  color: var(--muted);
+}
+
 .library-pagination > span {
   margin-right: auto;
   color: var(--muted);

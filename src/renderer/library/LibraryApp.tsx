@@ -9,7 +9,18 @@ import { AppShell } from '../app/AppShell';
 import { DatWorkspace } from '../dats/DatWorkspace';
 import { AssignedCatalogues } from './AssignedCatalogues';
 
+import type { LibraryEntry } from '../../contracts/library/library-browse';
 import { useLibraryAppView } from './useLibraryAppView';
+
+function releaseStatus(entry: LibraryEntry) {
+  if (entry.identificationStatus === 'ambiguous') {
+    return 'ambiguous';
+  }
+  if (entry.identificationStatus === 'verified' || entry.identificationStatus === 'probable') {
+    return entry.completeness?.status ?? 'unknown';
+  }
+  return 'unknown';
+}
 
 export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
   const {
@@ -304,8 +315,8 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
                     <span>
                       {r.systemId} · {r.gameTitle ?? '—'} · {r.fileCount} files
                     </span>
-                    <span>
-                      {r.identificationStatus} · {r.completeness?.status ?? 'unknown'}
+                    <span className="release-status" data-status={releaseStatus(r)}>
+                      {releaseStatus(r)}
                     </span>
                   </li>
                 ))}
@@ -319,8 +330,7 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
                     {!m.appliedQuery.systemId && <th>System</th>}
                     <th>Group</th>
                     <th>Files</th>
-                    <th>Identification</th>
-                    <th>Completeness</th>
+                    <th>Status</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -343,9 +353,10 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
                       <td>{r.gameTitle ?? '—'}</td>
                       <td>{r.fileCount}</td>
                       <td>
-                        <span className="release-status">{r.identificationStatus}</span>
+                        <span className="release-status" data-status={releaseStatus(r)}>
+                          {releaseStatus(r)}
+                        </span>
                       </td>
-                      <td>{r.completeness?.status ?? 'unknown'}</td>
                     </tr>
                   ))}
                 </tbody>
