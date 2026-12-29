@@ -31,6 +31,7 @@ export function sameInspectionTarget(left: InspectionTarget, right: InspectionTa
 }
 
 export interface RomRepository {
+  rebuildMatches(scope: 'file' | 'rom' | 'system', id: number | string): void;
   saveInspections(inspections: readonly { target: InspectionTarget; inspection: FileInspection }[]): void;
   saveInspection(target: InspectionTarget, inspection: FileInspection): void;
   register(

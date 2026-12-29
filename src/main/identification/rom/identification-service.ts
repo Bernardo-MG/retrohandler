@@ -1,7 +1,6 @@
 import type { DatCatalogueSummary } from '../../../domain/model/dat-catalogue';
 import type { Identification, DatComparison } from '../../../domain/services/identification-result';
 import {
-  sameInspectionTarget,
   type InspectionTarget,
   type RomRepository
 } from '../../../domain/repositories/rom';
@@ -12,7 +11,7 @@ import type { IdentificationReader } from '../identification-reader';
 import { throwIfCancelled } from '../../components/cancellation';
 import { DatCatalogueReader } from '../dat/dat-catalogue-reader';
 import { CompletenessEvaluator } from '../../../domain/services/completeness';
-import type { RomContentInspector, InspectionObservation } from './content-inspector';
+import type { RomContentInspector } from './content-inspector';
 import { DiscDescriptorReader } from '../../rom/disc-descriptor-reader';
 import { DescriptorInventoryReader } from './descriptor-inventory';
 
@@ -30,8 +29,8 @@ export class IdentificationService {
   constructor(
     private readonly reader: IdentificationReader,
     private readonly catalogues: DatCatalogueRepository,
-    private readonly roms: Pick<RomRepository, 'saveInspection' | 'saveInspections'>,
-    private readonly inspector: RomContentInspector,
+    private readonly roms: Pick<RomRepository, 'rebuildMatches'>,
+    _inspector: RomContentInspector,
     private readonly datReader = new DatCatalogueReader(),
     private readonly evaluator = new CompletenessEvaluator(),
     private readonly descriptors = new DescriptorInventoryReader(),
@@ -47,7 +46,6 @@ export class IdentificationService {
   /** A selected catalogue definition remains comparable even when no content matches it. */
   public async compareRom(romId: string, datGameId: number, signal?: AbortSignal): Promise<DatComparison> {
     const files = await this.observeRom(romId, signal);
-    this.assertSnapshot(romId, files);
     throwIfCancelled(signal);
     const game = this.reader.findDefinitionForRom(datGameId, romId);
     if (!game) {
@@ -59,7 +57,6 @@ export class IdentificationService {
   public async evaluateRom(romId: string, signal?: AbortSignal): Promise<Identification> {
     const files = await this.observeRom(romId, signal);
     const descriptors = await this.descriptors.read(files, signal);
-    this.assertSnapshot(romId, files);
     throwIfCancelled(signal);
     return this.evaluator.evaluate(
       this.reader.definitionsForRom(romId),
@@ -140,21 +137,23 @@ export class IdentificationService {
     if (!target) {
       throw new Error('Registered physical file not found.');
     }
-    return this.inspectTarget(target, signal);
+    throwIfCancelled(signal);
+    this.roms.rebuildMatches('file', id);
+    return this.recordedReceipt(target);
   }
 
   public async inspectRom(
     romId: string,
     options: IdentificationOptions = {}
   ): Promise<FileInspectionReceipt[]> {
-    return this.inspectTargets(this.romTargets(romId), options);
+    return this.rebuild('rom', romId, this.romTargets(romId), options);
   }
 
   public async inspectSystem(
     systemId: string,
     options: IdentificationOptions = {}
   ): Promise<FileInspectionReceipt[]> {
-    return this.inspectTargets(this.reader.targetsForSystem(systemId), options);
+    return this.rebuild('system', systemId, this.reader.targetsForSystem(systemId), options);
   }
 
   public listDats(): DatCatalogueSummary[] {
@@ -166,23 +165,6 @@ export class IdentificationService {
   }
 
   // Private methods
-
-  private assertSnapshot(romId: string, files: readonly FileObservation[]): void {
-    const current = this.reader.targetsForRom(romId);
-    if (
-      current.length !== files.length ||
-      current.some((target, index) => !sameInspectionTarget(target, files[index].file))
-    ) {
-      throw new Error('ROM files changed during identification.');
-    }
-  }
-
-  private assertTarget(target: InspectionTarget): void {
-    const current = this.reader.findTarget(target.id);
-    if (!current || !sameInspectionTarget(current, target)) {
-      throw new Error('Registered physical file changed during inspection.');
-    }
-  }
 
   private comparisonContext(romId: string, files: readonly FileObservation[]) {
     const auxiliary = (name: string) =>
@@ -216,75 +198,28 @@ export class IdentificationService {
     return [...releases].map(([romId, files]) => this.comparisonContext(romId, files));
   }
 
-  private async inspectTarget(
-    target: InspectionTarget,
-    signal?: AbortSignal,
-    save: RomRepository['saveInspection'] = (target, inspection) =>
-      this.roms.saveInspection(target, inspection)
-  ): Promise<FileInspectionReceipt> {
-    throwIfCancelled(signal);
-    let observation: InspectionObservation;
-    try {
-      observation = await this.inspector.inspect(target, signal);
-      await observation.identity.assertUnchanged('Physical file changed during inspection.');
-    } catch (error) {
-      throwIfCancelled(signal);
-      this.assertTarget(target);
-      const message = error instanceof Error ? error.message : String(error);
-      // A missing file does not erase the last known identity. Availability is evaluated separately.
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-        return { fileId: target.id, status: 'missing', message };
-      }
-      save(target, {
-        status: 'error',
-        bytes: target.bytes,
-        modifiedAt: target.modifiedAt,
-        contents: []
-      });
-      return { fileId: target.id, status: 'error', message };
-    }
-    throwIfCancelled(signal);
-    if (observation.inspection) {
-      save(target, observation.inspection);
-      return { fileId: target.id, status: observation.inspection.status };
-    }
-    this.assertTarget(target);
-    return { fileId: target.id, status: 'cached' };
+  private recordedReceipt(target: InspectionTarget): FileInspectionReceipt {
+    return {
+      fileId: target.id,
+      status: target.inspectionStatus === 'pending' ? 'error' :
+        target.inspectionStatus === 'inspected' ? 'cached' : target.inspectionStatus,
+      ...(target.inspectionStatus === 'pending' ? { message: 'Scan ROMs to collect fingerprints.' } : {})
+    };
   }
 
-  private async inspectTargets(
-    targets: readonly InspectionTarget[],
-    options: IdentificationOptions
-  ): Promise<FileInspectionReceipt[]> {
+  private rebuild(
+    scope: 'rom' | 'system', id: string, targets: readonly InspectionTarget[], options: IdentificationOptions
+  ): FileInspectionReceipt[] {
     throwIfCancelled(options.signal);
-    const receipts: FileInspectionReceipt[] = [];
-    for (let offset = 0; offset < targets.length; offset += 100) {
-      const pending: Parameters<RomRepository['saveInspections']>[0][number][] = [];
-      const batch: FileInspectionReceipt[] = [];
-      for (const target of targets.slice(offset, offset + 100)) {
-        batch.push(
-          await this.inspectTarget(target, options.signal, (target, inspection) => {
-            pending.push({ target, inspection });
-          })
-        );
-      }
-      throwIfCancelled(options.signal);
-      this.roms.saveInspections(pending);
-      for (const receipt of batch) {
-        receipts.push(receipt);
-        options.onProgress?.(receipt, receipts.length, targets.length);
-      }
-      throwIfCancelled(options.signal);
-    }
+    this.roms.rebuildMatches(scope, id);
+    const receipts = targets.map((target) => this.recordedReceipt(target));
+    if (receipts.length) options.onProgress?.(receipts[receipts.length - 1], receipts.length, receipts.length);
     return receipts;
   }
 
   private async observeRom(romId: string, signal?: AbortSignal): Promise<FileObservation[]> {
-    const files: FileObservation[] = [];
-    for (const file of this.romTargets(romId)) {
-      files.push({ file, availability: await this.inspector.availability(file, signal) });
-    }
-    return files;
+    throwIfCancelled(signal);
+    return this.romTargets(romId).map((file) => ({ file, availability: 'available' }));
   }
 
   private romTargets(romId: string): InspectionTarget[] {

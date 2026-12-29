@@ -262,6 +262,19 @@ export class SqliteRomRepository implements RomRepository, RomFileReader {
     });
   }
 
+  public rebuildMatches(scope: 'file' | 'rom' | 'system', id: number | string): void {
+    const scopes = {
+      file: ['deleteFileMatches', 'matchFileScope'],
+      rom: ['deleteRomMatches', 'matchRomScope'],
+      system: ['deleteSystemMatches', 'matchSystemScope']
+    } as const;
+    const [remove, match] = scopes[scope];
+    this.executor.transaction(() => {
+      this.executor.execute(`identification.${remove}`, id);
+      refreshDatMatches(this.executor, match, id);
+    });
+  }
+
   public saveInspection(target: InspectionTarget, input: FileInspection): void {
     this.saveInspections([{ target, inspection: input }]);
   }
