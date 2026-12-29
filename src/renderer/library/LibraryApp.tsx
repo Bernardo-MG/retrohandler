@@ -47,13 +47,25 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
       actions={
         workspace === 'library' &&
         m.panel !== 'settings' && (
-          <button
-            className="primary"
-            disabled={busy || m.panel !== null || !m.systems.length}
-            onClick={() => setScanOpen(true)}
-          >
-            Scan games
-          </button>
+          <div className="library-toolbar">
+            <button
+              className="primary"
+              disabled={busy || m.panel !== null || scanOpen || !m.systems.length}
+              onClick={() => setScanOpen(true)}
+            >
+              Scan ROMs
+            </button>
+            <button
+              disabled={busy || m.panel !== null || scanOpen || !m.appliedQuery.systemId}
+              onClick={() => {
+                if (m.appliedQuery.systemId) {
+                  m.inspectSystem(m.appliedQuery.systemId);
+                }
+              }}
+            >
+              Identify ROMs
+            </button>
+          </div>
         )
       }
       sidebar={
@@ -123,9 +135,6 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
             </button>
             <button aria-pressed={bulk} onClick={() => setBulk(!bulk)}>
               {bulk ? 'Hide selection' : 'Select releases'}
-            </button>
-            <button disabled={!query.systemId} onClick={() => m.inspectSystem(query.systemId!)}>
-              Inspect system
             </button>
             <button onClick={openExport}>Export</button>
           </div>
