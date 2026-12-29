@@ -1,3 +1,6 @@
+import path from 'node:path';
+import type { FileInspection } from '../../domain/model/rom-file';
+import type { RomContentInspector } from '../identification/rom/content-inspector';
 import { setImmediate } from 'node:timers/promises';
 import type { ScanProgress } from '../../contracts/library/rom-scan';
 import type { RomScanReceipt } from '../../contracts/library/library-api';
@@ -9,8 +12,10 @@ import { throwIfCancelled } from '../components/cancellation';
 export class RomScanService {
 
   constructor(
-    private readonly repository: Pick<RomRepository, 'register'>,
-    private readonly scanner: Pick<RomScanner, 'scan'>
+    private readonly repository: Pick<RomRepository, 'register'> &
+      Partial<Pick<RomRepository, 'inspectionInventory'>>,
+    private readonly scanner: Pick<RomScanner, 'scan'>,
+    private readonly inspector?: Pick<RomContentInspector, 'inspectNew'>
   ) {}
 
   // Public methods
@@ -24,12 +29,50 @@ export class RomScanService {
         options?.onProgress?.(progress);
       }
     });
+    let inspections: Map<string, FileInspection> | undefined;
+    if (this.inspector && this.repository.inspectionInventory) {
+      inspections = new Map();
+      const inventory = this.repository.inspectionInventory();
+      const key = (filename: string) =>
+        process.platform === 'win32' ? path.normalize(filename).toLowerCase() : path.normalize(filename);
+      let processed = 0;
+      for (const rom of result.roms) {
+        for (const filename of rom.files) {
+          throwIfCancelled(options?.signal);
+          const existing = inventory.get(key(filename));
+          if (
+            existing?.inspectionStatus === 'inspected' ||
+            existing?.inspectionStatus === 'unsupported' ||
+            inspections.has(key(filename))
+          )
+            continue;
+          const inspection = await this.inspector.inspectNew(
+            {
+              path: rom.path,
+              entryName: rom.entryName,
+              relativePath: path.relative(rom.path, path.dirname(filename)) || '.',
+              filename: path.basename(filename)
+            },
+            options?.signal
+          );
+          inspections.set(key(filename), inspection);
+          processed++;
+          if (latest && processed % 25 === 0)
+            options?.onProgress?.({
+              ...latest,
+              phase: 'preparing',
+              currentPath: filename,
+              inspected: processed
+            });
+        }
+      }
+    }
     if (latest) {
       options?.onProgress?.({ ...latest, phase: 'registering' });
     }
     await setImmediate();
     throwIfCancelled(options?.signal, 'Scan cancelled.');
-    return { ...result, roms: this.repository.register(result.roms).map((rom) => rom.toData()) };
+    return { ...result, roms: this.repository.register(result.roms, inspections).map((rom) => rom.toData()) };
   }
 
 }

@@ -23,6 +23,8 @@ import { streamFingerprints } from './fingerprints';
 
 const MAX_ARCHIVE_TOTAL_BYTES = 16 * 1024 * 1024 * 1024;
 
+type InspectionLocation = Pick<InspectionTarget, 'path' | 'entryName' | 'relativePath' | 'filename'>;
+
 export interface InspectionObservation {
   identity: RegularFileIdentity;
   /** Null means an existing inspection still corresponds to the observed file version. */
@@ -55,12 +57,26 @@ export class RomContentInspector {
   public async inspect(target: InspectionTarget, signal?: AbortSignal): Promise<InspectionObservation> {
     throwIfCancelled(signal);
     const identity = await this.observe(target);
-    const { size: bytes, mtimeMs: modifiedAt } = identity.stats;
     if (target.inspectionStatus === 'inspected' && this.sameVersion(target, identity)) {
       throwIfCancelled(signal);
       return { identity, inspection: null };
     }
-    const extension = path.extname(target.filename).toLowerCase();
+    return this.inspectObserved(identity, target.filename, signal);
+  }
+
+  public async inspectNew(target: InspectionLocation, signal?: AbortSignal): Promise<FileInspection> {
+    throwIfCancelled(signal);
+    const result = await this.inspectObserved(await this.observe(target), target.filename, signal);
+    return result.inspection!;
+  }
+
+  private async inspectObserved(
+    identity: RegularFileIdentity,
+    filename: string,
+    signal?: AbortSignal
+  ): Promise<InspectionObservation> {
+    const { size: bytes, mtimeMs: modifiedAt } = identity.stats;
+    const extension = path.extname(filename).toLowerCase();
     const contents = isArchiveExtension(extension)
       ? await this.inspectArchive(identity, signal)
       : [await this.inspectDirect(identity, extension, signal)];
@@ -134,7 +150,7 @@ export class RomContentInspector {
     return { entryPath: null, bytes: hashes.size, fingerprints: streamFingerprints(hashes) };
   }
 
-  private async observe(target: InspectionTarget): Promise<RegularFileIdentity> {
+  private async observe(target: InspectionLocation): Promise<RegularFileIdentity> {
     if (
       !path.isAbsolute(target.path) ||
       !isFilenameSegment(target.filename) ||

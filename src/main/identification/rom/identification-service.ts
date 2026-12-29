@@ -219,7 +219,8 @@ export class IdentificationService {
   private async inspectTarget(
     target: InspectionTarget,
     signal?: AbortSignal,
-    save: RomRepository['saveInspection'] = (target, inspection) => this.roms.saveInspection(target, inspection)
+    save: RomRepository['saveInspection'] = (target, inspection) =>
+      this.roms.saveInspection(target, inspection)
   ): Promise<FileInspectionReceipt> {
     throwIfCancelled(signal);
     let observation: InspectionObservation;
@@ -261,9 +262,11 @@ export class IdentificationService {
       const pending: Parameters<RomRepository['saveInspections']>[0][number][] = [];
       const batch: FileInspectionReceipt[] = [];
       for (const target of targets.slice(offset, offset + 100)) {
-        batch.push(await this.inspectTarget(target, options.signal, (target, inspection) => {
-          pending.push({ target, inspection });
-        }));
+        batch.push(
+          await this.inspectTarget(target, options.signal, (target, inspection) => {
+            pending.push({ target, inspection });
+          })
+        );
       }
       throwIfCancelled(options.signal);
       this.roms.saveInspections(pending);

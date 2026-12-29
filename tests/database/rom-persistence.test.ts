@@ -16,6 +16,7 @@ async function withLibrary<T>(
   const database = path.resolve(__dirname, '../../src/main/database');
   registry.load('librarySchema', path.join(database, 'schema/library.sql'));
   registry.load('rom', path.join(database, 'queries/rom.sql'));
+  registry.load('identification', path.join(database, 'queries/identification.sql'));
   registry.load('company', path.join(database, 'queries/company.sql'));
   const handle = sqliteTestAdapter(':memory:');
   try {
@@ -474,5 +475,32 @@ test('failed registration and removal batches preserve existing ROM inspection e
       assert.deepEqual(evidence(), originalEvidence);
       assert.deepEqual(executor.findAll({ sql: 'PRAGMA foreign_key_check' }), []);
       assert.equal(await readFile(file, 'utf8'), 'changed contents');
+    });
+  }));
+
+test('scan persists fingerprints once and skips registered inspected files', () =>
+  withTestDirectory('library-', async (root) => {
+    await writeFile(path.join(root, 'game.nes'), 'rom');
+    await withLibrary(async (repository, executor) => {
+      let reads = 0;
+      const service = new RomScanService(repository, new RomScanner(), {
+        inspectNew: async () => {
+          reads++;
+          return {
+            bytes: 3,
+            modifiedAt: 1,
+            status: 'inspected',
+            contents: [
+              { entryPath: null, bytes: 3, fingerprints: [{ algorithm: 'crc32', hash: '12345678' }] }
+            ]
+          };
+        }
+      });
+      const first = await service.scanFolder(root, 'nes');
+      assert.equal(first.roms.length, 1);
+      assert.equal(repository.filesForRom(first.roms[0].id)[0].inspectionStatus, 'inspected');
+      assert.equal(executor.findAll({ sql: 'SELECT * FROM rom_fingerprints' }).length, 1);
+      await service.scanFolder(root, 'nes');
+      assert.equal(reads, 1);
     });
   }));

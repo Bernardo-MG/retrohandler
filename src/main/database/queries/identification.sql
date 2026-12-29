@@ -180,3 +180,12 @@ JOIN rom_files f ON f.id = c.file_id
 JOIN roms r ON r.id = f.rom_id
 WHERE e.game_id = ?
 ORDER BY r.title COLLATE NOCASE, r.id;
+
+-- name: matchSystemScope
+r.system_id = ?
+
+-- name: deleteSystemMatches
+DELETE FROM rom_dat_matches WHERE content_id IN (
+  SELECT c.id FROM rom_contents c JOIN rom_files f ON f.id = c.file_id
+  JOIN roms r ON r.id = f.rom_id WHERE r.system_id = ?
+);

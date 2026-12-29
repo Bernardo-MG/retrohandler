@@ -4,6 +4,7 @@ export interface ScanWarning {
 }
 export interface ScanProgress {
   phase?: 'discovering' | 'preparing' | 'registering';
+  inspected?: number;
   filesVisited: number;
   romsFound: number;
   directoriesVisited: number;

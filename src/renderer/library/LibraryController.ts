@@ -145,7 +145,9 @@ export class LibraryController extends ControllerState<LibraryState> {
             p.phase === 'registering'
               ? `Step 3 of 5 · Validating and registering ${p.romsFound} releases…`
               : p.phase === 'preparing'
-                ? `Step 2 of 5 · Preparing releases… ${p.romsFound} found`
+                ? p.inspected === undefined
+                  ? `Step 2 of 5 · Preparing releases… ${p.romsFound} found`
+                  : `Step 2 of 5 · Fingerprinting… ${p.inspected} files`
                 : `Step 1 of 5 · Discovering files… ${p.filesVisited} visited`
           );
         }
@@ -350,13 +352,15 @@ export class LibraryController extends ControllerState<LibraryState> {
           await this.refresh(this.getSnapshot().appliedQuery);
         }),
       importDat: (systemId: string, confirmReplacement: () => boolean) =>
-        void this.selectLocation(() => this.api.chooseDatFile(), (filename) =>
-          this.mutate(async () => {
-            const result = await this.api.importDatCatalogue(filename, systemId, false);
-            if (!result && confirmReplacement()) {
-              await this.api.importDatCatalogue(filename, systemId, true);
-            }
-          })
+        void this.selectLocation(
+          () => this.api.chooseDatFile(),
+          (filename) =>
+            this.mutate(async () => {
+              const result = await this.api.importDatCatalogue(filename, systemId, false);
+              if (!result && confirmReplacement()) {
+                await this.api.importDatCatalogue(filename, systemId, true);
+              }
+            })
         ),
       assignDatSystem: (id: number, systemId: string) =>
         void this.mutate(() => this.api.assignDatSystem(id, systemId)),
@@ -387,8 +391,9 @@ export class LibraryController extends ControllerState<LibraryState> {
       open: (id: string) => void this.run(() => this.romDetail.open(id)),
       saveMetadata: () => void this.updateDetail(() => this.romDetail.save()),
       relocate: (id: string, entry: string) =>
-        void this.selectLocation(() => this.api.chooseRomFolder(), (folder) =>
-          this.updateDetail(() => this.api.relocateRom(id, folder, entry))
+        void this.selectLocation(
+          () => this.api.chooseRomFolder(),
+          (folder) => this.updateDetail(() => this.api.relocateRom(id, folder, entry))
         ),
       findArtwork: (type: ArtworkType) =>
         void this.run(() =>

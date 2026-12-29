@@ -33,7 +33,11 @@ export function sameInspectionTarget(left: InspectionTarget, right: InspectionTa
 export interface RomRepository {
   saveInspections(inspections: readonly { target: InspectionTarget; inspection: FileInspection }[]): void;
   saveInspection(target: InspectionTarget, inspection: FileInspection): void;
-  register(discoveries: readonly RomRegistrationInput[]): Rom[];
+  register(
+    discoveries: readonly RomRegistrationInput[],
+    inspections?: ReadonlyMap<string, FileInspection>
+  ): Rom[];
+  inspectionInventory(): ReadonlyMap<string, RomFileData>;
   relocate(id: string, directory: string, entryName: string): Rom;
   remove(ids: readonly string[]): number;
   assignSystem(systemId: string, romIds: readonly string[]): number;

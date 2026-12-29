@@ -75,15 +75,50 @@ export class SqliteRomRepository implements RomRepository, RomFileReader {
     return row ? new Rom(row) : null;
   }
 
-  public register(discoveries: readonly RomRegistrationInput[]): Rom[] {
+  public inspectionInventory(): ReadonlyMap<string, RomFileData> {
+    return this.inventory().files;
+  }
+
+  public register(
+    discoveries: readonly RomRegistrationInput[],
+    inspections?: ReadonlyMap<string, FileInspection>
+  ): Rom[] {
+    if (inspections && !inspections.size) {
+      const { locations } = this.inventory();
+      return discoveries
+        .map((d) => locations.get(this.locationKey(path.join(d.path, d.entryName))))
+        .filter((rom): rom is RomData => rom !== undefined)
+        .map((rom) => new Rom(rom));
+    }
     return this.executor.transaction(() => {
       const { locations, files } = this.inventory();
       const registered = new Map<string, RomData>();
+      const affected = new Set<string>();
       for (const discovery of discoveries) {
-        const observed = this.observe(discovery);
+        const observed = inspections
+          ? {
+              ...discovery,
+              files: discovery.files.flatMap((filename) => {
+                const inspection = inspections.get(this.locationKey(filename));
+                return inspection
+                  ? [
+                      {
+                        relativePath: path.relative(discovery.path, path.dirname(filename)) || '.',
+                        filename: path.basename(filename),
+                        bytes: inspection.bytes,
+                        modifiedAt: inspection.modifiedAt!
+                      }
+                    ]
+                  : [];
+              })
+            }
+          : this.observe(discovery);
         const key = this.locationKey(path.join(observed.path, observed.entryName));
         let rom = locations.get(key);
         if (!rom) {
+          if (inspections && observed.files.length !== discovery.files.length) {
+            throw new Error('New ROM overlaps an existing physical inventory.');
+          }
           rom = this.insertRom(observed);
           locations.set(key, rom);
         }
@@ -110,7 +145,7 @@ export class SqliteRomRepository implements RomRepository, RomFileReader {
               file.filename
             );
             files.set(filename, new RomFile(inserted).toData());
-          } else {
+          } else if (!inspections) {
             const model = new RomFile(existing);
             if (model.observe(file.bytes, file.modifiedAt)) {
               const updated = model.toData();
@@ -119,8 +154,18 @@ export class SqliteRomRepository implements RomRepository, RomFileReader {
               files.set(filename, updated);
             }
           }
+          const inspection = inspections?.get(filename);
+          if (inspection) {
+            const target = files.get(filename)!;
+            this.writeInspection(target, inspection);
+            affected.add(rom.systemId);
+          }
         }
         registered.set(rom.id, rom);
+      }
+      for (const system of affected) {
+        this.executor.execute('identification.deleteSystemMatches', system);
+        refreshDatMatches(this.executor, 'matchSystemScope', system);
       }
       return [...registered.values()].map((rom) => new Rom(rom));
     });
@@ -221,39 +266,44 @@ export class SqliteRomRepository implements RomRepository, RomFileReader {
     this.saveInspections([{ target, inspection: input }]);
   }
 
-  public saveInspections(inspections: readonly { target: InspectionTarget; inspection: FileInspection }[]): void {
+  public saveInspections(
+    inspections: readonly { target: InspectionTarget; inspection: FileInspection }[]
+  ): void {
     if (!inspections.length) return;
     this.executor.transaction(() => {
       for (const { target, inspection: input } of inspections) {
-        const file = new RomFile(target);
-        const inspection = file.inspect(input);
-        const updated = file.toData();
         const current = this.executor.findOne<InspectionTarget>('identification.findTarget', target.id);
-        if (!current || !sameInspectionTarget(current, target)) {
+        if (!current || !sameInspectionTarget(current, target))
           throw new Error('Registered physical file changed during inspection.');
-        }
-        this.executor.execute('identification.deleteContents', target.id);
-        for (const content of inspection.contents) {
-          const id = this.executor.findRequired<{ id: number }>(
-            'identification.insertContent',
-            target.id,
-            content.entryPath,
-            content.bytes
-          ).id;
-          for (const { algorithm, hash } of content.fingerprints) {
-            this.executor.execute('identification.insertFingerprint', id, algorithm, hash);
-          }
-        }
-        this.executor.execute(
-          'identification.updateInspection',
-          updated.bytes,
-          updated.modifiedAt,
-          updated.inspectionStatus,
-          target.id
-        );
+        this.writeInspection(target, input);
         refreshDatMatches(this.executor, 'matchFileScope', target.id);
       }
     });
+  }
+
+  private writeInspection(target: RomFileData, input: FileInspection): void {
+    const file = new RomFile(target);
+    const inspection = file.inspect(input);
+    const updated = file.toData();
+    this.executor.execute('identification.deleteContents', target.id);
+    for (const content of inspection.contents) {
+      const id = this.executor.findRequired<{ id: number }>(
+        'identification.insertContent',
+        target.id,
+        content.entryPath,
+        content.bytes
+      ).id;
+      for (const { algorithm, hash } of content.fingerprints) {
+        this.executor.execute('identification.insertFingerprint', id, algorithm, hash);
+      }
+    }
+    this.executor.execute(
+      'identification.updateInspection',
+      updated.bytes,
+      updated.modifiedAt,
+      updated.inspectionStatus,
+      target.id
+    );
   }
 
   // Private methods

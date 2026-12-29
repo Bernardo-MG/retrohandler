@@ -205,7 +205,11 @@ export async function createDesktop(root: string) {
       new RomContentInspector(createArchiveReader())
     );
     const library = new LibraryService(reader, identification, roms);
-    const scanner = new RomScanService(roms, new RomScanner(catalogue));
+    const scanner = new RomScanService(
+      roms,
+      new RomScanner(catalogue),
+      new RomContentInspector(createArchiveReader())
+    );
     const artworkService = new RomArtworkService(artworkReferences, artwork);
     const metadataService = new RomMetadataService(metadata);
     const enrichment = new RomMetadataEnrichment(metadata, artworkService);
