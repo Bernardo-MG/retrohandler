@@ -80,7 +80,7 @@ export class ZipArchiveReader implements ArchiveFormatReader {
     identity?: RegularFileIdentity
   ): Promise<{ result: T } | undefined> {
     throwIfCancelled(signal);
-    if (archiveExtension(filename) !== ARCHIVE_EXTENSIONS.zip) return undefined;
+    if (archiveExtension(filename) !== ARCHIVE_EXTENSIONS.zip) {return undefined;}
     const handle = await open(filename, 'r');
     try {
       if (identity && !RegularFileIdentity.sameVersion(identity.stats, await handle.stat())) {
@@ -89,10 +89,10 @@ export class ZipArchiveReader implements ArchiveFormatReader {
       let directory: ZipCentralDirectory;
       try {
         directory = await ZipCentralDirectory.read(handle, this.limits, signal);
-        if (!directory.supportsEntries(signal)) return undefined;
+        if (!directory.supportsEntries(signal)) {return undefined;}
       } catch (error) {
         throwIfCancelled(signal);
-        if (error instanceof UnsupportedZipFeatureError) return undefined;
+        if (error instanceof UnsupportedZipFeatureError) {return undefined;}
         throw error;
       }
       const reader: ArchiveReader = {
@@ -104,7 +104,7 @@ export class ZipArchiveReader implements ArchiveFormatReader {
           })),
         open: async (_filename, name, entrySignal) => {
           throwIfCancelled(entrySignal);
-          if (name.endsWith('/')) throw new Error('Cannot open a ZIP directory.');
+          if (name.endsWith('/')) {throw new Error('Cannot open a ZIP directory.');}
           const entry = await this.readLocalHeader(handle, directory.selectEntry(name), directory.offset);
           return ZipEntryStream.openHandle(handle, entry, entrySignal);
         }

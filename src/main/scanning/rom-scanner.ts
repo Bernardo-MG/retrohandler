@@ -127,7 +127,7 @@ export class RomScanner {
       await assertUnredirectedPath(root, filename);
       const dependencies: string[] = [];
       const names = await this.descriptors.readReferences(filename);
-      if (!names.size) incomplete.add(fileKey(filename));
+      if (!names.size) {incomplete.add(fileKey(filename));}
       for (const name of names) {
         throwIfCancelled(options.signal, 'Scan cancelled.');
         if (++references > MAX_FILES) {

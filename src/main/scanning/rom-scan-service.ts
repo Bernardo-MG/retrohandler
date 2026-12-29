@@ -57,7 +57,7 @@ export class RomScanService {
           throwIfCancelled(options?.signal);
           const existing = inventory.get(key(filename));
           if (existing?.inspectionStatus === 'inspected' || existing?.inspectionStatus === 'unsupported')
-            continue;
+            {continue;}
           jobs.set(key(filename), {
             path: rom.path,
             entryName: rom.entryName,
@@ -97,7 +97,7 @@ export class RomScanService {
       };
       const outcomes = await Promise.allSettled(Array.from({ length: Math.min(8, queue.length) }, worker));
       for (const outcome of outcomes) {
-        if (outcome.status === 'rejected') throw outcome.reason;
+        if (outcome.status === 'rejected') {throw outcome.reason;}
       }
     }
     if (latest) {

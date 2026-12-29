@@ -31,7 +31,7 @@ export class ZipEntryStream {
         throwIfCancelled(signal);
         const buffer = Buffer.allocUnsafe(Math.min(65536, entry.compressed - offset));
         const { bytesRead } = await handle.read(buffer, 0, buffer.length, entry.start + offset);
-        if (!bytesRead) throw new Error('Truncated ZIP entry.');
+        if (!bytesRead) {throw new Error('Truncated ZIP entry.');}
         offset += bytesRead;
         yield buffer.subarray(0, bytesRead);
       }

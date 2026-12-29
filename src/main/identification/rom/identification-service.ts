@@ -63,7 +63,7 @@ export class IdentificationService {
 
   public async evaluateRoms(ids: readonly string[], signal?: AbortSignal): Promise<Identification[]> {
     throwIfCancelled(signal);
-    if (!ids.length) return [];
+    if (!ids.length) {return [];}
     const contexts = this.loadContexts(ids);
     const known = this.reader.descriptorEvidenceForRoms(ids);
     const definitions = new Map(
@@ -75,7 +75,7 @@ export class IdentificationService {
     );
     return contexts.map((context, index) => {
       throwIfCancelled(signal);
-      if (!context.files.length) throw new Error('ROM has no registered physical files.');
+      if (!context.files.length) {throw new Error('ROM has no registered physical files.');}
       const playlist = context.files.some(({ file }) => this.descriptorFormats.isPlaylist(file.filename));
       const hasDescriptor =
         playlist || context.files.some(({ file }) => this.descriptorFormats.supports(file.filename));
@@ -275,7 +275,7 @@ export class IdentificationService {
     this.roms.rebuildMatches(scope, id);
     const receipts = targets.map((target) => this.recordedReceipt(target));
     if (receipts.length)
-      options.onProgress?.(receipts[receipts.length - 1], receipts.length, receipts.length);
+      {options.onProgress?.(receipts[receipts.length - 1], receipts.length, receipts.length);}
     return receipts;
   }
 
