@@ -178,7 +178,9 @@ export class RomContentInspector {
     directories?: Map<string, Promise<string>>
   ): Promise<RegularFileIdentity> {
     const resolveDirectory = (folder: string): Promise<string> => {
-      if (!directories) {return resolveSafeDirectory(folder);}
+      if (!directories) {
+        return resolveSafeDirectory(folder);
+      }
       const key = path.resolve(folder);
       let resolved = directories.get(key);
       if (!resolved) {

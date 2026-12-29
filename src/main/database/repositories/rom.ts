@@ -283,12 +283,15 @@ export class SqliteRomRepository implements RomRepository, RomFileReader {
   public saveInspections(
     inspections: readonly { target: InspectionTarget; inspection: FileInspection }[]
   ): void {
-    if (!inspections.length) {return;}
+    if (!inspections.length) {
+      return;
+    }
     this.executor.transaction(() => {
       for (const { target, inspection: input } of inspections) {
         const current = this.executor.findOne<InspectionTarget>('identification.findTarget', target.id);
-        if (!current || !sameInspectionTarget(current, target))
-          {throw new Error('Registered physical file changed during inspection.');}
+        if (!current || !sameInspectionTarget(current, target)) {
+          throw new Error('Registered physical file changed during inspection.');
+        }
         this.writeInspection(target, input);
         refreshDatMatches(this.executor, 'matchFileScope', target.id);
       }

@@ -40,7 +40,9 @@ export class CompositeArchiveReader implements ArchiveReader {
       throwIfCancelled(signal);
       if (reader.withArchive) {
         const result = await reader.withArchive(filename, consume, signal, identity);
-        if (result) {return result;}
+        if (result) {
+          return result;
+        }
       } else if (await reader.supports(filename, signal)) {
         return { result: await consume(reader) };
       }
