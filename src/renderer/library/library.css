@@ -78,6 +78,16 @@
   padding: 8px 0;
 }
 
+.library-toolbar button:has(> svg) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.library-toolbar button > svg {
+  flex-shrink: 0;
+}
+
 .library-filters,
 .library-selection,
 .library-pagination {

@@ -54,12 +54,41 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
               disabled={busy || m.panel !== null || scanOpen || !m.systems.length}
               onClick={() => setScanOpen(true)}
             >
+              <svg
+                aria-hidden="true"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M3 7V5a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v3M3 11v8a2 2 0 0 0 2 2h7" />
+                <circle cx="17" cy="16" r="4" />
+                <path d="m20 19 2 2" />
+              </svg>
               Scan ROMs
             </button>
             <button
               disabled={busy || m.panel !== null || scanOpen || !m.appliedQuery.systemId}
               onClick={identify}
             >
+              <svg
+                aria-hidden="true"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M4 3h12l4 4v14H4zM16 3v5h4" />
+                <path d="m8 14 3 3 5-6" />
+              </svg>
               Identify ROMs
             </button>
           </div>
