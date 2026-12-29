@@ -514,7 +514,9 @@ test('malformed archive members fail without partially publishing contents, and 
       }
     };
     await withLibrary(async ({ scan, executor }) => {
-      await assert.rejects(scan.scanFolder(root, 'nes', { signal: controller.signal }), { name: 'AbortError' });
+      await assert.rejects(scan.scanFolder(root, 'nes', { signal: controller.signal }), {
+        name: 'AbortError'
+      });
       assert.deepEqual(executor.findAll({ sql: 'SELECT * FROM roms' }), []);
       assert.deepEqual(executor.findAll({ sql: 'SELECT * FROM rom_contents' }), []);
     }, archives);
