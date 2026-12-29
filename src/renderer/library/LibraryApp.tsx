@@ -1,6 +1,6 @@
 import type { SettingsSnapshot } from '../../contracts/settings/settings';
 import { RomDetailView } from './RomDetailView';
-import { IDENTIFICATION_STATUSES, COMPLETENESS_STATUSES } from '../../contracts/identification';
+import { RELEASE_STATUSES, releaseStatus } from '../../contracts/library/library-browse';
 import { ExportPanel } from '../export/ExportPanel';
 import { SettingsPanel } from '../settings/SettingsPanel';
 import { RomProviderPanel } from './RomProviderPanel';
@@ -9,18 +9,7 @@ import { AppShell } from '../app/AppShell';
 import { DatWorkspace } from '../dats/DatWorkspace';
 import { AssignedCatalogues } from './AssignedCatalogues';
 
-import type { LibraryEntry } from '../../contracts/library/library-browse';
 import { useLibraryAppView } from './useLibraryAppView';
-
-function releaseStatus(entry: LibraryEntry) {
-  if (entry.identificationStatus === 'ambiguous') {
-    return 'ambiguous';
-  }
-  if (entry.identificationStatus === 'verified' || entry.identificationStatus === 'probable') {
-    return entry.completeness?.status ?? 'unknown';
-  }
-  return 'unknown';
-}
 
 export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
   const {
@@ -163,84 +152,42 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
           disabled={busy || m.panel !== null}
         >
           <legend className="library-visually-hidden">Releases</legend>
-          <div className="library-toolbar library-view-toolbar">
-            <button aria-pressed={m.settings.library.view === 'list'} onClick={() => m.setView('list')}>
-              <span aria-hidden="true">☰</span> List
-            </button>
-            <button aria-pressed={m.settings.library.view === 'grid'} onClick={() => m.setView('grid')}>
-              <span aria-hidden="true">▦</span> Gallery
-            </button>
-            <button aria-pressed={bulk} onClick={() => setBulk(!bulk)}>
-              {bulk ? 'Hide selection' : 'Select releases'}
-            </button>
-            <button onClick={openExport}>Export</button>
-          </div>
           <div className="library-filters">
             <label className="library-search">
               <span className="library-visually-hidden">Search releases</span>
-              <input
-                placeholder="Search releases…"
-                value={query.search}
-                onChange={(e) => m.changeFilters({ search: e.target.value })}
-              />
+              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <circle cx="10.5" cy="10.5" r="6.5" />
+                <path d="m16 16 5 5" />
+              </svg>
+              <input placeholder="Search releases…" value={query.search} onChange={(e) => m.changeFilters({ search: e.target.value })} />
             </label>
-            <label>
-              Identification{' '}
-              <select
-                value={query.identification ?? ''}
-                onChange={(e) =>
-                  m.changeFilters({
-                    identification: IDENTIFICATION_STATUSES.find((s) => s === e.target.value) ?? null
-                  })
-                }
-              >
-                <option value="">Any</option>
-                {IDENTIFICATION_STATUSES.map((s) => (
-                  <option key={s}>{s}</option>
-                ))}
+            <label className="library-filter-control">
+              Status:
+              <select value={query.status ?? ''} onChange={(e) => m.changeFilters({ status: RELEASE_STATUSES.find((status) => status === e.target.value) ?? null, identification: null, completeness: null })}>
+                <option value="">All</option>
+                {RELEASE_STATUSES.map((status) => <option key={status} value={status}>{status[0].toUpperCase() + status.slice(1)}</option>)}
               </select>
             </label>
-            <label>
-              Completeness{' '}
-              <select
-                value={query.completeness ?? ''}
-                onChange={(e) =>
-                  m.changeFilters({
-                    completeness: COMPLETENESS_STATUSES.find((s) => s === e.target.value) ?? null
-                  })
-                }
-              >
-                <option value="">Any</option>
-                {COMPLETENESS_STATUSES.map((s) => (
-                  <option key={s}>{s}</option>
-                ))}
+            <label className="library-filter-control">
+              Sort:
+              <select value={`${query.sort}:${query.descending ? 'desc' : 'asc'}`} onChange={(e) => m.changeFilters({ sort: e.target.value.startsWith('bytes:') ? 'bytes' : e.target.value.startsWith('system:') ? 'system' : 'title', descending: e.target.value.endsWith(':desc') })}>
+                <option value="title:asc">Title (A–Z)</option>
+                <option value="title:desc">Title (Z–A)</option>
+                <option value="system:asc">System (A–Z)</option>
+                <option value="system:desc">System (Z–A)</option>
+                <option value="bytes:asc">Size (smallest)</option>
+                <option value="bytes:desc">Size (largest)</option>
               </select>
             </label>
-            <label>
-              Sort{' '}
-              <select
-                value={query.sort}
-                onChange={(e) =>
-                  m.changeFilters({
-                    sort:
-                      e.target.value === 'bytes' ? 'bytes' : e.target.value === 'system' ? 'system' : 'title'
-                  })
-                }
-              >
-                <option value="title">Title</option>
-                <option value="system">System</option>
-                <option value="bytes">Size</option>
-              </select>
-            </label>
-            <label>
-              <input
-                type="checkbox"
-                checked={query.descending}
-                onChange={(e) => m.changeFilters({ descending: e.target.checked })}
-              />{' '}
-              Descending
-            </label>
-            <button onClick={m.search}>Apply filters</button>
+            <div className="library-view-toggle" role="group" aria-label="Release view">
+              <button aria-label="List" title="List" aria-pressed={m.settings.library.view === 'list'} onClick={() => m.setView('list')}>☰</button>
+              <button aria-label="Gallery" title="Gallery" aria-pressed={m.settings.library.view === 'grid'} onClick={() => m.setView('grid')}>▦</button>
+            </div>
+          </div>
+          <div className="library-toolbar library-collection-actions">
+            <span>{m.total.toLocaleString()} releases</span>
+            <button aria-pressed={bulk} onClick={() => setBulk(!bulk)}>{bulk ? 'Hide selection' : 'Select releases'}</button>
+            <button onClick={openExport}>Export</button>
           </div>
           <div className="library-selection" hidden={!bulk}>
             <p>
@@ -319,8 +266,8 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
                     <span>
                       {r.systemId} · {r.gameTitle ?? '—'} · {r.fileCount} files
                     </span>
-                    <span className="release-status" data-status={releaseStatus(r)}>
-                      {releaseStatus(r)}
+                    <span className="release-status" data-status={releaseStatus(r.identificationStatus, r.completeness)}>
+                      {releaseStatus(r.identificationStatus, r.completeness)}
                     </span>
                   </li>
                 ))}
@@ -360,8 +307,8 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
                       <td>{r.gameTitle ?? '—'}</td>
                       <td>{r.fileCount}</td>
                       <td>
-                        <span className="release-status" data-status={releaseStatus(r)}>
-                          {releaseStatus(r)}
+                        <span className="release-status" data-status={releaseStatus(r.identificationStatus, r.completeness)}>
+                          {releaseStatus(r.identificationStatus, r.completeness)}
                         </span>
                       </td>
                     </tr>

@@ -101,7 +101,7 @@ export class LibraryController extends ControllerState<LibraryState> {
       systemId: initial.settings.library.systemId,
       sort: initial.settings.library.sort,
       descending: initial.settings.library.descending,
-      identification: initial.settings.library.identification,
+      identification: null,
       offset: 0,
       limit: 50
     };
@@ -260,7 +260,7 @@ export class LibraryController extends ControllerState<LibraryState> {
         const { appliedQuery } = this.getSnapshot();
         this.preferences.applyPreferences(value);
         const { search, systemId, sort, descending, identification } = value.library;
-        const next = { ...appliedQuery, search, systemId, sort, descending, identification, offset: 0 };
+        const next = { ...appliedQuery, search, systemId, sort, descending, identification, status: null, offset: 0 };
         this.update({ query: next });
         this.setPanel(null);
         void this.run(() => this.refresh(next));

@@ -3,6 +3,7 @@ import type { RomRepository } from '../../domain/repositories/rom';
 import { isOneOf } from '../../contracts/validation';
 import { IDENTIFICATION_STATUSES, type Identification } from '../../domain/services/identification-result';
 import { COMPLETENESS_STATUSES } from '../../domain/services/completeness-result';
+import { RELEASE_STATUSES, releaseStatus } from '../../contracts/library/library-browse';
 import type {
   LibraryBrowseQuery,
   LibraryEntry,
@@ -39,8 +40,9 @@ export class LibraryService {
     signal?: AbortSignal,
     onProgress?: (progress: { processed: number; total: number }) => void
   ): Promise<LibraryPage<LibraryEntry>> {
-    const { identification, completeness, ...selection } = query;
+    const { identification, completeness, status, ...selection } = query;
     if (
+      (status != null && !isOneOf(status, RELEASE_STATUSES)) ||
       (identification != null && !isOneOf(identification, IDENTIFICATION_STATUSES)) ||
       (completeness != null && !isOneOf(completeness, COMPLETENESS_STATUSES))
     ) {
@@ -48,7 +50,7 @@ export class LibraryService {
     }
     throwIfCancelled(signal);
     const items: LibraryEntry[] = [];
-    if (identification == null && completeness == null) {
+    if (identification == null && completeness == null && status == null) {
       const page = this.library.queryLibrary(selection);
       const results = await this.identification.evaluateRoms(
         page.items.map((record) => record.id),
@@ -78,6 +80,7 @@ export class LibraryService {
           onProgress?.({ processed, total: ids.length });
         }
         if (
+          (status == null || releaseStatus(result.status, result.completeness) === status) &&
           (identification == null || result.status === identification) &&
           (completeness == null || (result.completeness?.status ?? 'unknown') === completeness)
         ) {
