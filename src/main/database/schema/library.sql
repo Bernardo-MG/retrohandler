@@ -172,6 +172,8 @@ CREATE INDEX dat_fingerprints_lookup ON dat_fingerprints (algorithm, hash);
 
 CREATE INDEX dat_games_parent ON dat_games (dat_id, parent_id);
 
+CREATE INDEX rom_contents_file ON rom_contents (file_id);
+
 CREATE UNIQUE INDEX rom_contents_archive ON rom_contents (file_id, entry_path) WHERE entry_path IS NOT NULL;
 
 CREATE UNIQUE INDEX rom_contents_raw ON rom_contents (file_id) WHERE entry_path IS NULL;

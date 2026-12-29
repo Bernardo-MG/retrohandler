@@ -30,7 +30,7 @@ export class IdentificationService {
   constructor(
     private readonly reader: IdentificationReader,
     private readonly catalogues: DatCatalogueRepository,
-    private readonly roms: Pick<RomRepository, 'saveInspection'>,
+    private readonly roms: Pick<RomRepository, 'saveInspection' | 'saveInspections'>,
     private readonly inspector: RomContentInspector,
     private readonly datReader = new DatCatalogueReader(),
     private readonly evaluator = new CompletenessEvaluator(),
@@ -218,7 +218,8 @@ export class IdentificationService {
 
   private async inspectTarget(
     target: InspectionTarget,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    save: RomRepository['saveInspection'] = (target, inspection) => this.roms.saveInspection(target, inspection)
   ): Promise<FileInspectionReceipt> {
     throwIfCancelled(signal);
     let observation: InspectionObservation;
@@ -233,7 +234,7 @@ export class IdentificationService {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
         return { fileId: target.id, status: 'missing', message };
       }
-      this.roms.saveInspection(target, {
+      save(target, {
         status: 'error',
         bytes: target.bytes,
         modifiedAt: target.modifiedAt,
@@ -243,7 +244,7 @@ export class IdentificationService {
     }
     throwIfCancelled(signal);
     if (observation.inspection) {
-      this.roms.saveInspection(target, observation.inspection);
+      save(target, observation.inspection);
       return { fileId: target.id, status: observation.inspection.status };
     }
     this.assertTarget(target);
@@ -256,10 +257,20 @@ export class IdentificationService {
   ): Promise<FileInspectionReceipt[]> {
     throwIfCancelled(options.signal);
     const receipts: FileInspectionReceipt[] = [];
-    for (const target of targets) {
-      const receipt = await this.inspectTarget(target, options.signal);
-      receipts.push(receipt);
-      options.onProgress?.(receipt, receipts.length, targets.length);
+    for (let offset = 0; offset < targets.length; offset += 100) {
+      const pending: Parameters<RomRepository['saveInspections']>[0][number][] = [];
+      const batch: FileInspectionReceipt[] = [];
+      for (const target of targets.slice(offset, offset + 100)) {
+        batch.push(await this.inspectTarget(target, options.signal, (target, inspection) => {
+          pending.push({ target, inspection });
+        }));
+      }
+      throwIfCancelled(options.signal);
+      this.roms.saveInspections(pending);
+      for (const receipt of batch) {
+        receipts.push(receipt);
+        options.onProgress?.(receipt, receipts.length, targets.length);
+      }
       throwIfCancelled(options.signal);
     }
     return receipts;

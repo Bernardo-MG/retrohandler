@@ -218,34 +218,41 @@ export class SqliteRomRepository implements RomRepository, RomFileReader {
   }
 
   public saveInspection(target: InspectionTarget, input: FileInspection): void {
-    const file = new RomFile(target);
-    const inspection = file.inspect(input);
-    const updated = file.toData();
+    this.saveInspections([{ target, inspection: input }]);
+  }
+
+  public saveInspections(inspections: readonly { target: InspectionTarget; inspection: FileInspection }[]): void {
+    if (!inspections.length) return;
     this.executor.transaction(() => {
-      const current = this.executor.findOne<InspectionTarget>('identification.findTarget', target.id);
-      if (!current || !sameInspectionTarget(current, target)) {
-        throw new Error('Registered physical file changed during inspection.');
-      }
-      this.executor.execute('identification.deleteContents', target.id);
-      for (const content of inspection.contents) {
-        const id = this.executor.findRequired<{ id: number }>(
-          'identification.insertContent',
-          target.id,
-          content.entryPath,
-          content.bytes
-        ).id;
-        for (const { algorithm, hash } of content.fingerprints) {
-          this.executor.execute('identification.insertFingerprint', id, algorithm, hash);
+      for (const { target, inspection: input } of inspections) {
+        const file = new RomFile(target);
+        const inspection = file.inspect(input);
+        const updated = file.toData();
+        const current = this.executor.findOne<InspectionTarget>('identification.findTarget', target.id);
+        if (!current || !sameInspectionTarget(current, target)) {
+          throw new Error('Registered physical file changed during inspection.');
         }
+        this.executor.execute('identification.deleteContents', target.id);
+        for (const content of inspection.contents) {
+          const id = this.executor.findRequired<{ id: number }>(
+            'identification.insertContent',
+            target.id,
+            content.entryPath,
+            content.bytes
+          ).id;
+          for (const { algorithm, hash } of content.fingerprints) {
+            this.executor.execute('identification.insertFingerprint', id, algorithm, hash);
+          }
+        }
+        this.executor.execute(
+          'identification.updateInspection',
+          updated.bytes,
+          updated.modifiedAt,
+          updated.inspectionStatus,
+          target.id
+        );
+        refreshDatMatches(this.executor, 'matchFileScope', target.id);
       }
-      this.executor.execute(
-        'identification.updateInspection',
-        updated.bytes,
-        updated.modifiedAt,
-        updated.inspectionStatus,
-        target.id
-      );
-      refreshDatMatches(this.executor, 'matchFileScope', target.id);
     });
   }
 
