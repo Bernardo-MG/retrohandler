@@ -1,3 +1,4 @@
+import { RegularFileIdentity } from '../../filesystem/regular-file-identity';
 import { open, type FileHandle } from 'node:fs/promises';
 import type { Readable } from 'node:stream';
 import { throwIfCancelled } from '../../cancellation';
@@ -73,12 +74,15 @@ export class ZipArchiveReader implements ArchiveFormatReader {
   }
 
   public async withArchive<T>(
-    filename: string, consume: (reader: ArchiveReader) => Promise<T>, signal?: AbortSignal
+    filename: string, consume: (reader: ArchiveReader, verifiedHandle?: boolean) => Promise<T>, signal?: AbortSignal, identity?: RegularFileIdentity
   ): Promise<{ result: T } | undefined> {
     throwIfCancelled(signal);
     if (archiveExtension(filename) !== ARCHIVE_EXTENSIONS.zip) return undefined;
     const handle = await open(filename, 'r');
     try {
+      if (identity && !RegularFileIdentity.sameVersion(identity.stats, await handle.stat())) {
+        throw new Error('Archive changed during reading.');
+      }
       let directory: ZipCentralDirectory;
       try {
         directory = await ZipCentralDirectory.read(handle, this.limits, signal);
@@ -99,7 +103,12 @@ export class ZipArchiveReader implements ArchiveFormatReader {
           return ZipEntryStream.openHandle(handle, entry, entrySignal);
         }
       };
-      return { result: await consume(reader) };
+      const result = await consume(reader, !!identity);
+      if (identity && !RegularFileIdentity.sameVersion(identity.stats, await handle.stat())) {
+        throw new Error('Archive changed during reading.');
+      }
+      throwIfCancelled(signal);
+      return { result };
     } finally {
       await handle.close();
     }

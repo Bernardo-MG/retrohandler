@@ -65,6 +65,7 @@ export class RomScanService {
       const queue = [...jobs];
       const inspector = this.inspector;
       const collected = inspections;
+      const directories = new Map<string, Promise<string>>();
       let next = 0;
       let processed = 0;
       let failed = false;
@@ -73,7 +74,7 @@ export class RomScanService {
           while (!failed && next < queue.length) {
             throwIfCancelled(options?.signal);
             const [filename, location] = queue[next++];
-            const inspection = await inspector.inspectNew(location, options?.signal);
+            const inspection = await inspector.inspectNew(location, options?.signal, directories);
             collected.set(filename, inspection);
             processed++;
             if (latest && (processed % 25 === 0 || processed === queue.length)) {
