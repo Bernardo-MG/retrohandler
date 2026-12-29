@@ -201,8 +201,7 @@ export async function createDesktop(root: string) {
     const identification = new IdentificationService(
       new SqliteIdentificationReader(database.executor),
       new SqliteDatCatalogueRepository(database.executor),
-      roms,
-      new RomContentInspector(createArchiveReader())
+      roms
     );
     const library = new LibraryService(reader, identification, roms);
     const scanner = new RomScanService(

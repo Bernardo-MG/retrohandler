@@ -49,6 +49,14 @@ test('DAT import and ROM inspection refresh matches within their respective tran
     assert.equal(reader.matchesForRom('rom').length, 0);
     const receipt = catalogues.importDat(definition, 'nes', false)!;
     assert.equal(reader.matchesForRom('rom').length, 1);
+    assert.deepEqual(reader.targetsForRoms(['rom', 'absent']), reader.targetsForRom('rom'));
+    assert.deepEqual(reader.contentsForRoms(['rom', 'absent']), reader.contentsForRom('rom'));
+    assert.deepEqual(reader.matchesForRoms(['rom', 'absent']), reader.matchesForRom('rom'));
+    assert.deepEqual(
+      reader.definitionsForGames(reader.matchesForRom('rom').map((match) => match.gameId)),
+      reader.definitionsForRom('rom')
+    );
+
     assert.equal(catalogues.importDat(definition, 'nes', false), null);
     executor.execute({
       sql: "CREATE TRIGGER reject_match BEFORE INSERT ON rom_dat_matches BEGIN SELECT RAISE(ABORT, 'match rejected'); END"

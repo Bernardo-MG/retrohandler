@@ -11,7 +11,7 @@ import type { ContentMatch } from '../../src/domain/services/inspection-evidence
 import { SqliteRomRepository } from '../../src/main/database/repositories/rom';
 import { SqliteDatCatalogueRepository } from '../../src/main/database/repositories/dat-catalogue';
 import { SqliteIdentificationReader } from '../../src/main/database/repositories/identification-reader';
-import { IdentificationService, RomContentInspector } from '../../src/main/identification';
+import { IdentificationService } from '../../src/main/identification';
 import { assignContents } from '../../src/domain/services/content-assignment';
 import { DatCatalogueReader } from '../../src/main/identification/dat/dat-catalogue-reader';
 import { createArchiveFixture } from '../helpers/archive-fixtures';
@@ -37,7 +37,7 @@ async function withLibrary<T>(
     service: IdentificationService;
     executor: QueryExecutor;
   }) => Promise<T> | T,
-  archives: ArchiveReader = new ZipArchiveReader({
+  _archives: ArchiveReader = new ZipArchiveReader({
     maxArchiveBytes: 64 * 1024 * 1024,
     maxEntryBytes: 1024 * 1024
   })
@@ -61,8 +61,7 @@ async function withLibrary<T>(
     const service = new IdentificationService(
       repository,
       catalogues,
-      romRepository,
-      new RomContentInspector(archives)
+      romRepository
     );
     return await run({ romRepository, repository, catalogues, service, executor });
   } finally {

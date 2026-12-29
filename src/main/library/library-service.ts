@@ -1,3 +1,4 @@
+import { setImmediate } from 'node:timers/promises';
 import type { RomRepository } from '../../domain/repositories/rom';
 import { isOneOf } from '../../contracts/validation';
 import { IDENTIFICATION_STATUSES, type Identification } from '../../domain/services/identification-result';
@@ -49,29 +50,26 @@ export class LibraryService {
     const items: LibraryEntry[] = [];
     if (identification == null && completeness == null) {
       const page = this.library.queryLibrary(selection);
-      for (const record of page.items) {
-        items.push(this.entry(record, await this.evaluate(record.id, signal)));
-      }
+      const results = await this.identification.evaluateRoms(page.items.map((record) => record.id), signal);
+      throwIfCancelled(signal);
+      page.items.forEach((record, index) => items.push(this.entry(record, results[index])));
       return { items, total: page.total };
     }
 
-    // Snapshot the sorted candidate IDs before awaiting filesystem observations. An exact
+    // Snapshot the sorted candidate IDs before evaluating recorded evidence. An exact
     // filtered total requires evaluating all candidates, but only one page of rows is retained.
     const ids = this.library.matchingRomIds(selection);
     let total = 0;
     let processed = 0;
     onProgress?.({ processed, total: ids.length });
-    // Bound concurrent filesystem observations while preserving the sorted result order.
-    for (let offset = 0; offset < ids.length; offset += 8) {
+    // Load bounded groups of recorded evidence while preserving sorted result order.
+    for (let offset = 0; offset < ids.length; offset += 256) {
       throwIfCancelled(signal);
-      const batch = ids.slice(offset, offset + 8);
-      const results = await Promise.allSettled(batch.map((id) => this.evaluate(id, signal)));
-      for (const [index, outcome] of results.entries()) {
-        if (outcome.status === 'rejected') {
-          throw outcome.reason;
-        }
+      const batch = ids.slice(offset, offset + 256);
+      const results = await this.identification.evaluateRoms(batch, signal);
+      throwIfCancelled(signal);
+      for (const [index, result] of results.entries()) {
         const id = batch[index];
-        const result = outcome.value;
         processed++;
         if (processed % 50 === 0 || processed === ids.length) {
           onProgress?.({ processed, total: ids.length });
@@ -90,6 +88,8 @@ export class LibraryService {
           total++;
         }
       }
+      await setImmediate();
+      throwIfCancelled(signal);
     }
     return { items, total };
   }
@@ -110,13 +110,6 @@ export class LibraryService {
 
   private entry(record: LibraryRecord, result: Identification): LibraryEntry {
     return { ...record, identificationStatus: result.status, completeness: result.completeness };
-  }
-
-  private async evaluate(romId: string, signal?: AbortSignal): Promise<Identification> {
-    throwIfCancelled(signal);
-    const result = await this.identification.evaluateRom(romId, signal);
-    throwIfCancelled(signal);
-    return result;
   }
 
 }

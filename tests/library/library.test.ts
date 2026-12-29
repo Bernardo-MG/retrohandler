@@ -96,13 +96,15 @@ function identificationReader(seen: string[]): RomIdentificationEvaluator {
     ['d', result('pending')]
   ]);
   return {
-    async evaluateRom(id) {
-      seen.push(id);
-      const state = states.get(id);
-      if (!state) {
-        throw new Error('Unexpected ROM.');
-      }
-      return state;
+    async evaluateRoms(ids) {
+      return ids.map((id) => {
+        seen.push(id);
+        const state = states.get(id);
+        if (!state) {
+          throw new Error('Unexpected ROM.');
+        }
+        return state;
+      });
     }
   };
 }
@@ -405,8 +407,8 @@ test('cancelled browsing never returns a partial page or changes library records
     const service = new LibraryService(
       repository,
       {
-        async evaluateRom(id, signal) {
-          const state = await evaluator.evaluateRom(id, signal);
+        async evaluateRoms(ids, signal) {
+          const state = await evaluator.evaluateRoms(ids, signal);
           controller.abort();
           return state;
         }
@@ -453,8 +455,8 @@ test('unknown completeness includes inconclusive comparisons and absent definiti
     const service = new LibraryService(
       repository,
       {
-        async evaluateRom(id) {
-          return id === 'd' ? result('pending') : result('probable', 'unknown');
+        async evaluateRoms(ids) {
+          return ids.map((id) => id === 'd' ? result('pending') : result('probable', 'unknown'));
         }
       },
       new SqliteRomRepository(executor)

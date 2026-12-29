@@ -11,7 +11,6 @@ import type { IdentificationReader } from '../identification-reader';
 import { throwIfCancelled } from '../../components/cancellation';
 import { DatCatalogueReader } from '../dat/dat-catalogue-reader';
 import { CompletenessEvaluator } from '../../../domain/services/completeness';
-import type { RomContentInspector } from './content-inspector';
 import { DiscDescriptorReader } from '../../rom/disc-descriptor-reader';
 
 import type { DatGameQuery, DatGameRecord, DatGameDetails, DatCoverage } from '../../../contracts/dat-browse';
@@ -22,14 +21,13 @@ export interface IdentificationOptions {
   onProgress?: (receipt: FileInspectionReceipt, processed: number, total: number) => void;
 }
 
-/** Orchestrate reads outside write transactions, publishing each complete file inspection atomically. */
+/** Evaluate recorded evidence and rebuild DAT matches without accessing ROM files. */
 export class IdentificationService {
 
   constructor(
     private readonly reader: IdentificationReader,
     private readonly catalogues: DatCatalogueRepository,
     private readonly roms: Pick<RomRepository, 'rebuildMatches'>,
-    _inspector: RomContentInspector,
     private readonly datReader = new DatCatalogueReader(),
     private readonly evaluator = new CompletenessEvaluator(),
     private readonly descriptorFormats = new DiscDescriptorReader()
@@ -63,6 +61,25 @@ export class IdentificationService {
       this.comparisonContext(romId, files),
       descriptors
     );
+  }
+
+  public async evaluateRoms(ids: readonly string[], signal?: AbortSignal): Promise<Identification[]> {
+    throwIfCancelled(signal);
+    if (!ids.length) return [];
+    const contexts = this.loadContexts(ids);
+    const known = this.reader.descriptorEvidenceForRoms(ids);
+    const definitions = new Map(this.reader.definitionsForGames([
+      ...new Set(contexts.flatMap((context) => context.matches.map((match) => match.gameId)))
+    ]).map((game) => [game.id, game]));
+    return contexts.map((context, index) => {
+      throwIfCancelled(signal);
+      if (!context.files.length) throw new Error('ROM has no registered physical files.');
+      const playlist = context.files.some(({ file }) => this.descriptorFormats.isPlaylist(file.filename));
+      const hasDescriptor = playlist || context.files.some(({ file }) => this.descriptorFormats.supports(file.filename));
+      const games = [...new Set(context.matches.map((match) => match.gameId))].sort((a, b) => a - b)
+        .map((id) => definitions.get(id)!);
+      return this.evaluator.evaluate(games, context, { playlist, known: !hasDescriptor || known.get(ids[index]) === true });
+    });
   }
 
   public getDatGame(id: number): DatGameDetails | null {
@@ -166,7 +183,10 @@ export class IdentificationService {
 
   // Private methods
 
-  private comparisonContext(romId: string, files: readonly FileObservation[]) {
+  private comparisonContext(
+    romId: string, files: readonly FileObservation[],
+    contents = this.reader.contentsForRom(romId), matches = this.reader.matchesForRom(romId)
+  ) {
     const auxiliary = (name: string) =>
       this.descriptorFormats.supports(name) || this.descriptorFormats.isPlaylist(name);
     return {
@@ -175,12 +195,12 @@ export class IdentificationService {
         availability,
         auxiliary: auxiliary(file.filename)
       })),
-      contents: this.reader.contentsForRom(romId).map(({ filename, ...content }) => ({
+      contents: contents.map(({ filename, ...content }) => ({
         ...content,
         auxiliary: auxiliary(content.entryPath ?? filename),
         archivedPlaylist: content.entryPath !== null && this.descriptorFormats.isPlaylist(content.entryPath)
       })),
-      matches: this.reader.matchesForRom(romId)
+      matches
     };
   }
 
@@ -189,13 +209,31 @@ export class IdentificationService {
     if (!catalogue) {
       return [];
     }
-    const releases = new Map<string, FileObservation[]>();
-    for (const file of this.reader.targetsForSystem(catalogue.systemId)) {
-      const files = releases.get(file.romId) ?? [];
-      files.push({ file, availability: 'available' });
-      releases.set(file.romId, files);
-    }
-    return [...releases].map(([romId, files]) => this.comparisonContext(romId, files));
+    const ids = [...new Set(this.reader.targetsForSystem(catalogue.systemId).map((file) => file.romId))];
+    return this.loadContexts(ids);
+  }
+
+  private loadContexts(ids: readonly string[]) {
+    const group = <T, K>(rows: readonly T[], key: (row: T) => K): Map<K, T[]> => {
+      const groups = new Map<K, T[]>();
+      for (const row of rows) {
+        const k = key(row);
+        const items = groups.get(k) ?? [];
+        items.push(row);
+        groups.set(k, items);
+      }
+      return groups;
+    };
+    const files = this.reader.targetsForRoms(ids);
+    const fileOwners = new Map(files.map((file) => [file.id, file.romId]));
+    const contents = this.reader.contentsForRoms(ids);
+    const contentOwners = new Map(contents.map((content) => [content.id, fileOwners.get(content.fileId)]));
+    const filesByRom = group(files, (file) => file.romId);
+    const contentsByRom = group(contents, (content) => fileOwners.get(content.fileId));
+    const matchesByRom = group(this.reader.matchesForRoms(ids), (match) => contentOwners.get(match.contentId));
+    return ids.map((id) => this.comparisonContext(id,
+      (filesByRom.get(id) ?? []).map((file) => ({ file, availability: 'available' })),
+      contentsByRom.get(id) ?? [], matchesByRom.get(id) ?? []));
   }
 
   private recordedReceipt(target: InspectionTarget): FileInspectionReceipt {

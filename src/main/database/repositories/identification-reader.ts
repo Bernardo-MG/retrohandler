@@ -40,11 +40,37 @@ export class SqliteIdentificationReader implements IdentificationReader {
   }
 
   public contentsForRom(romId: string): RomContentComparisonInput[] {
+    return this.readContents('contentsForRom', romId);
+  }
+
+  public contentsForRoms(ids: readonly string[]): RomContentComparisonInput[] {
+    return this.readContents('contentsForRoms', JSON.stringify(ids));
+  }
+
+  public targetsForRoms(ids: readonly string[]): InspectionTarget[] {
+    return this.executor.findAll<InspectionTarget>('identification.targetsForRoms', JSON.stringify(ids));
+  }
+
+  public matchesForRoms(ids: readonly string[]): ContentMatch[] {
+    return this.executor.findAll<ContentMatch>('identification.matchesForRoms', JSON.stringify(ids));
+  }
+
+  public descriptorEvidenceForRoms(ids: readonly string[]): Map<string, boolean> {
+    return new Map(this.executor.findAll<{ id: string; known: number | null }>(
+      'identification.descriptorEvidenceForRoms', JSON.stringify(ids)
+    ).map(({ id, known }) => [id, known === 1]));
+  }
+
+  public definitionsForGames(ids: readonly number[]): DatGameComparisonInput[] {
+    return this.definitions('gameIdsScope', JSON.stringify(ids));
+  }
+
+  private readContents(query: 'contentsForRom' | 'contentsForRoms', value: string): RomContentComparisonInput[] {
     const contents = new Map<
       number,
       Omit<RomContentComparisonInput, 'fingerprints'> & { fingerprints: FingerprintData[] }
     >();
-    for (const row of this.executor.findAll<ContentRow>('identification.contentsForRom', romId)) {
+    for (const row of this.executor.findAll<ContentRow>(`identification.${query}`, value)) {
       let content = contents.get(row.id);
       if (!content) {
         const { id, fileId, filename, entryPath, bytes } = row;
@@ -116,7 +142,7 @@ export class SqliteIdentificationReader implements IdentificationReader {
   // Private methods
 
   private definitions(
-    scope: 'matchedDefinitionsScope' | 'definitionScope' | 'datGameScope' | 'catalogueDefinitionsScope',
+    scope: 'matchedDefinitionsScope' | 'definitionScope' | 'datGameScope' | 'catalogueDefinitionsScope' | 'gameIdsScope',
     ...values: (string | number)[]
   ): DatGameComparisonInput[] {
     const sql = this.executor.queries.render('identification.definitions', {
