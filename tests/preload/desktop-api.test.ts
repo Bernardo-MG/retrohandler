@@ -41,11 +41,13 @@ const requests: [keyof DesktopApi, string, unknown[]][] = [
   ['clearMetadataCatalogue', 'metadata:catalogue-clear', ['provider']],
   ['refreshMetadataCatalogue', 'metadata:catalogue-refresh', ['provider', 'job']],
   ['cancelMetadataCatalogueUpdate', 'metadata:catalogue-cancel', ['job']],
-  ['searchMetadata', 'metadata:search', ['launchbox', 'query', 'system']]
+  ['searchMetadata', 'metadata:search', ['launchbox', 'query', 'system', 'job']],
+  ['cancelMetadataSearch', 'metadata:search-cancel', ['job']]
 ];
 
 const progress: [keyof DesktopApi, string][] = [
-  ['onMetadataCatalogueProgress', 'metadata:catalogue-progress']
+  ['onMetadataCatalogueProgress', 'metadata:catalogue-progress'],
+  ['onMetadataSearchProgress', 'metadata:search-progress']
 ];
 
 test('the bridge exposes shared desktop methods and forwards requests unchanged', async () => {

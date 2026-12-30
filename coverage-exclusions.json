@@ -43,5 +43,13 @@
   "src/renderer/library/useRomDetailView.ts": "Requires React rendering or browser lifecycle integration",
   "src/renderer/library/useScanDialogView.ts": "Requires React rendering or browser lifecycle integration",
   "src/renderer/settings/useSettingsPanelView.ts": "Requires React rendering or browser lifecycle integration",
-  "src/renderer/systems/useSystemManagementView.ts": "Requires React rendering or browser lifecycle integration"
+  "src/renderer/systems/useSystemManagementView.ts": "Requires React rendering or browser lifecycle integration",
+  "src/renderer/library/ArtworkSearchDialog.tsx": "Requires React rendering or browser lifecycle integration",
+  "src/renderer/library/InspectorIcon.tsx": "Requires React rendering or browser lifecycle integration",
+  "src/renderer/library/MetadataEditDialog.tsx": "Requires React rendering or browser lifecycle integration",
+  "src/renderer/library/MetadataSearchProgressView.tsx": "Requires React rendering or browser lifecycle integration",
+  "src/renderer/library/RomProviderDialog.tsx": "Requires React rendering or browser lifecycle integration",
+  "src/renderer/library/useMetadataEditDialog.ts": "Requires React rendering or browser lifecycle integration",
+  "src/renderer/library/useMetadataPreview.ts": "Requires React rendering or browser lifecycle integration",
+  "src/renderer/library/useRomProviderDialog.ts": "Requires React rendering or browser lifecycle integration"
 }

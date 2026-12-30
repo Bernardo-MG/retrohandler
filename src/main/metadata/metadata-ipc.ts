@@ -1,7 +1,7 @@
 import type { IpcMain } from 'electron';
 import { channels } from '../../contracts/ipc-channels';
 import { isSystemId } from '../../domain/model/system-identity';
-import type { MetadataSearch } from '../../contracts/plugins/metadata';
+import type { MetadataSearch, MetadataSearchProgress } from '../../contracts/plugins/metadata';
 import type { RegistryView } from '../components/registry';
 import type { MetadataProvider } from '../plugins/capabilities';
 import { isText } from '../../contracts/validation';
@@ -44,16 +44,11 @@ export function registerMetadataProviderIpc(
         throw new Error('Invalid metadata search job ID.');
       }
       return jobs.run(event.sender, jobId, async (signal) => {
-        await provider.prepareSearch?.(
-          signal,
-          (progress) => sendProgress(event.sender, channels.onMetadataSearchProgress, { jobId, progress }),
-          shutdown
-        );
+        const reportProgress = (progress: MetadataSearchProgress) =>
+          sendProgress(event.sender, channels.onMetadataSearchProgress, { jobId, progress });
+        await provider.prepareSearch?.(signal, reportProgress, shutdown);
         throwIfCancelled(signal);
-        sendProgress(event.sender, channels.onMetadataSearchProgress, {
-          jobId,
-          progress: { message: 'Searching metadata…', processed: 0, total: null }
-        });
+        reportProgress({ message: 'Searching metadata…', processed: 0, total: null });
         const results = await provider.search(request);
         throwIfCancelled(signal);
         return results;

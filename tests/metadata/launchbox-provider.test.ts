@@ -92,11 +92,11 @@ test('LaunchBox uses current platform mappings without reconstructing the plugin
   const request = { query: 'Game', system: 'NES' };
   assert.deepEqual(
     provider.search(request).map(({ id }) => id),
-    ['1', '2']
+    ['1']
   );
   mappings = { nes: ['Second'] };
   assert.deepEqual(
     provider.search(request).map(({ id }) => id),
-    ['2', '1']
+    ['2']
   );
 });

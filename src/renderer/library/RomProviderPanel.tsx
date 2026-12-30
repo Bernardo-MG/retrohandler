@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'react';
-import { desktopApi } from '../api/desktop-api';
+import { useMetadataPreview } from './useMetadataPreview';
 import type { MetadataPatch } from '../../contracts/metadata/rom-metadata';
 import { MetadataSearchProgressView } from './MetadataSearchProgressView';
 import { ARTWORK_TYPES, METADATA_FIELDS } from '../../contracts/metadata/rom-metadata';
@@ -55,32 +54,7 @@ export function RomProviderPanel(props: RomProviderProps & { searchOnly?: boolea
   } = useRomProvider(props);
 
   const romId = detail?.romId;
-  const previewKey = JSON.stringify([romId, provider, candidate]);
-  const [preview, setPreview] = useState<{ key: string; patch?: MetadataPatch; error?: string } | null>(null);
-  useEffect(() => {
-    setPreview(null);
-    if (!romId || !provider || !candidate) {
-      return;
-    }
-    let active = true;
-    void desktopApi()
-      .previewRomMetadata(provider, romId, candidate)
-      .then(
-        (patch) => {
-          if (active) {
-            setPreview({ key: previewKey, patch });
-          }
-        },
-        (reason: unknown) => {
-          if (active) {
-            setPreview({ key: previewKey, error: String(reason) });
-          }
-        }
-      );
-    return () => {
-      active = false;
-    };
-  }, [romId, provider, candidate, previewKey]);
+  const { preview, previewKey } = useMetadataPreview(romId, provider, candidate);
   const noMatches = searched && !searching && !error && results.length === 0;
   const currentPreview = candidate && !searching && preview?.key === previewKey ? preview : null;
   const patch = currentPreview?.patch;

@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import type { RomMetadataDetails, MetadataPatch } from '../../contracts/metadata/rom-metadata';
-import { useModalDialog } from '../hooks/useModalDialog';
+import type { RomMetadataDetails } from '../../contracts/metadata/rom-metadata';
+import { useMetadataEditDialog, useMetadataValues } from './useMetadataEditDialog';
 import type { useLibraryApp } from './useLibraryApp';
 import { InspectorIcon } from './InspectorIcon';
 
@@ -15,43 +14,10 @@ function Values({
   options?: readonly { code: string; name: string }[];
   onChange(values: string[]): void;
 }) {
-  const [query, setQuery] = useState('');
-  const [expanded, setExpanded] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!expanded) {
-      return;
-    }
-    const closeOutside = (event: PointerEvent | FocusEvent) => {
-      if (event.target instanceof Node && !root.current?.contains(event.target)) {
-        setExpanded(false);
-      }
-    };
-    document.addEventListener('pointerdown', closeOutside);
-    document.addEventListener('focusin', closeOutside);
-    return () => {
-      document.removeEventListener('pointerdown', closeOutside);
-      document.removeEventListener('focusin', closeOutside);
-    };
-  }, [expanded]);
-  const add = (value: string) => {
-    if (value && !values.includes(value)) {
-      onChange([...values, value]);
-    }
-    setQuery('');
-  };
+  const { query, expanded, root, add, setExpanded, onRootKeyDown, onInputChange, onInputKeyDown, select } =
+    useMetadataValues(values, options, onChange);
   return (
-    <div
-      className="metadata-values"
-      ref={root}
-      onKeyDown={(event) => {
-        if (expanded && event.key === 'Escape') {
-          event.preventDefault();
-          event.stopPropagation();
-          setExpanded(false);
-        }
-      }}
-    >
+    <div className="metadata-values" ref={root} onKeyDown={onRootKeyDown}>
       <span>{label}</span>
       <div className="metadata-chips">
         {values.map((value) => (
@@ -71,18 +37,8 @@ function Values({
           placeholder={options ? `Search ${label.toLowerCase()}…` : 'Add name…'}
           value={query}
           onFocus={() => setExpanded(Boolean(options))}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setExpanded(Boolean(options));
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault();
-              if (!options) {
-                add(query.trim());
-              }
-            }
-          }}
+          onChange={onInputChange}
+          onKeyDown={onInputKeyDown}
         />
         <button
           type="button"
@@ -96,14 +52,7 @@ function Values({
             {options
               .filter((o) => o.name.toLowerCase().includes(query.toLowerCase()) && !values.includes(o.code))
               .map((o) => (
-                <button
-                  type="button"
-                  key={o.code}
-                  onClick={() => {
-                    add(o.code);
-                    setExpanded(false);
-                  }}
-                >
+                <button type="button" key={o.code} onClick={() => select(o.code)}>
                   {o.name}
                 </button>
               ))}
@@ -123,70 +72,19 @@ export function MetadataEditDialog({
   detail: RomMetadataDetails;
   onClose(): void;
 }) {
-  const dialog = useModalDialog();
-  const [draft, setDraft] = useState(detail);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-  const change = (patch: MetadataPatch) => setDraft((old) => ({ ...old, ...patch }));
-  const cancel = () => {
-    if (!saving) {
-      onClose();
-    }
-  };
-  async function save() {
-    setSaving(true);
-    setError('');
-    const {
-      title,
-      version,
-      releaseDate,
-      maxPlayers,
-      description,
-      regions,
-      languages,
-      genres,
-      developers,
-      publishers
-    } = draft;
-    try {
-      if (
-        await model.saveMetadata({
-          title,
-          version,
-          releaseDate,
-          maxPlayers,
-          description,
-          regions,
-          languages,
-          genres,
-          developers,
-          publishers
-        })
-      ) {
-        onClose();
-      } else {
-        setError('Unable to save metadata. Your changes have been retained.');
-      }
-    } finally {
-      setSaving(false);
-    }
-  }
+  const { dialog, draft, saving, error, change, cancel, onCancel, onSubmit } = useMetadataEditDialog(
+    model,
+    detail,
+    onClose
+  );
   return (
     <dialog
       ref={dialog}
       className="scan-dialog metadata-edit-dialog"
       aria-labelledby="metadata-edit-heading"
-      onCancel={(e) => {
-        e.preventDefault();
-        cancel();
-      }}
+      onCancel={onCancel}
     >
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          void save();
-        }}
-      >
+      <form onSubmit={onSubmit}>
         <div className="release-inspector-heading">
           <h2 id="metadata-edit-heading">Edit metadata</h2>
           <button type="button" disabled={saving} onClick={cancel} aria-label="Close">
