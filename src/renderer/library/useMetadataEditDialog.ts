@@ -55,7 +55,9 @@ export function useMetadataValues(
   const onInputKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'Enter') {
       event.preventDefault();
-      if (!options) add(query.trim());
+      if (!options) {
+        add(query.trim());
+      }
     }
   };
   const select = (code: string) => {

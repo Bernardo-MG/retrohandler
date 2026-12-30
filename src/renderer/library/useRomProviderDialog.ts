@@ -34,7 +34,9 @@ export function useRomProviderDialog(
   };
   const cancel = (event: SyntheticEvent<HTMLDialogElement>) => {
     event.preventDefault();
-    if (!busy) onCancel(event);
+    if (!busy) {
+      onCancel(event);
+    }
   };
   return { dialog, applying, error, busy, apply, cancel };
 }
