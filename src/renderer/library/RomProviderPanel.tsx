@@ -58,6 +58,7 @@ export function RomProviderPanel(props: RomProviderProps & { searchOnly?: boolea
   const previewKey = JSON.stringify([romId, provider, candidate]);
   const [preview, setPreview] = useState<{ key: string; patch?: MetadataPatch; error?: string } | null>(null);
   useEffect(() => {
+    setPreview(null);
     if (!romId || !provider || !candidate) {
       return;
     }
@@ -68,7 +69,8 @@ export function RomProviderPanel(props: RomProviderProps & { searchOnly?: boolea
     );
     return () => { active = false; };
   }, [romId, provider, candidate, previewKey]);
-  const currentPreview = preview?.key === previewKey ? preview : null;
+  const noMatches = searched && !searching && !error && results.length === 0;
+  const currentPreview = candidate && !searching && preview?.key === previewKey ? preview : null;
   const patch = currentPreview?.patch;
   const available = sortedFields.filter((field) => patch?.[field] !== undefined);
   const selected = fields.filter((field) => available.includes(field));
@@ -131,7 +133,7 @@ export function RomProviderPanel(props: RomProviderProps & { searchOnly?: boolea
           {searching ? (
             <MetadataSearchProgressView progress={progress} onCancel={cancelSearch} />
           ) : results.length === 0 ? (
-            <p className="metadata-search-empty">{error ? 'Search failed. Resolve the error and try again.' : searched ? 'No matches found. Try a different search title.' : provider ? 'Search for matching releases.' : 'Select a metadata provider to begin.'}</p>
+            <p className="metadata-search-empty" role="status">{error ? 'Search failed. Resolve the error and try again.' : searched ? 'No matching releases found for this system. Try a different search title.' : provider ? 'Search for matching releases.' : 'Select a metadata provider to begin.'}</p>
           ) : (
             <div className="metadata-result-list" role="group" aria-label="Search results">
               {results.map((result) => (
@@ -146,12 +148,16 @@ export function RomProviderPanel(props: RomProviderProps & { searchOnly?: boolea
           <section className="metadata-preview-column">
           <div className="metadata-field-heading">
             <h3>Metadata preview</h3>
-            <button type="button" disabled={!patch} onClick={selectAllFields}>Select all</button>
-            <button type="button" onClick={clearFields}>Clear</button>
+            <button type="button" disabled={!available.length} onClick={selectAllFields}>Select all</button>
+            <button type="button" disabled={!selected.length} onClick={clearFields}>Clear</button>
           </div>
-          {!candidate ? <p className="metadata-search-empty">Select a result to preview metadata.</p> :
+          {noMatches ? <p className="metadata-search-empty" role="status">No metadata to preview.</p> :
+            searching ? <p className="metadata-search-empty">Waiting for search results…</p> :
+            error ? <p className="metadata-search-empty">Metadata preview unavailable.</p> :
+            !candidate ? <p className="metadata-search-empty">Select a result to preview metadata.</p> :
             currentPreview?.error ? <p className="error" role="alert">{currentPreview.error}</p> :
-            !patch ? <p role="status">Loading metadata preview…</p> : (
+            !patch ? <p role="status">Loading metadata preview…</p> :
+            !available.length ? <p className="metadata-search-empty" role="status">No metadata available for this release.</p> : (
               <table className="metadata-comparison-table">
                 <thead><tr><th>Field</th><th>Current value</th><th>Provider value</th></tr></thead>
                 <tbody>{sortedFields.map((field) => {
