@@ -331,8 +331,9 @@ export class LibraryController extends ControllerState<LibraryState> {
           );
         }),
       applyMetadata: (provider: string, candidate: string, fields: readonly MetadataField[]) =>
-        this.romDetail.getSnapshot().detail &&
-        void this.updateDetail(() => this.romDetail.applyMetadata(provider, candidate, fields)),
+        this.romDetail.getSnapshot().detail
+          ? this.updateDetail(() => this.romDetail.applyMetadata(provider, candidate, fields))
+          : Promise.resolve(undefined),
       enrich: (request: RomEnrichmentRequest) =>
         void this.run(async () => {
           const id = crypto.randomUUID();

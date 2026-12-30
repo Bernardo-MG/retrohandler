@@ -12,7 +12,7 @@ export interface RomProviderProps {
   readonly detail: RomMetadataDetails | null;
   readonly systemId: string | null;
   readonly busy: boolean;
-  readonly onApply: (provider: string, candidate: string, fields: readonly MetadataField[]) => void;
+  readonly onApply: (provider: string, candidate: string, fields: readonly MetadataField[]) => Promise<boolean | undefined>;
   readonly onEnrich: (request: RomEnrichmentRequest) => void;
 }
 
