@@ -12,6 +12,7 @@ const paths = {
   close: 'M6 6l12 12M18 6 6 18',
   edit: 'M4 20l4-1L20 7l-4-4L4 15zM14 5l4 4',
   search: 'M18 11a7 7 0 1 1-14 0 7 7 0 0 1 14 0M16 16l5 5',
+  download: 'M12 3v12M7 10l5 5 5-5M4 16v5h16v-5',
   archive: 'M4 3h16v18H4zM10 3v3h4v3h-4v3h4v3h-4',
 };
 

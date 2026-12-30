@@ -1,3 +1,4 @@
+import { MetadataSearchProgressView } from './MetadataSearchProgressView';
 import { ARTWORK_TYPES, METADATA_FIELDS } from '../../contracts/metadata/rom-metadata';
 import type { MetadataField } from '../../contracts/metadata/rom-metadata';
 import { InspectorIcon } from './InspectorIcon';
@@ -36,6 +37,9 @@ export function RomProviderPanel(props: RomProviderProps & { searchOnly?: boolea
     setCandidate,
     error,
     searching,
+    searched,
+    progress,
+    cancelSearch,
     supported,
     search,
     changeProvider,
@@ -63,18 +67,16 @@ export function RomProviderPanel(props: RomProviderProps & { searchOnly?: boolea
   }
 
   return (
-    <fieldset className="release-panel" disabled={busy || searching}>
+    <fieldset className="release-panel" disabled={busy}>
       {!props.searchOnly && <legend>Provider metadata and enrichment</legend>}
       {error && (
         <p className="error" role="alert">
-          {error.includes('LaunchBox catalogue is missing')
-            ? 'The LaunchBox catalogue has not been downloaded. Refresh it in Configuration before searching.'
-            : error.replace(/^Error: Error invoking remote method '[^']+': (?:Error: )?/, '')}
+          {error.replace(/^Error: Error invoking remote method '[^']+': (?:Error: )?/, '')}
         </p>
       )}
       <label>
         Metadata provider{' '}
-        <select value={provider} onChange={(e) => changeProvider(e.target.value)}>
+        <select disabled={searching} value={provider} onChange={(e) => changeProvider(e.target.value)}>
           <option value="">None</option>
           {providers.map((p) => (
             <option key={p.id} value={p.id}>
@@ -87,17 +89,17 @@ export function RomProviderPanel(props: RomProviderProps & { searchOnly?: boolea
         <div className="provider-search">
           <div className="metadata-query-row">
             <label>
-              Search title <input value={query} onChange={(e) => changeQuery(e.target.value)} />
+              Search title <input disabled={searching} value={query} onChange={(e) => changeQuery(e.target.value)} />
             </label>
-            <button className="primary" disabled={!provider || !query.trim()} onClick={search}>
+            <button className="primary" disabled={searching || !provider || !query.trim()} onClick={search}>
               <InspectorIcon name="search" /> Search
             </button>
           </div>
           <h3>Search results</h3>
           {searching ? (
-            <p role="status">Searching metadata…</p>
+            <MetadataSearchProgressView progress={progress} onCancel={cancelSearch} />
           ) : results.length === 0 ? (
-            <p className="metadata-search-empty">{error ? 'Search failed. Resolve the error and try again.' : provider ? 'Search for matching releases.' : 'Select a metadata provider to begin.'}</p>
+            <p className="metadata-search-empty">{error ? 'Search failed. Resolve the error and try again.' : searched ? 'No matches found. Try a different search title.' : provider ? 'Search for matching releases.' : 'Select a metadata provider to begin.'}</p>
           ) : (
             <div className="metadata-result-list" role="group" aria-label="Search results">
               {results.map((result) => (

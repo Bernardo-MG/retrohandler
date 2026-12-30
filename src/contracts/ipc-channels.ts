@@ -22,6 +22,8 @@ export const channels = {
   resetPluginConfiguration: 'plugins:reset-configuration',
 
   searchMetadata: 'metadata:search',
+  cancelMetadataSearch: 'metadata:search-cancel',
+  onMetadataSearchProgress: 'metadata:search-progress',
   listMetadataCatalogueProviders: 'metadata:catalogue-providers',
   getMetadataCatalogueStatus: 'metadata:catalogue-status',
   clearMetadataCatalogue: 'metadata:catalogue-clear',
@@ -81,6 +83,7 @@ export const channels = {
 } as const satisfies Record<keyof DesktopApi, string>;
 
 export type ProgressMethod =
+  | 'onMetadataSearchProgress'
   | 'onMetadataCatalogueProgress'
   | 'onLibraryQueryProgress'
   | 'onRomScanProgress'

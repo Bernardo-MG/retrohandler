@@ -8,6 +8,7 @@ import type {
 import type {
   MetadataCandidate,
   MetadataSearch,
+  MetadataSearchProgress,
   ProviderMetadata
 } from '../../../../contracts/plugins/metadata';
 import { LaunchBoxDatabase } from './launchbox-database';
@@ -57,13 +58,32 @@ export class LaunchBox implements MetadataProvider, MetadataCatalogueManager {
 
   // Data loading
 
-  public async prepareSearch(signal: AbortSignal): Promise<void> {
+  public async prepareSearch(
+    signal: AbortSignal,
+    reportProgress?: (progress: MetadataSearchProgress) => void,
+    backgroundSignal = signal
+  ): Promise<void> {
     throwIfCancelled(signal);
     const available = this.database.getCatalogueStatus() === 'available';
     if (available && Date.now() < this.nextCheck) {
       return;
     }
-    const update = this.refreshCatalogue({ signal, reportProgress: () => undefined });
+    const messages = {
+      download: 'Downloading metadata catalogue…',
+      extract: 'Extracting metadata catalogue…',
+      import: 'Importing game metadata…'
+    };
+    if (!available) {
+      reportProgress?.({ message: messages.download, unit: 'bytes', processed: 0, total: null });
+    }
+    const update = this.refreshCatalogue({
+      signal: available ? backgroundSignal : signal,
+      reportProgress: ({ phase, processed, total, unit }) => {
+        if (!available) {
+          reportProgress?.({ message: messages[phase], processed, total, unit });
+        }
+      }
+    });
     if (available) {
       void update.catch((error: unknown) => {
         if (!signal.aborted) {
