@@ -67,7 +67,9 @@ export function RomProviderPanel(props: RomProviderProps & { searchOnly?: boolea
       {!props.searchOnly && <legend>Provider metadata and enrichment</legend>}
       {error && (
         <p className="error" role="alert">
-          {error}
+          {error.includes('LaunchBox catalogue is missing')
+            ? 'The LaunchBox catalogue has not been downloaded. Refresh it in Configuration before searching.'
+            : error.replace(/^Error: Error invoking remote method '[^']+': (?:Error: )?/, '')}
         </p>
       )}
       <label>
@@ -95,7 +97,7 @@ export function RomProviderPanel(props: RomProviderProps & { searchOnly?: boolea
           {searching ? (
             <p role="status">Searching metadata…</p>
           ) : results.length === 0 ? (
-            <p className="metadata-search-empty">{provider ? 'Search for matching releases.' : 'Select a metadata provider to begin.'}</p>
+            <p className="metadata-search-empty">{error ? 'Search failed. Resolve the error and try again.' : provider ? 'Search for matching releases.' : 'Select a metadata provider to begin.'}</p>
           ) : (
             <div className="metadata-result-list" role="group" aria-label="Search results">
               {results.map((result) => (
@@ -106,23 +108,19 @@ export function RomProviderPanel(props: RomProviderProps & { searchOnly?: boolea
               ))}
             </div>
           )}
-          {candidate && (
-            <>
-              <div className="metadata-field-heading">
-                <h3>Fields to update</h3>
-                <button type="button" onClick={selectAllFields}>Select all</button>
-                <button type="button" onClick={clearFields}>Clear</button>
-              </div>
-              <div className="provider-options metadata-field-grid">
-                {sortedFields.map((field) => (
-                  <label key={field}>
-                    <input type="checkbox" checked={fields.includes(field)} onChange={(e) => toggleField(field, e.target.checked)} />
-                    {fieldLabels[field]}
-                  </label>
-                ))}
-              </div>
-            </>
-          )}
+          <div className="metadata-field-heading">
+            <h3>Fields to update</h3>
+            <button type="button" onClick={selectAllFields}>Select all</button>
+            <button type="button" onClick={clearFields}>Clear</button>
+          </div>
+          <div className="provider-options metadata-field-grid">
+            {sortedFields.map((field) => (
+              <label key={field}>
+                <input type="checkbox" checked={fields.includes(field)} onChange={(e) => toggleField(field, e.target.checked)} />
+                {fieldLabels[field]}
+              </label>
+            ))}
+          </div>
           <div className="metadata-search-footer">
             {props.onClose && <button type="button" onClick={props.onClose}>Cancel</button>}
             <button className="primary" disabled={!canApply} onClick={apply}>Apply metadata</button>
