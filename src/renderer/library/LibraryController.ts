@@ -419,7 +419,7 @@ export class LibraryController extends ControllerState<LibraryState> {
 
   private async selectLocation(
     choose: () => Promise<string | null>,
-    action: (location: string) => Promise<void>
+    action: (location: string) => Promise<unknown>
   ) {
     if (this.active || this.choosingFolder || this.choosingLocation) {
       return;
