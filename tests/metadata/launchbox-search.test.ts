@@ -15,7 +15,7 @@ const game = {
   genre: ''
 };
 
-test('LaunchBox searches original titles and ranks platform mappings case-insensitively', async (t) => {
+test('LaunchBox searches original titles and filters platform mappings case-insensitively', async (t) => {
   const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-launchbox-search-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const database = new LaunchBoxDatabase(path.join(root, 'catalogue.sqlite'), sqliteTestAdapter);
@@ -30,7 +30,7 @@ test('LaunchBox searches original titles and ranks platform mappings case-insens
   );
   assert.deepEqual(
     database.search('  A GAME ', 'nes').map(({ id }) => id),
-    [2, 1, 3]
+    [2]
   );
   assert.deepEqual(
     database.search('A  Game', 'nes').map(({ id }) => id),
@@ -38,7 +38,7 @@ test('LaunchBox searches original titles and ranks platform mappings case-insens
   );
 });
 
-test('LaunchBox ranks explicit aliases without merging distinct punctuation', async (t) => {
+test('LaunchBox filters explicit aliases without merging distinct punctuation', async (t) => {
   const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-launchbox-search-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const database = new LaunchBoxDatabase(
@@ -57,7 +57,7 @@ test('LaunchBox ranks explicit aliases without merging distinct punctuation', as
   );
   assert.deepEqual(
     database.search('A Game', 'NES').map(({ id }) => id),
-    [2, 3, 1]
+    [2, 3]
   );
 });
 

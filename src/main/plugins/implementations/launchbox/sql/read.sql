@@ -2,8 +2,8 @@
 SELECT id, title, platform, released, NULL AS slug
 FROM games
 WHERE title LIKE ? ESCAPE '!'
+  AND platform COLLATE NOCASE IN (SELECT value FROM json_each(?))
 ORDER BY (title COLLATE NOCASE = ?) DESC,
-  (platform COLLATE NOCASE IN (SELECT value FROM json_each(?))) DESC,
   title COLLATE NOCASE, title COLLATE BINARY, id
 LIMIT 20;
 
