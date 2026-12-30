@@ -71,7 +71,9 @@ export class RomMetadataEnrichment {
     ) {
       throw new Error('The artwork provider does not support the selected types.');
     }
-    if (options.catalogue && (await options.catalogue.getCatalogueStatus()) !== 'available') {
+    if (options.metadata?.prepareSearch) {
+      await options.metadata.prepareSearch(options.signal ?? new AbortController().signal);
+    } else if (options.catalogue && (await options.catalogue.getCatalogueStatus()) !== 'available') {
       throw new Error('Refresh the metadata catalogue before enriching ROM metadata.');
     }
     const result: RomEnrichmentResult = {

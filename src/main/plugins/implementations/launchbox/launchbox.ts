@@ -30,6 +30,9 @@ export class LaunchBox implements MetadataProvider, MetadataCatalogueManager {
   private readonly database: LaunchBoxDatabase;
   private readonly downloader: LaunchBoxDownloader;
 
+  private refreshing: Promise<MetadataCatalogueResult> | null = null;
+  private nextCheck = 0;
+
   public readonly description = 'Game metadata from the LaunchBox catalogue.';
   public readonly id = launchBoxConfiguration.id;
   public readonly name = launchBoxConfiguration.name;
@@ -54,7 +57,45 @@ export class LaunchBox implements MetadataProvider, MetadataCatalogueManager {
 
   // Data loading
 
-  public async refreshCatalogue(control: CatalogueOperationControl): Promise<MetadataCatalogueResult> {
+  public async prepareSearch(signal: AbortSignal): Promise<void> {
+    throwIfCancelled(signal);
+    const available = this.database.getCatalogueStatus() === 'available';
+    if (available && Date.now() < this.nextCheck) {
+      return;
+    }
+    const update = this.refreshCatalogue({ signal, reportProgress: () => undefined });
+    if (available) {
+      void update.catch((error: unknown) => {
+        if (!signal.aborted) {
+          console.warn('LaunchBox catalogue refresh failed.', error);
+        }
+      });
+      return;
+    }
+    await update;
+    throwIfCancelled(signal);
+  }
+
+  public refreshCatalogue(control: CatalogueOperationControl): Promise<MetadataCatalogueResult> {
+    if (this.refreshing) {
+      return this.refreshing;
+    }
+    this.refreshing = this.downloadCatalogue(control)
+      .then((result) => {
+        this.nextCheck = Date.now() + 24 * 60 * 60 * 1000;
+        return result;
+      })
+      .catch((error: unknown) => {
+        this.nextCheck = Date.now() + 15 * 60 * 1000;
+        throw error;
+      })
+      .finally(() => {
+        this.refreshing = null;
+      });
+    return this.refreshing;
+  }
+
+  private async downloadCatalogue(control: CatalogueOperationControl): Promise<MetadataCatalogueResult> {
     throwIfCancelled(control.signal, 'LaunchBox update cancelled.');
     return withTemporaryDirectory('retrohandler-launchbox-', async (folder) => {
       const xml = path.join(folder, 'Metadata.xml');
@@ -89,7 +130,12 @@ export class LaunchBox implements MetadataProvider, MetadataCatalogueManager {
   // Public methods
 
   public clearCatalogue(): boolean {
-    return this.database.clearCatalogue();
+    if (this.refreshing) {
+      throw new Error('LaunchBox catalogue update is in progress.');
+    }
+    const cleared = this.database.clearCatalogue();
+    this.nextCheck = 0;
+    return cleared;
   }
 
   public getCatalogueBytes(): number | null {

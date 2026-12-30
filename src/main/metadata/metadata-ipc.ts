@@ -17,12 +17,15 @@ function parseMetadataSearch(query: unknown, system: unknown): MetadataSearch {
 /** Metadata search is independent of the selected persistence model. */
 export function registerMetadataProviderIpc(
   metadataProviders: RegistryView<MetadataProvider>,
-  ipcMain: Pick<IpcMain, 'handle'>
+  ipcMain: Pick<IpcMain, 'handle'>,
+  shutdown = new AbortController().signal
 ): void {
   ipcMain.handle(channels.listMetadataProviders, () => metadataProviders.identities());
-  ipcMain.handle(channels.searchMetadata, (_event, providerId: unknown, query: unknown, system: unknown) => {
+  ipcMain.handle(channels.searchMetadata, async (_event, providerId: unknown, query: unknown, system: unknown) => {
     const id = parseRegistryId(providerId);
     const request = parseMetadataSearch(query, system);
-    return metadataProviders.require(id, `Unknown metadata provider: ${id}.`).search(request);
+    const provider = metadataProviders.require(id, `Unknown metadata provider: ${id}.`);
+    await provider.prepareSearch?.(shutdown);
+    return provider.search(request);
   });
 }
