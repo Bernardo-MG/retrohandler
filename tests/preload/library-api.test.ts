@@ -51,6 +51,7 @@ const requests = {
   getRomMetadata: ['rom'],
   getReferenceCatalogues: [],
   updateRomMetadata: ['rom', { releaseDate: '2000', genres: ['action'] }],
+  previewRomMetadata: ['provider', 'rom', 'candidate'],
   applyRomMetadata: ['provider', 'rom', 'candidate', ['title']],
   listRomArtworks: ['rom'],
   listArtworkProviders: [],
