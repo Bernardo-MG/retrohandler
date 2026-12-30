@@ -44,7 +44,11 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
       workspace={m.panel === 'settings' ? 'configuration' : workspace}
       navigationDisabled={busy || m.panel !== null || scanOpen}
       heading={workspace === 'library' && m.panel !== 'settings' ? (systemName ?? 'Library') : undefined}
-      subtitle={workspace === 'library' && m.panel !== 'settings' ? `${releaseCount.toLocaleString()} releases` : undefined}
+      subtitle={
+        workspace === 'library' && m.panel !== 'settings'
+          ? `${releaseCount.toLocaleString()} releases`
+          : undefined
+      }
       actions={
         workspace === 'library' &&
         m.panel !== 'settings' && (
@@ -155,22 +159,59 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
           <div className="library-filters">
             <label className="library-search">
               <span className="library-visually-hidden">Search releases</span>
-              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg
+                aria-hidden="true"
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
                 <circle cx="10.5" cy="10.5" r="6.5" />
                 <path d="m16 16 5 5" />
               </svg>
-              <input placeholder="Search releases…" value={query.search} onChange={(e) => m.changeFilters({ search: e.target.value })} />
+              <input
+                placeholder="Search releases…"
+                value={query.search}
+                onChange={(e) => m.changeFilters({ search: e.target.value })}
+              />
             </label>
             <label className="library-filter-control">
               Status:
-              <select value={query.status ?? ''} onChange={(e) => m.changeFilters({ status: RELEASE_STATUSES.find((status) => status === e.target.value) ?? null, identification: null, completeness: null })}>
+              <select
+                value={query.status ?? ''}
+                onChange={(e) =>
+                  m.changeFilters({
+                    status: RELEASE_STATUSES.find((status) => status === e.target.value) ?? null,
+                    identification: null,
+                    completeness: null
+                  })
+                }
+              >
                 <option value="">All</option>
-                {RELEASE_STATUSES.map((status) => <option key={status} value={status}>{status[0].toUpperCase() + status.slice(1)}</option>)}
+                {RELEASE_STATUSES.map((status) => (
+                  <option key={status} value={status}>
+                    {status[0].toUpperCase() + status.slice(1)}
+                  </option>
+                ))}
               </select>
             </label>
             <label className="library-filter-control">
               Sort:
-              <select value={`${query.sort}:${query.descending ? 'desc' : 'asc'}`} onChange={(e) => m.changeFilters({ sort: e.target.value.startsWith('bytes:') ? 'bytes' : e.target.value.startsWith('system:') ? 'system' : 'title', descending: e.target.value.endsWith(':desc') })}>
+              <select
+                value={`${query.sort}:${query.descending ? 'desc' : 'asc'}`}
+                onChange={(e) =>
+                  m.changeFilters({
+                    sort: e.target.value.startsWith('bytes:')
+                      ? 'bytes'
+                      : e.target.value.startsWith('system:')
+                        ? 'system'
+                        : 'title',
+                    descending: e.target.value.endsWith(':desc')
+                  })
+                }
+              >
                 <option value="title:asc">Title (A–Z)</option>
                 <option value="title:desc">Title (Z–A)</option>
                 <option value="system:asc">System (A–Z)</option>
@@ -180,8 +221,22 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
               </select>
             </label>
             <div className="library-view-toggle" role="group" aria-label="Release view">
-              <button aria-label="List" title="List" aria-pressed={m.settings.library.view === 'list'} onClick={() => m.setView('list')}>☰</button>
-              <button aria-label="Gallery" title="Gallery" aria-pressed={m.settings.library.view === 'grid'} onClick={() => m.setView('grid')}>▦</button>
+              <button
+                aria-label="List"
+                title="List"
+                aria-pressed={m.settings.library.view === 'list'}
+                onClick={() => m.setView('list')}
+              >
+                ☰
+              </button>
+              <button
+                aria-label="Gallery"
+                title="Gallery"
+                aria-pressed={m.settings.library.view === 'grid'}
+                onClick={() => m.setView('grid')}
+              >
+                ▦
+              </button>
             </div>
           </div>
           <div className="library-toolbar library-collection-actions">
@@ -296,7 +351,10 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
                     <span>
                       {r.systemId} · {r.gameTitle ?? '—'} · {r.fileCount} files
                     </span>
-                    <span className="release-status" data-status={releaseStatus(r.identificationStatus, r.completeness)}>
+                    <span
+                      className="release-status"
+                      data-status={releaseStatus(r.identificationStatus, r.completeness)}
+                    >
                       {releaseStatus(r.identificationStatus, r.completeness)}
                     </span>
                   </li>
@@ -337,7 +395,10 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
                       <td>{r.gameTitle ?? '—'}</td>
                       <td>{r.fileCount}</td>
                       <td>
-                        <span className="release-status" data-status={releaseStatus(r.identificationStatus, r.completeness)}>
+                        <span
+                          className="release-status"
+                          data-status={releaseStatus(r.identificationStatus, r.completeness)}
+                        >
                           {releaseStatus(r.identificationStatus, r.completeness)}
                         </span>
                       </td>

@@ -17,24 +17,55 @@ const artworkLabels: Record<ArtworkType, string> = {
 };
 
 export function RomDetailView({ model: m }: { model: ReturnType<typeof useLibraryApp> }) {
-  const { detail, busy, tab, setTab, editing, setEditing, heading, cover, status, searchOpen, setSearchOpen, closeSearch, cancelSearch, artworkSearch, openArtworkSearch, closeArtworkSearch, cancelArtworkSearch } = useRomDetailView(m);
+  const {
+    detail,
+    busy,
+    tab,
+    setTab,
+    editing,
+    setEditing,
+    heading,
+    cover,
+    status,
+    searchOpen,
+    setSearchOpen,
+    closeSearch,
+    cancelSearch,
+    artworkSearch,
+    openArtworkSearch,
+    closeArtworkSearch,
+    cancelArtworkSearch
+  } = useRomDetailView(m);
   if (!detail) {
     return null;
   }
   return (
     <fieldset className="release-panel release-inspector" disabled={busy || m.panel !== null}>
       <div className="release-inspector-heading">
-        <h2 ref={heading} tabIndex={-1}>Release details</h2>
-        <button aria-label="Close release details" onClick={m.closeDetail}><InspectorIcon name="close" /></button>
+        <h2 ref={heading} tabIndex={-1}>
+          Release details
+        </h2>
+        <button aria-label="Close release details" onClick={m.closeDetail}>
+          <InspectorIcon name="close" />
+        </button>
       </div>
       <div className="release-summary">
         <div className="release-cover">
-          {cover ? <img src={`retro-art://cover/${cover.filename}`} alt="Cover artwork" /> : <span className="inspector-cover-placeholder"><InspectorIcon name="artwork" size={26} />No artwork</span>}
+          {cover ? (
+            <img src={`retro-art://cover/${cover.filename}`} alt="Cover artwork" />
+          ) : (
+            <span className="inspector-cover-placeholder">
+              <InspectorIcon name="artwork" size={26} />
+              No artwork
+            </span>
+          )}
         </div>
         <div>
           <h3>{detail.title}</h3>
           <p>{m.systems.find((system) => system.id === detail.systemId)?.name ?? detail.systemId}</p>
-          <span className="release-status" data-status={status}>{status}</span>
+          <span className="release-status" data-status={status}>
+            {status}
+          </span>
         </div>
       </div>
       <nav className="release-tabs" aria-label="Release sections">
@@ -48,7 +79,9 @@ export function RomDetailView({ model: m }: { model: ReturnType<typeof useLibrar
       <section hidden={tab !== 'files'}>
         <div className="inspector-section-heading">
           <h3>Files</h3>
-          <span>{m.files.length} {m.files.length === 1 ? 'file' : 'files'}</span>
+          <span>
+            {m.files.length} {m.files.length === 1 ? 'file' : 'files'}
+          </span>
         </div>
         <ul className="inspector-file-list">
           {m.files.map((f) => (
@@ -77,56 +110,114 @@ export function RomDetailView({ model: m }: { model: ReturnType<typeof useLibrar
         <div className="inspector-matches">
           {m.identity?.comparisons.map((c) => (
             <article className="inspector-match" key={`${c.datId}-${c.gameId}`}>
-              <strong className="inspector-match-title"><InspectorIcon name="identification" size={20} />{c.datName}</strong>
+              <strong className="inspector-match-title">
+                <InspectorIcon name="identification" size={20} />
+                {c.datName}
+              </strong>
               <div className="inspector-match-release">
                 <small>Matched release</small>
                 <div>{c.name}</div>
               </div>
               <div className="inspector-section-heading">
                 <small>Matched files</small>
-                <span>{c.completeness.matched} / {c.completeness.expected}</span>
+                <span>
+                  {c.completeness.matched} / {c.completeness.expected}
+                </span>
               </div>
               {c.completeness.expected > 0 && (
-                <progress aria-label="Matched files" value={c.completeness.matched} max={c.completeness.expected} />
+                <progress
+                  aria-label="Matched files"
+                  value={c.completeness.matched}
+                  max={c.completeness.expected}
+                />
               )}
-              <span className="release-status" data-status={c.confidence === 'verified' ? 'complete' : c.confidence === 'probable' ? 'partial' : 'unknown'}>{c.confidence}</span>
+              <span
+                className="release-status"
+                data-status={
+                  c.confidence === 'verified'
+                    ? 'complete'
+                    : c.confidence === 'probable'
+                      ? 'partial'
+                      : 'unknown'
+                }
+              >
+                {c.confidence}
+              </span>
             </article>
           ))}
         </div>
       </section>
       <section hidden={tab !== 'overview'}>
-            <dl className="release-metadata">
-              <dt>Version</dt><dd>{detail.version ?? 'Unknown'}</dd>
-              <dt>Game group</dt><dd>{m.rows.find((row) => row.id === detail.romId)?.gameTitle ?? 'Not grouped'}</dd>
-              <dt>Regions</dt><dd>{detail.regions.map((code) => m.references?.regions.find((r) => r.code === code)?.name ?? code).join(', ') || 'Unknown'}</dd>
-              <dt>Languages</dt><dd>{detail.languages.map((code) => m.references?.languages.find((r) => r.code === code)?.name ?? code).join(', ') || 'Unknown'}</dd>
-              <dt>Release date</dt><dd>{detail.releaseDate ?? 'Unknown'}</dd>
-              <dt>Developers</dt><dd>{detail.developers.join(', ') || 'Unknown'}</dd>
-              <dt>Publishers</dt><dd>{detail.publishers.join(', ') || 'Unknown'}</dd>
-              <dt>Genres</dt><dd>{detail.genres.map((code) => m.references?.genres.find((r) => r.code === code)?.name ?? code).join(', ') || 'Unknown'}</dd>
-              <dt>Players</dt><dd>{detail.maxPlayers ?? 'Unknown'}</dd>
-            </dl>
-            <div className="inspector-description">
-              <h3>Description</h3>
-              <p>{detail.description ?? 'No description available.'}</p>
-            </div>
-            <div className="release-actions">
-              <button onClick={() => setEditing(true)}><InspectorIcon name="edit" />Edit metadata</button>
-              <button onClick={() => setSearchOpen(true)}><InspectorIcon name="search" />Search metadata</button>
-            </div>
+        <dl className="release-metadata">
+          <dt>Version</dt>
+          <dd>{detail.version ?? 'Unknown'}</dd>
+          <dt>Game group</dt>
+          <dd>{m.rows.find((row) => row.id === detail.romId)?.gameTitle ?? 'Not grouped'}</dd>
+          <dt>Regions</dt>
+          <dd>
+            {detail.regions
+              .map((code) => m.references?.regions.find((r) => r.code === code)?.name ?? code)
+              .join(', ') || 'Unknown'}
+          </dd>
+          <dt>Languages</dt>
+          <dd>
+            {detail.languages
+              .map((code) => m.references?.languages.find((r) => r.code === code)?.name ?? code)
+              .join(', ') || 'Unknown'}
+          </dd>
+          <dt>Release date</dt>
+          <dd>{detail.releaseDate ?? 'Unknown'}</dd>
+          <dt>Developers</dt>
+          <dd>{detail.developers.join(', ') || 'Unknown'}</dd>
+          <dt>Publishers</dt>
+          <dd>{detail.publishers.join(', ') || 'Unknown'}</dd>
+          <dt>Genres</dt>
+          <dd>
+            {detail.genres
+              .map((code) => m.references?.genres.find((r) => r.code === code)?.name ?? code)
+              .join(', ') || 'Unknown'}
+          </dd>
+          <dt>Players</dt>
+          <dd>{detail.maxPlayers ?? 'Unknown'}</dd>
+        </dl>
+        <div className="inspector-description">
+          <h3>Description</h3>
+          <p>{detail.description ?? 'No description available.'}</p>
+        </div>
+        <div className="release-actions">
+          <button onClick={() => setEditing(true)}>
+            <InspectorIcon name="edit" />
+            Edit metadata
+          </button>
+          <button onClick={() => setSearchOpen(true)}>
+            <InspectorIcon name="search" />
+            Search metadata
+          </button>
+        </div>
       </section>
       <section hidden={tab !== 'artwork'}>
         <div className="inspector-section-heading">
           <h3>Artwork</h3>
-          <span>{ARTWORK_TYPES.filter((type) => m.artworks.some((a) => a.type === type)).length} of {ARTWORK_TYPES.length} available</span>
+          <span>
+            {ARTWORK_TYPES.filter((type) => m.artworks.some((a) => a.type === type)).length} of{' '}
+            {ARTWORK_TYPES.length} available
+          </span>
         </div>
         <div className="inspector-artwork-grid">
           {ARTWORK_TYPES.map((type) => (
             <article className="inspector-artwork" key={type}>
               <div className="inspector-artwork-preview">
-                {m.artworks.some((a) => a.type === type) ? m.artworks.filter((a) => a.type === type).map((a) => (
-                  <img key={a.filename} src={`retro-art://cover/${a.filename}`} alt={artworkLabels[type]} />
-                )) : (
+                {m.artworks.some((a) => a.type === type) ? (
+                  m.artworks
+                    .filter((a) => a.type === type)
+                    .map((a) => (
+                      <img
+                        key={a.filename}
+                        src={`retro-art://cover/${a.filename}`}
+                        alt={artworkLabels[type]}
+                      />
+                    ))
+                ) : (
                   <>
                     <InspectorIcon name={type} size={26} />
                     <small>No artwork</small>
@@ -136,21 +227,50 @@ export function RomDetailView({ model: m }: { model: ReturnType<typeof useLibrar
               <div className="inspector-artwork-footer">
                 <strong>{artworkLabels[type]}</strong>
                 {m.settings.metadata.artwork !== 'saved-only' && (
-                  <button title={`Search ${artworkLabels[type]}`} aria-label={`Search ${artworkLabels[type]}`} onClick={() => openArtworkSearch(type)}>
-                    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg>
+                  <button
+                    title={`Search ${artworkLabels[type]}`}
+                    aria-label={`Search ${artworkLabels[type]}`}
+                    onClick={() => openArtworkSearch(type)}
+                  >
+                    <svg
+                      aria-hidden="true"
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                    >
+                      <circle cx="11" cy="11" r="7" />
+                      <path d="m16 16 5 5" />
+                    </svg>
                   </button>
                 )}
                 {m.artworks.some((a) => a.type === type) && (
-                  <button title={`Remove ${artworkLabels[type]}`} aria-label={`Remove ${artworkLabels[type]}`} onClick={() => m.removeArtwork(type)}><InspectorIcon name="close" /></button>
+                  <button
+                    title={`Remove ${artworkLabels[type]}`}
+                    aria-label={`Remove ${artworkLabels[type]}`}
+                    onClick={() => m.removeArtwork(type)}
+                  >
+                    <InspectorIcon name="close" />
+                  </button>
                 )}
               </div>
             </article>
           ))}
         </div>
       </section>
-      {editing && <MetadataEditDialog key={detail.romId} model={m} detail={detail} onClose={() => setEditing(false)} />}
+      {editing && (
+        <MetadataEditDialog key={detail.romId} model={m} detail={detail} onClose={() => setEditing(false)} />
+      )}
       {artworkSearch && (
-        <ArtworkSearchDialog model={m} type={artworkSearch} label={artworkLabels[artworkSearch]} onClose={closeArtworkSearch} onCancel={cancelArtworkSearch} />
+        <ArtworkSearchDialog
+          model={m}
+          type={artworkSearch}
+          label={artworkLabels[artworkSearch]}
+          onClose={closeArtworkSearch}
+          onCancel={cancelArtworkSearch}
+        />
       )}
       {searchOpen && (
         <RomProviderDialog

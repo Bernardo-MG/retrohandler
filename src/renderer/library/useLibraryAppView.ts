@@ -43,11 +43,17 @@ export function useLibraryAppView(initial: SettingsSnapshot) {
       return;
     }
     const applied = m.appliedQuery;
-    if (query.search === applied.search && query.status === applied.status &&
-        query.sort === applied.sort && query.descending === applied.descending) {
+    if (
+      query.search === applied.search &&
+      query.status === applied.status &&
+      query.sort === applied.sort &&
+      query.descending === applied.descending
+    ) {
       return;
     }
-    const timer = setTimeout(() => { void m.search(); }, 350);
+    const timer = setTimeout(() => {
+      void m.search();
+    }, 350);
     return () => clearTimeout(timer);
   }, [busy, m.panel, workspace, scanOpen, query, m.appliedQuery, m.search]);
 

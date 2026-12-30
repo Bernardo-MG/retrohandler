@@ -260,7 +260,16 @@ export class LibraryController extends ControllerState<LibraryState> {
         const { appliedQuery } = this.getSnapshot();
         this.preferences.applyPreferences(value);
         const { search, systemId, sort, descending, identification } = value.library;
-        const next = { ...appliedQuery, search, systemId, sort, descending, identification, status: null, offset: 0 };
+        const next = {
+          ...appliedQuery,
+          search,
+          systemId,
+          sort,
+          descending,
+          identification,
+          status: null,
+          offset: 0
+        };
         this.update({ query: next });
         this.setPanel(null);
         void this.run(() => this.refresh(next));

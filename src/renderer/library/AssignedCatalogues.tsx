@@ -12,7 +12,9 @@ export function AssignedCatalogues({
   const { setExpanded, coverage, error } = useAssignedCataloguesView(catalogues, busy);
   return (
     <details className="assigned-catalogues" onToggle={(event) => setExpanded(event.currentTarget.open)}>
-      <summary>{catalogues.length} assigned DAT {catalogues.length === 1 ? 'catalogue' : 'catalogues'}</summary>
+      <summary>
+        {catalogues.length} assigned DAT {catalogues.length === 1 ? 'catalogue' : 'catalogues'}
+      </summary>
       {error && <p role="alert">{error}</p>}
       {catalogues.map((dat) => (
         <div key={dat.id}>

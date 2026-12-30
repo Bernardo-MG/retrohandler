@@ -48,5 +48,23 @@ export function useRomDetailView(m: ReturnType<typeof useLibraryApp>) {
     closeArtworkSearch();
   }
 
-  return { artworkSearch, openArtworkSearch, closeArtworkSearch, cancelArtworkSearch, detail, busy, tab, setTab, editing, setEditing, heading, cover, status, searchOpen, setSearchOpen, closeSearch, cancelSearch };
+  return {
+    artworkSearch,
+    openArtworkSearch,
+    closeArtworkSearch,
+    cancelArtworkSearch,
+    detail,
+    busy,
+    tab,
+    setTab,
+    editing,
+    setEditing,
+    heading,
+    cover,
+    status,
+    searchOpen,
+    setSearchOpen,
+    closeSearch,
+    cancelSearch
+  };
 }

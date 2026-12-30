@@ -13,7 +13,11 @@ export interface RomProviderProps {
   readonly systemId: string | null;
   readonly busy: boolean;
   readonly references?: import('../../contracts/metadata/rom-metadata').ReferenceCatalogues | null;
-  readonly onApply: (provider: string, candidate: string, fields: readonly MetadataField[]) => Promise<boolean | undefined>;
+  readonly onApply: (
+    provider: string,
+    candidate: string,
+    fields: readonly MetadataField[]
+  ) => Promise<boolean | undefined>;
   readonly onEnrich: (request: RomEnrichmentRequest) => void;
 }
 
@@ -43,8 +47,8 @@ export class RomProviderController extends ControllerState<ProviderState> {
     private readonly api: Pick<
       DesktopApi,
       'listArtworkProviders' | 'listMetadataProviders' | 'searchMetadata'
-    > & Partial<Pick<DesktopApi, 'onMetadataSearchProgress' | 'cancelMetadataSearch'
-    >>,
+    > &
+      Partial<Pick<DesktopApi, 'onMetadataSearchProgress' | 'cancelMetadataSearch'>>,
     title: string,
     private readonly preferences?: MetadataPreferences
   ) {
@@ -174,7 +178,15 @@ export class RomProviderController extends ControllerState<ProviderState> {
     const revision = this.lifecycle.begin();
     const jobId = crypto.randomUUID();
     this.jobId = jobId;
-    this.update({ searching: true, searched: false, progress: null, error: '', results: [], candidate: '', fields: [] });
+    this.update({
+      searching: true,
+      searched: false,
+      progress: null,
+      error: '',
+      results: [],
+      candidate: '',
+      fields: []
+    });
     const unsubscribe = this.api.onMetadataSearchProgress?.((update) => {
       if (update.jobId === jobId && this.lifecycle.matches(revision)) {
         this.update({ progress: update.progress });
@@ -204,14 +216,27 @@ export class RomProviderController extends ControllerState<ProviderState> {
     if (jobId) {
       void this.api.cancelMetadataSearch?.(jobId).catch(() => undefined);
     }
-    this.update({ searching: !!jobId, searched: false, progress: jobId ? { message: 'Cancelling search…', processed: 0, total: null } : null });
+    this.update({
+      searching: !!jobId,
+      searched: false,
+      progress: jobId ? { message: 'Cancelling search…', processed: 0, total: null } : null
+    });
   };
 
   // Private methods
 
   private resetSearch(patch: Partial<ProviderState>) {
     this.cancelSearch();
-    this.update({ ...patch, searching: false, searched: false, progress: null, results: [], candidate: '', fields: [], error: '' });
+    this.update({
+      ...patch,
+      searching: false,
+      searched: false,
+      progress: null,
+      results: [],
+      candidate: '',
+      fields: [],
+      error: ''
+    });
   }
 
 }

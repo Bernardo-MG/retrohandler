@@ -63,11 +63,23 @@ export function RomProviderPanel(props: RomProviderProps & { searchOnly?: boolea
       return;
     }
     let active = true;
-    void desktopApi().previewRomMetadata(provider, romId, candidate).then(
-      (patch) => { if (active) { setPreview({ key: previewKey, patch }); } },
-      (reason: unknown) => { if (active) { setPreview({ key: previewKey, error: String(reason) }); } }
-    );
-    return () => { active = false; };
+    void desktopApi()
+      .previewRomMetadata(provider, romId, candidate)
+      .then(
+        (patch) => {
+          if (active) {
+            setPreview({ key: previewKey, patch });
+          }
+        },
+        (reason: unknown) => {
+          if (active) {
+            setPreview({ key: previewKey, error: String(reason) });
+          }
+        }
+      );
+    return () => {
+      active = false;
+    };
   }, [romId, provider, candidate, previewKey]);
   const noMatches = searched && !searching && !error && results.length === 0;
   const currentPreview = candidate && !searching && preview?.key === previewKey ? preview : null;
@@ -81,9 +93,13 @@ export function RomProviderPanel(props: RomProviderProps & { searchOnly?: boolea
 
   function display(field: MetadataField, value: MetadataPatch[MetadataField]) {
     if (Array.isArray(value)) {
-      const refs = field === 'genres' || field === 'regions' || field === 'languages'
-        ? props.references?.[field] : undefined;
-      return value.map((code) => refs?.find((ref) => ref.code === code)?.name ?? code).join(', ') || 'Unknown';
+      const refs =
+        field === 'genres' || field === 'regions' || field === 'languages'
+          ? props.references?.[field]
+          : undefined;
+      return (
+        value.map((code) => refs?.find((ref) => ref.code === code)?.name ?? code).join(', ') || 'Unknown'
+      );
     }
     return value == null || value === '' ? 'Unknown' : String(value);
   }
@@ -121,67 +137,139 @@ export function RomProviderPanel(props: RomProviderProps & { searchOnly?: boolea
         <div className="provider-search">
           <div className="metadata-query-row">
             <label>
-              Search title <input disabled={searching} value={query} onChange={(e) => changeQuery(e.target.value)} />
+              Search title{' '}
+              <input disabled={searching} value={query} onChange={(e) => changeQuery(e.target.value)} />
             </label>
             <button className="primary" disabled={searching || !provider || !query.trim()} onClick={search}>
               <InspectorIcon name="search" /> Search
             </button>
           </div>
           <div className="metadata-comparison-layout">
-          <section className="metadata-results-column">
-          <h3>Search results</h3>
-          {searching ? (
-            <MetadataSearchProgressView progress={progress} onCancel={cancelSearch} />
-          ) : results.length === 0 ? (
-            <p className="metadata-search-empty" role="status">{error ? 'Search failed. Resolve the error and try again.' : searched ? 'No matching releases found for this system. Try a different search title.' : provider ? 'Search for matching releases.' : 'Select a metadata provider to begin.'}</p>
-          ) : (
-            <div className="metadata-result-list" role="group" aria-label="Search results">
-              {results.map((result) => (
-                <label key={result.id} className="metadata-result">
-                  <input type="radio" name="metadata-result" checked={candidate === result.id} onChange={() => setCandidate(result.id)} />
-                  <span><strong>{result.title}</strong><small>{[result.released, result.platform].filter(Boolean).join(' · ')}</small></span>
-                </label>
-              ))}
-            </div>
-          )}
-          </section>
-          <section className="metadata-preview-column">
-          <div className="metadata-field-heading">
-            <h3>Metadata preview</h3>
-            <button type="button" disabled={!available.length} onClick={selectAllFields}>Select all</button>
-            <button type="button" disabled={!selected.length} onClick={clearFields}>Clear</button>
-          </div>
-          {noMatches ? <p className="metadata-search-empty" role="status">No metadata to preview.</p> :
-            searching ? <p className="metadata-search-empty">Waiting for search results…</p> :
-            error ? <p className="metadata-search-empty">Metadata preview unavailable.</p> :
-            !candidate ? <p className="metadata-search-empty">Select a result to preview metadata.</p> :
-            currentPreview?.error ? <p className="error" role="alert">{currentPreview.error}</p> :
-            !patch ? <p role="status">Loading metadata preview…</p> :
-            !available.length ? <p className="metadata-search-empty" role="status">No metadata available for this release.</p> : (
-              <table className="metadata-comparison-table">
-                <thead><tr><th>Field</th><th>Current value</th><th>Provider value</th></tr></thead>
-                <tbody>{sortedFields.map((field) => {
-                  const value = patch[field];
-                  const enabled = available.includes(field);
-                  const changed = enabled && JSON.stringify(detail[field]) !== JSON.stringify(value);
-                  return <tr key={field}>
-                    <th scope="row"><label><input type="checkbox" disabled={!enabled} checked={selected.includes(field)} onChange={(e) => toggleField(field, e.target.checked)} />{fieldLabels[field]}</label></th>
-                    <td>{display(field, detail[field])}</td>
-                    <td className={changed ? 'metadata-value-changed' : undefined}>
-                      {!enabled ? 'Not available' : field === 'description' && typeof value === 'string' && value.length > 120 ? (
-                        <details><summary>{value.slice(0, 120)}…</summary>{value}</details>
-                      ) : display(field, value)}
-                    </td>
-                  </tr>;
-                })}</tbody>
-              </table>
-            )}
-          </section>
+            <section className="metadata-results-column">
+              <h3>Search results</h3>
+              {searching ? (
+                <MetadataSearchProgressView progress={progress} onCancel={cancelSearch} />
+              ) : results.length === 0 ? (
+                <p className="metadata-search-empty" role="status">
+                  {error
+                    ? 'Search failed. Resolve the error and try again.'
+                    : searched
+                      ? 'No matching releases found for this system. Try a different search title.'
+                      : provider
+                        ? 'Search for matching releases.'
+                        : 'Select a metadata provider to begin.'}
+                </p>
+              ) : (
+                <div className="metadata-result-list" role="group" aria-label="Search results">
+                  {results.map((result) => (
+                    <label key={result.id} className="metadata-result">
+                      <input
+                        type="radio"
+                        name="metadata-result"
+                        checked={candidate === result.id}
+                        onChange={() => setCandidate(result.id)}
+                      />
+                      <span>
+                        <strong>{result.title}</strong>
+                        <small>{[result.released, result.platform].filter(Boolean).join(' · ')}</small>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              )}
+            </section>
+            <section className="metadata-preview-column">
+              <div className="metadata-field-heading">
+                <h3>Metadata preview</h3>
+                <button type="button" disabled={!available.length} onClick={selectAllFields}>
+                  Select all
+                </button>
+                <button type="button" disabled={!selected.length} onClick={clearFields}>
+                  Clear
+                </button>
+              </div>
+              {noMatches ? (
+                <p className="metadata-search-empty" role="status">
+                  No metadata to preview.
+                </p>
+              ) : searching ? (
+                <p className="metadata-search-empty">Waiting for search results…</p>
+              ) : error ? (
+                <p className="metadata-search-empty">Metadata preview unavailable.</p>
+              ) : !candidate ? (
+                <p className="metadata-search-empty">Select a result to preview metadata.</p>
+              ) : currentPreview?.error ? (
+                <p className="error" role="alert">
+                  {currentPreview.error}
+                </p>
+              ) : !patch ? (
+                <p role="status">Loading metadata preview…</p>
+              ) : !available.length ? (
+                <p className="metadata-search-empty" role="status">
+                  No metadata available for this release.
+                </p>
+              ) : (
+                <table className="metadata-comparison-table">
+                  <thead>
+                    <tr>
+                      <th>Field</th>
+                      <th>Current value</th>
+                      <th>Provider value</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sortedFields.map((field) => {
+                      const value = patch[field];
+                      const enabled = available.includes(field);
+                      const changed = enabled && JSON.stringify(detail[field]) !== JSON.stringify(value);
+                      return (
+                        <tr key={field}>
+                          <th scope="row">
+                            <label>
+                              <input
+                                type="checkbox"
+                                disabled={!enabled}
+                                checked={selected.includes(field)}
+                                onChange={(e) => toggleField(field, e.target.checked)}
+                              />
+                              {fieldLabels[field]}
+                            </label>
+                          </th>
+                          <td>{display(field, detail[field])}</td>
+                          <td className={changed ? 'metadata-value-changed' : undefined}>
+                            {!enabled ? (
+                              'Not available'
+                            ) : field === 'description' && typeof value === 'string' && value.length > 120 ? (
+                              <details>
+                                <summary>{value.slice(0, 120)}…</summary>
+                                {value}
+                              </details>
+                            ) : (
+                              display(field, value)
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              )}
+            </section>
           </div>
           <div className="metadata-search-footer">
             <span className="metadata-selected-count">{selected.length} fields selected</span>
-            {props.onClose && <button type="button" onClick={props.onClose}>Cancel</button>}
-            <button className="primary" disabled={!canApply || !selected.length} onClick={() => void props.onApply(provider, candidate, selected)}>Apply metadata ({selected.length})</button>
+            {props.onClose && (
+              <button type="button" onClick={props.onClose}>
+                Cancel
+              </button>
+            )}
+            <button
+              className="primary"
+              disabled={!canApply || !selected.length}
+              onClick={() => void props.onApply(provider, candidate, selected)}
+            >
+              Apply metadata ({selected.length})
+            </button>
           </div>
         </div>
       )}

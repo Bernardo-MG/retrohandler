@@ -13,12 +13,22 @@ const paths = {
   edit: 'M4 20l4-1L20 7l-4-4L4 15zM14 5l4 4',
   search: 'M18 11a7 7 0 1 1-14 0 7 7 0 0 1 14 0M16 16l5 5',
   download: 'M12 3v12M7 10l5 5 5-5M4 16v5h16v-5',
-  archive: 'M4 3h16v18H4zM10 3v3h4v3h-4v3h4v3h-4',
+  archive: 'M4 3h16v18H4zM10 3v3h4v3h-4v3h4v3h-4'
 };
 
 export function InspectorIcon({ name, size = 16 }: { name: keyof typeof paths; size?: number }) {
   return (
-    <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      aria-hidden="true"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <path d={paths[name]} />
     </svg>
   );

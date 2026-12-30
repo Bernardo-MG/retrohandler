@@ -22,30 +22,42 @@ export function registerMetadataProviderIpc(
   ipcMain: Pick<IpcMain, 'handle'>,
   shutdown = new AbortController().signal
 ): void {
-  const jobs = new RendererJobs({ busy: 'A metadata search is already running.', destroyed: 'Metadata search sender is unavailable.' }, shutdown);
-  ipcMain.handle(channels.cancelMetadataSearch, (event, jobId: unknown) => jobs.cancel(event.sender.id, jobId));
+  const jobs = new RendererJobs(
+    { busy: 'A metadata search is already running.', destroyed: 'Metadata search sender is unavailable.' },
+    shutdown
+  );
+  ipcMain.handle(channels.cancelMetadataSearch, (event, jobId: unknown) =>
+    jobs.cancel(event.sender.id, jobId)
+  );
   ipcMain.handle(channels.listMetadataProviders, () => metadataProviders.identities());
-  ipcMain.handle(channels.searchMetadata, async (event, providerId: unknown, query: unknown, system: unknown, jobId?: unknown) => {
-    const id = parseRegistryId(providerId);
-    const request = parseMetadataSearch(query, system);
-    const provider = metadataProviders.require(id, `Unknown metadata provider: ${id}.`);
-    if (jobId === undefined) {
-      await provider.prepareSearch?.(shutdown);
-      return provider.search(request);
-    }
-    if (!isJobId(jobId)) {
-      throw new Error('Invalid metadata search job ID.');
-    }
-    return jobs.run(event.sender, jobId, async (signal) => {
-      await provider.prepareSearch?.(signal, (progress) =>
-        sendProgress(event.sender, channels.onMetadataSearchProgress, { jobId, progress }), shutdown);
-      throwIfCancelled(signal);
-      sendProgress(event.sender, channels.onMetadataSearchProgress, {
-        jobId, progress: { message: 'Searching metadata…', processed: 0, total: null }
+  ipcMain.handle(
+    channels.searchMetadata,
+    async (event, providerId: unknown, query: unknown, system: unknown, jobId?: unknown) => {
+      const id = parseRegistryId(providerId);
+      const request = parseMetadataSearch(query, system);
+      const provider = metadataProviders.require(id, `Unknown metadata provider: ${id}.`);
+      if (jobId === undefined) {
+        await provider.prepareSearch?.(shutdown);
+        return provider.search(request);
+      }
+      if (!isJobId(jobId)) {
+        throw new Error('Invalid metadata search job ID.');
+      }
+      return jobs.run(event.sender, jobId, async (signal) => {
+        await provider.prepareSearch?.(
+          signal,
+          (progress) => sendProgress(event.sender, channels.onMetadataSearchProgress, { jobId, progress }),
+          shutdown
+        );
+        throwIfCancelled(signal);
+        sendProgress(event.sender, channels.onMetadataSearchProgress, {
+          jobId,
+          progress: { message: 'Searching metadata…', processed: 0, total: null }
+        });
+        const results = await provider.search(request);
+        throwIfCancelled(signal);
+        return results;
       });
-      const results = await provider.search(request);
-      throwIfCancelled(signal);
-      return results;
-    });
-  });
+    }
+  );
 }

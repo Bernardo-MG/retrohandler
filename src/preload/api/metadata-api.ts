@@ -18,7 +18,8 @@ export function createMetadataProviderApi(
 > {
   return {
     listMetadataProviders: () => client.invoke('listMetadataProviders'),
-    searchMetadata: (providerId, query, system, jobId) => client.invoke('searchMetadata', providerId, query, system, jobId),
+    searchMetadata: (providerId, query, system, jobId) =>
+      client.invoke('searchMetadata', providerId, query, system, jobId),
     cancelMetadataSearch: (jobId) => client.invoke('cancelMetadataSearch', jobId),
     onMetadataSearchProgress: (listener) => client.subscribe('onMetadataSearchProgress', listener),
     listMetadataCatalogueProviders: () => client.invoke('listMetadataCatalogueProviders'),
