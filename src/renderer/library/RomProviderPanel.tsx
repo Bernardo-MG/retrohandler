@@ -1,3 +1,6 @@
+import { useEffect, useState } from 'react';
+import { desktopApi } from '../api/desktop-api';
+import type { MetadataPatch } from '../../contracts/metadata/rom-metadata';
 import { MetadataSearchProgressView } from './MetadataSearchProgressView';
 import { ARTWORK_TYPES, METADATA_FIELDS } from '../../contracts/metadata/rom-metadata';
 import type { MetadataField } from '../../contracts/metadata/rom-metadata';
@@ -46,14 +49,41 @@ export function RomProviderPanel(props: RomProviderProps & { searchOnly?: boolea
     changeQuery,
     changeArtworkProvider,
     enrich,
-    apply,
     busy,
     canApply,
     canEnrich
   } = useRomProvider(props);
 
+  const romId = detail?.romId;
+  const previewKey = JSON.stringify([romId, provider, candidate]);
+  const [preview, setPreview] = useState<{ key: string; patch?: MetadataPatch; error?: string } | null>(null);
+  useEffect(() => {
+    if (!romId || !provider || !candidate) {
+      return;
+    }
+    let active = true;
+    void desktopApi().previewRomMetadata(provider, romId, candidate).then(
+      (patch) => { if (active) { setPreview({ key: previewKey, patch }); } },
+      (reason: unknown) => { if (active) { setPreview({ key: previewKey, error: String(reason) }); } }
+    );
+    return () => { active = false; };
+  }, [romId, provider, candidate, previewKey]);
+  const currentPreview = preview?.key === previewKey ? preview : null;
+  const patch = currentPreview?.patch;
+  const available = sortedFields.filter((field) => patch?.[field] !== undefined);
+  const selected = fields.filter((field) => available.includes(field));
+
   function selectAllFields() {
-    sortedFields.forEach((field) => toggleField(field, true));
+    sortedFields.forEach((field) => toggleField(field, available.includes(field)));
+  }
+
+  function display(field: MetadataField, value: MetadataPatch[MetadataField]) {
+    if (Array.isArray(value)) {
+      const refs = field === 'genres' || field === 'regions' || field === 'languages'
+        ? props.references?.[field] : undefined;
+      return value.map((code) => refs?.find((ref) => ref.code === code)?.name ?? code).join(', ') || 'Unknown';
+    }
+    return value == null || value === '' ? 'Unknown' : String(value);
   }
 
   function clearFields() {
@@ -95,6 +125,8 @@ export function RomProviderPanel(props: RomProviderProps & { searchOnly?: boolea
               <InspectorIcon name="search" /> Search
             </button>
           </div>
+          <div className="metadata-comparison-layout">
+          <section className="metadata-results-column">
           <h3>Search results</h3>
           {searching ? (
             <MetadataSearchProgressView progress={progress} onCancel={cancelSearch} />
@@ -110,22 +142,40 @@ export function RomProviderPanel(props: RomProviderProps & { searchOnly?: boolea
               ))}
             </div>
           )}
+          </section>
+          <section className="metadata-preview-column">
           <div className="metadata-field-heading">
-            <h3>Fields to update</h3>
-            <button type="button" onClick={selectAllFields}>Select all</button>
+            <h3>Metadata preview</h3>
+            <button type="button" disabled={!patch} onClick={selectAllFields}>Select all</button>
             <button type="button" onClick={clearFields}>Clear</button>
           </div>
-          <div className="provider-options metadata-field-grid">
-            {sortedFields.map((field) => (
-              <label key={field}>
-                <input type="checkbox" checked={fields.includes(field)} onChange={(e) => toggleField(field, e.target.checked)} />
-                {fieldLabels[field]}
-              </label>
-            ))}
+          {!candidate ? <p className="metadata-search-empty">Select a result to preview metadata.</p> :
+            currentPreview?.error ? <p className="error" role="alert">{currentPreview.error}</p> :
+            !patch ? <p role="status">Loading metadata preview…</p> : (
+              <table className="metadata-comparison-table">
+                <thead><tr><th>Field</th><th>Current value</th><th>Provider value</th></tr></thead>
+                <tbody>{sortedFields.map((field) => {
+                  const value = patch[field];
+                  const enabled = available.includes(field);
+                  const changed = enabled && JSON.stringify(detail[field]) !== JSON.stringify(value);
+                  return <tr key={field}>
+                    <th scope="row"><label><input type="checkbox" disabled={!enabled} checked={selected.includes(field)} onChange={(e) => toggleField(field, e.target.checked)} />{fieldLabels[field]}</label></th>
+                    <td>{display(field, detail[field])}</td>
+                    <td className={changed ? 'metadata-value-changed' : undefined}>
+                      {!enabled ? 'Not available' : field === 'description' && typeof value === 'string' && value.length > 120 ? (
+                        <details><summary>{value.slice(0, 120)}…</summary>{value}</details>
+                      ) : display(field, value)}
+                    </td>
+                  </tr>;
+                })}</tbody>
+              </table>
+            )}
+          </section>
           </div>
           <div className="metadata-search-footer">
+            <span className="metadata-selected-count">{selected.length} fields selected</span>
             {props.onClose && <button type="button" onClick={props.onClose}>Cancel</button>}
-            <button className="primary" disabled={!canApply} onClick={apply}>Apply metadata</button>
+            <button className="primary" disabled={!canApply || !selected.length} onClick={() => void props.onApply(provider, candidate, selected)}>Apply metadata ({selected.length})</button>
           </div>
         </div>
       )}

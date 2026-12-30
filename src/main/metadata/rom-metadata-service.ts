@@ -1,6 +1,7 @@
 import {
   METADATA_FIELDS,
   type MetadataField,
+  type MetadataPatch,
   type MetadataUpdateMode
 } from '../../domain/services/metadata-update-data';
 import type { RomMetadataDetails } from '../../contracts/metadata/rom-metadata';
@@ -26,6 +27,18 @@ export class RomMetadataService {
     mode: MetadataUpdateMode = 'replace',
     signal?: AbortSignal
   ): Promise<RomMetadataDetails> {
+    const patch = await this.previewCandidate(romId, provider, candidateId, fields, signal);
+    throwIfCancelled(signal);
+    return this.repository.update(romId, patch, mode);
+  }
+
+  public async previewCandidate(
+    romId: string,
+    provider: MetadataProvider,
+    candidateId: string,
+    fields: readonly MetadataField[] = METADATA_FIELDS,
+    signal?: AbortSignal
+  ): Promise<MetadataPatch> {
     throwIfCancelled(signal);
     if (!isProviderRecordId(candidateId)) {
       throw new Error('Invalid metadata candidate.');
@@ -38,7 +51,7 @@ export class RomMetadataService {
     if (!candidate) {
       throw new Error('Metadata candidate was not found.');
     }
-    return this.applyProvider(romId, candidate, fields, mode);
+    return providerMetadataPatch(candidate, this.repository.referenceCatalogues(), fields);
   }
 
   public applyProvider(

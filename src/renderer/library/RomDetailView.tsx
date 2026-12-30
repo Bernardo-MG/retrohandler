@@ -155,6 +155,7 @@ export function RomDetailView({ model: m }: { model: ReturnType<typeof useLibrar
       {searchOpen && (
         <RomProviderDialog
           preferences={m.settings.metadata}
+          references={m.references}
           detail={detail}
           systemId={m.query.systemId}
           busy={busy}

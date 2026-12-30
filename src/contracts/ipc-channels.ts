@@ -70,6 +70,7 @@ export const channels = {
   getRomMetadata: 'rom-metadata:get',
   getReferenceCatalogues: 'rom-metadata:references',
   updateRomMetadata: 'rom-metadata:update',
+  previewRomMetadata: 'rom-metadata:preview',
   applyRomMetadata: 'rom-metadata:apply',
   listRomArtworks: 'rom-artwork:list',
   listArtworkProviders: 'plugins:list-artwork-providers',

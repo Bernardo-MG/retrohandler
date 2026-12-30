@@ -12,6 +12,7 @@ export interface RomProviderProps {
   readonly detail: RomMetadataDetails | null;
   readonly systemId: string | null;
   readonly busy: boolean;
+  readonly references?: import('../../contracts/metadata/rom-metadata').ReferenceCatalogues | null;
   readonly onApply: (provider: string, candidate: string, fields: readonly MetadataField[]) => Promise<boolean | undefined>;
   readonly onEnrich: (request: RomEnrichmentRequest) => void;
 }
@@ -80,7 +81,7 @@ export class RomProviderController extends ControllerState<ProviderState> {
 
   public readonly changeQuery = (query: string) => this.resetSearch({ query });
 
-  public readonly setCandidate = (candidate: string) => this.update({ candidate });
+  public readonly setCandidate = (candidate: string) => this.update({ candidate, fields: [] });
 
   public readonly toggleField = (field: MetadataField, checked: boolean) => {
     const fields = this.getSnapshot().fields.filter((value) => value !== field);
@@ -173,7 +174,7 @@ export class RomProviderController extends ControllerState<ProviderState> {
     const revision = this.lifecycle.begin();
     const jobId = crypto.randomUUID();
     this.jobId = jobId;
-    this.update({ searching: true, searched: false, progress: null, error: '', results: [], candidate: '' });
+    this.update({ searching: true, searched: false, progress: null, error: '', results: [], candidate: '', fields: [] });
     const unsubscribe = this.api.onMetadataSearchProgress?.((update) => {
       if (update.jobId === jobId && this.lifecycle.matches(revision)) {
         this.update({ progress: update.progress });
@@ -210,7 +211,7 @@ export class RomProviderController extends ControllerState<ProviderState> {
 
   private resetSearch(patch: Partial<ProviderState>) {
     this.cancelSearch();
-    this.update({ ...patch, searching: false, searched: false, progress: null, results: [], candidate: '', error: '' });
+    this.update({ ...patch, searching: false, searched: false, progress: null, results: [], candidate: '', fields: [], error: '' });
   }
 
 }

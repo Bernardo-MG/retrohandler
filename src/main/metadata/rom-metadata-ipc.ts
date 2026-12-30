@@ -29,7 +29,7 @@ interface RomMetadataIpcDependencies {
     referenceCatalogues(): ReferenceCatalogues;
     update(romId: string, patch: MetadataPatch): RomMetadataDetails;
   };
-  metadataService: Pick<RomMetadataService, 'applyCandidate'>;
+  metadataService: Pick<RomMetadataService, 'applyCandidate' | 'previewCandidate'>;
   artwork: Pick<RomArtworkService, 'list' | 'assign' | 'remove' | 'lookup' | 'search'>;
   enrichment: Pick<RomMetadataEnrichment, 'run'>;
   metadataProviders: RegistryView<MetadataProvider>;
@@ -61,6 +61,17 @@ export function registerRomMetadataIpc(
     operations.assertIdle();
     return metadata.update(parseRomId(romId), parseRomMetadataPatch(raw));
   });
+  ipcMain.handle(
+    channels.previewRomMetadata,
+    (_event, providerId: unknown, rawRomId: unknown, candidateId: unknown) => {
+      const provider = metadataProviders.require(parseRegistryId(providerId));
+      const romId = parseRomId(rawRomId);
+      if (typeof candidateId !== 'string') {
+        throw new Error('Invalid metadata candidate.');
+      }
+      return metadataService.previewCandidate(romId, provider, candidateId, undefined, shutdown);
+    }
+  );
   ipcMain.handle(
     channels.applyRomMetadata,
     (_event, providerId: unknown, rawRomId: unknown, candidateId: unknown, rawFields: unknown) => {

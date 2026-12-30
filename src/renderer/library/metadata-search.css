@@ -65,3 +65,22 @@
   .metadata-operation-body progress:indeterminate::-webkit-progress-bar { animation: none; }
 }
 .metadata-operation-details { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+.metadata-comparison-layout { display: grid; grid-template-columns: minmax(200px, 30%) minmax(0, 1fr); gap: 18px; align-items: start; }
+.metadata-results-column, .metadata-preview-column { min-width: 0; display: grid; gap: 10px; }
+.metadata-preview-column { border-left: 1px solid var(--border); padding-left: 18px; }
+.metadata-search-dialog .metadata-result-list { max-height: 48vh; }
+.metadata-result:has(input:checked) { border-color: var(--focus); background: var(--selection); }
+.metadata-comparison-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; }
+.metadata-comparison-table th, .metadata-comparison-table td { text-align: left; vertical-align: top; padding: 8px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.metadata-comparison-table th:first-child { width: 25%; }
+.metadata-comparison-table th label { display: flex; flex-direction: row; align-items: center; gap: 6px; }
+.metadata-comparison-table td { color: var(--muted); }
+.metadata-comparison-table td.metadata-value-changed { background: rgba(54, 140, 80, .18); color: inherit; }
+.metadata-comparison-table details summary { cursor: pointer; }
+.metadata-search-dialog .metadata-search-footer { position: sticky; bottom: 0; background: var(--surface); padding-bottom: 8px; align-items: center; }
+.metadata-selected-count { margin-right: auto; color: var(--muted); }
+@media (max-width: 760px) {
+  .metadata-comparison-layout { grid-template-columns: minmax(0, 1fr); }
+  .metadata-preview-column { border-left: 0; padding-left: 0; }
+}

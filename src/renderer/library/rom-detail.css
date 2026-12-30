@@ -255,7 +255,7 @@
 }
 
 .metadata-search-dialog {
-  width: min(560px, calc(100% - 32px));
+  width: min(1120px, calc(100% - 48px));
   max-height: 85vh;
   overflow: auto;
 }

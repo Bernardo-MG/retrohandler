@@ -108,6 +108,7 @@ export interface LibraryApi {
   getRomMetadata(romId: string): Promise<RomMetadataDetails | null>;
   getReferenceCatalogues(): Promise<ReferenceCatalogues>;
   updateRomMetadata(romId: string, patch: MetadataPatch): Promise<RomMetadataDetails>;
+  previewRomMetadata(providerId: string, romId: string, candidateId: string): Promise<MetadataPatch>;
   applyRomMetadata(
     providerId: string,
     romId: string,
