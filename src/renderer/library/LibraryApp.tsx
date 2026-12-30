@@ -377,17 +377,6 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
         )}
         <aside className="library-inspector" hidden={workspace !== 'library' || m.panel === 'settings'}>
           <RomDetailView key={releaseId} model={m} />
-          {workspace === 'library' && m.panel === null && detail && (
-            <RomProviderPanel
-              key={JSON.stringify([detail?.romId ?? null, detail?.systemId ?? null])}
-              preferences={m.settings.metadata}
-              detail={detail}
-              systemId={query.systemId}
-              busy={busy}
-              onApply={m.applyMetadata}
-              onEnrich={m.enrich}
-            />
-          )}
         </aside>
       </div>
       {workspace === 'library' && m.panel === null && !detail && (

@@ -1,61 +1,111 @@
-import { ARTWORK_TYPES } from '../../contracts/metadata/rom-metadata';
+import { InspectorIcon } from './InspectorIcon';
+import { ARTWORK_TYPES, type ArtworkType } from '../../contracts/metadata/rom-metadata';
 import type { useLibraryApp } from './useLibraryApp';
 
+import { ArtworkSearchDialog } from './ArtworkSearchDialog';
+import { RomProviderDialog } from './RomProviderDialog';
 import { useRomDetailView } from './useRomDetailView';
 
+const artworkLabels: Record<ArtworkType, string> = {
+  boxart: 'Box art',
+  screenshot: 'Screenshot',
+  title_screen: 'Title screen',
+  logo: 'Logo',
+  fanart: 'Fan art',
+  mix: 'Mixed artwork'
+};
+
 export function RomDetailView({ model: m }: { model: ReturnType<typeof useLibraryApp> }) {
-  const { detail, busy, tab, setTab, editing, setEditing, heading } = useRomDetailView(m);
+  const { detail, busy, tab, setTab, editing, setEditing, heading, cover, status, searchOpen, setSearchOpen, closeSearch, cancelSearch, artworkSearch, openArtworkSearch, closeArtworkSearch, cancelArtworkSearch } = useRomDetailView(m);
   if (!detail) {
     return null;
   }
   return (
-    <fieldset className="release-panel" disabled={busy || m.panel !== null}>
-      <legend ref={heading} tabIndex={-1}>
-        Release details
-      </legend>
-      <div className="release-actions">
-        <button onClick={m.closeDetail}>Close</button>
-        <p>
-          {detail.entryName} · {detail.systemId}
-        </p>
-        <button onClick={() => m.inspect(detail.romId)}>Inspect files</button>
-        <button onClick={() => m.relocate(detail.romId, detail.entryName)}>Relocate directory</button>
+    <fieldset className="release-panel release-inspector" disabled={busy || m.panel !== null}>
+      <div className="release-inspector-heading">
+        <h2 ref={heading} tabIndex={-1}>Release details</h2>
+        <button aria-label="Close release details" onClick={m.closeDetail}><InspectorIcon name="close" /></button>
+      </div>
+      <div className="release-summary">
+        <div className="release-cover">
+          {cover ? <img src={`retro-art://cover/${cover.filename}`} alt="Cover artwork" /> : <span className="inspector-cover-placeholder"><InspectorIcon name="artwork" size={26} />No artwork</span>}
+        </div>
+        <div>
+          <h3>{detail.title}</h3>
+          <p>{m.systems.find((system) => system.id === detail.systemId)?.name ?? detail.systemId}</p>
+          <span className="release-status" data-status={status}>{status}</span>
+        </div>
       </div>
       <nav className="release-tabs" aria-label="Release sections">
         {(['overview', 'files', 'identification', 'artwork'] as const).map((section) => (
           <button key={section} aria-pressed={tab === section} onClick={() => setTab(section)}>
-            {section}
+            <InspectorIcon name={section} />
+            {section === 'identification' ? 'DAT matches' : section}
           </button>
         ))}
       </nav>
       <section hidden={tab !== 'files'}>
-        <ul className="release-files">
+        <div className="inspector-section-heading">
+          <h3>Files</h3>
+          <span>{m.files.length} {m.files.length === 1 ? 'file' : 'files'}</span>
+        </div>
+        <ul className="inspector-file-list">
           {m.files.map((f) => (
             <li key={f.id}>
-              {f.relativePath}/{f.filename} — {f.availability}, {f.inspectionStatus}
+              <InspectorIcon name={/\.(zip|7z|rar)$/i.test(f.filename) ? 'archive' : 'files'} size={20} />
+              <div>
+                <strong>{f.filename}</strong>
+                {f.relativePath !== '.' && f.relativePath && <small>{f.relativePath}</small>}
+              </div>
             </li>
           ))}
         </ul>
+        {m.rows.find((row) => row.id === detail.romId)?.path && (
+          <div className="inspector-directory">
+            <strong>Directory</strong>
+            <p>{m.rows.find((row) => row.id === detail.romId)?.path}</p>
+          </div>
+        )}
       </section>
       <section hidden={tab !== 'identification'}>
-        <p>
-          {m.identity?.status} · {m.identity?.completeness?.status ?? 'unknown'}
-        </p>
-        {m.identity?.comparisons.map((c) => (
-          <p key={c.gameId}>
-            {c.datName}: {c.name} — {c.confidence}, {c.completeness.matched}/{c.completeness.expected}
-          </p>
-        ))}
+        <div className="inspector-section-heading">
+          <h3>DAT matches</h3>
+          <span>{m.identity?.comparisons.length ?? 0}</span>
+        </div>
+        {!m.identity?.comparisons.length && <p>No matching DAT releases found.</p>}
+        <div className="inspector-matches">
+          {m.identity?.comparisons.map((c) => (
+            <article className="inspector-match" key={`${c.datId}-${c.gameId}`}>
+              <strong className="inspector-match-title"><InspectorIcon name="identification" size={20} />{c.datName}</strong>
+              <div className="inspector-match-release">
+                <small>Matched release</small>
+                <div>{c.name}</div>
+              </div>
+              <div className="inspector-section-heading">
+                <small>Matched files</small>
+                <span>{c.completeness.matched} / {c.completeness.expected}</span>
+              </div>
+              {c.completeness.expected > 0 && (
+                <progress aria-label="Matched files" value={c.completeness.matched} max={c.completeness.expected} />
+              )}
+              <span className="release-status" data-status={c.confidence === 'verified' ? 'complete' : c.confidence === 'probable' ? 'partial' : 'unknown'}>{c.confidence}</span>
+            </article>
+          ))}
+        </div>
       </section>
       <section hidden={tab !== 'overview'}>
-        <h3>{detail.title}</h3>
         {!editing && (
           <>
             <p>{detail.description ?? 'No description'}</p>
-            <p>Release date: {detail.releaseDate ?? 'Unknown'}</p>
-            <p>Developers: {detail.developers.join(', ') || 'Unknown'}</p>
-            <p>Publishers: {detail.publishers.join(', ') || 'Unknown'}</p>
-            <button onClick={() => setEditing(true)}>Edit metadata</button>
+            <dl className="release-metadata">
+              <dt>Release date</dt><dd>{detail.releaseDate ?? 'Unknown'}</dd>
+              <dt>Developers</dt><dd>{detail.developers.join(', ') || 'Unknown'}</dd>
+              <dt>Publishers</dt><dd>{detail.publishers.join(', ') || 'Unknown'}</dd>
+            </dl>
+            <div className="release-actions">
+              <button onClick={() => setEditing(true)}><InspectorIcon name="edit" />Edit metadata</button>
+              <button onClick={() => setSearchOpen(true)}><InspectorIcon name="search" />Search metadata</button>
+            </div>
           </>
         )}
         <div hidden={!editing}>
@@ -131,43 +181,53 @@ export function RomDetailView({ model: m }: { model: ReturnType<typeof useLibrar
         </div>
       </section>
       <section hidden={tab !== 'artwork'}>
-        <h3>Artwork</h3>
-        <div className="release-artwork">
+        <div className="inspector-section-heading">
+          <h3>Artwork</h3>
+          <span>{ARTWORK_TYPES.filter((type) => m.artworks.some((a) => a.type === type)).length} of {ARTWORK_TYPES.length} available</span>
+        </div>
+        <div className="inspector-artwork-grid">
           {ARTWORK_TYPES.map((type) => (
-            <div className="release-artwork-card" key={type}>
-              {type}{' '}
-              {m.settings.metadata.artwork !== 'saved-only' && (
-                <button onClick={() => m.findArtwork(type)}>Search</button>
-              )}
-              {m.artworks
-                .filter((a) => a.type === type)
-                .map((a) => (
-                  <span className="release-artwork-item" key={a.filename}>
-                    <img width="80" src={`retro-art://cover/${a.filename}`} alt={type} />
-                    <button onClick={() => m.removeArtwork(type)}>Remove</button>
-                  </span>
-                ))}
-            </div>
+            <article className="inspector-artwork" key={type}>
+              <div className="inspector-artwork-preview">
+                {m.artworks.some((a) => a.type === type) ? m.artworks.filter((a) => a.type === type).map((a) => (
+                  <img key={a.filename} src={`retro-art://cover/${a.filename}`} alt={artworkLabels[type]} />
+                )) : (
+                  <>
+                    <InspectorIcon name={type} size={26} />
+                    <small>No artwork</small>
+                  </>
+                )}
+              </div>
+              <div className="inspector-artwork-footer">
+                <strong>{artworkLabels[type]}</strong>
+                {m.settings.metadata.artwork !== 'saved-only' && (
+                  <button title={`Search ${artworkLabels[type]}`} aria-label={`Search ${artworkLabels[type]}`} onClick={() => openArtworkSearch(type)}>
+                    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg>
+                  </button>
+                )}
+                {m.artworks.some((a) => a.type === type) && (
+                  <button title={`Remove ${artworkLabels[type]}`} aria-label={`Remove ${artworkLabels[type]}`} onClick={() => m.removeArtwork(type)}><InspectorIcon name="close" /></button>
+                )}
+              </div>
+            </article>
           ))}
         </div>
-        {m.candidates.length > 0 && (
-          <>
-            <h3>Artwork candidates</h3>
-            <div className="release-artwork">
-              {m.candidates.map((c) => (
-                <button
-                  className="release-artwork-card"
-                  key={`${c.type}-${c.filename}`}
-                  onClick={() => m.assignArtwork(c)}
-                >
-                  <img src={`retro-art://cover/${c.filename}`} alt="" />
-                  {c.title}
-                </button>
-              ))}
-            </div>
-          </>
-        )}
       </section>
+      {artworkSearch && (
+        <ArtworkSearchDialog model={m} type={artworkSearch} label={artworkLabels[artworkSearch]} onClose={closeArtworkSearch} onCancel={cancelArtworkSearch} />
+      )}
+      {searchOpen && (
+        <RomProviderDialog
+          preferences={m.settings.metadata}
+          detail={detail}
+          systemId={m.query.systemId}
+          busy={busy}
+          onApply={m.applyMetadata}
+          onEnrich={m.enrich}
+          onClose={closeSearch}
+          onCancel={cancelSearch}
+        />
+      )}
     </fieldset>
   );
 }
