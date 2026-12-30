@@ -1,3 +1,4 @@
+import { MetadataEditDialog } from './MetadataEditDialog';
 import { InspectorIcon } from './InspectorIcon';
 import { ARTWORK_TYPES, type ArtworkType } from '../../contracts/metadata/rom-metadata';
 import type { useLibraryApp } from './useLibraryApp';
@@ -94,8 +95,6 @@ export function RomDetailView({ model: m }: { model: ReturnType<typeof useLibrar
         </div>
       </section>
       <section hidden={tab !== 'overview'}>
-        {!editing && (
-          <>
             <dl className="release-metadata">
               <dt>Version</dt><dd>{detail.version ?? 'Unknown'}</dd>
               <dt>Game group</dt><dd>{m.rows.find((row) => row.id === detail.romId)?.gameTitle ?? 'Not grouped'}</dd>
@@ -115,79 +114,6 @@ export function RomDetailView({ model: m }: { model: ReturnType<typeof useLibrar
               <button onClick={() => setEditing(true)}><InspectorIcon name="edit" />Edit metadata</button>
               <button onClick={() => setSearchOpen(true)}><InspectorIcon name="search" />Search metadata</button>
             </div>
-          </>
-        )}
-        <div hidden={!editing}>
-          <div className="release-form">
-            <label>
-              Title{' '}
-              <input value={detail.title} onChange={(e) => m.changeMetadata({ title: e.target.value })} />
-            </label>
-            <label>
-              Version{' '}
-              <input
-                value={detail.version ?? ''}
-                onChange={(e) => m.changeMetadata({ version: e.target.value || null })}
-              />
-            </label>
-            <label className="release-description">
-              Description{' '}
-              <textarea
-                value={detail.description ?? ''}
-                onChange={(e) => m.changeMetadata({ description: e.target.value || null })}
-              />
-            </label>
-            <label>
-              Release date{' '}
-              <input
-                type="date"
-                value={detail.releaseDate ?? ''}
-                onChange={(e) => m.changeMetadata({ releaseDate: e.target.value || null })}
-              />
-            </label>
-            <label>
-              Players{' '}
-              <input
-                type="number"
-                min="1"
-                value={detail.maxPlayers ?? ''}
-                onChange={(e) =>
-                  m.changeMetadata({ maxPlayers: e.target.value ? Number(e.target.value) : null })
-                }
-              />
-            </label>
-            {(['genres', 'regions', 'languages'] as const).map((field) => (
-              <label key={field}>
-                {field}
-                <select
-                  multiple
-                  value={[...detail[field]]}
-                  onChange={(e) =>
-                    m.changeMetadata({ [field]: Array.from(e.target.selectedOptions, (o) => o.value) })
-                  }
-                >
-                  {m.references?.[field].map((r) => (
-                    <option key={r.code} value={r.code}>
-                      {r.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ))}
-            {(['developers', 'publishers'] as const).map((field) => (
-              <label key={field}>
-                {field} (semicolon separated)
-                <input
-                  value={detail[field].join(';')}
-                  onChange={(e) => m.changeMetadata({ [field]: e.target.value.split(';') })}
-                />
-              </label>
-            ))}
-          </div>
-          <button className="primary" onClick={m.saveMetadata}>
-            Save metadata
-          </button>
-        </div>
       </section>
       <section hidden={tab !== 'artwork'}>
         <div className="inspector-section-heading">
@@ -222,6 +148,7 @@ export function RomDetailView({ model: m }: { model: ReturnType<typeof useLibrar
           ))}
         </div>
       </section>
+      {editing && <MetadataEditDialog key={detail.romId} model={m} detail={detail} onClose={() => setEditing(false)} />}
       {artworkSearch && (
         <ArtworkSearchDialog model={m} type={artworkSearch} label={artworkLabels[artworkSearch]} onClose={closeArtworkSearch} onCancel={cancelArtworkSearch} />
       )}

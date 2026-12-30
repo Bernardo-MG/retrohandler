@@ -13,7 +13,7 @@ import type {
   ArtworkCandidate
 } from '../../contracts/metadata/rom-metadata';
 import type { RomEnrichmentRequest } from '../../contracts/library/library-api';
-import type { MetadataField } from '../../contracts/metadata/rom-metadata';
+import type { MetadataField, MetadataPatch } from '../../contracts/metadata/rom-metadata';
 import { LibraryJob } from './library-job';
 import { PreferencesController } from '../settings/PreferencesController';
 import { RomDetailController } from './RomDetailController';
@@ -389,7 +389,7 @@ export class LibraryController extends ControllerState<LibraryState> {
       renameGroup: (id: number, title: string) => void this.mutate(() => this.api.renameGameGroup(id, title)),
       removeGroup: (id: number) => void this.mutate(() => this.api.removeGameGroup(id)),
       open: (id: string) => void this.run(() => this.romDetail.open(id)),
-      saveMetadata: () => void this.updateDetail(() => this.romDetail.save()),
+      saveMetadata: (patch: MetadataPatch) => this.updateDetail(() => this.romDetail.save(patch)),
       relocate: (id: string, entry: string) =>
         void this.selectLocation(
           () => this.api.chooseRomFolder(),
@@ -481,6 +481,7 @@ export class LibraryController extends ControllerState<LibraryState> {
     this.update({ busy: true, error: '', notice: '' });
     try {
       await action();
+      return true;
     } catch (reason) {
       if (!signal?.aborted) {
         this.setError(String(reason));

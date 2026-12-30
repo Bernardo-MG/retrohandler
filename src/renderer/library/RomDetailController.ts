@@ -58,7 +58,7 @@ export class RomDetailController extends ControllerState<RomDetailState> {
     }
   }
 
-  public async save() {
+  public async save(patch?: MetadataPatch) {
     const { detail } = this.getSnapshot();
     if (detail) {
       await this.api.updateRomMetadata(detail.romId, {
@@ -71,7 +71,8 @@ export class RomDetailController extends ControllerState<RomDetailState> {
         regions: detail.regions,
         languages: detail.languages,
         developers: detail.developers,
-        publishers: detail.publishers
+        publishers: detail.publishers,
+        ...patch
       });
     }
   }
