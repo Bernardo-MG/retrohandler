@@ -1,0 +1,23 @@
+.metadata-search-dialog .provider-search {
+  border: 0;
+  padding: 0;
+  margin-bottom: 0;
+}
+.metadata-search-dialog .metadata-query-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+}
+.metadata-query-row input { width: 100%; box-sizing: border-box; }
+.metadata-query-row button { display: inline-flex; align-items: center; gap: 6px; }
+.metadata-search-dialog .provider-search h3 { margin: 0; font-size: 15px; color: inherit; }
+.metadata-search-empty { padding: 20px; text-align: center; color: var(--muted); border: 1px solid var(--border); border-radius: 6px; margin: 0; }
+.metadata-result-list { display: grid; gap: 6px; max-height: 220px; overflow: auto; }
+.metadata-search-dialog .metadata-result { display: flex; flex-direction: row; align-items: center; gap: 10px; padding: 10px; border: 1px solid var(--border); border-radius: 6px; cursor: pointer; }
+.metadata-result span { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.metadata-result small { color: var(--muted); }
+.metadata-field-heading { display: flex; align-items: center; gap: 6px; }
+.metadata-field-heading h3 { flex: 1; }
+.metadata-search-dialog .metadata-field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.metadata-search-dialog .metadata-search-footer { display: flex; justify-content: flex-end; gap: 8px; border-top: 1px solid var(--border); padding-top: 12px; }

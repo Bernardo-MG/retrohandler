@@ -1,6 +1,8 @@
 import type { SyntheticEvent } from 'react';
 import { useModalDialog } from '../hooks/useModalDialog';
 import type { RomProviderProps } from './RomProviderController';
+import './metadata-search.css';
+import { InspectorIcon } from './InspectorIcon';
 import { RomProviderPanel } from './RomProviderPanel';
 
 export function RomProviderDialog({ onClose, onCancel, ...props }: RomProviderProps & {
@@ -12,9 +14,9 @@ export function RomProviderDialog({ onClose, onCancel, ...props }: RomProviderPr
     <dialog ref={dialog} className="scan-dialog metadata-search-dialog" aria-labelledby="metadata-search-heading" onCancel={onCancel}>
       <div className="release-inspector-heading">
         <h2 id="metadata-search-heading">Search metadata</h2>
-        <button onClick={onClose} aria-label="Close metadata search">×</button>
+        <button onClick={onClose} aria-label="Close metadata search"><InspectorIcon name="close" /></button>
       </div>
-      <RomProviderPanel {...props} searchOnly />
+      <RomProviderPanel {...props} searchOnly onClose={onClose} />
     </dialog>
   );
 }

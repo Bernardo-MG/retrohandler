@@ -1,8 +1,24 @@
 import { ARTWORK_TYPES, METADATA_FIELDS } from '../../contracts/metadata/rom-metadata';
+import type { MetadataField } from '../../contracts/metadata/rom-metadata';
+import { InspectorIcon } from './InspectorIcon';
 import type { RomProviderProps } from './RomProviderController';
 import { useRomProvider } from './useRomProvider';
 
-export function RomProviderPanel(props: RomProviderProps & { searchOnly?: boolean }) {
+const fieldLabels: Record<MetadataField, string> = {
+  description: 'Description',
+  developers: 'Developers',
+  genres: 'Genres',
+  languages: 'Languages',
+  maxPlayers: 'Players',
+  publishers: 'Publishers',
+  regions: 'Regions',
+  releaseDate: 'Release date',
+  title: 'Title',
+  version: 'Version'
+};
+const sortedFields = [...METADATA_FIELDS].sort((a, b) => fieldLabels[a].localeCompare(fieldLabels[b]));
+
+export function RomProviderPanel(props: RomProviderProps & { searchOnly?: boolean; onClose?: () => void }) {
   const { detail, systemId } = props;
 
   const {
@@ -32,6 +48,14 @@ export function RomProviderPanel(props: RomProviderProps & { searchOnly?: boolea
     canEnrich
   } = useRomProvider(props);
 
+  function selectAllFields() {
+    sortedFields.forEach((field) => toggleField(field, true));
+  }
+
+  function clearFields() {
+    sortedFields.forEach((field) => toggleField(field, false));
+  }
+
   function confirmEnrichment() {
     if (window.confirm(`Enrich ${systemId ?? 'all systems'}?`)) {
       enrich();
@@ -59,39 +83,50 @@ export function RomProviderPanel(props: RomProviderProps & { searchOnly?: boolea
       </label>
       {detail && (
         <div className="provider-search">
-          <label>
-            Search title <input value={query} onChange={(e) => changeQuery(e.target.value)} />
-          </label>
-          <button disabled={!provider || !query.trim()} onClick={() => void search()}>
-            Search metadata
-          </button>
-          {searching && <p role="status">Searching metadata…</p>}
-          <label>
-            Candidate{' '}
-            <select value={candidate} onChange={(e) => setCandidate(e.target.value)}>
-              <option value="">Choose a result</option>
-              {results.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.title} — {r.released} {r.platform}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="provider-options">
-            {METADATA_FIELDS.map((field) => (
-              <label key={field}>
-                <input
-                  type="checkbox"
-                  checked={fields.includes(field)}
-                  onChange={(e) => toggleField(field, e.target.checked)}
-                />
-                {field}
-              </label>
-            ))}
+          <div className="metadata-query-row">
+            <label>
+              Search title <input value={query} onChange={(e) => changeQuery(e.target.value)} />
+            </label>
+            <button className="primary" disabled={!provider || !query.trim()} onClick={search}>
+              <InspectorIcon name="search" /> Search
+            </button>
           </div>
-          <button className="primary" disabled={!canApply} onClick={apply}>
-            Apply selected fields
-          </button>
+          <h3>Search results</h3>
+          {searching ? (
+            <p role="status">Searching metadata…</p>
+          ) : results.length === 0 ? (
+            <p className="metadata-search-empty">{provider ? 'Search for matching releases.' : 'Select a metadata provider to begin.'}</p>
+          ) : (
+            <div className="metadata-result-list" role="group" aria-label="Search results">
+              {results.map((result) => (
+                <label key={result.id} className="metadata-result">
+                  <input type="radio" name="metadata-result" checked={candidate === result.id} onChange={() => setCandidate(result.id)} />
+                  <span><strong>{result.title}</strong><small>{[result.released, result.platform].filter(Boolean).join(' · ')}</small></span>
+                </label>
+              ))}
+            </div>
+          )}
+          {candidate && (
+            <>
+              <div className="metadata-field-heading">
+                <h3>Fields to update</h3>
+                <button type="button" onClick={selectAllFields}>Select all</button>
+                <button type="button" onClick={clearFields}>Clear</button>
+              </div>
+              <div className="provider-options metadata-field-grid">
+                {sortedFields.map((field) => (
+                  <label key={field}>
+                    <input type="checkbox" checked={fields.includes(field)} onChange={(e) => toggleField(field, e.target.checked)} />
+                    {fieldLabels[field]}
+                  </label>
+                ))}
+              </div>
+            </>
+          )}
+          <div className="metadata-search-footer">
+            {props.onClose && <button type="button" onClick={props.onClose}>Cancel</button>}
+            <button className="primary" disabled={!canApply} onClick={apply}>Apply metadata</button>
+          </div>
         </div>
       )}
       {!props.searchOnly && (
