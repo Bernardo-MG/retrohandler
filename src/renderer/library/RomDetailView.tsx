@@ -96,12 +96,21 @@ export function RomDetailView({ model: m }: { model: ReturnType<typeof useLibrar
       <section hidden={tab !== 'overview'}>
         {!editing && (
           <>
-            <p>{detail.description ?? 'No description'}</p>
             <dl className="release-metadata">
+              <dt>Version</dt><dd>{detail.version ?? 'Unknown'}</dd>
+              <dt>Game group</dt><dd>{m.rows.find((row) => row.id === detail.romId)?.gameTitle ?? 'Not grouped'}</dd>
+              <dt>Regions</dt><dd>{detail.regions.map((code) => m.references?.regions.find((r) => r.code === code)?.name ?? code).join(', ') || 'Unknown'}</dd>
+              <dt>Languages</dt><dd>{detail.languages.map((code) => m.references?.languages.find((r) => r.code === code)?.name ?? code).join(', ') || 'Unknown'}</dd>
               <dt>Release date</dt><dd>{detail.releaseDate ?? 'Unknown'}</dd>
               <dt>Developers</dt><dd>{detail.developers.join(', ') || 'Unknown'}</dd>
               <dt>Publishers</dt><dd>{detail.publishers.join(', ') || 'Unknown'}</dd>
+              <dt>Genres</dt><dd>{detail.genres.map((code) => m.references?.genres.find((r) => r.code === code)?.name ?? code).join(', ') || 'Unknown'}</dd>
+              <dt>Players</dt><dd>{detail.maxPlayers ?? 'Unknown'}</dd>
             </dl>
+            <div className="inspector-description">
+              <h3>Description</h3>
+              <p>{detail.description ?? 'No description available.'}</p>
+            </div>
             <div className="release-actions">
               <button onClick={() => setEditing(true)}><InspectorIcon name="edit" />Edit metadata</button>
               <button onClick={() => setSearchOpen(true)}><InspectorIcon name="search" />Search metadata</button>

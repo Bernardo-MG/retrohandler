@@ -234,12 +234,19 @@
 .release-metadata {
   display: grid;
   grid-template-columns: minmax(90px, 1fr) 2fr;
-  gap: 10px 12px;
+  gap: 0;
   margin: 16px 0;
   font-size: 13px;
 }
 
+.release-metadata dt,
+.release-metadata dd {
+  padding: 5px 0;
+  border-bottom: 1px solid var(--border);
+}
+
 .release-metadata dt {
+  padding-right: 12px;
   color: var(--muted);
 }
 
@@ -411,4 +418,19 @@
 .inspector-match-title svg,
 .release-inspector svg {
   flex-shrink: 0;
+}
+
+.inspector-description {
+  margin: 16px 0;
+}
+
+.inspector-description h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+
+.inspector-description p {
+  margin: 0;
+  line-height: 1.6;
+  white-space: pre-wrap;
 }
