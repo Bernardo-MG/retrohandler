@@ -1,5 +1,7 @@
 import type { FileInspection, RomFileData } from '../model/rom-file';
 import type { Rom } from '../model/rom';
+import type { RomEntryPointData } from '../model/rom-entry-point';
+import type { RomDiskData } from '../model/rom-disk';
 
 /** A logical release and the physical locations to register. */
 export interface RomRegistrationInput {
@@ -9,6 +11,8 @@ export interface RomRegistrationInput {
   entryName: string;
   files: readonly string[];
   descriptorKnown?: boolean;
+  entryPoints?: readonly Omit<RomEntryPointData, 'id' | 'romId'>[];
+  disks?: readonly Omit<RomDiskData, 'id' | 'romId'>[];
 }
 
 /** Expected registered location and file version for an atomic inspection update. */

@@ -27,6 +27,23 @@ ORDER BY relative_path, filename;
 INSERT INTO roms (id, system_id, title, path, entry_name)
 VALUES (?, ?, ?, ?, ?);
 
+-- name: entryPointsForRom
+SELECT id, rom_id AS romId, relative_path AS relativePath, label
+FROM rom_entry_points WHERE rom_id = ? ORDER BY id;
+
+-- name: disksForRom
+SELECT id, rom_id AS romId, relative_path AS relativePath, number, side, label,
+  launch_order AS "order"
+FROM rom_disks WHERE rom_id = ? ORDER BY launch_order IS NULL, launch_order, id;
+
+-- name: insertEntryPoint
+INSERT INTO rom_entry_points (rom_id, relative_path, label) VALUES (?, ?, ?)
+ON CONFLICT (rom_id, relative_path) DO NOTHING;
+
+-- name: insertDisk
+INSERT INTO rom_disks (rom_id, relative_path, number, side, label, launch_order)
+VALUES (?, ?, ?, ?, ?, ?);
+
 -- name: insertFile
 INSERT INTO rom_files (rom_id, relative_path, filename, bytes, modified_at)
 VALUES (?, ?, ?, ?, ?);

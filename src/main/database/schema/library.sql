@@ -43,6 +43,26 @@ CREATE TABLE roms (
   UNIQUE (path, entry_name)
 ) STRICT;
 
+CREATE TABLE rom_entry_points (
+  id INTEGER PRIMARY KEY,
+  rom_id TEXT NOT NULL REFERENCES roms (id) ON DELETE CASCADE,
+  relative_path TEXT NOT NULL CHECK (length(relative_path) > 0),
+  label TEXT,
+  UNIQUE (rom_id, relative_path)
+) STRICT;
+
+CREATE TABLE rom_disks (
+  id INTEGER PRIMARY KEY,
+  rom_id TEXT NOT NULL REFERENCES roms (id) ON DELETE CASCADE,
+  relative_path TEXT NOT NULL CHECK (length(relative_path) > 0),
+  number INTEGER CHECK (number > 0),
+  side TEXT,
+  label TEXT,
+  launch_order INTEGER CHECK (launch_order > 0),
+  UNIQUE (rom_id, relative_path),
+  UNIQUE (rom_id, launch_order)
+) STRICT;
+
 CREATE TABLE rom_files (
   id INTEGER PRIMARY KEY,
   rom_id TEXT NOT NULL REFERENCES roms (id) ON DELETE CASCADE,

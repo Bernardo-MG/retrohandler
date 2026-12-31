@@ -9,6 +9,8 @@ import { childOf, resolveSafeDirectorySync } from '../../components/filesystem/p
 import type { QueryExecutor } from '../../components/sqlite';
 import { RomFile, type RomFileData, type FileInspection } from '../../../domain/model/rom-file';
 import { Rom, type RomData } from '../../../domain/model/rom';
+import { RomEntryPoint, type RomEntryPointData } from '../../../domain/model/rom-entry-point';
+import { RomDisk, type RomDiskData } from '../../../domain/model/rom-disk';
 import type { RomFileDetails } from '../../../contracts/library/rom-file-details';
 import {
   sameInspectionTarget,
@@ -73,6 +75,16 @@ export class SqliteRomRepository implements RomRepository, RomFileReader {
     return row ? new Rom(row) : null;
   }
 
+  public entryPointsForRom(id: string): RomEntryPointData[] {
+    return this.executor.findAll<RomEntryPointData>('rom.entryPointsForRom', id)
+      .map((row) => new RomEntryPoint(row).toData());
+  }
+
+  public disksForRom(id: string): RomDiskData[] {
+    return this.executor.findAll<RomDiskData>('rom.disksForRom', id)
+      .map((row) => new RomDisk(row).toData());
+  }
+
   public inspectionInventory(): ReadonlyMap<string, RomFileData> {
     return this.inventory().files;
   }
@@ -119,6 +131,16 @@ export class SqliteRomRepository implements RomRepository, RomFileReader {
           }
           rom = this.insertRom(observed);
           locations.set(key, rom);
+          for (const input of discovery.entryPoints ?? []) {
+            const entry = new RomEntryPoint({ ...input, id: 1, romId: rom.id }).toData();
+            this.executor.execute('rom.insertEntryPoint', rom.id, entry.relativePath, entry.label);
+          }
+          for (const input of discovery.disks ?? []) {
+            const disk = new RomDisk({ ...input, id: 1, romId: rom.id }).toData();
+            this.executor.execute(
+              'rom.insertDisk', rom.id, disk.relativePath, disk.number, disk.side, disk.label, disk.order
+            );
+          }
         }
         for (const file of observed.files) {
           const filename = this.locationKey(path.join(observed.path, file.relativePath, file.filename));
