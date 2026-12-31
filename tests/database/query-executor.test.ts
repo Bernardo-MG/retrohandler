@@ -133,7 +133,7 @@ test('executor returns transaction results and rolls back batch and single state
     assert.throws(() => executor.executeBatch('example.template'), /requires explicit fragments/);
   }));
 
-test('LaunchBox ranks all prefix matches before limiting results and uses the title index', async () => {
+test('LaunchBox filters platforms before limiting prefix matches and uses the title index', async () => {
   const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-catalogue-'));
   try {
     const file = path.join(root, 'launchbox.sqlite');
@@ -170,9 +170,9 @@ test('LaunchBox ranks all prefix matches before limiting results and uses the ti
     games.push({ ...game, id: 2002, title: 'Quest' });
     games.push({ ...game, id: 2003, title: 'Quest', platform: 'NES' });
     games.push({ ...game, id: 2004, title: 'Quest Z', platform: 'NES' });
-    games.push({ ...game, id: 2005, title: "A%_! 'Game'" });
-    games.push({ ...game, id: 2006, title: "AXY! 'Game'" });
-    games.push({ ...game, id: 2007, title: 'Éclair' });
+    games.push({ ...game, id: 2005, title: "A%_! 'Game'", platform: 'NES' });
+    games.push({ ...game, id: 2006, title: "AXY! 'Game'", platform: 'NES' });
+    games.push({ ...game, id: 2007, title: 'Éclair', platform: 'NES' });
     assert.equal(await writer.write(games, importControl), 652);
     const exact = catalogue.search('  GAME ', 'nes');
     assert.deepEqual(
@@ -185,7 +185,7 @@ test('LaunchBox ranks all prefix matches before limiting results and uses the ti
         .search('Quest', 'nes')
         .slice(0, 4)
         .map(({ id }) => id),
-      [2003, 2002, 2001, 2004]
+      [2003, 2001, 2004]
     );
     assert.deepEqual(
       catalogue.search('Quest Z', 'nes').map(({ id }) => id),
@@ -209,7 +209,7 @@ test('LaunchBox ranks all prefix matches before limiting results and uses the ti
     assert.throws(() => catalogue.search('a'.repeat(161), 'nes'), /Invalid LaunchBox search/);
     mappings = { nes: ['Other'] };
     assert.equal(catalogue.search('Game', 'nes')[0].id, 1);
-    assert.equal(catalogue.search('Game', '---')[0].id, 1);
+    assert.deepEqual(catalogue.search('Game', '---'), []);
 
     const registry = new SqlQueryRegistry();
     registry.load(
@@ -228,7 +228,7 @@ test('LaunchBox ranks all prefix matches before limiting results and uses the ti
       assert.equal(db.prepare('PRAGMA user_version').get()?.user_version, 4);
       const plan = db
         .prepare(`EXPLAIN QUERY PLAN ${registry.sql('launchbox.search')}`)
-        .all('quest%', 'quest', '["nes"]');
+        .all('quest%', '["nes"]', 'quest');
       assert.ok(plan.some((row) => /SEARCH games USING INDEX games_lookup/.test(String(row.detail))));
     } finally {
       db.close();
@@ -394,7 +394,7 @@ test('obsolete WAL catalogues can be rebuilt without opening them or touching th
   }
 });
 
-test('LaunchBox ranks metadata using its own current system catalogue', async () => {
+test('LaunchBox filters metadata using its own current system catalogue', async () => {
   const defaults = createDefaultSystemCatalogue();
   let current = defaults;
   const root = mkdtempSync(path.join(os.tmpdir(), 'retrohandler-catalogue-'));
@@ -420,13 +420,13 @@ test('LaunchBox ranks metadata using its own current system catalogue', async ()
       await writer.write([game, { ...game, id: 2, platform: 'Mapped platform' }], importControl),
       2
     );
-    assert.equal(launchBox.search('Game', 'Custom system')[0].id, 1);
+    assert.deepEqual(launchBox.search('Game', 'Custom system'), []);
 
     current = new SystemCatalogue({
       systems: [{ id: 'custom', name: 'Custom system', manufacturer: null, extensions: ['.custom'] }]
     });
     assert.equal(launchBox.search('Game', 'Custom system')[0].id, 2);
-    assert.equal(isolated.search('Game', 'Custom system')[0].id, 1);
+    assert.deepEqual(isolated.search('Game', 'Custom system'), []);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

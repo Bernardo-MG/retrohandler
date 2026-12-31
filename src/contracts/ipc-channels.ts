@@ -22,6 +22,8 @@ export const channels = {
   resetPluginConfiguration: 'plugins:reset-configuration',
 
   searchMetadata: 'metadata:search',
+  cancelMetadataSearch: 'metadata:search-cancel',
+  onMetadataSearchProgress: 'metadata:search-progress',
   listMetadataCatalogueProviders: 'metadata:catalogue-providers',
   getMetadataCatalogueStatus: 'metadata:catalogue-status',
   clearMetadataCatalogue: 'metadata:catalogue-clear',
@@ -68,6 +70,7 @@ export const channels = {
   getRomMetadata: 'rom-metadata:get',
   getReferenceCatalogues: 'rom-metadata:references',
   updateRomMetadata: 'rom-metadata:update',
+  previewRomMetadata: 'rom-metadata:preview',
   applyRomMetadata: 'rom-metadata:apply',
   listRomArtworks: 'rom-artwork:list',
   listArtworkProviders: 'plugins:list-artwork-providers',
@@ -81,6 +84,7 @@ export const channels = {
 } as const satisfies Record<keyof DesktopApi, string>;
 
 export type ProgressMethod =
+  | 'onMetadataSearchProgress'
   | 'onMetadataCatalogueProgress'
   | 'onLibraryQueryProgress'
   | 'onRomScanProgress'

@@ -1,6 +1,6 @@
 import type { SettingsSnapshot } from '../../contracts/settings/settings';
 import { RomDetailView } from './RomDetailView';
-import { IDENTIFICATION_STATUSES, COMPLETENESS_STATUSES } from '../../contracts/identification';
+import { RELEASE_STATUSES, releaseStatus } from '../../contracts/library/library-browse';
 import { ExportPanel } from '../export/ExportPanel';
 import { SettingsPanel } from '../settings/SettingsPanel';
 import { RomProviderPanel } from './RomProviderPanel';
@@ -44,7 +44,11 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
       workspace={m.panel === 'settings' ? 'configuration' : workspace}
       navigationDisabled={busy || m.panel !== null || scanOpen}
       heading={workspace === 'library' && m.panel !== 'settings' ? (systemName ?? 'Library') : undefined}
-      subtitle={workspace === 'library' && m.panel !== 'settings' ? `${releaseCount} releases` : undefined}
+      subtitle={
+        workspace === 'library' && m.panel !== 'settings'
+          ? `${releaseCount.toLocaleString()} releases`
+          : undefined
+      }
       actions={
         workspace === 'library' &&
         m.panel !== 'settings' && (
@@ -54,12 +58,41 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
               disabled={busy || m.panel !== null || scanOpen || !m.systems.length}
               onClick={() => setScanOpen(true)}
             >
+              <svg
+                aria-hidden="true"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M3 7V5a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v3M3 11v8a2 2 0 0 0 2 2h7" />
+                <circle cx="17" cy="16" r="4" />
+                <path d="m20 19 2 2" />
+              </svg>
               Scan ROMs
             </button>
             <button
               disabled={busy || m.panel !== null || scanOpen || !m.appliedQuery.systemId}
               onClick={identify}
             >
+              <svg
+                aria-hidden="true"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M4 3h12l4 4v14H4zM16 3v5h4" />
+                <path d="m8 14 3 3 5-6" />
+              </svg>
               Identify ROMs
             </button>
           </div>
@@ -122,81 +155,124 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
           className="library-browser"
           disabled={busy || m.panel !== null}
         >
-          <legend>Releases</legend>
-          <div className="library-toolbar">
-            <button aria-pressed={m.settings.library.view === 'list'} onClick={() => m.setView('list')}>
-              List
-            </button>
-            <button aria-pressed={m.settings.library.view === 'grid'} onClick={() => m.setView('grid')}>
-              Gallery
-            </button>
+          <legend className="library-visually-hidden">Releases</legend>
+          <div className="library-filters">
+            <label className="library-search">
+              <span className="library-visually-hidden">Search releases</span>
+              <svg
+                aria-hidden="true"
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
+                <circle cx="10.5" cy="10.5" r="6.5" />
+                <path d="m16 16 5 5" />
+              </svg>
+              <input
+                placeholder="Search releases…"
+                value={query.search}
+                onChange={(e) => m.changeFilters({ search: e.target.value })}
+              />
+            </label>
+            <label className="library-filter-control">
+              Status:
+              <select
+                value={query.status ?? ''}
+                onChange={(e) =>
+                  m.changeFilters({
+                    status: RELEASE_STATUSES.find((status) => status === e.target.value) ?? null,
+                    identification: null,
+                    completeness: null
+                  })
+                }
+              >
+                <option value="">All</option>
+                {RELEASE_STATUSES.map((status) => (
+                  <option key={status} value={status}>
+                    {status[0].toUpperCase() + status.slice(1)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="library-filter-control">
+              Sort:
+              <select
+                value={`${query.sort}:${query.descending ? 'desc' : 'asc'}`}
+                onChange={(e) =>
+                  m.changeFilters({
+                    sort: e.target.value.startsWith('bytes:')
+                      ? 'bytes'
+                      : e.target.value.startsWith('system:')
+                        ? 'system'
+                        : 'title',
+                    descending: e.target.value.endsWith(':desc')
+                  })
+                }
+              >
+                <option value="title:asc">Title (A–Z)</option>
+                <option value="title:desc">Title (Z–A)</option>
+                <option value="system:asc">System (A–Z)</option>
+                <option value="system:desc">System (Z–A)</option>
+                <option value="bytes:asc">Size (smallest)</option>
+                <option value="bytes:desc">Size (largest)</option>
+              </select>
+            </label>
+            <div className="library-view-toggle" role="group" aria-label="Release view">
+              <button
+                aria-label="List"
+                title="List"
+                aria-pressed={m.settings.library.view === 'list'}
+                onClick={() => m.setView('list')}
+              >
+                ☰
+              </button>
+              <button
+                aria-label="Gallery"
+                title="Gallery"
+                aria-pressed={m.settings.library.view === 'grid'}
+                onClick={() => m.setView('grid')}
+              >
+                ▦
+              </button>
+            </div>
+          </div>
+          <div className="library-toolbar library-collection-actions">
+            <span>{m.total.toLocaleString()} releases</span>
             <button aria-pressed={bulk} onClick={() => setBulk(!bulk)}>
+              <svg
+                aria-hidden="true"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="m3 6 2 2 4-4M11 6h10M3 13l2 2 4-4M11 13h10M11 20h10" />
+              </svg>
               {bulk ? 'Hide selection' : 'Select releases'}
             </button>
-            <button onClick={openExport}>Export</button>
-          </div>
-          <div className="library-filters">
-            <label>
-              Search{' '}
-              <input value={query.search} onChange={(e) => m.changeFilters({ search: e.target.value })} />
-            </label>
-            <label>
-              Identification{' '}
-              <select
-                value={query.identification ?? ''}
-                onChange={(e) =>
-                  m.changeFilters({
-                    identification: IDENTIFICATION_STATUSES.find((s) => s === e.target.value) ?? null
-                  })
-                }
+            <button onClick={openExport}>
+              <svg
+                aria-hidden="true"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
               >
-                <option value="">Any</option>
-                {IDENTIFICATION_STATUSES.map((s) => (
-                  <option key={s}>{s}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Completeness{' '}
-              <select
-                value={query.completeness ?? ''}
-                onChange={(e) =>
-                  m.changeFilters({
-                    completeness: COMPLETENESS_STATUSES.find((s) => s === e.target.value) ?? null
-                  })
-                }
-              >
-                <option value="">Any</option>
-                {COMPLETENESS_STATUSES.map((s) => (
-                  <option key={s}>{s}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Sort{' '}
-              <select
-                value={query.sort}
-                onChange={(e) =>
-                  m.changeFilters({
-                    sort:
-                      e.target.value === 'bytes' ? 'bytes' : e.target.value === 'system' ? 'system' : 'title'
-                  })
-                }
-              >
-                <option>title</option>
-                <option>system</option>
-                <option>bytes</option>
-              </select>
-            </label>
-            <label>
-              <input
-                type="checkbox"
-                checked={query.descending}
-                onChange={(e) => m.changeFilters({ descending: e.target.checked })}
-              />{' '}
-              Descending
-            </label>
-            <button onClick={m.search}>Apply filters</button>
+                <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" />
+              </svg>
+              Export
+            </button>
           </div>
           <div className="library-selection" hidden={!bulk}>
             <p>
@@ -275,8 +351,11 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
                     <span>
                       {r.systemId} · {r.gameTitle ?? '—'} · {r.fileCount} files
                     </span>
-                    <span>
-                      {r.identificationStatus} · {r.completeness?.status ?? 'unknown'}
+                    <span
+                      className="release-status"
+                      data-status={releaseStatus(r.identificationStatus, r.completeness)}
+                    >
+                      {releaseStatus(r.identificationStatus, r.completeness)}
                     </span>
                   </li>
                 ))}
@@ -288,10 +367,9 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
                     {bulk && <th className="release-select-column">Select</th>}
                     <th className="release-title-column">Title</th>
                     {!m.appliedQuery.systemId && <th>System</th>}
-                    <th>Group</th>
-                    <th>Files</th>
-                    <th>Identification</th>
-                    <th>Completeness</th>
+                    <th className="release-group-column">Group</th>
+                    <th className="release-files-column">Files</th>
+                    <th className="release-status-column">Status</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -308,15 +386,22 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
                         </td>
                       )}
                       <td>
-                        <button onClick={(event) => openRelease(event, r.id)}>{r.title}</button>
+                        <button className="release-title" onClick={(event) => openRelease(event, r.id)}>
+                          {r.boxartFilename && <img src={`retro-art://cover/${r.boxartFilename}`} alt="" />}
+                          <span>{r.title}</span>
+                        </button>
                       </td>
                       {!m.appliedQuery.systemId && <td>{r.systemId}</td>}
                       <td>{r.gameTitle ?? '—'}</td>
                       <td>{r.fileCount}</td>
                       <td>
-                        <span className="release-status">{r.identificationStatus}</span>
+                        <span
+                          className="release-status"
+                          data-status={releaseStatus(r.identificationStatus, r.completeness)}
+                        >
+                          {releaseStatus(r.identificationStatus, r.completeness)}
+                        </span>
                       </td>
-                      <td>{r.completeness?.status ?? 'unknown'}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -324,12 +409,16 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
             )}
           </div>
           <div className="library-pagination">
-            <span>{m.total.toLocaleString()} releases</span>
+            <span>
+              {m.total ? (m.appliedQuery.offset + 1).toLocaleString() : '0'}–
+              {Math.min(m.appliedQuery.offset + m.rows.length, m.total).toLocaleString()} of{' '}
+              {m.total.toLocaleString()} releases
+            </span>
             <button disabled={!m.canPrevious} onClick={m.previous}>
-              Previous
+              ‹ Previous
             </button>
             <button disabled={!m.canNext} onClick={m.next}>
-              Next
+              Next ›
             </button>
           </div>
         </fieldset>
@@ -349,17 +438,6 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
         )}
         <aside className="library-inspector" hidden={workspace !== 'library' || m.panel === 'settings'}>
           <RomDetailView key={releaseId} model={m} />
-          {workspace === 'library' && m.panel === null && detail && (
-            <RomProviderPanel
-              key={JSON.stringify([detail?.romId ?? null, detail?.systemId ?? null])}
-              preferences={m.settings.metadata}
-              detail={detail}
-              systemId={query.systemId}
-              busy={busy}
-              onApply={m.applyMetadata}
-              onEnrich={m.enrich}
-            />
-          )}
         </aside>
       </div>
       {workspace === 'library' && m.panel === null && !detail && (

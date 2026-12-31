@@ -38,6 +38,8 @@ export function createLibraryApi(client: IpcClient): LibraryApi {
     getRomMetadata: (romId) => client.invoke('getRomMetadata', romId),
     getReferenceCatalogues: () => client.invoke('getReferenceCatalogues'),
     updateRomMetadata: (romId, patch) => client.invoke('updateRomMetadata', romId, patch),
+    previewRomMetadata: (providerId, romId, candidateId) =>
+      client.invoke('previewRomMetadata', providerId, romId, candidateId),
     applyRomMetadata: (providerId, romId, candidateId, fields) =>
       client.invoke('applyRomMetadata', providerId, romId, candidateId, fields),
     listRomArtworks: (romId) => client.invoke('listRomArtworks', romId),

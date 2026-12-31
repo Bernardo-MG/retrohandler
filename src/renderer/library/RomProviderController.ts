@@ -3,7 +3,7 @@ import type { DesktopApi } from '../../contracts/desktop-api';
 import { ControllerState } from '../controllers/controller-state';
 import type { ArtworkType, RomMetadataDetails, MetadataField } from '../../contracts/metadata/rom-metadata';
 import type { RomArtworkProvider, RomEnrichmentRequest } from '../../contracts/library/library-api';
-import type { MetadataCandidate } from '../../contracts/plugins/metadata';
+import type { MetadataCandidate, MetadataSearchProgress } from '../../contracts/plugins/metadata';
 import { ProviderSearch } from './provider-search';
 import type { RegistryIdentity } from '../../contracts/registry-identity';
 
@@ -12,7 +12,12 @@ export interface RomProviderProps {
   readonly detail: RomMetadataDetails | null;
   readonly systemId: string | null;
   readonly busy: boolean;
-  readonly onApply: (provider: string, candidate: string, fields: readonly MetadataField[]) => void;
+  readonly references?: import('../../contracts/metadata/rom-metadata').ReferenceCatalogues | null;
+  readonly onApply: (
+    provider: string,
+    candidate: string,
+    fields: readonly MetadataField[]
+  ) => Promise<boolean | undefined>;
   readonly onEnrich: (request: RomEnrichmentRequest) => void;
 }
 
@@ -28,18 +33,22 @@ interface ProviderState {
   candidate: string;
   error: string;
   searching: boolean;
+  searched: boolean;
+  progress: MetadataSearchProgress | null;
 }
 
 export class RomProviderController extends ControllerState<ProviderState> {
 
   private readonly lifecycle = new ProviderSearch();
   private discovery = 0;
+  private jobId: string | null = null;
 
   constructor(
     private readonly api: Pick<
       DesktopApi,
       'listArtworkProviders' | 'listMetadataProviders' | 'searchMetadata'
-    >,
+    > &
+      Partial<Pick<DesktopApi, 'onMetadataSearchProgress' | 'cancelMetadataSearch'>>,
     title: string,
     private readonly preferences?: MetadataPreferences
   ) {
@@ -54,7 +63,9 @@ export class RomProviderController extends ControllerState<ProviderState> {
       results: [],
       candidate: '',
       error: '',
-      searching: false
+      searching: false,
+      searched: false,
+      progress: null
     });
   }
 
@@ -62,7 +73,7 @@ export class RomProviderController extends ControllerState<ProviderState> {
 
   public dispose() {
     this.discovery++;
-    this.lifecycle.invalidate();
+    this.cancelSearch();
   }
 
   // Event handlers
@@ -74,7 +85,7 @@ export class RomProviderController extends ControllerState<ProviderState> {
 
   public readonly changeQuery = (query: string) => this.resetSearch({ query });
 
-  public readonly setCandidate = (candidate: string) => this.update({ candidate });
+  public readonly setCandidate = (candidate: string) => this.update({ candidate, fields: [] });
 
   public readonly toggleField = (field: MetadataField, checked: boolean) => {
     const fields = this.getSnapshot().fields.filter((value) => value !== field);
@@ -139,6 +150,7 @@ export class RomProviderController extends ControllerState<ProviderState> {
       toggleField: this.toggleField,
       toggleType: this.toggleType,
       search: () => this.search(detail),
+      cancelSearch: this.cancelSearch,
       apply: () => {
         if (canApply) {
           onApply(provider, candidate, fields);
@@ -160,32 +172,71 @@ export class RomProviderController extends ControllerState<ProviderState> {
 
   public async search(detail: RomMetadataDetails | null) {
     const { provider, query } = this.getSnapshot();
-    if (!detail || !provider || !query.trim()) {
+    if (this.jobId || this.getSnapshot().searching || !detail || !provider || !query.trim()) {
       return;
     }
     const revision = this.lifecycle.begin();
-    this.update({ searching: true, error: '', results: [], candidate: '' });
+    const jobId = crypto.randomUUID();
+    this.jobId = jobId;
+    this.update({
+      searching: true,
+      searched: false,
+      progress: null,
+      error: '',
+      results: [],
+      candidate: '',
+      fields: []
+    });
+    const unsubscribe = this.api.onMetadataSearchProgress?.((update) => {
+      if (update.jobId === jobId && this.lifecycle.matches(revision)) {
+        this.update({ progress: update.progress });
+      }
+    });
     try {
-      const results = await this.api.searchMetadata(provider, query.trim(), detail.systemId);
+      const results = await this.api.searchMetadata(provider, query.trim(), detail.systemId, jobId);
       if (this.lifecycle.matches(revision)) {
-        this.update({ results });
+        this.update({ results, searched: true });
       }
     } catch (reason) {
       if (this.lifecycle.matches(revision)) {
         this.update({ error: String(reason) });
       }
     } finally {
-      if (this.lifecycle.matches(revision)) {
-        this.update({ searching: false });
+      unsubscribe?.();
+      if (this.jobId === jobId) {
+        this.jobId = null;
+        this.update({ searching: false, progress: null });
       }
     }
   }
 
+  public readonly cancelSearch = () => {
+    const jobId = this.jobId;
+    this.lifecycle.invalidate();
+    if (jobId) {
+      void this.api.cancelMetadataSearch?.(jobId).catch(() => undefined);
+    }
+    this.update({
+      searching: !!jobId,
+      searched: false,
+      progress: jobId ? { message: 'Cancelling search…', processed: 0, total: null } : null
+    });
+  };
+
   // Private methods
 
   private resetSearch(patch: Partial<ProviderState>) {
-    this.lifecycle.invalidate();
-    this.update({ ...patch, searching: false, results: [], candidate: '', error: '' });
+    this.cancelSearch();
+    this.update({
+      ...patch,
+      searching: false,
+      searched: false,
+      progress: null,
+      results: [],
+      candidate: '',
+      fields: [],
+      error: ''
+    });
   }
 
 }

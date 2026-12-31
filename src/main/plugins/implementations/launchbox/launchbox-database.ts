@@ -194,8 +194,8 @@ export class LaunchBoxDatabase {
       executor.findAll<LaunchBoxMatch>(
         'launchbox.search',
         `${escaped}%`,
-        criteria.title,
-        JSON.stringify(criteria.platforms)
+        JSON.stringify(criteria.platforms),
+        criteria.title
       )
     );
   }

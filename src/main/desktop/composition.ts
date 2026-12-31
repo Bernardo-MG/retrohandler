@@ -232,7 +232,7 @@ export async function createDesktop(root: string) {
       ipc.signal,
       (id) => !!catalogue().get(id)
     );
-    registerMetadataProviderIpc(metadataProviders, ipc);
+    registerMetadataProviderIpc(metadataProviders, ipc, ipc.signal);
     registerRomMetadataIpc(
       {
         metadata,

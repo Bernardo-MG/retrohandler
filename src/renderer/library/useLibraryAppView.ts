@@ -38,6 +38,25 @@ export function useLibraryAppView(initial: SettingsSnapshot) {
     }
   }, [busy, releaseId]);
 
+  useEffect(() => {
+    if (busy || m.panel !== null || workspace !== 'library' || scanOpen) {
+      return;
+    }
+    const applied = m.appliedQuery;
+    if (
+      query.search === applied.search &&
+      query.status === applied.status &&
+      query.sort === applied.sort &&
+      query.descending === applied.descending
+    ) {
+      return;
+    }
+    const timer = setTimeout(() => {
+      void m.search();
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [busy, m.panel, workspace, scanOpen, query, m.appliedQuery, m.search]);
+
   function selectAllSystems() {
     void m.selectSystem(null);
   }

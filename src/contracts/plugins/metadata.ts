@@ -30,6 +30,17 @@ export interface ProviderMetadata {
   version?: string | null;
 }
 
+export interface MetadataSearchProgress {
+  message: string;
+  unit?: 'bytes' | 'records';
+  processed: number;
+  total: number | null;
+}
+
 export interface MetadataProviderApi {
+  onMetadataSearchProgress(
+    listener: (update: { jobId: string; progress: MetadataSearchProgress }) => void
+  ): () => void;
+  cancelMetadataSearch(jobId: string): Promise<boolean>;
   listMetadataProviders(): Promise<RegistryIdentity[]>;
 }

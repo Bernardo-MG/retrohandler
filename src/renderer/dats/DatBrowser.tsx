@@ -68,7 +68,7 @@ export function DatBrowser({
                 <thead>
                   <tr>
                     <th>Reference game</th>
-                    <th>Recorded coverage</th>
+                    <th>Status</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -78,7 +78,9 @@ export function DatBrowser({
                         <button onClick={() => setSelected(game.id)}>{game.name}</button>
                       </td>
                       <td>
-                        <span className="release-status">{game.recordedCoverage}</span>
+                        <span className="release-status" data-status={game.recordedCoverage}>
+                          {game.recordedCoverage}
+                        </span>
                       </td>
                     </tr>
                   ))}

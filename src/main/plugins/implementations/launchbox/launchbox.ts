@@ -8,6 +8,7 @@ import type {
 import type {
   MetadataCandidate,
   MetadataSearch,
+  MetadataSearchProgress,
   ProviderMetadata
 } from '../../../../contracts/plugins/metadata';
 import { LaunchBoxDatabase } from './launchbox-database';
@@ -29,6 +30,9 @@ export class LaunchBox implements MetadataProvider, MetadataCatalogueManager {
 
   private readonly database: LaunchBoxDatabase;
   private readonly downloader: LaunchBoxDownloader;
+
+  private refreshing: Promise<MetadataCatalogueResult> | null = null;
+  private nextCheck = 0;
 
   public readonly description = 'Game metadata from the LaunchBox catalogue.';
   public readonly id = launchBoxConfiguration.id;
@@ -54,7 +58,64 @@ export class LaunchBox implements MetadataProvider, MetadataCatalogueManager {
 
   // Data loading
 
-  public async refreshCatalogue(control: CatalogueOperationControl): Promise<MetadataCatalogueResult> {
+  public async prepareSearch(
+    signal: AbortSignal,
+    reportProgress?: (progress: MetadataSearchProgress) => void,
+    backgroundSignal = signal
+  ): Promise<void> {
+    throwIfCancelled(signal);
+    const available = this.database.getCatalogueStatus() === 'available';
+    if (available && Date.now() < this.nextCheck) {
+      return;
+    }
+    const messages = {
+      download: 'Downloading metadata catalogue…',
+      extract: 'Extracting metadata catalogue…',
+      import: 'Importing game metadata…'
+    };
+    if (!available) {
+      reportProgress?.({ message: messages.download, unit: 'bytes', processed: 0, total: null });
+    }
+    const update = this.refreshCatalogue({
+      signal: available ? backgroundSignal : signal,
+      reportProgress: ({ phase, processed, total, unit }) => {
+        if (!available) {
+          reportProgress?.({ message: messages[phase], processed, total, unit });
+        }
+      }
+    });
+    if (available) {
+      void update.catch((error: unknown) => {
+        if (!signal.aborted) {
+          console.warn('LaunchBox catalogue refresh failed.', error);
+        }
+      });
+      return;
+    }
+    await update;
+    throwIfCancelled(signal);
+  }
+
+  public refreshCatalogue(control: CatalogueOperationControl): Promise<MetadataCatalogueResult> {
+    if (this.refreshing) {
+      return this.refreshing;
+    }
+    this.refreshing = this.downloadCatalogue(control)
+      .then((result) => {
+        this.nextCheck = Date.now() + 24 * 60 * 60 * 1000;
+        return result;
+      })
+      .catch((error: unknown) => {
+        this.nextCheck = Date.now() + 15 * 60 * 1000;
+        throw error;
+      })
+      .finally(() => {
+        this.refreshing = null;
+      });
+    return this.refreshing;
+  }
+
+  private async downloadCatalogue(control: CatalogueOperationControl): Promise<MetadataCatalogueResult> {
     throwIfCancelled(control.signal, 'LaunchBox update cancelled.');
     return withTemporaryDirectory('retrohandler-launchbox-', async (folder) => {
       const xml = path.join(folder, 'Metadata.xml');
@@ -89,7 +150,12 @@ export class LaunchBox implements MetadataProvider, MetadataCatalogueManager {
   // Public methods
 
   public clearCatalogue(): boolean {
-    return this.database.clearCatalogue();
+    if (this.refreshing) {
+      throw new Error('LaunchBox catalogue update is in progress.');
+    }
+    const cleared = this.database.clearCatalogue();
+    this.nextCheck = 0;
+    return cleared;
   }
 
   public getCatalogueBytes(): number | null {

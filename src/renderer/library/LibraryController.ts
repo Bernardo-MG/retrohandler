@@ -13,7 +13,7 @@ import type {
   ArtworkCandidate
 } from '../../contracts/metadata/rom-metadata';
 import type { RomEnrichmentRequest } from '../../contracts/library/library-api';
-import type { MetadataField } from '../../contracts/metadata/rom-metadata';
+import type { MetadataField, MetadataPatch } from '../../contracts/metadata/rom-metadata';
 import { LibraryJob } from './library-job';
 import { PreferencesController } from '../settings/PreferencesController';
 import { RomDetailController } from './RomDetailController';
@@ -101,7 +101,7 @@ export class LibraryController extends ControllerState<LibraryState> {
       systemId: initial.settings.library.systemId,
       sort: initial.settings.library.sort,
       descending: initial.settings.library.descending,
-      identification: initial.settings.library.identification,
+      identification: null,
       offset: 0,
       limit: 50
     };
@@ -260,7 +260,16 @@ export class LibraryController extends ControllerState<LibraryState> {
         const { appliedQuery } = this.getSnapshot();
         this.preferences.applyPreferences(value);
         const { search, systemId, sort, descending, identification } = value.library;
-        const next = { ...appliedQuery, search, systemId, sort, descending, identification, offset: 0 };
+        const next = {
+          ...appliedQuery,
+          search,
+          systemId,
+          sort,
+          descending,
+          identification,
+          status: null,
+          offset: 0
+        };
         this.update({ query: next });
         this.setPanel(null);
         void this.run(() => this.refresh(next));
@@ -331,8 +340,9 @@ export class LibraryController extends ControllerState<LibraryState> {
           );
         }),
       applyMetadata: (provider: string, candidate: string, fields: readonly MetadataField[]) =>
-        this.romDetail.getSnapshot().detail &&
-        void this.updateDetail(() => this.romDetail.applyMetadata(provider, candidate, fields)),
+        this.romDetail.getSnapshot().detail
+          ? this.updateDetail(() => this.romDetail.applyMetadata(provider, candidate, fields))
+          : Promise.resolve(undefined),
       enrich: (request: RomEnrichmentRequest) =>
         void this.run(async () => {
           const id = crypto.randomUUID();
@@ -389,7 +399,7 @@ export class LibraryController extends ControllerState<LibraryState> {
       renameGroup: (id: number, title: string) => void this.mutate(() => this.api.renameGameGroup(id, title)),
       removeGroup: (id: number) => void this.mutate(() => this.api.removeGameGroup(id)),
       open: (id: string) => void this.run(() => this.romDetail.open(id)),
-      saveMetadata: () => void this.updateDetail(() => this.romDetail.save()),
+      saveMetadata: (patch: MetadataPatch) => this.updateDetail(() => this.romDetail.save(patch)),
       relocate: (id: string, entry: string) =>
         void this.selectLocation(
           () => this.api.chooseRomFolder(),
@@ -409,7 +419,7 @@ export class LibraryController extends ControllerState<LibraryState> {
 
   private async selectLocation(
     choose: () => Promise<string | null>,
-    action: (location: string) => Promise<void>
+    action: (location: string) => Promise<unknown>
   ) {
     if (this.active || this.choosingFolder || this.choosingLocation) {
       return;
@@ -481,6 +491,7 @@ export class LibraryController extends ControllerState<LibraryState> {
     this.update({ busy: true, error: '', notice: '' });
     try {
       await action();
+      return true;
     } catch (reason) {
       if (!signal?.aborted) {
         this.setError(String(reason));

@@ -7,6 +7,8 @@ export function createMetadataProviderApi(
   DesktopApi,
   | 'listMetadataProviders'
   | 'searchMetadata'
+  | 'cancelMetadataSearch'
+  | 'onMetadataSearchProgress'
   | 'listMetadataCatalogueProviders'
   | 'getMetadataCatalogueStatus'
   | 'clearMetadataCatalogue'
@@ -16,7 +18,10 @@ export function createMetadataProviderApi(
 > {
   return {
     listMetadataProviders: () => client.invoke('listMetadataProviders'),
-    searchMetadata: (providerId, query, system) => client.invoke('searchMetadata', providerId, query, system),
+    searchMetadata: (providerId, query, system, jobId) =>
+      client.invoke('searchMetadata', providerId, query, system, jobId),
+    cancelMetadataSearch: (jobId) => client.invoke('cancelMetadataSearch', jobId),
+    onMetadataSearchProgress: (listener) => client.subscribe('onMetadataSearchProgress', listener),
     listMetadataCatalogueProviders: () => client.invoke('listMetadataCatalogueProviders'),
     getMetadataCatalogueStatus: (providerId) => client.invoke('getMetadataCatalogueStatus', providerId),
     clearMetadataCatalogue: (providerId) => client.invoke('clearMetadataCatalogue', providerId),

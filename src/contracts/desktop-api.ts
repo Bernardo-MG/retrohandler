@@ -33,7 +33,12 @@ export interface DesktopApi
     PluginConfigurationApi,
     PluginDiscoveryApi,
     ExporterApi {
-  searchMetadata(providerId: string, query: string, system: string): Promise<MetadataCandidate[]>;
+  searchMetadata(
+    providerId: string,
+    query: string,
+    system: string,
+    jobId?: string
+  ): Promise<MetadataCandidate[]>;
 }
 
 export type { LibraryApi } from './library/library-api';

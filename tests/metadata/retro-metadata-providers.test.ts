@@ -37,7 +37,10 @@ test('LaunchBox import is searchable offline, persists across catalogue instance
     assert.equal(catalogue.search('A & B', 'Nintendo Entertainment System')[0].id, 17);
     assert.equal(catalogue.getGame(17)?.description, 'Good & old');
     const reopened = new LaunchBoxDatabase(path.join(dir, 'launchbox.sqlite'), sqliteTestAdapter);
-    assert.equal(reopened.search('A &', 'Super Nintendo Entertainment System').length, 2);
+    assert.deepEqual(
+      reopened.search('A &', 'Super Nintendo Entertainment System').map(({ id }) => id),
+      [18]
+    );
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
