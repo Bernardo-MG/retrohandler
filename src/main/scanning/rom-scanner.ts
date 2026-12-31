@@ -9,20 +9,15 @@ import { createDefaultSystemCatalogue, type SystemCatalogue } from '../systems';
 import { throwIfCancelled } from '../components/cancellation';
 import { DiscDescriptorReader } from '../rom/disc-descriptor-reader';
 import type { ScanOptions } from './scan-options';
+import type { RomRegistrationInput } from '../../domain/repositories/rom';
+import { discoverLaunchPaths } from './launch-paths';
 
 const MAX_FILES = 250_000;
 const MAX_WARNINGS = 10_000;
 const FOLDER_SYSTEMS = new Set(['dos', 'scummvm']);
 
 /** A discovered release and its absolute physical file paths. */
-export interface DiscoveredRom {
-  systemId: string;
-  title: string;
-  path: string;
-  entryName: string;
-  files: readonly string[];
-  descriptorKnown?: boolean;
-}
+export type DiscoveredRom = RomRegistrationInput;
 
 export interface RomScanResult {
   root: string;
@@ -185,6 +180,9 @@ export class RomScanner {
       throw new Error('Circular disc descriptor or playlist references.');
     }
     const ignored = remaining.size - claimed.size;
+    for (const rom of roms) {
+      Object.assign(rom, discoverLaunchPaths(rom, graph, fileKey, this.descriptors));
+    }
     roms.sort((left, right) => left.title.localeCompare(right.title));
     progress.romsFound = roms.length;
     progress.ignored = ignored;
