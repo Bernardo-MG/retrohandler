@@ -3,15 +3,15 @@ import type { RomRegistrationInput } from '../../domain/repositories/rom';
 import { romRelativePath } from '../../domain/model/rom-relative-path';
 import type { DiscDescriptorReader } from '../rom/disc-descriptor-reader';
 
-const EXECUTABLES = new Set(['.exe', '.com', '.bat']);
-const DISKS = new Set(['.cue', '.gdi', '.chd', '.iso', '.adf', '.d64', '.d71', '.d81', '.fdi', '.dsk', '.imd', '.ipf']);
+const DISKS = new Set(['.cue', '.gdi', '.chd', '.iso', '.adf', '.d64', '.d71', '.d81', '.fdi', '.dsk', '.imd', '.ipf', '.fds']);
 
 /** Derive launch paths from discovery, without opening additional files. */
 export function discoverLaunchPaths(
   rom: RomRegistrationInput,
   graph: ReadonlyMap<string, readonly string[]>,
   key: (filename: string) => string,
-  descriptors: Pick<DiscDescriptorReader, 'isPlaylist' | 'supports'>
+  descriptors: Pick<DiscDescriptorReader, 'isPlaylist' | 'supports'>,
+  autoSelectEntryPoint: boolean
 ): Pick<RomRegistrationInput, 'entryPoints' | 'disks'> {
   const entry = path.join(rom.path, rom.entryName);
   const relative = (filename: string) => romRelativePath(path.relative(rom.path, filename));
@@ -34,14 +34,12 @@ export function discoverLaunchPaths(
       visit(entry);
     } else if (isDisk(entry)) {
       disks.push(entry);
-    } else {
+    } else if (autoSelectEntryPoint) {
       entries.push(entry);
     }
   } else {
     for (const filename of rom.files) {
-      if (EXECUTABLES.has(extension(filename))) {
-        entries.push(filename);
-      } else if (isDisk(filename)) {
+      if (isDisk(filename)) {
         disks.push(filename);
       }
     }

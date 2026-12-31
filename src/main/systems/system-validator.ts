@@ -53,12 +53,16 @@ function extensions(value: unknown, field: string): readonly string[] {
 }
 
 function system(value: unknown): SystemDefinition {
-  const raw = record(value, 'system', ['id', 'name', 'manufacturer', 'extensions']);
+  const raw = record(value, 'system', ['id', 'name', 'manufacturer', 'extensions', 'autoSelectEntryPoint']);
+  if ('autoSelectEntryPoint' in raw && typeof raw.autoSelectEntryPoint !== 'boolean') {
+    return invalid('autoSelectEntryPoint');
+  }
   return Object.freeze({
     id: identifier(raw.id, 'id'),
     name: text(raw.name, 'name'),
     manufacturer: raw.manufacturer === null ? null : text(raw.manufacturer, 'manufacturer'),
-    extensions: extensions(raw.extensions, 'extensions')
+    extensions: extensions(raw.extensions, 'extensions'),
+    ...(typeof raw.autoSelectEntryPoint === 'boolean' ? { autoSelectEntryPoint: raw.autoSelectEntryPoint } : {})
   });
 }
 

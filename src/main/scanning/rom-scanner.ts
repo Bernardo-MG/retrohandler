@@ -181,7 +181,10 @@ export class RomScanner {
     }
     const ignored = remaining.size - claimed.size;
     for (const rom of roms) {
-      Object.assign(rom, discoverLaunchPaths(rom, graph, fileKey, this.descriptors));
+      Object.assign(
+        rom,
+        discoverLaunchPaths(rom, graph, fileKey, this.descriptors, system.autoSelectEntryPoint === true)
+      );
     }
     roms.sort((left, right) => left.title.localeCompare(right.title));
     progress.romsFound = roms.length;
