@@ -6,9 +6,9 @@ import { Rom } from '../../src/domain/model/rom';
 import { Game } from '../../src/domain/model/game';
 import { test } from 'node:test';
 import { QueryExecutor, SqlQueryRegistry } from '../../src/main/components/sqlite';
-import type { Identification, CompletenessStatus } from '../../src/contracts/identification';
+import type { ValidationStatus } from '../../src/contracts/rom-validation';
 import type { LibraryBrowseQuery, LibraryQuery } from '../../src/contracts/library/library-browse';
-import type { RomIdentificationEvaluator } from '../../src/main/library/library-ports';
+import type { RomValidationStatusReader } from '../../src/main/library/library-ports';
 import { SqliteRomRepository } from '../../src/main/database/repositories/rom';
 import { SqliteGameRepository } from '../../src/main/database/repositories/game';
 import { SqliteLibraryRepository } from '../../src/main/database/repositories/library';
@@ -67,36 +67,19 @@ function query(overrides: Partial<LibraryBrowseQuery> = {}): LibraryBrowseQuery 
   return { search: '', systemId: null, sort: 'title', descending: false, offset: 0, limit: 2, ...overrides };
 }
 
-function result(
-  status: Identification['status'],
-  completeness: CompletenessStatus | null = null
-): Identification {
-  return {
-    status,
-    completeness:
-      completeness === null
-        ? null
-        : {
-            status: completeness,
-            expected: 2,
-            matched: completeness === 'complete' ? 2 : 1,
-            missing: completeness === 'unknown' ? null : completeness === 'complete' ? 0 : 1,
-            extra: completeness === 'unknown' ? null : 0,
-            exact: completeness === 'complete'
-          },
-    comparisons: []
-  };
+function result(status: ValidationStatus): ValidationStatus {
+  return status;
 }
 
-function identificationReader(seen: string[]): RomIdentificationEvaluator {
-  const states = new Map<string, Identification>([
-    ['a', result('verified', 'complete')],
-    ['b', result('verified', 'partial')],
-    ['c', result('verified', 'complete')],
-    ['d', result('pending')]
+function identificationReader(seen: string[]): RomValidationStatusReader {
+  const states = new Map<string, ValidationStatus>([
+    ['a', result('verified')],
+    ['b', result('no-match')],
+    ['c', result('verified')],
+    ['d', result('not-validated')]
   ]);
   return {
-    async evaluateRoms(ids) {
+    async statusesForRoms(ids) {
       return ids.map((id) => {
         seen.push(id);
         const state = states.get(id);
@@ -323,19 +306,15 @@ test('an unfiltered browse calculates identification only for the visible page',
     assert.deepEqual(seen, ['a', 'b']);
     assert.equal(page.total, 4);
     assert.deepEqual(
-      page.items.map(({ id, identificationStatus, completeness }) => [
-        id,
-        identificationStatus,
-        completeness?.status
-      ]),
+      page.items.map(({ id, validationStatus }) => [id, validationStatus]),
       [
-        ['a', 'verified', 'complete'],
-        ['b', 'verified', 'partial']
+        ['a', 'verified'],
+        ['b', 'no-match']
       ]
     );
   }));
 
-test('apply identification and completeness filters before pagination and return exact totals', () =>
+test('apply validation status filters before pagination and return exact totals', () =>
   withLibrary(async (repository, executor) => {
     seed(executor);
     const seen: string[] = [];
@@ -346,8 +325,7 @@ test('apply identification and completeness filters before pagination and return
     );
     const page = await service.queryLibrary(
       query({
-        identification: 'verified',
-        completeness: 'complete',
+        status: 'verified',
         sort: 'title',
         descending: true,
         offset: 1,
@@ -360,12 +338,12 @@ test('apply identification and completeness filters before pagination and return
       page.items.map(({ id }) => id),
       ['a']
     );
-    const unknown = await service.queryLibrary(query({ completeness: 'unknown' }));
+    const unknown = await service.queryLibrary(query({ status: 'not-validated' }));
     assert.equal(unknown.total, 1);
     assert.equal(unknown.items[0].id, 'd');
-    assert.equal(unknown.items[0].completeness, null);
-    const outside = await service.queryLibrary(query({ identification: 'verified', offset: 10 }));
-    assert.deepEqual(outside, { items: [], total: 3 });
+    assert.equal(unknown.items[0].validationStatus, 'not-validated');
+    const outside = await service.queryLibrary(query({ status: 'verified', offset: 10 }));
+    assert.deepEqual(outside, { items: [], total: 2 });
   }));
 
 test('only matching static candidates are evaluated when identification is filtered', () =>
@@ -377,9 +355,7 @@ test('only matching static candidates are evaluated when identification is filte
       identificationReader(seen),
       new SqliteRomRepository(executor)
     );
-    const page = await service.queryLibrary(
-      query({ systemId: 'nes', region: 'JP', identification: 'verified' })
-    );
+    const page = await service.queryLibrary(query({ systemId: 'nes', region: 'JP', status: 'no-match' }));
     assert.deepEqual(seen, ['b']);
     assert.equal(page.total, 1);
     assert.equal(page.items[0].id, 'b');
@@ -394,15 +370,15 @@ test('cancelled browsing never returns a partial page or changes library records
     const service = new LibraryService(
       repository,
       {
-        async evaluateRoms(ids, signal) {
-          const state = await evaluator.evaluateRoms(ids, signal);
+        async statusesForRoms(ids, signal) {
+          const state = await evaluator.statusesForRoms(ids, signal);
           controller.abort();
           return state;
         }
       },
       new SqliteRomRepository(executor)
     );
-    await assert.rejects(service.queryLibrary(query({ identification: 'verified' }), controller.signal), {
+    await assert.rejects(service.queryLibrary(query({ status: 'verified' }), controller.signal), {
       name: 'AbortError'
     });
     // Cancellation drains the in-flight batch but does not start another.
@@ -422,42 +398,14 @@ test('invalid calculated filters and pagination are rejected before evaluating R
       new SqliteRomRepository(executor)
     );
     await assert.rejects(
-      service.queryLibrary(query({ identification: 'error' as LibraryBrowseQuery['identification'] })),
-      /Invalid library identification filter/
+      service.queryLibrary(query({ status: 'error' as LibraryBrowseQuery['status'] })),
+      /Invalid library validation filter/
     );
     await assert.rejects(
-      service.queryLibrary(query({ completeness: 'extra' as LibraryBrowseQuery['completeness'] })),
-      /Invalid library identification filter/
-    );
-    await assert.rejects(
-      service.queryLibrary(query({ identification: 'verified', limit: 201 })),
+      service.queryLibrary(query({ status: 'verified', limit: 201 })),
       /Invalid library page/
     );
     assert.deepEqual(seen, []);
-  }));
-
-test('unknown completeness includes inconclusive comparisons and absent definitions', () =>
-  withLibrary(async (repository, executor) => {
-    seed(executor);
-    const service = new LibraryService(
-      repository,
-      {
-        async evaluateRoms(ids) {
-          return ids.map((id) => (id === 'd' ? result('pending') : result('probable', 'unknown')));
-        }
-      },
-      new SqliteRomRepository(executor)
-    );
-    const page = await service.queryLibrary(query({ completeness: 'unknown', limit: 4 }));
-    assert.equal(page.total, 4);
-    assert.deepEqual(
-      page.items.map(({ completeness }) => completeness?.status ?? null),
-      [null, 'unknown', 'unknown', 'unknown']
-    );
-    assert.deepEqual(await service.queryLibrary(query({ identification: 'verified' })), {
-      items: [],
-      total: 0
-    });
   }));
 
 test('ROM system assignment preserves launch paths and rolls back a missing release', () =>

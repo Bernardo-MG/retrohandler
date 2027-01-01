@@ -9,12 +9,7 @@ export function createMetadataProviderApi(
   | 'searchMetadata'
   | 'cancelMetadataSearch'
   | 'onMetadataSearchProgress'
-  | 'listMetadataCatalogueProviders'
-  | 'getMetadataCatalogueStatus'
   | 'clearMetadataCatalogue'
-  | 'refreshMetadataCatalogue'
-  | 'cancelMetadataCatalogueUpdate'
-  | 'onMetadataCatalogueProgress'
 > {
   return {
     listMetadataProviders: () => client.invoke('listMetadataProviders'),
@@ -22,12 +17,6 @@ export function createMetadataProviderApi(
       client.invoke('searchMetadata', providerId, query, system, jobId),
     cancelMetadataSearch: (jobId) => client.invoke('cancelMetadataSearch', jobId),
     onMetadataSearchProgress: (listener) => client.subscribe('onMetadataSearchProgress', listener),
-    listMetadataCatalogueProviders: () => client.invoke('listMetadataCatalogueProviders'),
-    getMetadataCatalogueStatus: (providerId) => client.invoke('getMetadataCatalogueStatus', providerId),
-    clearMetadataCatalogue: (providerId) => client.invoke('clearMetadataCatalogue', providerId),
-    refreshMetadataCatalogue: (providerId, jobId) =>
-      client.invoke('refreshMetadataCatalogue', providerId, jobId),
-    cancelMetadataCatalogueUpdate: (jobId) => client.invoke('cancelMetadataCatalogueUpdate', jobId),
-    onMetadataCatalogueProgress: (listener) => client.subscribe('onMetadataCatalogueProgress', listener)
+    clearMetadataCatalogue: (providerId) => client.invoke('clearMetadataCatalogue', providerId)
   };
 }

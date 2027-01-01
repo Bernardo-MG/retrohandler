@@ -1,12 +1,12 @@
 import type { QueryExecutor } from '../../components/sqlite';
-import type { DatGameComparisonInput } from '../../../domain/model/dat-definition';
+import type { DatDefinitionDetails } from '../../../contracts/dat-browse';
 import type { FingerprintData, FingerprintAlgorithm } from '../../../domain/model/fingerprint';
 import { DatGame } from '../../../domain/model/dat-game';
 import { DatEntry } from '../../../domain/model/dat-entry';
 import { normalizeDatMetadata } from '../../../domain/model/dat-catalogue';
 import type { IdentificationReader } from '../../identification/identification-reader';
 
-import type { DatGameQuery, DatGameRecord, DatGameDetails } from '../../../contracts/dat-browse';
+import type { DatGameQuery, DatGameRecord, DatGameDetails, DatCoverage } from '../../../contracts/dat-browse';
 import type { LibraryPage } from '../../../contracts/library/library-browse';
 import type { RomData } from '../../../domain/model/rom';
 
@@ -15,7 +15,7 @@ interface DigestRow {
   hash: string | null;
 }
 
-type DefinitionRow = Omit<DatGameComparisonInput, 'id' | 'entries' | 'metadata'> &
+type DefinitionRow = Omit<DatDefinitionDetails, 'id' | 'entries' | 'metadata'> &
   DigestRow & {
     gameId: number;
     metadataJson: string | null;
@@ -23,40 +23,47 @@ type DefinitionRow = Omit<DatGameComparisonInput, 'id' | 'entries' | 'metadata'>
     filename: string | null;
   };
 
-/** Read projections for inspection and identification. */
+/** Read DAT definitions and recorded catalogue coverage. */
 export class SqliteIdentificationReader implements IdentificationReader {
 
   constructor(private readonly executor: QueryExecutor) {}
 
   // Public methods
 
-  public definitionsForGames(ids: readonly number[]): DatGameComparisonInput[] {
+  public definitionsForGames(ids: readonly number[]): DatDefinitionDetails[] {
     return this.definitions('gameIdsScope', JSON.stringify(ids));
   }
 
-  public definitionsForCatalogue(datId: number, search: string): DatGameComparisonInput[] {
+  public definitionsForCatalogue(datId: number, search: string): DatDefinitionDetails[] {
     return this.definitions('catalogueDefinitionsScope', datId, search.trim());
   }
 
-  public findDefinitionForRom(id: number, romId: string): DatGameComparisonInput | null {
-    return this.definitions('definitionScope', id, romId)[0] ?? null;
-  }
-
-  public getDatGame(id: number): Omit<DatGameDetails, 'recordedCoverage'> | null {
+  public getDatGame(id: number): DatGameDetails | null {
     const definition = this.definitions('datGameScope', id)[0];
-    return definition
-      ? {
-          definition,
-          matchingRoms: this.executor.findAll<RomData>('identification.matchingRomsForDatGame', id)
-        }
-      : null;
+    if (!definition) {
+      return null;
+    }
+    const matchingRoms = this.executor.findAll<RomData>(
+      'identification.matchingRomsForDatGame',
+      definition.datId,
+      id
+    );
+    return { definition, matchingRoms, recordedCoverage: matchingRoms.length ? 'verified' : 'unmatched' };
   }
 
-  public queryDatGames(query: DatGameQuery): LibraryPage<Omit<DatGameRecord, 'recordedCoverage'>> {
+  public getDatCoverage(datId: number): DatCoverage {
+    const { verified, unmatched } = this.executor.findRequired<DatCoverage>(
+      'identification.datCoverage',
+      datId
+    );
+    return { verified, unmatched };
+  }
+
+  public queryDatGames(query: DatGameQuery): LibraryPage<DatGameRecord> {
     const search = query.search.trim();
-    const params = [query.datId, search];
+    const params = [query.datId, search, query.coverage ?? null];
     return {
-      items: this.executor.findAll<Omit<DatGameRecord, 'recordedCoverage'>>(
+      items: this.executor.findAll<DatGameRecord>(
         'identification.queryDatGames',
         ...params,
         query.limit,
@@ -69,13 +76,13 @@ export class SqliteIdentificationReader implements IdentificationReader {
   // Private methods
 
   private definitions(
-    scope: 'definitionScope' | 'datGameScope' | 'catalogueDefinitionsScope' | 'gameIdsScope',
+    scope: 'datGameScope' | 'catalogueDefinitionsScope' | 'gameIdsScope',
     ...values: (string | number)[]
-  ): DatGameComparisonInput[] {
+  ): DatDefinitionDetails[] {
     const sql = this.executor.queries.render('identification.definitions', {
       scope: this.executor.queries.sql(`identification.${scope}`)
     });
-    const games = new Map<number, DatGameComparisonInput>();
+    const games = new Map<number, DatDefinitionDetails>();
     const entries = new Map<number, { id: number; filename: string; fingerprints: FingerprintData[] }>();
     for (const row of this.executor.findAll<DefinitionRow>({ sql }, ...values)) {
       let game = games.get(row.gameId);

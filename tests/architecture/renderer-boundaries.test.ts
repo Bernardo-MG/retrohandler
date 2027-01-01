@@ -22,7 +22,7 @@ const sharedModules = new Set([
   path.resolve(root, '../contracts/library/library-api'),
   path.resolve(root, '../contracts/library/library-browse'),
   path.resolve(root, '../contracts/metadata/rom-metadata'),
-  path.resolve(root, '../contracts/identification'),
+  path.resolve(root, '../contracts/rom-validation'),
   path.resolve(root, '../contracts/settings/settings'),
   path.resolve(root, '../contracts/plugins/export'),
   path.resolve(root, '../contracts/plugins/metadata'),

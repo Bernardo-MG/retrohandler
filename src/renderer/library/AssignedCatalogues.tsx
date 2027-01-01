@@ -24,8 +24,7 @@ export function AssignedCatalogues({
           </button>
           {coverage[dat.id] && (
             <p>
-              {coverage[dat.id].complete} complete · {coverage[dat.id].partial} partial ·{' '}
-              {coverage[dat.id].missing} missing · {coverage[dat.id].unknown} unknown
+              {coverage[dat.id].verified} verified · {coverage[dat.id].unmatched} unmatched
             </p>
           )}
         </div>

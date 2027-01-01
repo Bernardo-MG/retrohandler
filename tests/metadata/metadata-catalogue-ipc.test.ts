@@ -55,83 +55,6 @@ function fixtureWithConfirmation(confirm: () => Promise<boolean>, ...entries: Me
   };
 }
 
-test('catalogue refresh uses the selected provider', async () => {
-  const first = provider('first');
-  const f = fixture(first, provider('second'));
-  const sender = new Sender(1);
-  const list = (await f.invoke(sender, channels.listMetadataCatalogueProviders)) as {
-    id: string;
-    name: string;
-  }[];
-  assert.deepEqual(list, [
-    { id: 'first', name: 'first' },
-    { id: 'second', name: 'second' }
-  ]);
-  list[0].name = 'Changed';
-  assert.equal(first.name, 'first');
-  assert.equal(await f.invoke(sender, channels.getMetadataCatalogueStatus, 'first'), 'missing');
-  assert.equal(await f.invoke(sender, channels.getMetadataCatalogueStatus, 'second'), 'available');
-  assert.deepEqual(await f.invoke(sender, channels.refreshMetadataCatalogue, 'first', 'a'), { count: 1 });
-  assert.deepEqual(await f.invoke(sender, channels.refreshMetadataCatalogue, 'second', 'b'), { count: 2 });
-});
-
-test('catalogue execution forwards progress and cancellation, and releases a failed provider', async () => {
-  const a = new Sender(1);
-  const b = new Sender(2);
-  let runs = 0;
-  const f = fixture(
-    {
-      ...provider('first'),
-      async refreshCatalogue({ signal, reportProgress }) {
-        if (++runs === 1) {
-          reportProgress({ phase: 'download', processed: 1024, total: 2048, unit: 'bytes' });
-          await new Promise<void>((_resolve, reject) => {
-            signal.addEventListener('abort', () => reject(new Error('Cancelled')), { once: true });
-          });
-        }
-        return { count: 42 };
-      }
-    },
-    provider('second')
-  );
-  const pending = f.invoke(a, channels.refreshMetadataCatalogue, 'first', 'a');
-  assert.deepEqual(a.messages, [
-    [
-      channels.onMetadataCatalogueProgress,
-      { jobId: 'a', progress: { phase: 'download', processed: 1024, total: 2048, unit: 'bytes' } }
-    ]
-  ]);
-  await assert.rejects(f.invoke(b, channels.refreshMetadataCatalogue, 'first', 'b'), /already running/);
-  assert.deepEqual(await f.invoke(b, channels.refreshMetadataCatalogue, 'second', 'b'), { count: 2 });
-  assert.equal(await f.invoke(b, channels.cancelMetadataCatalogueUpdate, 'a'), false);
-  assert.equal(await f.invoke(a, channels.cancelMetadataCatalogueUpdate, 'a'), true);
-  await assert.rejects(pending, /Cancelled/);
-  assert.deepEqual(await f.invoke(b, channels.refreshMetadataCatalogue, 'first', 'b'), { count: 42 });
-});
-
-test('catalogue refresh validates provider and job IDs', async () => {
-  const sender = new Sender(1);
-  const f = fixture(provider('first'));
-  await assert.rejects(
-    f.invoke(sender, channels.getMetadataCatalogueStatus, '../bad'),
-    /Invalid registry ID/
-  );
-  await assert.rejects(f.invoke(sender, channels.getMetadataCatalogueStatus, 'missing'), /Unknown metadata/);
-  await assert.rejects(
-    f.invoke(sender, channels.refreshMetadataCatalogue, '../bad', 'a'),
-    /Invalid registry ID/
-  );
-  await assert.rejects(
-    f.invoke(sender, channels.refreshMetadataCatalogue, 'first', 'bad job'),
-    /Invalid metadata/
-  );
-  await assert.rejects(
-    f.invoke(sender, channels.refreshMetadataCatalogue, 'missing', 'a'),
-    /Unknown metadata/
-  );
-  assert.deepEqual(await f.invoke(sender, channels.refreshMetadataCatalogue, 'first', 'a'), { count: 1 });
-});
-
 test('catalogue cleanup reserves the provider during confirmation and respects cancellation', async () => {
   const sender = new Sender(1);
   let removed = 0;
@@ -147,11 +70,11 @@ test('catalogue cleanup reserves the provider during confirmation and respects c
     }
   });
   const pending = f.invoke(sender, channels.clearMetadataCatalogue, 'first');
-  await assert.rejects(f.invoke(sender, channels.refreshMetadataCatalogue, 'first', 'a'), /already running/);
+  await assert.rejects(f.invoke(sender, channels.clearMetadataCatalogue, 'first'), /already running/);
   answer(false);
   assert.equal(await pending, false);
   assert.equal(removed, 0);
-  assert.deepEqual(await f.invoke(sender, channels.refreshMetadataCatalogue, 'first', 'a'), { count: 1 });
+  assert.equal(await f.invoke(sender, channels.clearMetadataCatalogue, 'first'), false);
 });
 
 test('confirmed catalogue cleanup invokes only the selected supported provider', async () => {

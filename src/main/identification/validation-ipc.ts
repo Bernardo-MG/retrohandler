@@ -1,13 +1,13 @@
 import type { IpcMain } from 'electron';
 import { channels } from '../../contracts/ipc-channels';
-import type { RomValidationRepository } from '../../domain/repositories/rom-validation';
+import type { RomValidationQueries } from './rom/rom-validation-queries';
 import type { LibraryOperations } from '../library/library-operations';
-import { parseRecordId, parseRomId } from '../library/library-validation';
+import { parseRecordId, parseRomId } from '../ipc/validation';
 import type { CartridgeValidationService } from './rom/cartridge-validation-service';
 
 export function registerValidationIpc(
-  service: Pick<CartridgeValidationService, 'validate'>,
-  repository: Pick<RomValidationRepository, 'findForRom'>,
+  service: Pick<CartridgeValidationService, 'validate' | 'isEligible'>,
+  queries: Pick<RomValidationQueries, 'summary'>,
   ipcMain: Pick<IpcMain, 'handle'>,
   operations: LibraryOperations,
   shutdown: AbortSignal
@@ -17,7 +17,8 @@ export function registerValidationIpc(
       service.validate(parseRomId(romId), parseRecordId(datId), shutdown)
     )
   );
-  ipcMain.handle(channels.getRomValidations, (_event, romId: unknown) =>
-    repository.findForRom(parseRomId(romId))
-  );
+  ipcMain.handle(channels.getRomValidationSummary, (_event, value: unknown) => {
+    const romId = parseRomId(value);
+    return queries.summary(romId, service.isEligible(romId));
+  });
 }

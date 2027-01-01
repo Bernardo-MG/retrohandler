@@ -1,17 +1,9 @@
-import type { useLibraryApp } from './useLibraryApp';
-import { useLaunchPathsDialog } from './useLaunchPathsDialog';
+import { useLaunchPathsDialog, type LaunchPathsProps } from './useLaunchPathsDialog';
 import { InspectorIcon } from './InspectorIcon';
 
 /** Edit only the selected launch paths, never the underlying files. */
-export function LaunchPathsDialog({
-  model,
-  romId,
-  onClose
-}: {
-  model: ReturnType<typeof useLibraryApp>;
-  romId: string;
-  onClose(): void;
-}) {
+export function LaunchPathsDialog(props: LaunchPathsProps) {
+  const { busy, error, onClose } = props;
   const {
     dialog,
     entries,
@@ -30,7 +22,7 @@ export function LaunchPathsDialog({
     removeDisk,
     onCancel,
     onSubmit
-  } = useLaunchPathsDialog(model, romId, onClose);
+  } = useLaunchPathsDialog(props);
 
   return (
     <dialog
@@ -51,7 +43,7 @@ export function LaunchPathsDialog({
           Choose files or enter paths relative to the registered directory. For archive members, enter the
           path manually. Saving does not move or inspect files.
         </p>
-        <fieldset disabled={saving || choosing || model.busy} className="launch-path-fields">
+        <fieldset disabled={saving || choosing || busy} className="launch-path-fields">
           <div className="inspector-section-heading">
             <h3>Entry points</h3>
             <div className="release-actions">
@@ -186,7 +178,7 @@ export function LaunchPathsDialog({
           )}
           {failed && (
             <p className="error" role="alert">
-              {model.error || 'Unable to save launch paths.'} Your changes have been retained.
+              {error || 'Unable to save launch paths.'} Your changes have been retained.
             </p>
           )}
           <div className="scan-dialog-actions">

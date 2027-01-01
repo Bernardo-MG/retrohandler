@@ -24,23 +24,6 @@ function openRelease(): RomDetailState {
   };
 }
 
-test('removing the open release clears its complete detail state', () => {
-  assert.deepEqual(
-    LibrarySelection.afterRemoval(openRelease(), ['other', 'open']),
-    LibrarySelection.emptyDetail()
-  );
-});
-
-test('removing unrelated releases preserves the open release and its edits', () => {
-  const state = openRelease();
-  assert.equal(LibrarySelection.afterRemoval(state, ['other']), state);
-});
-
-test('removing releases without an open detail preserves the empty state', () => {
-  const state = LibrarySelection.emptyDetail();
-  assert.equal(LibrarySelection.afterRemoval(state, ['other']), state);
-});
-
 test('changing the artwork search title clears candidates while preserving other details', () => {
   const state = openRelease();
   const updated = LibrarySelection.withMetadata(state, { ...state.detail!, title: 'New title' });

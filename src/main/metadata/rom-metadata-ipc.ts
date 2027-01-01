@@ -1,7 +1,7 @@
 import type { IpcMain } from 'electron';
 import { channels } from '../../contracts/ipc-channels';
 import type { RomMetadataDetails } from '../../contracts/metadata/rom-metadata';
-import type { MetadataPatch } from '../../domain/services/metadata-update-data';
+import type { MetadataPatch } from '../../domain/model/metadata-update-data';
 import type { ReferenceCatalogues } from '../../domain/model/reference-catalogues';
 import type { RegistryView } from '../components/registry';
 import { isImageId } from '../../domain/model/image-identity';
@@ -11,17 +11,14 @@ import type { RomMetadataEnrichment } from './rom-metadata-enrichment';
 import type { RomMetadataService } from './rom-metadata-service';
 import type { LibraryOperations } from '../library/library-operations';
 import { RendererJobs, sendProgress } from '../ipc/renderer-jobs';
-import { parseRegistryId } from '../ipc/validation';
+import { parseRegistryId, parseJobId, parseRomId } from '../ipc/validation';
 import {
   parseArtworkType,
-  parseArtworkLookup,
   parseArtworkSearch,
   parseRomEnrichment,
-  parseJobId,
   parseRomMetadataFields,
-  parseRomMetadataPatch,
-  parseRomId
-} from '../library/library-validation';
+  parseRomMetadataPatch
+} from './metadata-ipc-validation';
 
 interface RomMetadataIpcDependencies {
   metadata: {
@@ -30,7 +27,7 @@ interface RomMetadataIpcDependencies {
     update(romId: string, patch: MetadataPatch): RomMetadataDetails;
   };
   metadataService: Pick<RomMetadataService, 'applyCandidate' | 'previewCandidate'>;
-  artwork: Pick<RomArtworkService, 'list' | 'assign' | 'remove' | 'lookup' | 'search'>;
+  artwork: Pick<RomArtworkService, 'list' | 'assign' | 'remove' | 'search'>;
   enrichment: Pick<RomMetadataEnrichment, 'run'>;
   metadataProviders: RegistryView<MetadataProvider>;
   artworkProviders: RegistryView<ArtworkProvider>;
@@ -91,9 +88,6 @@ export function registerRomMetadataIpc(
     artworkProviders
       .list()
       .map(({ id, name, artworkTypes }) => ({ id, name, artworkTypes: artworkTypes ?? [] }))
-  );
-  ipcMain.handle(channels.findRomArtwork, (_event, providerId: unknown, raw: unknown) =>
-    artwork.lookup(artworkProviders.require(parseRegistryId(providerId)), parseArtworkLookup(raw), shutdown)
   );
   ipcMain.handle(channels.searchRomArtwork, (_event, providerId: unknown, raw: unknown) =>
     artwork.search(artworkProviders.require(parseRegistryId(providerId)), parseArtworkSearch(raw))

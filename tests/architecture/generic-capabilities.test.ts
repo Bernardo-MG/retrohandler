@@ -81,11 +81,7 @@ test('metadata catalogue operations use explicit transport without concrete inte
     /launchbox|libretro|retropie/i.test(readFileSync(path.join(root, file), 'utf8'))
   );
   assert.deepEqual(violations, []);
-  assert.equal(channels.listMetadataCatalogueProviders, 'metadata:catalogue-providers');
-  assert.equal(channels.getMetadataCatalogueStatus, 'metadata:catalogue-status');
-  assert.equal(channels.refreshMetadataCatalogue, 'metadata:catalogue-refresh');
-  assert.equal(channels.cancelMetadataCatalogueUpdate, 'metadata:catalogue-cancel');
-  assert.equal(channels.onMetadataCatalogueProgress, 'metadata:catalogue-progress');
+  assert.equal(channels.clearMetadataCatalogue, 'metadata:catalogue-clear');
 });
 
 test('library metadata presentation uses explicit provider operations', () => {
@@ -111,7 +107,7 @@ test('feature discovery requests only the relevant capability lists', () => {
     ['library/RomProviderController.ts', ['listMetadataProviders', 'listArtworkProviders']]
   ] as const;
   const discovery =
-    /\b(?:listExporters|listMetadataProviders|listArtworkProviders|listArtworkProviders|listMetadataCatalogueProviders|listPluginConfigurations)\b/g;
+    /\b(?:listExporters|listMetadataProviders|listArtworkProviders|listPluginConfigurations)\b/g;
   for (const [file, expected] of features) {
     const source = readFileSync(path.join(root, 'renderer', file), 'utf8');
     assert.deepEqual([...new Set(source.match(discovery) ?? [])].sort(), [...expected].sort(), file);

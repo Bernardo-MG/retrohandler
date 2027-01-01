@@ -68,8 +68,7 @@ export class LibraryController extends ControllerState<LibraryState> {
       | 'getReferenceCatalogues'
       | 'getRomEntryPoints'
       | 'getRomDisks'
-      | 'getRomIdentification'
-      | 'getRomValidations'
+      | 'getRomValidationSummary'
       | 'validateCartridge'
       | 'updateRomLaunchPaths'
       | 'chooseRomLaunchPaths'
@@ -102,7 +101,7 @@ export class LibraryController extends ControllerState<LibraryState> {
       systemId: initial.settings.library.systemId,
       sort: initial.settings.library.sort,
       descending: initial.settings.library.descending,
-      identification: null,
+
       offset: 0,
       limit: 50
     };
@@ -258,14 +257,14 @@ export class LibraryController extends ControllerState<LibraryState> {
       saveSettings: (value: AppSettings) => {
         const { appliedQuery } = this.getSnapshot();
         this.preferences.applyPreferences(value);
-        const { search, systemId, sort, descending, identification } = value.library;
+        const { search, systemId, sort, descending } = value.library;
         const next = {
           ...appliedQuery,
           search,
           systemId,
           sort,
           descending,
-          identification,
+
           status: null,
           offset: 0
         };
@@ -288,14 +287,13 @@ export class LibraryController extends ControllerState<LibraryState> {
         this.run(async () => {
           const { query } = this.getSnapshot();
           await this.refresh({ ...query, offset: 0 });
-          const { search, systemId, sort, descending, identification } = query;
+          const { search, systemId, sort, descending } = query;
           this.preferences.rememberLibrary({
             ...this.preferences.getSnapshot().library,
             search,
             systemId,
             sort,
-            descending,
-            identification: identification ?? null
+            descending
           });
         }),
       previous: () => {
@@ -396,10 +394,7 @@ export class LibraryController extends ControllerState<LibraryState> {
           return this.api.updateRomLaunchPaths(...args);
         }),
       saveMetadata: (patch: MetadataPatch) => this.updateDetail(() => this.romDetail.save(patch)),
-      findArtwork: (type: ArtworkType) =>
-        void this.run(() =>
-          this.romDetail.findArtwork(type, this.preferences.getSnapshot().metadata.artwork)
-        ),
+      findArtwork: (type: ArtworkType) => void this.run(() => this.romDetail.findArtwork(type)),
       assignArtwork: (candidate: ArtworkCandidate) =>
         void this.updateDetail(() => this.romDetail.assignArtwork(candidate)),
       removeArtwork: (type: ArtworkType) => void this.updateDetail(() => this.romDetail.removeArtwork(type))

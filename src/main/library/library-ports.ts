@@ -1,4 +1,4 @@
-import type { Identification } from '../../domain/services/identification-result';
+import type { ValidationStatus } from '../../contracts/rom-validation';
 import type {
   LibraryQuery,
   LibraryRecord,
@@ -17,6 +17,6 @@ export interface LibraryReader {
   findEntry(romId: string): LibraryRecord | null;
 }
 
-export interface RomIdentificationEvaluator {
-  evaluateRoms(ids: readonly string[], signal?: AbortSignal): Promise<Identification[]>;
+export interface RomValidationStatusReader {
+  statusesForRoms(ids: readonly string[], signal?: AbortSignal): Promise<ValidationStatus[]>;
 }

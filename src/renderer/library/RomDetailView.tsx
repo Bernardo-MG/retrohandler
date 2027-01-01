@@ -127,7 +127,12 @@ export function RomDetailView({ model: m }: { model: ReturnType<typeof useLibrar
         )}
       </section>
       <section hidden={tab !== 'identification'}>
-        <DatValidationView model={m} romId={detail.romId} systemId={detail.systemId} />
+        <DatValidationView
+          catalogues={m.dats.filter((dat) => dat.systemId === detail.systemId)}
+          validation={m.validation}
+          busy={m.busy}
+          onValidate={(datId) => void m.validateCartridge(detail.romId, datId)}
+        />
       </section>
       <section hidden={tab !== 'overview'}>
         <dl className="release-metadata">
@@ -208,26 +213,24 @@ export function RomDetailView({ model: m }: { model: ReturnType<typeof useLibrar
               </div>
               <div className="inspector-artwork-footer">
                 <strong>{artworkLabels[type]}</strong>
-                {m.settings.metadata.artwork !== 'saved-only' && (
-                  <button
-                    title={`Search ${artworkLabels[type]}`}
-                    aria-label={`Search ${artworkLabels[type]}`}
-                    onClick={() => openArtworkSearch(type)}
+                <button
+                  title={`Search ${artworkLabels[type]}`}
+                  aria-label={`Search ${artworkLabels[type]}`}
+                  onClick={() => openArtworkSearch(type)}
+                >
+                  <svg
+                    aria-hidden="true"
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
                   >
-                    <svg
-                      aria-hidden="true"
-                      width="16"
-                      height="16"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                    >
-                      <circle cx="11" cy="11" r="7" />
-                      <path d="m16 16 5 5" />
-                    </svg>
-                  </button>
-                )}
+                    <circle cx="11" cy="11" r="7" />
+                    <path d="m16 16 5 5" />
+                  </svg>
+                </button>
                 {m.artworks.some((a) => a.type === type) && (
                   <button
                     title={`Remove ${artworkLabels[type]}`}
@@ -245,8 +248,13 @@ export function RomDetailView({ model: m }: { model: ReturnType<typeof useLibrar
       {launchEditing && (
         <LaunchPathsDialog
           key={detail.romId}
-          model={m}
-          romId={detail.romId}
+          entryPoints={m.entryPoints}
+          disks={m.disks}
+          directory={m.rows.find((row) => row.id === detail.romId)?.path}
+          busy={m.busy}
+          error={m.error}
+          choosePaths={() => m.chooseLaunchPaths(detail.romId)}
+          savePaths={(entries, disks) => m.saveLaunchPaths(detail.romId, entries, disks)}
           onClose={() => setLaunchEditing(false)}
         />
       )}
@@ -264,7 +272,6 @@ export function RomDetailView({ model: m }: { model: ReturnType<typeof useLibrar
       )}
       {searchOpen && (
         <RomProviderDialog
-          preferences={m.settings.metadata}
           references={m.references}
           detail={detail}
           systemId={m.query.systemId}

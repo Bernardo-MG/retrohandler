@@ -1,10 +1,7 @@
 import path from 'node:path';
 import { withTemporaryDirectory } from '../../../components/filesystem/temporary-directory';
 import { throwIfCancelled } from '../../../components/cancellation';
-import type {
-  MetadataCatalogueResult,
-  MetadataCatalogueStatus
-} from '../../../../contracts/plugins/metadata-catalogue';
+import type { MetadataCatalogueResult, MetadataCatalogueStatus } from '../../capabilities';
 import type {
   MetadataCandidate,
   MetadataSearch,

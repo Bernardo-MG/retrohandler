@@ -1,4 +1,4 @@
-import type { MetadataPatch, MetadataUpdateMode } from '../../domain/services/metadata-update-data';
+import type { MetadataPatch, MetadataUpdateMode } from '../../domain/model/metadata-update-data';
 import type { RomMetadataDetails } from '../../contracts/metadata/rom-metadata';
 import type { ReferenceCatalogues } from '../../domain/model/reference-catalogues';
 

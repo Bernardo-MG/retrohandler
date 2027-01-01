@@ -48,8 +48,3 @@ export function normalizeFingerprints(values: readonly FingerprintData[]): Finge
     return { algorithm: value.algorithm, hash: value.hash };
   });
 }
-
-export function isStrongFingerprint(algorithm: FingerprintAlgorithm): boolean {
-  // CHD SHA-1 is declared in the container header, not recomputed from its data.
-  return algorithm === 'sha1' || algorithm === 'md5';
-}

@@ -12,13 +12,18 @@ import { SqliteDatCatalogueRepository } from '../../src/main/database/repositori
 import { SqliteIdentificationReader } from '../../src/main/database/repositories/identification-reader';
 import { SqliteRomValidationRepository } from '../../src/main/database/repositories/rom-validation';
 import { CartridgeValidationService } from '../../src/main/identification/rom/cartridge-validation-service';
-import { IdentificationService, RomContentInspector } from '../../src/main/identification';
+import {
+  DatCatalogueService,
+  RomValidationQueries,
+  RomContentInspector
+} from '../../src/main/identification';
 import { ZipArchiveReader } from '../../src/main/components/archives';
 import { RomScanner } from '../../src/main/scanning';
 import { RomScanService } from '../../src/main/scanning/rom-scan-service';
 import { createDefaultSystemCatalogue } from '../../src/main/systems/default-system-catalogue';
 import { sqliteTestAdapter } from '../helpers/sqlite-test-adapter';
 import { withTestDirectory } from '../helpers/test-directory';
+import { createArchiveFixture } from '../helpers/archive-fixtures';
 
 test('explicit cartridge validation records matches and DAT replacement invalidates them', () =>
   withTestDirectory('validation-', async (root) => {
@@ -28,7 +33,8 @@ test('explicit cartridge validation records matches and DAT replacement invalida
       const dats = new SqliteDatCatalogueRepository(database.executor);
       const reader = new SqliteIdentificationReader(database.executor);
       const validations = new SqliteRomValidationRepository(database.executor);
-      const identification = new IdentificationService(reader, dats, validations);
+      const catalogue = new DatCatalogueService(reader, dats);
+      const validationQueries = new RomValidationQueries(reader, validations);
       const scan = new RomScanService(roms, new RomScanner());
       const repository = new SqliteRomMetadataRepository(database.executor);
       const references = new SqliteReferenceCatalogueReader(database.executor);
@@ -63,16 +69,36 @@ test('explicit cartridge validation records matches and DAT replacement invalida
         ]
       };
       const dat = dats.importDat(definition, 'nes', false)!;
-      assert.equal((await identification.evaluateRom(release.id)).status, 'pending');
+      assert.equal(validationQueries.summary(release.id, true).status, 'not-validated');
       const [match] = await validation.validate(release.id, dat.id);
       assert.notEqual(match.datGameId, null);
-      assert.equal((await identification.evaluateRom(release.id)).status, 'verified');
-      assert.equal(identification.getDatCoverage(dat.id).complete, 1);
+      assert.equal(validationQueries.summary(release.id, true).status, 'verified');
+      assert.deepEqual(catalogue.getDatCoverage(dat.id), { verified: 1, unmatched: 0 });
+      const page = catalogue.queryDatGames({
+        datId: dat.id,
+        search: ' GAME ',
+        coverage: 'verified',
+        offset: 0,
+        limit: 1
+      });
+      assert.equal(page.total, 1);
+      assert.equal(page.items[0].recordedCoverage, 'verified');
+      assert.equal(catalogue.getDatGame(page.items[0].id)!.matchingRoms[0].id, release.id);
+      assert.deepEqual(
+        catalogue.queryDatGames({ datId: dat.id, search: '', coverage: 'unmatched', offset: 0, limit: 1 }),
+        { items: [], total: 0 }
+      );
+      assert.deepEqual(catalogue.queryDatGames({ datId: dat.id, search: '', offset: 1, limit: 1 }), {
+        items: [],
+        total: 1
+      });
       await writeFile(path.join(root, 'game.nes'), 'changed');
-      assert.equal((await identification.evaluateRom(release.id)).status, 'verified');
+      assert.equal(validationQueries.summary(release.id, true).status, 'verified');
       const [miss] = await validation.validate(release.id, dat.id);
       assert.equal(miss.datGameId, null);
-      assert.equal((await identification.evaluateRom(release.id)).status, 'unknown');
+      assert.equal(validationQueries.summary(release.id, true).status, 'no-match');
+      assert.deepEqual(catalogue.getDatCoverage(dat.id), { verified: 0, unmatched: 1 });
+      assert.equal(catalogue.getDatGame(page.items[0].id)!.recordedCoverage, 'unmatched');
       dats.importDat(definition, 'nes', true);
       assert.deepEqual(validations.findForRom(release.id), []);
     } finally {
@@ -145,6 +171,8 @@ test('verified DAT metadata fills only missing fields and ambiguous matches neve
       assert.deepEqual(metadata.find(first.id)!.metadata.toData().languages, []);
       database.executor.execute({ sql: 'DROP TRIGGER reject_language' });
       assert.equal((await validation.validate(first.id, dat.id)).length, 2);
+      const queries = new RomValidationQueries(reader, validations);
+      assert.equal(queries.summary(first.id, true).status, 'ambiguous');
       const result = metadata.find(first.id)!;
       assert.equal(result.rom.toData().title, 'My title');
       assert.equal(result.rom.toData().version, 'Custom version');
@@ -170,8 +198,39 @@ test('verified DAT metadata fills only missing fields and ambiguous matches neve
         false
       )!;
       await validation.validate(first.id, other.id);
+      assert.equal(queries.summary(first.id, true).status, 'verified');
       assert.deepEqual(metadata.find(first.id)!.metadata.toData(), enriched);
     } finally {
       database.close();
+    }
+  }));
+
+test('compressed cartridges are inspected without accepting disc evidence', () =>
+  withTestDirectory('cartridge-content-', async (root) => {
+    const inspector = new RomContentInspector(
+      new ZipArchiveReader({ maxArchiveBytes: 4096, maxEntryBytes: 1024 })
+    );
+    const filename = path.join(root, 'game.zip');
+    await writeFile(filename, createArchiveFixture('rom', 'game.nes'));
+    const result = await inspector.inspectNew({ path: root, relativePath: 'game.zip' });
+    assert.equal(result.status, 'inspected');
+    assert.equal(result.contents[0].entryPath, 'game.nes');
+    assert.ok(
+      result.contents[0].fingerprints.some(
+        ({ algorithm, hash }) =>
+          algorithm === 'sha1' && hash === createHash('sha1').update('rom').digest('hex')
+      )
+    );
+    for (const extension of ['chd', 'fds']) {
+      await writeFile(filename, createArchiveFixture('rom', `game.${extension}`));
+      assert.equal(
+        (await inspector.inspectNew({ path: root, relativePath: 'game.zip' })).status,
+        'unsupported'
+      );
+      await writeFile(path.join(root, `game.${extension}`), 'rom');
+      assert.equal(
+        (await inspector.inspectNew({ path: root, relativePath: `game.${extension}` })).status,
+        'unsupported'
+      );
     }
   }));

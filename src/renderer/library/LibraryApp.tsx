@@ -1,6 +1,6 @@
 import type { SettingsSnapshot } from '../../contracts/settings/settings';
 import { RomDetailView } from './RomDetailView';
-import { RELEASE_STATUSES, releaseStatus } from '../../contracts/library/library-browse';
+import { VALIDATION_STATUSES } from '../../contracts/rom-validation';
 import { ExportPanel } from '../export/ExportPanel';
 import { SettingsPanel } from '../settings/SettingsPanel';
 import { RomProviderPanel } from './RomProviderPanel';
@@ -162,16 +162,14 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
                 value={query.status ?? ''}
                 onChange={(e) =>
                   m.changeFilters({
-                    status: RELEASE_STATUSES.find((status) => status === e.target.value) ?? null,
-                    identification: null,
-                    completeness: null
+                    status: VALIDATION_STATUSES.find((status) => status === e.target.value) ?? null
                   })
                 }
               >
                 <option value="">All</option>
-                {RELEASE_STATUSES.map((status) => (
+                {VALIDATION_STATUSES.map((status) => (
                   <option key={status} value={status}>
-                    {status[0].toUpperCase() + status.slice(1)}
+                    {status.replaceAll('-', ' ')}
                   </option>
                 ))}
               </select>
@@ -324,11 +322,8 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
                     <span>
                       {r.systemId} · {r.gameTitle ?? '—'}
                     </span>
-                    <span
-                      className="release-status"
-                      data-status={releaseStatus(r.identificationStatus, r.completeness)}
-                    >
-                      {releaseStatus(r.identificationStatus, r.completeness)}
+                    <span className="release-status" data-status={r.validationStatus}>
+                      {r.validationStatus.replaceAll('-', ' ')}
                     </span>
                   </li>
                 ))}
@@ -366,11 +361,8 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
                       {!m.appliedQuery.systemId && <td>{r.systemId}</td>}
                       <td>{r.gameTitle ?? '—'}</td>
                       <td>
-                        <span
-                          className="release-status"
-                          data-status={releaseStatus(r.identificationStatus, r.completeness)}
-                        >
-                          {releaseStatus(r.identificationStatus, r.completeness)}
+                        <span className="release-status" data-status={r.validationStatus}>
+                          {r.validationStatus.replaceAll('-', ' ')}
                         </span>
                       </td>
                     </tr>
@@ -415,7 +407,6 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
         <details>
           <summary>Provider enrichment</summary>
           <RomProviderPanel
-            preferences={m.settings.metadata}
             detail={detail}
             systemId={query.systemId}
             busy={busy}

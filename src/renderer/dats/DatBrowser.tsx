@@ -1,4 +1,4 @@
-import { COMPLETENESS_STATUSES } from '../../contracts/identification';
+import { DAT_COVERAGE_STATUSES } from '../../contracts/dat-browse';
 import type { DatCatalogueSummary } from '../../domain/model/dat-catalogue';
 
 import { pageSize } from './DatBrowserController';
@@ -40,7 +40,7 @@ export function DatBrowser({
       <p>{catalogue.games} reference games · Recorded coverage (not a filesystem scan)</p>
       {coverageError && <p role="alert">{coverageError}</p>}
       {coverage && (
-        <p>{COMPLETENESS_STATUSES.map((status) => `${coverage[status]} ${status}`).join(' · ')}</p>
+        <p>{DAT_COVERAGE_STATUSES.map((status) => `${coverage[status]} ${status}`).join(' · ')}</p>
       )}
       <div className="dat-filters">
         <label>
@@ -50,7 +50,7 @@ export function DatBrowser({
           Coverage{' '}
           <select value={filter ?? ''} onChange={changeFilter}>
             <option value="">All games</option>
-            {COMPLETENESS_STATUSES.map((status) => (
+            {DAT_COVERAGE_STATUSES.map((status) => (
               <option key={status}>{status}</option>
             ))}
           </select>

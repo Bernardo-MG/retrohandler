@@ -1,3 +1,4 @@
+import { parseRomId, parseRecordId, parseSystemId, parseJobId } from '../ipc/validation';
 import path from 'node:path';
 import { childOf } from '../components/filesystem/paths';
 import { romRelativePath } from '../../domain/model/rom-relative-path';
@@ -10,14 +11,10 @@ import type { GameGroupService } from './game-group-service';
 import { RendererJobs, sendProgress } from '../ipc/renderer-jobs';
 import { isAbsoluteDirectoryPath } from '../ipc/validation';
 import {
-  parseRecordId,
   parseEntryPoints,
   parseDisks,
-  parseJobId,
   parseLibraryQuery,
-  parseRomId,
   parseRomIds,
-  parseSystemId,
   parseGameTitle
 } from './library-validation';
 

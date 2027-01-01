@@ -4,7 +4,6 @@ import type { DesktopApi } from './desktop-api';
 export const channels = {
   getSettings: 'settings:get',
   saveSettings: 'settings:save',
-  resetSettings: 'settings:reset',
   getStorageInfo: 'settings:storage',
   openStorageFolder: 'settings:open-storage',
   cleanupArtworkCache: 'settings:cleanup-artwork',
@@ -24,12 +23,7 @@ export const channels = {
   searchMetadata: 'metadata:search',
   cancelMetadataSearch: 'metadata:search-cancel',
   onMetadataSearchProgress: 'metadata:search-progress',
-  listMetadataCatalogueProviders: 'metadata:catalogue-providers',
-  getMetadataCatalogueStatus: 'metadata:catalogue-status',
   clearMetadataCatalogue: 'metadata:catalogue-clear',
-  refreshMetadataCatalogue: 'metadata:catalogue-refresh',
-  cancelMetadataCatalogueUpdate: 'metadata:catalogue-cancel',
-  onMetadataCatalogueProgress: 'metadata:catalogue-progress',
 
   chooseExportFolder: 'export:choose',
   prepareExport: 'export:prepare',
@@ -64,9 +58,7 @@ export const channels = {
   assignDatSystem: 'dat:assign-system',
   removeDatCatalogue: 'dat:remove',
   validateCartridge: 'validation:cartridge',
-  getRomValidations: 'validation:get',
-  getRomIdentification: 'identification:get',
-  compareRom: 'identification:compare',
+  getRomValidationSummary: 'validation:summary',
   getRomMetadata: 'rom-metadata:get',
   getReferenceCatalogues: 'rom-metadata:references',
   updateRomMetadata: 'rom-metadata:update',
@@ -74,7 +66,6 @@ export const channels = {
   applyRomMetadata: 'rom-metadata:apply',
   listRomArtworks: 'rom-artwork:list',
   listArtworkProviders: 'plugins:list-artwork-providers',
-  findRomArtwork: 'rom-artwork:find',
   searchRomArtwork: 'rom-artwork:search',
   assignRomArtwork: 'rom-artwork:assign',
   removeRomArtwork: 'rom-artwork:remove',
@@ -85,7 +76,6 @@ export const channels = {
 
 export type ProgressMethod =
   | 'onMetadataSearchProgress'
-  | 'onMetadataCatalogueProgress'
   | 'onLibraryQueryProgress'
   | 'onRomScanProgress'
   | 'onRomEnrichmentProgress';

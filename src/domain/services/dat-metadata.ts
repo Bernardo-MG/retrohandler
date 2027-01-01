@@ -1,8 +1,7 @@
 import type { ReferenceCatalogues } from '../model/reference-catalogues';
-import type { DatGameComparisonInput } from '../model/dat-definition';
 import { RomMetadata } from '../model/rom-metadata';
 import { normalizeDatMetadata } from '../model/dat-catalogue';
-import { METADATA_FIELDS, type MetadataPatch } from './metadata-update-data';
+import { METADATA_FIELDS, type MetadataPatch } from '../model/metadata-update-data';
 
 const REGION_ALIASES: Readonly<Record<string, string>> = {
   'united states': 'US',
@@ -204,7 +203,7 @@ export function metadataFromDatName(
 
 /** Explicit fields override naming conventions only if their values can be represented in the existing model. */
 export function metadataFromDatGame(
-  game: Pick<DatGameComparisonInput, 'name' | 'metadata'> & Partial<Pick<DatGameComparisonInput, 'datName'>>,
+  game: { name: string; metadata?: Readonly<Record<string, string>>; datName?: string },
   catalogues: ReferenceCatalogues
 ): MetadataPatch {
   const patch = metadataFromDatName(game.name, catalogues, game.datName);
@@ -258,8 +257,7 @@ export function metadataFromDatGame(
 
 /** Every verified candidate must supply the same value; missing or conflicting evidence is not a consensus. */
 export function agreedDatMetadata(
-  games: readonly (Pick<DatGameComparisonInput, 'name' | 'metadata'> &
-    Partial<Pick<DatGameComparisonInput, 'datName'>>)[],
+  games: readonly { name: string; metadata?: Readonly<Record<string, string>>; datName?: string }[],
   catalogues: ReferenceCatalogues
 ): MetadataPatch {
   const candidates = games.map((game) => metadataFromDatGame(game, catalogues));

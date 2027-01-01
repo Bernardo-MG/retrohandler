@@ -5,7 +5,7 @@ import { RomProviderController, type RomProviderProps } from './RomProviderContr
 
 export function useRomProvider(props: RomProviderProps) {
   const [controller, state] = useControllerState(
-    () => new RomProviderController(desktopApi(), props.detail?.title ?? '', props.preferences)
+    () => new RomProviderController(desktopApi(), props.detail?.title ?? '')
   );
 
   useEffect(() => {

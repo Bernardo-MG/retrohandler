@@ -75,20 +75,7 @@ export class SqliteRomRepository implements RomRepository {
         JSON.stringify(paths(oldDisks)) !== JSON.stringify(paths(media));
       this.executor.execute('rom.deleteEntryPoints', id);
       this.executor.execute('rom.deleteDisks', id);
-      for (const entry of entries) {
-        this.executor.execute('rom.insertEntryPoint', id, entry.relativePath, entry.label);
-      }
-      for (const disk of media) {
-        this.executor.execute(
-          'rom.insertDisk',
-          id,
-          disk.relativePath,
-          disk.number,
-          disk.side,
-          disk.label,
-          disk.order
-        );
-      }
+      this.insertLaunchPaths(id, entries, media);
       if (changed) {
         this.executor.execute('rom-validation.deleteForRom', id);
       }
@@ -111,22 +98,13 @@ export class SqliteRomRepository implements RomRepository {
         });
         const data = rom.toData();
         this.executor.execute('rom.insertRom', data.id, data.systemId, data.title, data.path);
-        for (const input of discovery.entryPoints ?? []) {
-          const entry = new RomEntryPoint({ ...input, id: 1, romId: data.id }).toData();
-          this.executor.execute('rom.insertEntryPoint', data.id, entry.relativePath, entry.label);
-        }
-        for (const input of discovery.disks ?? []) {
-          const disk = new RomDisk({ ...input, id: 1, romId: data.id }).toData();
-          this.executor.execute(
-            'rom.insertDisk',
-            data.id,
-            disk.relativePath,
-            disk.number,
-            disk.side,
-            disk.label,
-            disk.order
-          );
-        }
+        this.insertLaunchPaths(
+          data.id,
+          (discovery.entryPoints ?? []).map((input) =>
+            new RomEntryPoint({ ...input, id: 1, romId: data.id }).toData()
+          ),
+          (discovery.disks ?? []).map((input) => new RomDisk({ ...input, id: 1, romId: data.id }).toData())
+        );
         return rom;
       })
     );
@@ -147,6 +125,27 @@ export class SqliteRomRepository implements RomRepository {
   }
 
   // Private methods
+
+  private insertLaunchPaths(
+    id: string,
+    entries: readonly RomEntryPointData[],
+    media: readonly RomDiskData[]
+  ): void {
+    for (const entry of entries) {
+      this.executor.execute('rom.insertEntryPoint', id, entry.relativePath, entry.label);
+    }
+    for (const disk of media) {
+      this.executor.execute(
+        'rom.insertDisk',
+        id,
+        disk.relativePath,
+        disk.number,
+        disk.side,
+        disk.label,
+        disk.order
+      );
+    }
+  }
 
   private requireRom(id: string): Rom {
     const rom = this.findRom(id);

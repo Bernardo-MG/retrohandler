@@ -29,6 +29,20 @@ export class CartridgeValidationService {
     private readonly transaction: <T>(operation: () => T) => T
   ) {}
 
+  public isEligible(romId: string): boolean {
+    const rom = this.roms.findRom(romId)?.toData();
+    return !!rom && this.cartridgePath(romId, rom.systemId) !== null;
+  }
+
+  private cartridgePath(romId: string, systemId: string): string | null {
+    const entries = this.roms.entryPointsForRom(romId);
+    return this.systems().get(systemId)?.autoSelectEntryPoint === true &&
+      entries.length === 1 &&
+      this.roms.disksForRom(romId).length === 0
+      ? entries[0].relativePath
+      : null;
+  }
+
   public async validate(romId: string, datId: number, signal?: AbortSignal): Promise<RomValidationData[]> {
     throwIfCancelled(signal);
     const rom = this.roms.findRom(romId)?.toData();
@@ -37,18 +51,14 @@ export class CartridgeValidationService {
       throw new Error('DAT catalogue not found for the ROM system.');
     }
     const system = this.systems().get(rom.systemId);
-    const entries = this.roms.entryPointsForRom(romId);
-    if (
-      system?.autoSelectEntryPoint !== true ||
-      entries.length !== 1 ||
-      this.roms.disksForRom(romId).length !== 0
-    ) {
+    const relativePath = this.cartridgePath(romId, rom.systemId);
+    if (!system || relativePath === null) {
       throw new Error('Cartridge validation requires one cartridge entry point and no disks.');
     }
     const inspection = await this.inspector.inspectNew(
       {
         path: rom.path,
-        relativePath: entries[0].relativePath
+        relativePath
       },
       signal
     );
@@ -57,9 +67,9 @@ export class CartridgeValidationService {
       inspection.status !== 'inspected' ||
       inspection.contents.length !== 1 ||
       !system.extensions.includes(
-        path.extname(inspection.contents[0].entryPath ?? entries[0].relativePath).toLowerCase()
+        path.extname(inspection.contents[0].entryPath ?? relativePath).toLowerCase()
       ) ||
-      path.extname(inspection.contents[0].entryPath ?? entries[0].relativePath).toLowerCase() === '.fds' ||
+      path.extname(inspection.contents[0].entryPath ?? relativePath).toLowerCase() === '.fds' ||
       inspection.contents[0].fingerprints.some(({ algorithm }) => algorithm === 'chd_sha1')
     ) {
       throw new Error('Cartridge validation requires one supported raw content member.');

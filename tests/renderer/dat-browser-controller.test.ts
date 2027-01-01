@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DatBrowserController } from '../../src/renderer/dats/DatBrowserController';
 import type { DatCoverage } from '../../src/contracts/dat-browse';
-import { COMPLETENESS_STATUSES } from '../../src/contracts/identification';
+import { DAT_COVERAGE_STATUSES } from '../../src/contracts/dat-browse';
 
-const coverage = Object.fromEntries(COMPLETENESS_STATUSES.map((status) => [status, 0])) as DatCoverage;
+const coverage = Object.fromEntries(DAT_COVERAGE_STATUSES.map((status) => [status, 0])) as DatCoverage;
 
 test('DAT browsing forwards queries and reports missing reference games', async () => {
   const query = { datId: 4, search: 'Mario', coverage: undefined, offset: 50, limit: 50 };

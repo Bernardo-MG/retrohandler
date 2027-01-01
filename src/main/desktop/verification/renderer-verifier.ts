@@ -31,7 +31,6 @@ export async function verifyPackagedRenderer(fixture: string): Promise<void> {
       window.retrohandler.listGameGroups(),
       window.retrohandler.listMetadataProviders(),
       window.retrohandler.listArtworkProviders(),
-      window.retrohandler.listMetadataCatalogueProviders(),
       window.retrohandler.listPluginConfigurations(),
       window.retrohandler.listPlugins(),
       window.retrohandler.listExporters()
@@ -64,7 +63,7 @@ export async function verifyPackagedRenderer(fixture: string): Promise<void> {
       const entries = await api.getRomEntryPoints(id);
       if (entries.length !== 1) return false;
       await api.updateRomLaunchPaths(id, [{ relativePath: entries[0].relativePath, label: 'Launch' }], []);
-      if ((await api.getRomEntryPoints(id))[0]?.label !== 'Launch' || (await api.getRomValidations(id)).length !== 0) return false;
+      if ((await api.getRomEntryPoints(id))[0]?.label !== 'Launch' || (await api.getRomValidationSummary(id)).records.length !== 0) return false;
       const page = await query();
       if (page.total !== 1 || page.items[0]?.id !== id) return false;
       await api.updateRomMetadata(id, { title: 'Acceptance updated' });

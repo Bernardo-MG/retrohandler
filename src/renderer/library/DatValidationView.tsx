@@ -1,26 +1,24 @@
-import type { useLibraryApp } from './useLibraryApp';
+import type { DatCatalogueSummary } from '../../domain/model/dat-catalogue';
+import type { ValidationSummary } from '../../contracts/rom-validation';
 
 /** Show each compatible catalogue independently; a no-match result is not a missing file. */
 export function DatValidationView({
-  model: m,
-  romId,
-  systemId
+  catalogues,
+  validation,
+  busy,
+  onValidate
 }: {
-  model: ReturnType<typeof useLibraryApp>;
-  romId: string;
-  systemId: string;
+  catalogues: readonly DatCatalogueSummary[];
+  validation: ValidationSummary | null;
+  busy: boolean;
+  onValidate(datId: number): void;
 }) {
-  const catalogues = m.dats.filter((dat) => dat.systemId === systemId);
-  const eligible =
-    m.systems.some((system) => system.id === systemId && system.autoSelectEntryPoint === true) &&
-    m.entryPoints.length === 1 &&
-    m.disks.length === 0;
   return (
     <>
       <div className="inspector-section-heading">
         <h3>DAT validation</h3>
       </div>
-      {!eligible && (
+      {validation && !validation.eligible && (
         <p>Cartridge validation requires a cartridge-enabled system, one entry point and no disks.</p>
       )}
       {!catalogues.length && (
@@ -28,12 +26,20 @@ export function DatValidationView({
       )}
       <div className="inspector-matches">
         {catalogues.map((dat) => {
-          const records = m.validations.filter((record) => record.datId === dat.id);
+          const records = validation?.records.filter((record) => record.datId === dat.id) ?? [];
           const matches = records.filter((record) => record.datGameId !== null);
           const status =
             matches.length > 1
+              ? 'ambiguous'
+              : matches.length
+                ? 'verified'
+                : records.length
+                  ? 'no-match'
+                  : 'not-validated';
+          const label =
+            matches.length > 1
               ? 'Multiple matches'
-              : matches.length === 1
+              : matches.length
                 ? 'Verified'
                 : records.length
                   ? 'No match'
@@ -41,20 +47,15 @@ export function DatValidationView({
           return (
             <article className="inspector-match" key={dat.id}>
               <strong className="inspector-match-title">{dat.name}</strong>
-              <span
-                className="release-status"
-                data-status={matches.length > 1 ? 'ambiguous' : matches.length ? 'complete' : 'unknown'}
-              >
-                {status}
+              <span className="release-status" data-status={status}>
+                {label}
               </span>
               {matches.map((record) => (
                 <div className="inspector-match-release" key={record.id}>
-                  {m.identity?.comparisons.find(
-                    (comparison) => comparison.datId === dat.id && comparison.gameId === record.datGameId
-                  )?.name ?? `DAT release ${record.datGameId}`}
+                  {record.datGameName ?? `DAT release ${record.datGameId}`}
                 </div>
               ))}
-              <button disabled={!eligible || m.busy} onClick={() => void m.validateCartridge(romId, dat.id)}>
+              <button disabled={!validation?.eligible || busy} onClick={() => onValidate(dat.id)}>
                 {records.length ? 'Validate again' : 'Validate'}
               </button>
             </article>

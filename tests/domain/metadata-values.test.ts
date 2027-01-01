@@ -4,7 +4,7 @@ import type {
   MetadataValues,
   MetadataPatch,
   MetadataUpdateMode
-} from '../../src/domain/services/metadata-update-data';
+} from '../../src/domain/model/metadata-update-data';
 import { resolveMetadataUpdate, shouldUpdateMetadata } from '../../src/domain/services/metadata-values';
 
 import { validateMetadataUpdate } from '../../src/domain/services/metadata-values';

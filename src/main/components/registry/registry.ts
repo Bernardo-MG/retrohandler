@@ -1,5 +1,8 @@
 import { isRegistryId } from './registry-id';
-import type { RegistryIdentity } from '../../../contracts/registry-identity';
+interface RegistryIdentity {
+  readonly id: string;
+  readonly name: string;
+}
 
 /** Lookup and discovery without registration authority. */
 export interface RegistryView<T extends RegistryIdentity> {

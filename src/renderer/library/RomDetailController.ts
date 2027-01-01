@@ -24,8 +24,7 @@ export class RomDetailController extends ControllerState<RomDetailState> {
       | 'assignRomArtwork'
       | 'getRomEntryPoints'
       | 'getRomDisks'
-      | 'getRomIdentification'
-      | 'getRomValidations'
+      | 'getRomValidationSummary'
       | 'getRomMetadata'
       | 'listArtworkProviders'
       | 'listRomArtworks'
@@ -110,14 +109,12 @@ export class RomDetailController extends ControllerState<RomDetailState> {
     }
   }
 
-  public async findArtwork(type: ArtworkType, preferredProvider?: string) {
+  public async findArtwork(type: ArtworkType) {
     const { detail } = this.getSnapshot();
     const revision = this.revision;
     if (detail) {
       const providers = await this.api.listArtworkProviders();
-      const provider = preferredProvider
-        ? providers.find((p) => p.id === preferredProvider && p.artworkTypes.includes(type))
-        : providers.find((p) => p.artworkTypes.includes(type));
+      const provider = providers.find((p) => p.artworkTypes.includes(type));
       if (!provider) {
         throw new Error('No provider supports this artwork type.');
       }
@@ -134,12 +131,11 @@ export class RomDetailController extends ControllerState<RomDetailState> {
 
   public async open(id: string) {
     const revision = ++this.revision;
-    const [metadata, entryPoints, disks, identification, validations, images] = await Promise.all([
+    const [metadata, entryPoints, disks, validation, images] = await Promise.all([
       this.api.getRomMetadata(id),
       this.api.getRomEntryPoints(id),
       this.api.getRomDisks(id),
-      this.api.getRomIdentification(id),
-      this.api.getRomValidations(id),
+      this.api.getRomValidationSummary(id),
       this.api.listRomArtworks(id)
     ]);
     if (revision !== this.revision) {
@@ -149,8 +145,7 @@ export class RomDetailController extends ControllerState<RomDetailState> {
       detail: metadata,
       entryPoints,
       disks,
-      identity: identification,
-      validations,
+      validation,
       artworks: images,
       candidates: []
     });

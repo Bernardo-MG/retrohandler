@@ -265,22 +265,10 @@ test('export mappings have consistent transport limits in preferences, settings 
   );
 });
 
-test('library preferences accept supported identification and sort values', () => {
+test('library preferences accept supported sort values', () => {
   const library = defaultSettings().library;
-  for (const identification of [null, 'pending', 'verified', 'probable', 'ambiguous', 'unknown']) {
-    assert.equal(
-      validateSettingsPatch({ library: { ...library, identification } }).library?.identification,
-      identification
-    );
-  }
   for (const sort of ['title', 'system']) {
     assert.equal(validateSettingsPatch({ library: { ...library, sort } }).library?.sort, sort);
-  }
-  for (const identification of ['', 'constructor', 'VERIFIED', 'unsupported', 'error', false]) {
-    assert.throws(
-      () => validateSettingsPatch({ library: { ...library, identification } }),
-      /Invalid application settings/
-    );
   }
 });
 

@@ -1,13 +1,13 @@
 import type { DesktopApi } from '../../contracts/desktop-api';
 import type { DatCoverage, DatGameDetails, DatGameRecord } from '../../contracts/dat-browse';
-import type { CompletenessStatus } from '../../contracts/identification';
+import type { DatCoverageStatus } from '../../contracts/dat-browse';
 import { ControllerState } from '../controllers/controller-state';
 
 export const pageSize = 50;
 
 interface BrowserState {
   coverage: DatCoverage | null;
-  filter: CompletenessStatus | undefined;
+  filter: DatCoverageStatus | undefined;
   search: string;
   offset: number;
   page: { items: DatGameRecord[]; total: number } | null;

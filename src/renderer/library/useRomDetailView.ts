@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ArtworkType } from '../../contracts/metadata/rom-metadata';
 import type { SyntheticEvent } from 'react';
-import { releaseStatus } from '../../contracts/library/library-browse';
 import type { useLibraryApp } from './useLibraryApp';
 
 export function useRomDetailView(m: ReturnType<typeof useLibraryApp>) {
@@ -13,7 +12,7 @@ export function useRomDetailView(m: ReturnType<typeof useLibraryApp>) {
   const [artworkSearch, setArtworkSearch] = useState<ArtworkType | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const cover = m.artworks.find((artwork) => artwork.type === 'boxart');
-  const status = m.identity ? releaseStatus(m.identity.status, m.identity.completeness ?? null) : 'unknown';
+  const status = m.validation?.status ?? 'not-validated';
   const releaseId = detail?.romId;
   const focusedRelease = useRef<string | undefined>(undefined);
 

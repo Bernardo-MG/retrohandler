@@ -25,7 +25,7 @@ import {
 import { throwIfCancelled } from '../../../components/cancellation';
 import type { CatalogueOperationControl } from '../../capabilities';
 import type { LaunchBoxGame, LaunchBoxRefreshInfo, LaunchBoxValidator } from './launchbox-types';
-import type { MetadataCatalogueStatus } from '../../../../contracts/plugins/metadata-catalogue';
+import type { MetadataCatalogueStatus } from '../../capabilities';
 import type { MetadataCandidate } from '../../../../contracts/plugins/metadata';
 import { createDefaultSystemCatalogue, type SystemCatalogue } from '../../../systems';
 import { launchBoxConfiguration } from './launchbox-configuration';

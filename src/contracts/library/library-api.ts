@@ -4,7 +4,7 @@ import type { RomData } from '../../domain/model/rom';
 import type { ScanProgress, ScanWarning } from './rom-scan';
 import type { RomEntryPointData } from '../../domain/model/rom-entry-point';
 import type { RomDiskData } from '../../domain/model/rom-disk';
-import type { Identification, DatComparison } from '../identification';
+import type { ValidationSummary } from '../rom-validation';
 import type {
   LibraryBrowseQuery,
   LibraryEntry,
@@ -21,7 +21,7 @@ import type {
   ReferenceCatalogues,
   RomArtworkData
 } from '../metadata/rom-metadata';
-import type { CoverLookup, CoverSearch } from '../plugins/artwork';
+import type { CoverSearch } from '../plugins/artwork';
 import type { RegistryIdentity } from '../registry-identity';
 
 import type { DatGameQuery, DatGameRecord, DatGameDetails, DatCoverage } from '../dat-browse';
@@ -100,9 +100,7 @@ export interface LibraryApi {
   assignDatSystem(id: number, systemId: string): Promise<boolean>;
   removeDatCatalogue(id: number): Promise<boolean>;
   validateCartridge(romId: string, datId: number): Promise<RomValidationData[]>;
-  getRomValidations(romId: string): Promise<RomValidationData[]>;
-  getRomIdentification(romId: string): Promise<Identification>;
-  compareRom(romId: string, datGameId: number): Promise<DatComparison>;
+  getRomValidationSummary(romId: string): Promise<ValidationSummary>;
   getRomMetadata(romId: string): Promise<RomMetadataDetails | null>;
   getReferenceCatalogues(): Promise<ReferenceCatalogues>;
   updateRomMetadata(romId: string, patch: MetadataPatch): Promise<RomMetadataDetails>;
@@ -115,7 +113,6 @@ export interface LibraryApi {
   ): Promise<RomMetadataDetails>;
   listRomArtworks(romId: string): Promise<RomArtworkData[]>;
   listArtworkProviders(): Promise<RomArtworkProvider[]>;
-  findRomArtwork(providerId: string, query: CoverLookup & { type: ArtworkType }): Promise<string | null>;
   searchRomArtwork(
     providerId: string,
     query: CoverSearch & { type: ArtworkType }

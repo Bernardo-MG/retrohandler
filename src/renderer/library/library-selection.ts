@@ -5,15 +5,13 @@ import type {
 } from '../../contracts/metadata/rom-metadata';
 import type { RomEntryPointData } from '../../domain/model/rom-entry-point';
 import type { RomDiskData } from '../../domain/model/rom-disk';
-import type { LibraryApi } from '../../contracts/library/library-api';
-import type { Identification } from '../../contracts/identification';
+import type { ValidationSummary } from '../../contracts/rom-validation';
 
 export interface RomDetailState {
   detail: RomMetadataDetails | null;
   entryPoints: RomEntryPointData[];
   disks: RomDiskData[];
-  identity: Identification | null;
-  validations: Awaited<ReturnType<LibraryApi['getRomValidations']>>;
+  validation: ValidationSummary | null;
   artworks: RomArtworkData[];
   candidates: ArtworkCandidate[];
 }
@@ -22,20 +20,12 @@ export class LibrarySelection {
 
   // Public methods
 
-  public static afterRemoval(state: RomDetailState, removed: readonly string[]): RomDetailState {
-    if (!state.detail || !removed.includes(state.detail.romId)) {
-      return state;
-    }
-    return this.emptyDetail();
-  }
-
   public static emptyDetail(): RomDetailState {
     return {
       detail: null,
       entryPoints: [],
       disks: [],
-      identity: null,
-      validations: [],
+      validation: null,
       artworks: [],
       candidates: []
     };

@@ -12,12 +12,6 @@ export class SqliteRomValidationRepository implements RomValidationRepository {
       .map((row) => new RomValidation(row).toData());
   }
 
-  public findForDat(datId: number): RomValidationData[] {
-    return this.executor
-      .findAll<RomValidationData>('rom-validation.findForDat', datId)
-      .map((row) => new RomValidation(row).toData());
-  }
-
   public replace(romId: string, datId: number, gameIds: readonly number[]): RomValidationData[] {
     return this.executor.transaction(() => {
       this.executor.findRequired('rom-validation.requireCompatible', romId, datId);

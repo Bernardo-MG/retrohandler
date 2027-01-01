@@ -1,19 +1,18 @@
 import { setImmediate } from 'node:timers/promises';
 import type { RomRepository } from '../../domain/repositories/rom';
 import { isOneOf } from '../../contracts/validation';
-import { IDENTIFICATION_STATUSES, type Identification } from '../../domain/services/identification-result';
-import { COMPLETENESS_STATUSES } from '../../domain/services/completeness-result';
-import { RELEASE_STATUSES, releaseStatus } from '../../contracts/library/library-browse';
+import { type ValidationStatus } from '../../contracts/rom-validation';
+import { VALIDATION_STATUSES } from '../../contracts/rom-validation';
 import type {
   LibraryBrowseQuery,
   LibraryEntry,
   LibraryPage,
   LibraryRecord
 } from '../../contracts/library/library-browse';
-import type { RomIdentificationEvaluator, LibraryReader } from './library-ports';
+import type { RomValidationStatusReader, LibraryReader } from './library-ports';
 import { throwIfCancelled } from '../components/cancellation';
 
-/** Derive identification from recorded DAT validations rather than storing a second status. */
+/** Derive release status from recorded DAT validations rather than storing a second status. */
 export class LibraryService {
 
   constructor(
@@ -21,7 +20,7 @@ export class LibraryService {
       LibraryReader,
       'queryLibrary' | 'matchingRomIds' | 'findEntry' | 'statistics'
     >,
-    private readonly identification: RomIdentificationEvaluator,
+    private readonly validations: RomValidationStatusReader,
     private readonly roms: Pick<
       RomRepository,
       'remove' | 'assignSystem' | 'findRom' | 'entryPointsForRom' | 'disksForRom' | 'updateLaunchPaths'
@@ -59,19 +58,15 @@ export class LibraryService {
     signal?: AbortSignal,
     onProgress?: (progress: { processed: number; total: number }) => void
   ): Promise<LibraryPage<LibraryEntry>> {
-    const { identification, completeness, status, ...selection } = query;
-    if (
-      (status != null && !isOneOf(status, RELEASE_STATUSES)) ||
-      (identification != null && !isOneOf(identification, IDENTIFICATION_STATUSES)) ||
-      (completeness != null && !isOneOf(completeness, COMPLETENESS_STATUSES))
-    ) {
-      throw new Error('Invalid library identification filter.');
+    const { status, ...selection } = query;
+    if (status != null && !isOneOf(status, VALIDATION_STATUSES)) {
+      throw new Error('Invalid library validation filter.');
     }
     throwIfCancelled(signal);
     const items: LibraryEntry[] = [];
-    if (identification == null && completeness == null && status == null) {
+    if (status == null) {
       const page = this.library.queryLibrary(selection);
-      const results = await this.identification.evaluateRoms(
+      const results = await this.validations.statusesForRoms(
         page.items.map((record) => record.id),
         signal
       );
@@ -90,7 +85,7 @@ export class LibraryService {
     for (let offset = 0; offset < ids.length; offset += 256) {
       throwIfCancelled(signal);
       const batch = ids.slice(offset, offset + 256);
-      const results = await this.identification.evaluateRoms(batch, signal);
+      const results = await this.validations.statusesForRoms(batch, signal);
       throwIfCancelled(signal);
       for (const [index, result] of results.entries()) {
         const id = batch[index];
@@ -98,11 +93,7 @@ export class LibraryService {
         if (processed % 50 === 0 || processed === ids.length) {
           onProgress?.({ processed, total: ids.length });
         }
-        if (
-          (status == null || releaseStatus(result.status, result.completeness) === status) &&
-          (identification == null || result.status === identification) &&
-          (completeness == null || (result.completeness?.status ?? 'unknown') === completeness)
-        ) {
+        if (result === status) {
           if (total >= selection.offset && items.length < selection.limit) {
             const record = this.library.findEntry(id);
             if (!record) {
@@ -129,8 +120,8 @@ export class LibraryService {
 
   // Private methods
 
-  private entry(record: LibraryRecord, result: Identification): LibraryEntry {
-    return { ...record, identificationStatus: result.status, completeness: result.completeness };
+  private entry(record: LibraryRecord, status: ValidationStatus): LibraryEntry {
+    return { ...record, validationStatus: status };
   }
 
 }

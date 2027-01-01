@@ -2,22 +2,35 @@ import { useState, type FormEvent, type SyntheticEvent } from 'react';
 import type { RomEntryPointData } from '../../domain/model/rom-entry-point';
 import type { RomDiskData } from '../../domain/model/rom-disk';
 import { useModalDialog } from '../hooks/useModalDialog';
-import type { useLibraryApp } from './useLibraryApp';
 
 type Entry = Omit<RomEntryPointData, 'id' | 'romId'>;
 type Disk = Omit<RomDiskData, 'id' | 'romId'>;
 
-export function useLaunchPathsDialog(
-  model: ReturnType<typeof useLibraryApp>,
-  romId: string,
-  onClose: () => void
-) {
+export interface LaunchPathsProps {
+  entryPoints: readonly RomEntryPointData[];
+  disks: readonly RomDiskData[];
+  directory?: string;
+  busy: boolean;
+  error: string;
+  choosePaths(): Promise<string[]>;
+  savePaths(entries: readonly Entry[], disks: readonly Disk[]): Promise<boolean | undefined>;
+  onClose(): void;
+}
+
+export function useLaunchPathsDialog({
+  entryPoints,
+  disks: initialDisks,
+  directory,
+  choosePaths,
+  savePaths,
+  onClose
+}: LaunchPathsProps) {
   const dialog = useModalDialog();
   const [entries, setEntries] = useState<Entry[]>(() =>
-    model.entryPoints.map(({ relativePath, label }) => ({ relativePath, label }))
+    entryPoints.map(({ relativePath, label }) => ({ relativePath, label }))
   );
   const [disks, setDisks] = useState<Disk[]>(() =>
-    model.disks.map(({ relativePath, label, number, side, order }) => ({
+    initialDisks.map(({ relativePath, label, number, side, order }) => ({
       relativePath,
       label,
       number,
@@ -29,7 +42,6 @@ export function useLaunchPathsDialog(
   const [failed, setFailed] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const [selectionError, setSelectionError] = useState('');
-  const directory = model.rows.find((row) => row.id === romId)?.path;
   const changeEntry = (index: number, patch: Partial<Entry>) =>
     setEntries((old) => old.map((entry, i) => (i === index ? { ...entry, ...patch } : entry)));
   const changeDisk = (index: number, patch: Partial<Disk>) =>
@@ -53,7 +65,7 @@ export function useLaunchPathsDialog(
     setChoosing(true);
     setSelectionError('');
     try {
-      const paths = await model.chooseLaunchPaths(romId);
+      const paths = await choosePaths();
       if (kind === 'entry') {
         setEntries((old) => [
           ...old,
@@ -89,7 +101,7 @@ export function useLaunchPathsDialog(
     setSaving(true);
     setFailed(false);
     try {
-      if (await model.saveLaunchPaths(romId, entries, disks)) {
+      if (await savePaths(entries, disks)) {
         onClose();
       } else {
         setFailed(true);

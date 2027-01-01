@@ -44,9 +44,6 @@ LEFT JOIN dat_fingerprints h ON h.dat_entry_id = e.id
 WHERE {{scope}}
 ORDER BY g.id, e.id, h.algorithm;
 
--- name: definitionScope
-g.id = ? AND s.system_id = (SELECT system_id FROM roms WHERE id = ?)
-
 -- name: catalogueDefinitionsScope
 g.dat_id = ? AND instr(lower(g.name), lower(?)) > 0
 
@@ -54,20 +51,36 @@ g.dat_id = ? AND instr(lower(g.name), lower(?)) > 0
 g.id = ?
 
 -- name: queryDatGames
-SELECT id, name, parent_id AS parentId FROM dat_games
-WHERE dat_id = ? AND instr(lower(name), lower(?)) > 0
+WITH games AS (
+  SELECT g.id, g.name, g.parent_id AS parentId,
+    CASE WHEN EXISTS (SELECT 1 FROM rom_validations v WHERE v.dat_id = g.dat_id AND v.dat_game_id = g.id)
+      THEN 'verified' ELSE 'unmatched' END AS recordedCoverage
+  FROM dat_games g WHERE g.dat_id = ? AND instr(lower(g.name), lower(?)) > 0
+)
+SELECT * FROM games WHERE recordedCoverage = COALESCE(?, recordedCoverage)
 ORDER BY name COLLATE NOCASE, id LIMIT ? OFFSET ?;
 
 -- name: countDatGames
-SELECT COUNT(*) AS total FROM dat_games
-WHERE dat_id = ? AND instr(lower(name), lower(?)) > 0;
+WITH games AS (
+  SELECT CASE WHEN EXISTS (SELECT 1 FROM rom_validations v WHERE v.dat_id = g.dat_id AND v.dat_game_id = g.id)
+    THEN 'verified' ELSE 'unmatched' END AS recordedCoverage
+  FROM dat_games g WHERE g.dat_id = ? AND instr(lower(g.name), lower(?)) > 0
+)
+SELECT COUNT(*) AS total FROM games WHERE recordedCoverage = COALESCE(?, recordedCoverage);
+
+-- name: datCoverage
+SELECT COUNT(*) FILTER (WHERE matched) AS verified, COUNT(*) FILTER (WHERE NOT matched) AS unmatched
+FROM (
+  SELECT EXISTS (SELECT 1 FROM rom_validations v WHERE v.dat_id = g.dat_id AND v.dat_game_id = g.id) AS matched
+  FROM dat_games g WHERE g.dat_id = ?
+);
 
 -- name: matchingRomsForDatGame
 SELECT DISTINCT r.id, r.game_id AS gameId, r.system_id AS systemId, r.title, r.version,
   r.path
 FROM rom_validations v
 JOIN roms r ON r.id = v.rom_id
-WHERE v.dat_game_id = ?
+WHERE v.dat_id = ? AND v.dat_game_id = ?
 ORDER BY r.title COLLATE NOCASE, r.id;
 
 -- name: gameIdsScope

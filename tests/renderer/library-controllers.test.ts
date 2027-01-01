@@ -121,28 +121,21 @@ test('restarting library initialization waits for cancellation and ignores the o
   assert.equal(controller.getSnapshot().busy, false);
 });
 
-test('provider discovery selects available saved preferences without starting a search', async () => {
+test('provider discovery lists capabilities without starting a search', async () => {
   const api = {
     listMetadataProviders: async () => [{ id: 'metadata', name: 'Metadata' }],
     listArtworkProviders: async () => [{ id: 'art', name: 'Art', artworkTypes: ['boxart'] }]
   } as unknown as DesktopApi;
-  const controller = new RomProviderController(api, 'Mario', { startWith: 'metadata', artwork: 'art' });
+  const controller = new RomProviderController(api, 'Mario');
   await controller.load();
-  assert.equal(controller.getSnapshot().provider, 'metadata');
-  assert.equal(controller.getSnapshot().artworkProvider, 'art');
+  assert.equal(controller.getSnapshot().providers[0]?.id, 'metadata');
+  assert.equal(controller.getSnapshot().artworkProviders[0]?.id, 'art');
   assert.equal(controller.getSnapshot().searching, false);
-  const unavailable = new RomProviderController(api, 'Mario', {
-    startWith: 'missing',
-    artwork: 'saved-only'
-  });
-  await unavailable.load();
-  assert.equal(unavailable.getSnapshot().provider, '');
-  assert.equal(unavailable.getSnapshot().artworkProvider, '');
 });
 
 test('validation and launch-path edits refresh release details and the library, including no-match results', async () => {
   const detail = { romId: 'rom', systemId: 'nes', title: 'Game' } as RomMetadataDetails;
-  let validations: Awaited<ReturnType<DesktopApi['getRomValidations']>> = [];
+  let validations: Awaited<ReturnType<DesktopApi['getRomValidationSummary']>>['records'] = [];
   let entries: Awaited<ReturnType<DesktopApi['getRomEntryPoints']>> = [
     { id: 1, romId: 'rom', relativePath: 'game.nes', label: null }
   ];
@@ -152,12 +145,15 @@ test('validation and launch-path edits refresh release details and the library, 
     getRomMetadata: async () => detail,
     getRomEntryPoints: async () => entries,
     getRomDisks: async () => [],
-    getRomIdentification: async () => null,
-    getRomValidations: async () => validations,
+    getRomValidationSummary: async () => ({
+      status: validations.length ? 'no-match' : 'not-validated',
+      eligible: true,
+      records: validations
+    }),
     listRomArtworks: async () => [],
     validateCartridge: async (romId: string, datId: number) => {
       validationCalls++;
-      validations = [{ id: 1, romId, datId, datGameId: null }];
+      validations = [{ id: 1, romId, datId, datGameId: null, datGameName: null }];
       return validations;
     },
     updateRomLaunchPaths: async (_id: string, paths: Omit<(typeof entries)[number], 'id' | 'romId'>[]) => {
@@ -177,15 +173,15 @@ test('validation and launch-path edits refresh release details and the library, 
   const controller = new LibraryController(api, { settings: defaultSettings(), warning: null });
   await controller.romDetail.open('rom');
   assert.equal(await controller.actions().validateCartridge('rom', 2), true);
-  assert.deepEqual(controller.romDetail.getSnapshot().validations, [
-    { id: 1, romId: 'rom', datId: 2, datGameId: null }
+  assert.deepEqual(controller.romDetail.getSnapshot().validation?.records, [
+    { id: 1, romId: 'rom', datId: 2, datGameId: null, datGameName: null }
   ]);
   assert.equal(
     await controller.actions().saveLaunchPaths('rom', [{ relativePath: 'other.nes', label: null }], []),
     true
   );
   assert.equal(controller.romDetail.getSnapshot().entryPoints[0].relativePath, 'other.nes');
-  assert.deepEqual(controller.romDetail.getSnapshot().validations, []);
+  assert.deepEqual(controller.romDetail.getSnapshot().validation?.records, []);
   assert.equal(refreshes, 2);
   assert.equal(await controller.actions().validateCartridge('stale', 2), undefined);
   assert.equal(validationCalls, 1);

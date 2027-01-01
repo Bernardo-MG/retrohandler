@@ -10,9 +10,10 @@ import path from 'node:path';
 import { test } from 'node:test';
 import type { IpcMainInvokeEvent } from 'electron';
 import type { LibraryBrowseQuery } from '../../src/contracts/library/library-browse';
-import type { Identification } from '../../src/contracts/identification';
+import { RomValidationQueries } from '../../src/main/identification/rom/rom-validation-queries';
 import type { RomExportEntry } from '../../src/main/plugins/capabilities';
-import { parseRomId, parseRomIds } from '../../src/main/library/library-validation';
+import { parseRomIds } from '../../src/main/library/library-validation';
+import { parseRomId } from '../../src/main/ipc/validation';
 import { channels } from '../../src/contracts/ipc-channels';
 import {
   openLibraryDatabase,
@@ -40,7 +41,7 @@ import { CartridgeValidationService } from '../../src/main/identification/rom/ca
 import { RomContentInspector } from '../../src/main/identification';
 import { ZipArchiveReader } from '../../src/main/components/archives';
 import { createDefaultSystemCatalogue } from '../../src/main/systems/default-system-catalogue';
-import { registerIdentificationIpc } from '../../src/main/identification/identification-ipc';
+import { registerDatCatalogueIpc } from '../../src/main/identification/dat-catalogue-ipc';
 import { registerRomMetadataIpc } from '../../src/main/metadata/rom-metadata-ipc';
 import { registerMetadataProviderIpc } from '../../src/main/metadata/metadata-ipc';
 import { registerExportIpc } from '../../src/main/export/export-ipc';
@@ -68,7 +69,6 @@ const query: LibraryBrowseQuery = {
   limit: 20,
   offset: 0
 };
-const pending: Identification = { status: 'pending', comparisons: [], completeness: null };
 
 type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown;
 
@@ -165,7 +165,14 @@ async function libraryFixture(
     getCover: async () => imageId,
     search: async ({ query: title }) => [{ title, artworkId: imageId }]
   });
-  const library = new LibraryService(reader, { evaluateRoms: async (ids) => ids.map(() => pending) }, roms);
+  const library = new LibraryService(
+    reader,
+    new RomValidationQueries(
+      new SqliteIdentificationReader(database.executor),
+      new SqliteRomValidationRepository(database.executor)
+    ),
+    roms
+  );
   const scanner = new RomScanService(roms, {
     scan: async (folder, systemId, options) => {
       options?.onProgress?.({
@@ -229,24 +236,15 @@ async function libraryFixture(
       }
     ]
   };
-  registerIdentificationIpc(
+  registerDatCatalogueIpc(
     {
       listDats: () => dats.listDats(),
       queryDatGames: () => ({ items: [], total: 0 }),
-      getDatCoverage: () => ({ complete: 0, partial: 0, missing: 0, unknown: 0 }),
+      getDatCoverage: () => ({ verified: 0, unmatched: 0 }),
       getDatGame: () => null,
       assignDatSystem: (id, systemId) => dats.assignSystem(id, systemId),
       removeDat: (id) => dats.removeDat(id),
-      importDat: async (_filename, systemId, replace) => dats.importDat(definition, systemId, replace),
-      evaluateRom: async () => pending,
-      compareRom: async () => ({
-        gameId: 1,
-        datId: 1,
-        datName: 'Catalogue',
-        name: 'Game',
-        confidence: 'unknown',
-        completeness: { status: 'missing', expected: 1, matched: 0, missing: 1, extra: 0, exact: false }
-      })
+      importDat: async (_filename, systemId, replace) => dats.importDat(definition, systemId, replace)
     },
     lifecycle,
     {
@@ -269,7 +267,7 @@ async function libraryFixture(
       new SqliteReferenceCatalogueReader(database.executor),
       (operation) => database.executor.transaction(operation)
     ),
-    validations,
+    new RomValidationQueries(new SqliteIdentificationReader(database.executor), validations),
     lifecycle,
     operations,
     lifecycle.signal
@@ -377,7 +375,6 @@ test('library IPC applies selected metadata and independent artwork types, and r
     assert.deepEqual(await api.listArtworkProviders(), [
       { id: 'images', name: 'Images', artworkTypes: ['boxart', 'logo'] }
     ]);
-    assert.equal(await api.findRomArtwork('images', { system: 'nes', title: 'Game', type: 'logo' }), imageId);
     assert.equal(
       (await api.searchRomArtwork('images', { system: 'nes', query: 'Game', type: 'boxart' }))[0].filename,
       imageId
@@ -414,8 +411,7 @@ test('library DAT replacement is confirmed', () =>
     assert.equal(await api.importDatCatalogue(filename, 'nes', false), null);
     assert.equal((await api.listDatCatalogues()).length, 1);
     assert.equal((await api.importDatCatalogue(filename, 'nes', true))?.id, imported.id);
-    assert.equal((await api.getRomIdentification(rom.id)).status, 'pending');
-    assert.equal((await api.compareRom(rom.id, 1)).completeness.status, 'missing');
+    assert.equal((await api.getRomValidationSummary(rom.id)).status, 'not-validated');
     await assert.rejects(api.assignDatSystem(imported.id, 'unknown'), /Unknown system ID/);
     assert.equal(await api.assignDatSystem(imported.id, 'nes'), true);
     assert.equal(await api.removeDatCatalogue(imported.id), true);
@@ -529,25 +525,25 @@ test('validation IPC records independent outcomes, rejects incompatible requests
       'nes',
       false
     )!;
-    assert.deepEqual(await api.getRomValidations(rom.id), []);
+    assert.deepEqual((await api.getRomValidationSummary(rom.id)).records, []);
     assert.equal((await api.validateCartridge(rom.id, noMatch.id))[0].datGameId, null);
     const matched = (await api.validateCartridge(rom.id, exact.id))[0];
     assert.notEqual(matched.datGameId, null);
-    const records = await api.getRomValidations(rom.id);
+    const records = (await api.getRomValidationSummary(rom.id)).records;
     assert.equal(records.length, 2);
     await assert.rejects(transport.invoke(channels.validateCartridge, rom.id, 0), /Invalid record ID/);
-    await assert.rejects(transport.invoke(channels.getRomValidations, null), /Invalid ROM ID/);
+    await assert.rejects(transport.invoke(channels.getRomValidationSummary, null), /Invalid ROM ID/);
     await assert.rejects(api.validateCartridge(rom.id, 9999), /DAT catalogue not found/);
     await operations.run('test operation', async () => {
       await assert.rejects(api.updateRomLaunchPaths(rom.id, [], []), /already running/);
       await assert.rejects(api.validateCartridge(rom.id, exact.id), /already running/);
     });
-    assert.deepEqual(await api.getRomValidations(rom.id), records);
+    assert.deepEqual((await api.getRomValidationSummary(rom.id)).records, records);
     await writeFile(filename, 'different');
     assert.equal((await api.validateCartridge(rom.id, exact.id))[0].datGameId, null);
-    assert.equal((await api.getRomValidations(rom.id)).length, 2);
+    assert.equal((await api.getRomValidationSummary(rom.id)).records.length, 2);
     await api.updateRomLaunchPaths(rom.id, [], []);
-    assert.deepEqual(await api.getRomValidations(rom.id), []);
+    assert.deepEqual((await api.getRomValidationSummary(rom.id)).records, []);
     await assert.rejects(api.validateCartridge(rom.id, exact.id), /requires one cartridge entry point/);
   }));
 

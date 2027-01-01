@@ -71,7 +71,7 @@ test('plugin contracts are separate from implementation packages', () => {
         imports.map((statement) => statement.getText(tree)),
         ["import type { ArtworkType } from '../metadata/rom-metadata';"]
       );
-    } else if (['configuration.ts', 'metadata-catalogue.ts'].includes(path.basename(file))) {
+    } else if (path.basename(file) === 'configuration.ts') {
       assert.deepEqual(
         imports.map((statement) => statement.getText(tree)),
         ["import type { RegistryIdentity } from '../registry-identity';"]

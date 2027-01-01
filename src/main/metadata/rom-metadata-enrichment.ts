@@ -1,6 +1,6 @@
 import type { RomEnrichmentProgress, RomEnrichmentResult } from '../../contracts/library/library-api';
 import { setImmediate } from 'node:timers/promises';
-import { METADATA_FIELDS } from '../../domain/services/metadata-update-data';
+import { METADATA_FIELDS } from '../../domain/model/metadata-update-data';
 import type { RomMetadataDetails } from '../../contracts/metadata/rom-metadata';
 import type { ArtworkType } from '../../domain/model/rom-artwork';
 import type { ReferenceCatalogues } from '../../domain/model/reference-catalogues';
