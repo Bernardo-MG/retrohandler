@@ -48,9 +48,6 @@ VALUES (?, ?, ?, ?, ?, ?);
 INSERT INTO rom_files (rom_id, relative_path, filename, bytes, modified_at)
 VALUES (?, ?, ?, ?, ?);
 
--- name: deleteContents
-DELETE FROM rom_contents WHERE file_id = ?;
-
 -- name: updateFile
 UPDATE rom_files SET bytes = ?, modified_at = ?, inspection_status = 'pending'
 WHERE id = ?;

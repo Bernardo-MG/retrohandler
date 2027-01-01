@@ -51,16 +51,16 @@ test('library schema contains the 21 v1 tables with valid foreign keys', async (
         'languages',
         'regions',
         'rom_artworks',
-        'rom_contents',
-        'rom_dat_matches',
         'rom_developers',
+        'rom_disks',
+        'rom_entry_points',
         'rom_files',
-        'rom_fingerprints',
         'rom_genres',
         'rom_languages',
         'rom_metadata',
         'rom_publishers',
         'rom_regions',
+        'rom_validations',
         'roms'
       ]
     );
@@ -178,61 +178,6 @@ test('reject a physical file outside a directory release boundary', () =>
     });
   }));
 
-test('file changes invalidate contents and fingerprints and reset inspection status', () =>
-  withTestDirectory('library-', async (root) => {
-    const file = path.join(root, 'game.bin');
-    await writeFile(file, 'old');
-    const discovery = { path: root, entryName: 'game.bin', title: 'Game', systemId: 'psx', files: [file] };
-    await withLibrary(async (repository, executor) => {
-      const [rom] = repository.register([discovery]).map((rom) => rom.toData());
-      const [physical] = repository.filesForRom(rom.id);
-      executor.execute(
-        { sql: "UPDATE rom_files SET inspection_status = 'inspected' WHERE id = ?" },
-        physical.id
-      );
-      executor.execute(
-        { sql: 'INSERT INTO rom_contents (id, file_id, bytes) VALUES (1, ?, 3)' },
-        physical.id
-      );
-      executor.execute({ sql: "INSERT INTO rom_fingerprints VALUES (1, 'crc32', '01234567')" });
-      await writeFile(file, 'new contents');
-      repository.register([discovery]);
-      const [updated] = repository.filesForRom(rom.id);
-      assert.equal(updated.id, physical.id);
-      assert.equal(updated.bytes, 12);
-      assert.equal(updated.inspectionStatus, 'pending');
-      assert.deepEqual(executor.findAll({ sql: 'SELECT * FROM rom_contents' }), []);
-      assert.deepEqual(executor.findAll({ sql: 'SELECT * FROM rom_fingerprints' }), []);
-    });
-  }));
-
-test('removing a ROM removes its fingerprints and DAT matches but preserves the catalogue', async () => {
-  await withLibrary((_repository, executor) => {
-    executor.execute({
-      sql: "INSERT INTO roms (id, system_id, title, path, entry_name) VALUES ('r', 'nes', 'Game', '/roms', 'game.nes')"
-    });
-    executor.execute({
-      sql: "INSERT INTO rom_files (id, rom_id, relative_path, filename, bytes) VALUES (1, 'r', '.', 'game.nes', 3)"
-    });
-    executor.execute({ sql: 'INSERT INTO rom_contents (id, file_id, bytes) VALUES (1, 1, 3)' });
-    executor.execute({ sql: "INSERT INTO rom_fingerprints VALUES (1, 'crc32', '01234567')" });
-    executor.execute({ sql: "INSERT INTO dat_sets VALUES (1, 'Example', 'nes')" });
-    executor.execute({ sql: "INSERT INTO dat_games (id, dat_id, name) VALUES (1, 1, 'Game')" });
-    executor.execute({ sql: "INSERT INTO dat_entries VALUES (1, 1, 'game.nes')" });
-    executor.execute({ sql: "INSERT INTO dat_fingerprints VALUES (1, 'crc32', '01234567')" });
-    executor.execute({ sql: 'INSERT INTO rom_dat_matches VALUES (1, 1)' });
-    assert.throws(
-      () => executor.execute({ sql: 'INSERT INTO rom_contents (file_id, bytes) VALUES (1, 3)' }),
-      /UNIQUE/
-    );
-    executor.execute({ sql: "DELETE FROM roms WHERE id = 'r'" });
-    assert.deepEqual(executor.findAll({ sql: 'SELECT * FROM rom_fingerprints' }), []);
-    assert.deepEqual(executor.findAll({ sql: 'SELECT * FROM rom_dat_matches' }), []);
-    assert.equal(executor.findAll({ sql: 'SELECT * FROM dat_fingerprints' }).length, 1);
-    assert.deepEqual(executor.findAll({ sql: 'PRAGMA foreign_key_check' }), []);
-  });
-});
-
 test('scan a playlist with nested disc descriptors and register a single logical ROM', () =>
   withTestDirectory('library-', async (root) => {
     const disc = path.join(root, 'Disc 1');
@@ -287,11 +232,6 @@ test('scan folder-based releases, discover additions, relocate and remove withou
       executor.execute({ sql: "UPDATE roms SET game_id = 1, title = 'Custom Doom' WHERE id = ?" }, rom.id);
       executor.execute({ sql: "INSERT INTO companies VALUES (1, 'Example')" });
       executor.execute({ sql: 'INSERT INTO rom_developers VALUES (?, 1)' }, rom.id);
-      executor.execute(
-        { sql: 'INSERT INTO rom_contents (id, file_id, bytes) VALUES (1, ?, 3)' },
-        files[0].id
-      );
-      executor.execute({ sql: "INSERT INTO rom_fingerprints VALUES (1, 'crc32', '01234567')" });
       const destination = path.join(root, 'destination');
       await mkdir(destination);
       const relocatedFolder = path.join(destination, 'Renamed');
@@ -306,7 +246,6 @@ test('scan folder-based releases, discover additions, relocate and remove withou
         ['Renamed', path.join('Renamed', 'DATA')]
       );
       assert.ok(repository.fileDetails(rom.id).every((file) => file.availability === 'available'));
-      assert.deepEqual(executor.findAll({ sql: 'SELECT * FROM rom_fingerprints' }), []);
       assert.equal(repository.remove([rom.id, rom.id]), 1);
       assert.equal(repository.findRom(rom.id), null);
       assert.deepEqual(executor.findAll({ sql: 'SELECT * FROM games' }), []);
@@ -437,7 +376,7 @@ test('reject relocation when a secondary file belongs to another ROM without cha
     }
   }));
 
-test('failed registration and removal batches preserve existing ROM inspection evidence', () =>
+test('failed registration and removal batches preserve existing ROM validation results', () =>
   withTestDirectory('library-', async (root) => {
     const file = path.join(root, 'game.bin');
     await writeFile(file, 'old');
@@ -449,20 +388,13 @@ test('failed registration and removal batches preserve existing ROM inspection e
         { sql: "UPDATE rom_files SET inspection_status = 'inspected' WHERE id = ?" },
         physical.id
       );
-      executor.execute(
-        { sql: 'INSERT INTO rom_contents (id, file_id, bytes) VALUES (1, ?, 3)' },
-        physical.id
-      );
-      executor.execute({ sql: "INSERT INTO rom_fingerprints VALUES (1, 'crc32', '01234567')" });
       executor.execute({ sql: "INSERT INTO dat_sets VALUES (1, 'Example', 'psx')" });
       executor.execute({ sql: "INSERT INTO dat_games (id, dat_id, name) VALUES (1, 1, 'Game')" });
       executor.execute({ sql: "INSERT INTO dat_entries VALUES (1, 1, 'game.bin')" });
-      executor.execute({ sql: 'INSERT INTO rom_dat_matches VALUES (1, 1)' });
+      executor.execute({ sql: 'INSERT INTO rom_validations (rom_id, dat_id, dat_game_id) VALUES (?, 1, 1)' }, rom.id);
       const originalFiles = repository.filesForRom(rom.id);
       const evidence = () => [
-        executor.findAll({ sql: 'SELECT * FROM rom_contents' }),
-        executor.findAll({ sql: 'SELECT * FROM rom_fingerprints' }),
-        executor.findAll({ sql: 'SELECT * FROM rom_dat_matches' })
+        executor.findAll({ sql: 'SELECT * FROM rom_validations' })
       ];
       const originalEvidence = evidence();
       await writeFile(file, 'changed contents');

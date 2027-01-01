@@ -2,7 +2,6 @@ import type { DatCatalogueSummary } from '../../../domain/model/dat-catalogue';
 import type { QueryExecutor } from '../../components/sqlite';
 import { DatCatalogue, type DatCatalogueDefinition } from '../../../domain/model/dat-catalogue';
 import type { DatCatalogueRepository } from '../../../domain/repositories/dat-catalogue';
-import { refreshDatMatches } from './dat-matches';
 
 export class SqliteDatCatalogueRepository implements DatCatalogueRepository {
 
@@ -26,9 +25,7 @@ export class SqliteDatCatalogueRepository implements DatCatalogueRepository {
       if (this.executor.findOne('identification.findDatSet', current.name, catalogue.systemId)) {
         throw new Error('A DAT catalogue with this name already exists for the target system.');
       }
-      this.executor.execute('identification.deleteDatMatches', id);
       this.executor.execute('identification.assignDatSystem', catalogue.systemId, id);
-      refreshDatMatches(this.executor, 'matchDatScope', id);
       return true;
     });
   }
@@ -72,7 +69,6 @@ export class SqliteDatCatalogueRepository implements DatCatalogueRepository {
           this.executor.execute('identification.updateDatParent', ids.get(game.parent), ids.get(game.name));
         }
       }
-      refreshDatMatches(this.executor, 'matchDatScope', id);
       return { id, name: dat.name, systemId: catalogue.systemId, games: dat.games.length, entries };
     });
   }

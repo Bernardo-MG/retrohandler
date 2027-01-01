@@ -76,21 +76,6 @@ CREATE TABLE rom_files (
   UNIQUE (rom_id, relative_path, filename)
 ) STRICT;
 
-CREATE TABLE rom_contents (
-  id INTEGER PRIMARY KEY,
-  file_id INTEGER NOT NULL REFERENCES rom_files (id) ON DELETE CASCADE,
-  entry_path TEXT CHECK (entry_path IS NULL OR length(entry_path) > 0),
-  bytes INTEGER NOT NULL CHECK (bytes >= 0)
-) STRICT;
-
-CREATE TABLE rom_fingerprints (
-  content_id INTEGER NOT NULL REFERENCES rom_contents (id) ON DELETE CASCADE,
-  algorithm TEXT NOT NULL CHECK (length(trim(algorithm)) > 0),
-  hash TEXT NOT NULL CHECK (length(hash) > 0 AND hash NOT GLOB '*[^0-9a-f]*'),
-
-  PRIMARY KEY (content_id, algorithm)
-) STRICT;
-
 -- ROM metadata and associations.
 
 CREATE TABLE rom_metadata (
@@ -211,30 +196,13 @@ BEGIN
   DELETE FROM rom_validations WHERE dat_id = OLD.dat_id;
 END;
 
-CREATE TABLE rom_dat_matches (
-  content_id INTEGER NOT NULL REFERENCES rom_contents (id) ON DELETE CASCADE,
-  dat_entry_id INTEGER NOT NULL REFERENCES dat_entries (id) ON DELETE CASCADE,
-
-  PRIMARY KEY (content_id, dat_entry_id)
-) STRICT;
-
 -- Indexes.
 
 CREATE INDEX dat_fingerprints_lookup ON dat_fingerprints (algorithm, hash);
 
 CREATE INDEX dat_games_parent ON dat_games (dat_id, parent_id);
 
-CREATE INDEX rom_contents_file ON rom_contents (file_id);
-
-CREATE UNIQUE INDEX rom_contents_archive ON rom_contents (file_id, entry_path) WHERE entry_path IS NOT NULL;
-
-CREATE UNIQUE INDEX rom_contents_raw ON rom_contents (file_id) WHERE entry_path IS NULL;
-
-CREATE INDEX rom_dat_matches_entry ON rom_dat_matches (dat_entry_id);
-
 CREATE INDEX rom_developers_company ON rom_developers (company_id);
-
-CREATE INDEX rom_fingerprints_lookup ON rom_fingerprints (algorithm, hash);
 
 CREATE INDEX rom_genres_genre ON rom_genres (genre_code);
 

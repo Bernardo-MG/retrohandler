@@ -84,14 +84,6 @@ test('export selection reads each logical release once with its own normalized m
       executor.execute('rom.insertFile', 'a', '.', 'Game.m3u', 8, 1);
       executor.execute('rom.insertFile', 'a', 'Disc 1', 'Track.bin', 64, 1);
       executor.execute('rom.insertFile', 'b', '.', 'Game.zip', 12, 1);
-      executor.execute(
-        { sql: 'INSERT INTO rom_contents (file_id, entry_path, bytes) VALUES (3, ?, 4)' },
-        'one.sfc'
-      );
-      executor.execute(
-        { sql: 'INSERT INTO rom_contents (file_id, entry_path, bytes) VALUES (3, ?, 4)' },
-        'two.sfc'
-      );
       executor.execute({ sql: "INSERT INTO games (id, title) VALUES (1, 'Group title')" });
       executor.execute({ sql: 'UPDATE roms SET game_id = 1' });
       const metadata = createMetadataEditor(executor);

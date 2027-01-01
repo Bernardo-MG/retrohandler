@@ -1,4 +1,4 @@
-import type { FileInspection, RomFileData } from '../model/rom-file';
+import type { RomFileData } from '../model/rom-file';
 import type { Rom } from '../model/rom';
 import type { RomEntryPointData } from '../model/rom-entry-point';
 import type { RomDiskData } from '../model/rom-disk';
@@ -21,27 +21,9 @@ export interface InspectionTarget extends RomFileData {
   entryName: string;
 }
 
-export function sameInspectionTarget(left: InspectionTarget, right: InspectionTarget): boolean {
-  return (
-    left.id === right.id &&
-    left.romId === right.romId &&
-    left.path === right.path &&
-    left.entryName === right.entryName &&
-    left.relativePath === right.relativePath &&
-    left.filename === right.filename &&
-    left.bytes === right.bytes &&
-    left.modifiedAt === right.modifiedAt &&
-    left.inspectionStatus === right.inspectionStatus
-  );
-}
-
 export interface RomRepository {
-  rebuildMatches(scope: 'file' | 'rom' | 'system', id: number | string): void;
-  saveInspections(inspections: readonly { target: InspectionTarget; inspection: FileInspection }[]): void;
-  saveInspection(target: InspectionTarget, inspection: FileInspection): void;
   register(
-    discoveries: readonly RomRegistrationInput[],
-    inspections?: ReadonlyMap<string, FileInspection>
+    discoveries: readonly RomRegistrationInput[]
   ): Rom[];
   inspectionInventory(): ReadonlyMap<string, RomFileData>;
   relocate(id: string, directory: string, entryName: string): Rom;

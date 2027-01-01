@@ -237,21 +237,18 @@ test('deleting a group unsets membership without deleting metadata, artwork or f
   withLibrary((repository, executor, games) => {
     seed(executor);
     const group = games.createGame('Game', ['a', 'b']);
-    executor.execute({ sql: 'INSERT INTO rom_contents (id, file_id, bytes) VALUES (1, 1, 10)' });
-    executor.execute({ sql: "INSERT INTO rom_fingerprints VALUES (1, 'crc32', '01234567')" });
     executor.execute({ sql: "INSERT INTO dat_sets VALUES (1, 'Example', 'nes')" });
     executor.execute({ sql: "INSERT INTO dat_games (id, dat_id, name) VALUES (1, 1, 'Mario')" });
     executor.execute({ sql: "INSERT INTO dat_entries VALUES (1, 1, 'Mario.nes')" });
     executor.execute({ sql: "INSERT INTO dat_fingerprints VALUES (1, 'crc32', '01234567')" });
-    executor.execute({ sql: 'INSERT INTO rom_dat_matches VALUES (1, 1)' });
+    executor.execute({ sql: "INSERT INTO rom_validations (rom_id, dat_id, dat_game_id) VALUES ('a', 1, 1)" });
     const before = repository.findEntry('a');
     assert.equal(games.removeGame(group.id), true);
     assert.deepEqual(repository.listGames(), []);
     assert.deepEqual({ ...repository.findEntry('a') }, { ...before, gameId: null, gameTitle: null });
     assert.equal(executor.findAll({ sql: "SELECT * FROM rom_artworks WHERE rom_id = 'a'" }).length, 2);
     assert.equal(executor.findAll({ sql: "SELECT * FROM rom_genres WHERE rom_id = 'a'" }).length, 2);
-    assert.equal(executor.findAll({ sql: 'SELECT * FROM rom_fingerprints' }).length, 1);
-    assert.equal(executor.findAll({ sql: 'SELECT * FROM rom_dat_matches' }).length, 1);
+    assert.equal(executor.findAll({ sql: 'SELECT * FROM rom_validations' }).length, 1);
     assert.equal(executor.findAll({ sql: "SELECT * FROM rom_metadata WHERE rom_id = 'a'" }).length, 1);
     assert.deepEqual(executor.findAll({ sql: 'PRAGMA foreign_key_check' }), []);
   }));
