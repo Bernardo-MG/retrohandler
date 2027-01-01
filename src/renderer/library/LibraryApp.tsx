@@ -403,6 +403,7 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
             onOpenRom={openDatRom}
             onImport={m.importDat}
             onAssign={m.assignDatSystem}
+            onRename={m.renameDat}
             onRemove={m.removeDat}
             onMatch={m.matchDat}
           />

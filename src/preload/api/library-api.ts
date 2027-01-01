@@ -31,6 +31,7 @@ export function createLibraryApi(client: IpcClient): LibraryApi {
     importDatCatalogue: (filename, systemId, replaceExisting) =>
       client.invoke('importDatCatalogue', filename, systemId, replaceExisting),
     assignDatSystem: (id, systemId) => client.invoke('assignDatSystem', id, systemId),
+    renameDatCatalogue: (id, name) => client.invoke('renameDatCatalogue', id, name),
     removeDatCatalogue: (id) => client.invoke('removeDatCatalogue', id),
     validateDatCatalogue: (datId, jobId) => client.invoke('validateDatCatalogue', datId, jobId),
     cancelDatMatching: (jobId) => client.invoke('cancelDatMatching', jobId),

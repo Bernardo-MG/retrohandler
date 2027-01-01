@@ -11,6 +11,7 @@ export interface DatWorkspaceProps {
   onImport(systemId: string, confirmReplacement: () => boolean): void;
   onAssign(id: number, systemId: string): void;
   onRemove(id: number): void;
+  onRename(id: number, name: string): Promise<boolean | undefined>;
   onMatch(id: number): Promise<boolean | undefined>;
 }
 
@@ -23,6 +24,7 @@ export function useDatWorkspaceView(
   const [selected, setSelected] = useState<number | null>(null);
   const [importSystem, setImportSystem] = useState('');
   const [assignment, setAssignment] = useState('');
+  const [name, setName] = useState('');
   const [importOpen, setImportOpen] = useState(false);
   const catalogue = catalogues.find((dat) => dat.id === selected);
   const browsing = catalogues.find((dat) => dat.id === browseId);
@@ -42,6 +44,7 @@ export function useDatWorkspaceView(
   function selectCatalogue(dat: DatCatalogueSummary) {
     setSelected(dat.id);
     setAssignment(dat.systemId);
+    setName(dat.name);
   }
 
   function removeCatalogue() {
@@ -63,6 +66,8 @@ export function useDatWorkspaceView(
     setImportSystem,
     assignment,
     setAssignment,
+    name,
+    setName,
     importOpen,
     setImportOpen,
     catalogue,

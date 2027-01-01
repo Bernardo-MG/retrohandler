@@ -342,3 +342,26 @@ test('selecting releases and ordinary browsing preserve assigned catalogue cover
   assert.equal(controller.getSnapshot().coverageRevision, revision + 1);
   assert.equal(validationCalls, 1);
 });
+
+test('renaming a catalogue refreshes only the catalogue list without matching or browsing', async () => {
+  const dat = { id: 1, name: 'Original', systemId: 'nes', games: 1, entries: 1 };
+  const calls: string[] = [];
+  const api = {
+    renameDatCatalogue: async (id: number, name: string) => {
+      calls.push('rename');
+      assert.equal(id, dat.id);
+      dat.name = name;
+      return true;
+    },
+    listDatCatalogues: async () => {
+      calls.push('list');
+      return [dat];
+    }
+  } as unknown as DesktopApi;
+  const controller = new LibraryController(api, { settings: defaultSettings(), warning: null });
+  const revision = controller.getSnapshot().coverageRevision;
+  assert.equal(await controller.actions().renameDat(dat.id, 'Renamed'), true);
+  assert.deepEqual(calls, ['rename', 'list']);
+  assert.equal(controller.getSnapshot().dats[0].name, 'Renamed');
+  assert.equal(controller.getSnapshot().coverageRevision, revision);
+});

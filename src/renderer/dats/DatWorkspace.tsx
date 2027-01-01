@@ -14,6 +14,7 @@ export function DatWorkspace({
   onOpenRom,
   onImport,
   onAssign,
+  onRename,
   onRemove,
   onMatch
 }: DatWorkspaceProps) {
@@ -28,6 +29,8 @@ export function DatWorkspace({
     setImportSystem,
     assignment,
     setAssignment,
+    name,
+    setName,
     importOpen,
     setImportOpen,
     catalogue,
@@ -127,6 +130,21 @@ export function DatWorkspace({
           <aside className="dat-inspector">
             <button onClick={() => setSelected(null)}>Close details</button>
             <h3>{catalogue.name}</h3>
+            <label>
+              Catalogue name
+              <input
+                disabled={busy}
+                value={name}
+                maxLength={250}
+                onChange={(event) => setName(event.target.value)}
+              />
+            </label>
+            <button
+              disabled={busy || !name.trim() || name.trim() === catalogue.name}
+              onClick={() => void onRename(catalogue.id, name.trim())}
+            >
+              Rename catalogue
+            </button>
             <p>
               {catalogue.games} reference games · {catalogue.entries} expected entries
             </p>

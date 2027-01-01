@@ -10,6 +10,9 @@ SELECT id, name, system_id AS systemId FROM dat_sets WHERE id = ?;
 -- name: assignDatSystem
 UPDATE dat_sets SET system_id = ? WHERE id = ?;
 
+-- name: renameDat
+UPDATE dat_sets SET name = ? WHERE id = ?;
+
 -- name: deleteDatGames
 DELETE FROM dat_games WHERE dat_id = ?;
 

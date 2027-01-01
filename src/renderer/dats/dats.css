@@ -48,6 +48,7 @@
 }
 
 .dat-filters input,
+.dat-inspector input,
 .dat-workspace select {
   min-width: 0;
   max-width: 100%;

@@ -22,6 +22,10 @@ export class DatCatalogueService {
     return this.catalogues.assignSystem(id, systemId);
   }
 
+  public renameDat(id: number, name: string): boolean {
+    return this.catalogues.renameDat(id, name);
+  }
+
   public getDatGame(id: number): DatGameDetails | null {
     return this.reader.getDatGame(id);
   }

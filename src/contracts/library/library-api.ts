@@ -98,6 +98,7 @@ export interface LibraryApi {
     replaceExisting: boolean
   ): Promise<DatCatalogueSummary | null>;
   assignDatSystem(id: number, systemId: string): Promise<boolean>;
+  renameDatCatalogue(id: number, name: string): Promise<boolean>;
   removeDatCatalogue(id: number): Promise<boolean>;
   validateDatCatalogue(datId: number, jobId: string): Promise<DatMatchingResult>;
   cancelDatMatching(jobId: string): Promise<boolean>;

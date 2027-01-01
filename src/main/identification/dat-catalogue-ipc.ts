@@ -18,6 +18,7 @@ export function registerDatCatalogueIpc(
     | 'getDatGame'
     | 'importDat'
     | 'removeDat'
+    | 'renameDat'
   >,
   ipcMain: Pick<IpcMain, 'handle'>,
   dialog: Pick<Dialog, 'showOpenDialog'>,
@@ -77,6 +78,13 @@ export function registerDatCatalogueIpc(
       throw new Error('Unknown system ID.');
     }
     return catalogues.assignDatSystem(parseRecordId(id), systemId);
+  });
+  ipcMain.handle(channels.renameDatCatalogue, (_event, id: unknown, name: unknown) => {
+    operations.assertIdle();
+    if (!isText(name, 250) || !name.trim() || name.includes('\0')) {
+      throw new Error('Invalid DAT catalogue name.');
+    }
+    return catalogues.renameDat(parseRecordId(id), name);
   });
   ipcMain.handle(channels.removeDatCatalogue, (_event, id: unknown) => {
     operations.assertIdle();

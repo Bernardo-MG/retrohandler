@@ -105,3 +105,43 @@ test('coverage counts distinct matched definitions within each DAT and excludes 
       database.close();
     }
   }));
+
+test('renaming a DAT preserves its definitions and validation records', () =>
+  withTestDirectory('dat-rename-', (root) => {
+    const database = openLibraryDatabase(path.join(root, 'library.sqlite'), sqliteTestAdapter);
+    try {
+      const executor = database.executor;
+      const dats = new SqliteDatCatalogueRepository(executor);
+      const reader = new SqliteIdentificationReader(executor);
+      const validations = new SqliteRomValidationRepository(executor);
+      const games = [
+        {
+          name: 'Release',
+          parent: null,
+          entries: [
+            { filename: 'game.nes', fingerprints: [{ algorithm: 'sha1' as const, hash: 'a'.repeat(40) }] }
+          ]
+        }
+      ];
+      const dat = dats.importDat({ name: 'Original', games }, 'nes', false)!;
+      dats.importDat({ name: 'Other', games }, 'nes', false);
+      dats.importDat({ name: 'Renamed', games }, 'snes', false);
+      executor.execute('rom.insertRom', 'rom', 'nes', 'Release', root);
+      const [game] = reader.definitionsForCatalogue(dat.id, '');
+      const records = validations.replace('rom', dat.id, [game.id]);
+      assert.throws(() => dats.renameDat(dat.id, 'Other'), /already exists/);
+      assert.throws(() => dats.renameDat(dat.id, '  '), /Invalid DAT catalogue name/);
+      assert.equal(dats.renameDat(999999, 'Unknown'), false);
+      assert.equal(dats.renameDat(dat.id, ' Renamed '), true);
+      assert.equal(dats.renameDat(dat.id, 'Renamed'), true);
+      assert.deepEqual(
+        { ...dats.listDats().find((item) => item.id === dat.id) },
+        { ...dat, name: 'Renamed' }
+      );
+      assert.deepEqual(reader.definitionsForCatalogue(dat.id, ''), [{ ...game, datName: 'Renamed' }]);
+      assert.deepEqual(validations.findForRom('rom'), records);
+      assert.deepEqual(reader.getDatCoverage(dat.id), { verified: 1, unmatched: 0 });
+    } finally {
+      database.close();
+    }
+  }));

@@ -56,6 +56,7 @@ export const channels = {
   chooseDatFile: 'dat:choose-file',
   importDatCatalogue: 'dat:import',
   assignDatSystem: 'dat:assign-system',
+  renameDatCatalogue: 'dat:rename',
   removeDatCatalogue: 'dat:remove',
   validateCartridge: 'validation:cartridge',
   validateDatCatalogue: 'validation:catalogue',

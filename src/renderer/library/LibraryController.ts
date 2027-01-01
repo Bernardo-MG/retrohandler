@@ -94,6 +94,7 @@ export class LibraryController extends ControllerState<LibraryState> {
       | 'onRomScanProgress'
       | 'queryLibrary'
       | 'removeDatCatalogue'
+      | 'renameDatCatalogue'
       | 'removeGameGroup'
       | 'removeRomArtwork'
       | 'removeRoms'
@@ -406,6 +407,13 @@ export class LibraryController extends ControllerState<LibraryState> {
             this.setError(result.firstError);
           }
         }, true),
+      renameDat: (id: number, name: string) =>
+        this.run(async () => {
+          if (!(await this.api.renameDatCatalogue(id, name))) {
+            throw new Error('DAT catalogue no longer exists.');
+          }
+          this.update({ dats: await this.api.listDatCatalogues() });
+        }),
       removeDat: (id: number) => void this.mutate(() => this.api.removeDatCatalogue(id), true),
       remove: () =>
         void this.mutate(async () => {

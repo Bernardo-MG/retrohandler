@@ -243,6 +243,7 @@ async function libraryFixture(
       getDatCoverage: (id) => new SqliteIdentificationReader(database.executor).getDatCoverage(id),
       getDatGame: () => null,
       assignDatSystem: (id, systemId) => dats.assignSystem(id, systemId),
+      renameDat: (id, name) => dats.renameDat(id, name),
       removeDat: (id) => dats.removeDat(id),
       importDat: async (_filename, systemId, replace) => dats.importDat(definition, systemId, replace)
     },
@@ -414,6 +415,9 @@ test('library DAT replacement is confirmed', () =>
     assert.equal((await api.getRomValidationSummary(rom.id)).status, 'not-validated');
     await assert.rejects(api.assignDatSystem(imported.id, 'unknown'), /Unknown system ID/);
     assert.equal(await api.assignDatSystem(imported.id, 'nes'), true);
+    await assert.rejects(api.renameDatCatalogue(imported.id, '   '), /Invalid DAT catalogue name/);
+    assert.equal(await api.renameDatCatalogue(imported.id, ' Renamed catalogue '), true);
+    assert.equal((await api.listDatCatalogues())[0].name, 'Renamed catalogue');
     assert.equal(await api.removeDatCatalogue(imported.id), true);
     assert.deepEqual(await api.listDatCatalogues(), []);
   }));

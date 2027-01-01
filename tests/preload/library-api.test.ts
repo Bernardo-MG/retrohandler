@@ -44,6 +44,7 @@ const requests = {
   chooseDatFile: [],
   importDatCatalogue: ['catalogue.dat', 'nes', false],
   assignDatSystem: [1, 'nes'],
+  renameDatCatalogue: [1, 'New name'],
   removeDatCatalogue: [1],
   validateCartridge: ['rom', 1],
   validateDatCatalogue: [1, 'match'],

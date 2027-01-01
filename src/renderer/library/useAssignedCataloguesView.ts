@@ -8,6 +8,10 @@ export function useAssignedCataloguesView(
   coverageRevision: number
 ) {
   const controller = useMemo(() => new DatBrowserController(desktopApi()), []);
+  const idsKey = catalogues
+    .map(({ id }) => id)
+    .sort((a, b) => a - b)
+    .join(',');
   const [expanded, setExpanded] = useState(false);
   const [coverage, setCoverage] = useState<Record<number, DatCoverage>>({});
   const [error, setError] = useState('');
@@ -19,8 +23,9 @@ export function useAssignedCataloguesView(
     let active = true;
     setCoverage({});
     setError('');
+    const ids = idsKey ? idsKey.split(',').map((id) => ({ id: Number(id) })) : [];
     void controller
-      .assignedCoverage(catalogues)
+      .assignedCoverage(ids)
       .then((entries) => {
         if (active) {
           setCoverage(entries);
@@ -34,7 +39,7 @@ export function useAssignedCataloguesView(
     return () => {
       active = false;
     };
-  }, [controller, catalogues, expanded, coverageRevision]);
+  }, [controller, idsKey, expanded, coverageRevision]);
 
   return { setExpanded, coverage, error };
 }
