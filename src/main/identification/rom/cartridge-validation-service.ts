@@ -1,6 +1,7 @@
 import path from 'node:path';
+import { setImmediate } from 'node:timers/promises';
 import type { RomData } from '../../../domain/model/rom';
-import type { DatMatchingResult } from '../../../contracts/rom-validation';
+import type { DatMatchingProgress, DatMatchingResult } from '../../../contracts/rom-validation';
 import type { RomRepository } from '../../../domain/repositories/rom';
 import type { SystemCatalogue } from '../../systems/system-catalogue';
 import type { DatCatalogueRepository } from '../../../domain/repositories/dat-catalogue';
@@ -58,7 +59,11 @@ export class CartridgeValidationService {
   }
 
   /** Explicitly match all registered releases of the selected DAT's system. */
-  public async validateCatalogue(datId: number, signal?: AbortSignal): Promise<DatMatchingResult> {
+  public async validateCatalogue(
+    datId: number,
+    signal?: AbortSignal,
+    onProgress?: (progress: DatMatchingProgress) => void
+  ): Promise<DatMatchingResult> {
     throwIfCancelled(signal);
     const dat = this.catalogues.listDats().find((item) => item.id === datId);
     if (!dat) {
@@ -70,31 +75,59 @@ export class CartridgeValidationService {
       noMatch: 0,
       skipped: 0,
       errors: 0,
-      firstError: null
+      firstError: null,
+      cancelled: false
     };
-    const games = this.loadGames(datId);
-    for (const release of this.roms.listForSystem(dat.systemId)) {
+    const releases = this.roms.listForSystem(dat.systemId);
+    const report = () =>
+      onProgress?.({
+        total: releases.length,
+        verified: result.verified,
+        ambiguous: result.ambiguous,
+        noMatch: result.noMatch,
+        skipped: result.skipped,
+        errors: result.errors
+      });
+    report();
+    try {
+      await setImmediate();
       throwIfCancelled(signal);
-      const rom = release.toData();
-      if (this.cartridgePath(rom.id, rom.systemId) === null) {
-        result.skipped++;
-      } else {
-        try {
-          const records = await this.validateRelease(rom, datId, games, signal);
-          const matches = records.filter(({ datGameId }) => datGameId !== null).length;
-          if (matches > 1) {
-            result.ambiguous++;
-          } else if (matches === 1) {
-            result.verified++;
-          } else {
-            result.noMatch++;
+      const games = this.loadGames(datId);
+      let processed = 0;
+      for (const release of releases) {
+        throwIfCancelled(signal);
+        const rom = release.toData();
+        if (this.cartridgePath(rom.id, rom.systemId) === null) {
+          result.skipped++;
+        } else {
+          try {
+            const records = await this.validateRelease(rom, datId, games, signal);
+            const matches = records.filter(({ datGameId }) => datGameId !== null).length;
+            if (matches > 1) {
+              result.ambiguous++;
+            } else if (matches === 1) {
+              result.verified++;
+            } else {
+              result.noMatch++;
+            }
+          } catch (reason) {
+            throwIfCancelled(signal);
+            result.errors++;
+            result.firstError ??= `${rom.title}: ${String(reason)}`;
           }
-        } catch (reason) {
-          throwIfCancelled(signal);
-          result.errors++;
-          result.firstError ??= `${rom.title}: ${String(reason)}`;
+        }
+        processed++;
+        report();
+        if (processed % 50 === 0) {
+          await setImmediate();
         }
       }
+      throwIfCancelled(signal);
+    } catch (reason) {
+      if (!signal?.aborted) {
+        throw reason;
+      }
+      result.cancelled = true;
     }
     return result;
   }

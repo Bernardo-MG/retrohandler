@@ -4,6 +4,7 @@ import { VALIDATION_STATUSES } from '../../contracts/rom-validation';
 import { ExportPanel } from '../export/ExportPanel';
 import { SettingsPanel } from '../settings/SettingsPanel';
 import { RomProviderPanel } from './RomProviderPanel';
+import { DatMatchingDialog } from './DatMatchingDialog';
 import { ScanDialog } from './ScanDialog';
 import { AppShell } from '../app/AppShell';
 import { DatWorkspace } from '../dats/DatWorkspace';
@@ -114,7 +115,7 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
         </p>
       )}
       {m.notice && <p role="status">{m.notice}</p>}
-      {busy && (
+      {busy && !m.matching && (
         <div className="library-job-status">
           <div className="library-job-message">
             <span role="status">{m.progress || 'Working…'}</span>
@@ -421,6 +422,7 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
           />
         </details>
       )}
+      {m.matching && <DatMatchingDialog {...m.matching} message={m.progress} onCancel={m.cancelMatching} />}
       {scanOpen && (
         <ScanDialog
           systems={m.systems}

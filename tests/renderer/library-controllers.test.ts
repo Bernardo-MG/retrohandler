@@ -194,7 +194,15 @@ test('DAT matching is explicit, uses the selected catalogue and refreshes the li
   const api = {
     validateDatCatalogue: async (id: number) => {
       calls.push(id);
-      return { verified: 2, ambiguous: 1, noMatch: 3, skipped: 4, errors: 1, firstError: 'Unavailable file' };
+      return {
+        verified: 2,
+        ambiguous: 1,
+        noMatch: 3,
+        skipped: 4,
+        errors: 1,
+        firstError: 'Unavailable file',
+        cancelled: false
+      };
     },
     queryLibrary: async () => {
       refreshes++;
@@ -215,4 +223,67 @@ test('DAT matching is explicit, uses the selected catalogue and refreshes the li
   assert.match(controller.getSnapshot().notice, /2 verified; 1 ambiguous; 3 no match; 4 skipped; 1 errors/);
   assert.equal(controller.getSnapshot().error, 'Unavailable file');
   assert.equal(controller.getSnapshot().busy, false);
+});
+
+test('DAT matching tracks only its own progress and stays busy through cancellation and refresh', async () => {
+  type Result = Awaited<ReturnType<DesktopApi['validateDatCatalogue']>>;
+  type Listener = Parameters<DesktopApi['onDatMatchingProgress']>[0];
+  let listener!: Listener;
+  let jobId = '';
+  let finish!: (result: Result) => void;
+  let refresh!: () => void;
+  let cancels = 0;
+  const api = {
+    onLibraryQueryProgress: () => () => undefined,
+    onRomScanProgress: () => () => undefined,
+    onRomEnrichmentProgress: () => () => undefined,
+    onDatMatchingProgress: (callback: Listener) => {
+      listener = callback;
+      return () => undefined;
+    },
+    validateDatCatalogue: (_id: number, job: string) => {
+      jobId = job;
+      return new Promise<Result>((resolve) => {
+        finish = resolve;
+      });
+    },
+    cancelDatMatching: async (job: string) => {
+      assert.equal(job, jobId);
+      cancels++;
+      return true;
+    },
+    queryLibrary: () =>
+      new Promise((resolve) => {
+        refresh = () => resolve({ items: [], total: 0 });
+      }),
+    getSystemConfiguration: async () => ({ catalogue: { systems: [] } }),
+    listGameGroups: async () => [],
+    listDatCatalogues: async () => [],
+    getReferenceCatalogues: async () => ({}),
+    getLibraryStatistics: async () => ({ systems: [] })
+  } as unknown as DesktopApi;
+  const controller = new LibraryController(api, { settings: defaultSettings(), warning: null });
+  const unsubscribe = controller.subscribeProgress();
+  const pending = controller.actions().matchDat(7);
+  assert.equal(controller.getSnapshot().busy, true);
+  assert.equal(controller.getSnapshot().matching?.phase, 'matching');
+  const progress = { total: 8, verified: 1, ambiguous: 0, noMatch: 0, skipped: 0, errors: 0 };
+  listener({ jobId: 'unrelated', progress });
+  assert.equal(controller.getSnapshot().matching?.progress, null);
+  listener({ jobId, progress });
+  assert.deepEqual(controller.getSnapshot().matching?.progress, progress);
+  controller.actions().cancelMatching();
+  controller.actions().cancelMatching();
+  assert.equal(cancels, 1);
+  assert.equal(controller.getSnapshot().matching?.phase, 'cancelling');
+  finish({ verified: 1, ambiguous: 0, noMatch: 0, skipped: 0, errors: 0, firstError: null, cancelled: true });
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.equal(controller.getSnapshot().matching?.phase, 'refreshing');
+  assert.equal(controller.getSnapshot().busy, true);
+  refresh();
+  assert.equal(await pending, true);
+  assert.equal(controller.getSnapshot().matching, null);
+  assert.equal(controller.getSnapshot().busy, false);
+  assert.match(controller.getSnapshot().notice, /Cancelled: 1 verified/);
+  unsubscribe();
 });

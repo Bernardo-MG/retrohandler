@@ -1,3 +1,4 @@
+import type { DatMatchingProgress } from '../../contracts/rom-validation';
 import type { SystemDefinition } from '../../contracts/systems';
 import type { DesktopApi } from '../../contracts/desktop-api';
 import { ControllerState } from '../controllers/controller-state';
@@ -34,6 +35,11 @@ interface LibraryState {
   error: string;
   notice: string;
   progress: string;
+  matching: {
+    name: string;
+    progress: DatMatchingProgress | null;
+    phase: 'matching' | 'cancelling' | 'refreshing';
+  } | null;
   canCancel: boolean;
   busy: boolean;
   panel: 'settings' | 'export' | null;
@@ -70,6 +76,8 @@ export class LibraryController extends ControllerState<LibraryState> {
       | 'getRomValidationSummary'
       | 'validateCartridge'
       | 'validateDatCatalogue'
+      | 'cancelDatMatching'
+      | 'onDatMatchingProgress'
       | 'updateRomLaunchPaths'
       | 'chooseRomLaunchPaths'
       | 'getRomMetadata'
@@ -120,6 +128,7 @@ export class LibraryController extends ControllerState<LibraryState> {
       error: initial.warning ?? '',
       notice: '',
       progress: '',
+      matching: null,
       canCancel: false,
       busy: false,
       panel: null
@@ -148,6 +157,12 @@ export class LibraryController extends ControllerState<LibraryState> {
                 ? `Step 2 of 5 · Preparing releases… ${p.romsFound} found`
                 : `Step 1 of 5 · Discovering files… ${p.filesVisited} visited`
           );
+        }
+      }),
+      this.api.onDatMatchingProgress(({ jobId, progress }) => {
+        const { matching } = this.getSnapshot();
+        if (matching && this.job.matches(jobId)) {
+          this.update({ matching: { ...matching, progress } });
         }
       }),
       this.api.onRomEnrichmentProgress(({ jobId, progress: p }) => {
@@ -353,12 +368,21 @@ export class LibraryController extends ControllerState<LibraryState> {
         ),
       assignDatSystem: (id: number, systemId: string) =>
         void this.mutate(() => this.api.assignDatSystem(id, systemId)),
+      cancelMatching: () => void this.cancelMatching(),
       matchDat: (id: number) =>
         this.mutate(async () => {
-          this.setProgress('Matching registered releases against the selected DAT…');
-          const result = await this.api.validateDatCatalogue(id);
+          const name = this.getSnapshot().dats.find((dat) => dat.id === id)?.name ?? 'DAT catalogue';
+          const jobId = crypto.randomUUID();
+          this.update({ matching: { name, progress: null, phase: 'matching' } });
+          const result = await this.executeJob(
+            jobId,
+            () => this.api.cancelDatMatching(jobId),
+            () => this.api.validateDatCatalogue(id, jobId)
+          );
+          const matching = this.getSnapshot().matching!;
+          this.update({ matching: { ...matching, phase: 'refreshing' } });
           this.setNotice(
-            `${result.verified} verified; ${result.ambiguous} ambiguous; ${result.noMatch} no match; ${result.skipped} skipped; ${result.errors} errors.`
+            `${result.cancelled ? 'Cancelled: ' : ''}${result.verified} verified; ${result.ambiguous} ambiguous; ${result.noMatch} no match; ${result.skipped} skipped; ${result.errors} errors.`
           );
           if (result.firstError) {
             this.setError(result.firstError);
@@ -464,6 +488,25 @@ export class LibraryController extends ControllerState<LibraryState> {
     }
   }
 
+  private async cancelMatching() {
+    const { matching } = this.getSnapshot();
+    if (!matching || matching.phase !== 'matching') {
+      return;
+    }
+    this.update({ matching: { ...matching, phase: 'cancelling' } });
+    try {
+      if (await this.job.cancel()) {
+        return;
+      }
+    } catch (reason) {
+      this.setError(String(reason));
+    }
+    const current = this.getSnapshot().matching;
+    if (current?.phase === 'cancelling') {
+      this.update({ matching: { ...current, phase: 'matching' } });
+    }
+  }
+
   private async executeJob<T>(id: string, cancel: () => Promise<boolean>, action: () => Promise<T>) {
     this.setCanCancel(true);
     try {
@@ -499,7 +542,7 @@ export class LibraryController extends ControllerState<LibraryState> {
       }
     } finally {
       this.active = false;
-      this.update({ busy: false, canCancel: false, progress: '' });
+      this.update({ busy: false, canCancel: false, progress: '', matching: null });
     }
   }
 

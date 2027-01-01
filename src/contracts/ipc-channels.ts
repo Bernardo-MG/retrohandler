@@ -59,6 +59,8 @@ export const channels = {
   removeDatCatalogue: 'dat:remove',
   validateCartridge: 'validation:cartridge',
   validateDatCatalogue: 'validation:catalogue',
+  cancelDatMatching: 'validation:catalogue-cancel',
+  onDatMatchingProgress: 'validation:catalogue-progress',
   getRomValidationSummary: 'validation:summary',
   getRomMetadata: 'rom-metadata:get',
   getReferenceCatalogues: 'rom-metadata:references',
@@ -79,5 +81,6 @@ export type ProgressMethod =
   | 'onMetadataSearchProgress'
   | 'onLibraryQueryProgress'
   | 'onRomScanProgress'
+  | 'onDatMatchingProgress'
   | 'onRomEnrichmentProgress';
 export type RequestMethod = Exclude<keyof typeof channels, ProgressMethod>;

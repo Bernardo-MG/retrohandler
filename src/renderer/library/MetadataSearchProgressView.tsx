@@ -17,9 +17,9 @@ export function MetadataSearchProgressView({
   const format = (value: number) => (progress?.unit === 'bytes' ? formatSize(value) : value.toLocaleString());
   const unit = progress?.unit === 'records' ? ' records' : '';
   return (
-    <div className="metadata-operation">
-      <div className="metadata-operation-card">
-        <span className="metadata-operation-icon">
+    <div className="operation">
+      <div className="operation-card">
+        <span className="operation-icon">
           <InspectorIcon
             name={
               progress?.unit === 'bytes'
@@ -31,7 +31,7 @@ export function MetadataSearchProgressView({
             size={24}
           />
         </span>
-        <div className="metadata-operation-body">
+        <div className="operation-body">
           <strong role="status">{message}</strong>
           <progress
             aria-label={message}
@@ -39,7 +39,7 @@ export function MetadataSearchProgressView({
             max={known ? total : 1}
           />
           {progress?.unit && (
-            <div className="metadata-operation-details">
+            <div className="operation-details">
               <span>
                 {format(processed)}
                 {known ? ` of ${format(total)}` : ''}

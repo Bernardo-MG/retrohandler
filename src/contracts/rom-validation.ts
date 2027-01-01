@@ -11,7 +11,12 @@ export interface DatMatchingResult {
   skipped: number;
   errors: number;
   firstError: string | null;
+  cancelled: boolean;
 }
+
+export type DatMatchingProgress = Omit<DatMatchingResult, 'firstError' | 'cancelled'> & {
+  total: number;
+};
 
 export interface ValidationSummary {
   status: ValidationStatus;

@@ -613,15 +613,39 @@ test('explicit DAT matching evaluates only the selected catalogue and its regist
       assert.deepEqual((await api.getRomValidationSummary(rom.id)).records, []);
     }
     await api.validateCartridge(different.id, independent.id);
-    await assert.rejects(transport.invoke(channels.validateDatCatalogue, 0), /Invalid record ID/);
-    await assert.rejects(api.validateDatCatalogue(9999), /DAT catalogue not found/);
+    await assert.rejects(transport.invoke(channels.validateDatCatalogue, 0, 'matching'), /Invalid record ID/);
+    await assert.rejects(api.validateDatCatalogue(9999, 'matching'), /DAT catalogue not found/);
     await operations.run('test operation', async () => {
-      await assert.rejects(api.validateDatCatalogue(chosen.id), /already running/);
+      await assert.rejects(api.validateDatCatalogue(chosen.id, 'matching'), /already running/);
     });
-    const result = await api.validateDatCatalogue(chosen.id);
+    const updates: {
+      jobId: string;
+      progress: import('../../src/contracts/rom-validation').DatMatchingProgress;
+    }[] = [];
+    const unsubscribe = api.onDatMatchingProgress((update) => updates.push(update));
+    const result = await api.validateDatCatalogue(chosen.id, 'matching');
+    unsubscribe();
+    assert.equal(updates.length, 6);
+    assert.ok(updates.every(({ jobId, progress }) => jobId === 'matching' && progress.total === 5));
+    assert.deepEqual(updates[0].progress, {
+      total: 5,
+      verified: 0,
+      ambiguous: 0,
+      noMatch: 0,
+      skipped: 0,
+      errors: 0
+    });
+    assert.deepEqual(updates.at(-1)?.progress, {
+      total: 5,
+      verified: 1,
+      ambiguous: 1,
+      noMatch: 1,
+      skipped: 1,
+      errors: 1
+    });
     assert.deepEqual(
       { ...result, firstError: null },
-      { verified: 1, ambiguous: 1, noMatch: 1, skipped: 1, errors: 1, firstError: null }
+      { verified: 1, ambiguous: 1, noMatch: 1, skipped: 1, errors: 1, firstError: null, cancelled: false }
     );
     assert.match(result.firstError ?? '', /Unavailable/);
     assert.equal((await api.getRomValidationSummary(matched.id)).records[0].datId, chosen.id);
@@ -634,10 +658,61 @@ test('explicit DAT matching evaluates only the selected catalogue and its regist
     }
     assert.deepEqual(await api.getDatCoverage(chosen.id), { verified: 3, unmatched: 0 });
     await writeFile(path.join(romDirectory, 'Game.nes'), 'changed');
-    const repeated = await api.validateDatCatalogue(chosen.id);
+    const repeated = await api.validateDatCatalogue(chosen.id, 'matching');
     assert.equal(repeated.verified, 0);
     assert.equal(repeated.noMatch, 2);
     assert.equal((await api.getRomValidationSummary(matched.id)).records[0].datGameId, null);
+  }));
+
+test('cancelling DAT matching preserves completed results and stops processing releases', () =>
+  withLibrary(async ({ api, romDirectory, database }) => {
+    const repository = new SqliteRomRepository(database.executor);
+    const releases = repository
+      .register(
+        ['First', 'Second'].map((title) => ({
+          systemId: 'nes',
+          title,
+          path: romDirectory,
+          entryPoints: [{ relativePath: 'Game.nes', label: null }]
+        }))
+      )
+      .map((rom) => rom.toData());
+    const dat = new SqliteDatCatalogueRepository(database.executor).importDat(
+      {
+        name: 'Matching',
+        games: [
+          {
+            name: 'Game',
+            parent: null,
+            entries: [
+              {
+                filename: 'Game.nes',
+                fingerprints: [{ algorithm: 'sha1', hash: createHash('sha1').update('rom').digest('hex') }]
+              }
+            ]
+          }
+        ]
+      },
+      'nes',
+      false
+    )!;
+    let cancellation: Promise<boolean> | undefined;
+    const unsubscribe = api.onDatMatchingProgress(({ jobId, progress }) => {
+      if (progress.verified === 1 && !cancellation) {
+        cancellation = api.cancelDatMatching(jobId);
+      }
+    });
+    assert.equal(await api.cancelDatMatching('not-running'), false);
+    const result = await api.validateDatCatalogue(dat.id, 'cancel-match');
+    unsubscribe();
+    assert.equal(await cancellation, true);
+    assert.equal(result.cancelled, true);
+    assert.equal(result.verified, 1);
+    assert.equal(result.errors, 0);
+    const summaries = await Promise.all(releases.map((release) => api.getRomValidationSummary(release.id)));
+    assert.equal(summaries.filter(({ records }) => records.length === 1).length, 1);
+    assert.equal(await api.cancelDatMatching('cancel-match'), false);
+    assert.equal((await api.validateDatCatalogue(dat.id, 'retry-match')).verified, 2);
   }));
 
 test('native launch-path selection returns relative paths and does not change library records', () =>

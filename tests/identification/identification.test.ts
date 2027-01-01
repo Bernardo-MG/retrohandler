@@ -169,7 +169,8 @@ test('explicit matching accepts manually selected entry points independently of 
           noMatch: 0,
           skipped: 0,
           errors: 0,
-          firstError: null
+          firstError: null,
+          cancelled: false
         });
       }
     } finally {
