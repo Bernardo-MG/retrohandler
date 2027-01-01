@@ -51,6 +51,7 @@ export class SqliteDatCatalogueRepository implements DatCatalogueRepository {
       }
       const id = previous?.id ?? this.insert('insertDatSet', dat.name, catalogue.systemId);
       if (previous) {
+        this.executor.execute('rom-validation.deleteForDat', id);
         this.executor.execute('identification.deleteDatGames', id);
       }
       const ids = new Map<string, number>();

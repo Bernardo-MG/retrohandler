@@ -173,12 +173,9 @@ WHERE dat_id = ? AND instr(lower(name), lower(?)) > 0;
 -- name: matchingRomsForDatGame
 SELECT DISTINCT r.id, r.game_id AS gameId, r.system_id AS systemId, r.title, r.version,
   r.path, r.entry_name AS entryName
-FROM dat_entries e
-JOIN rom_dat_matches m ON m.dat_entry_id = e.id
-JOIN rom_contents c ON c.id = m.content_id
-JOIN rom_files f ON f.id = c.file_id
-JOIN roms r ON r.id = f.rom_id
-WHERE e.game_id = ?
+FROM rom_validations v
+JOIN roms r ON r.id = v.rom_id
+WHERE v.dat_game_id = ?
 ORDER BY r.title COLLATE NOCASE, r.id;
 
 -- name: matchSystemScope

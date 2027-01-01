@@ -237,7 +237,10 @@ export async function createDesktop(root: string) {
       new CartridgeValidationService(
         new SqliteIdentificationReader(database.executor),
         new RomContentInspector(createArchiveReader()),
-        validations
+        validations,
+        roms,
+        new SqliteDatCatalogueRepository(database.executor),
+        catalogue
       ),
       validations,
       ipc,
