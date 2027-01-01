@@ -180,6 +180,37 @@ CREATE TABLE dat_fingerprints (
   PRIMARY KEY (dat_entry_id, algorithm)
 ) STRICT;
 
+CREATE TABLE rom_validations (
+  id INTEGER PRIMARY KEY,
+  rom_id TEXT NOT NULL REFERENCES roms (id) ON DELETE CASCADE,
+  dat_id INTEGER NOT NULL REFERENCES dat_sets (id) ON DELETE CASCADE,
+  dat_game_id INTEGER,
+  UNIQUE (rom_id, dat_id, dat_game_id),
+  FOREIGN KEY (dat_id, dat_game_id) REFERENCES dat_games (dat_id, id) ON DELETE CASCADE
+) STRICT;
+
+CREATE UNIQUE INDEX rom_validations_no_match ON rom_validations (rom_id, dat_id)
+  WHERE dat_game_id IS NULL;
+
+CREATE INDEX rom_validations_dat ON rom_validations (dat_id);
+
+CREATE TRIGGER invalidate_rom_validations_system AFTER UPDATE OF system_id ON roms
+WHEN OLD.system_id <> NEW.system_id
+BEGIN
+  DELETE FROM rom_validations WHERE rom_id = NEW.id;
+END;
+
+CREATE TRIGGER invalidate_dat_validations_system AFTER UPDATE OF system_id ON dat_sets
+WHEN OLD.system_id <> NEW.system_id
+BEGIN
+  DELETE FROM rom_validations WHERE dat_id = NEW.id;
+END;
+
+CREATE TRIGGER invalidate_dat_validations_games BEFORE DELETE ON dat_games
+BEGIN
+  DELETE FROM rom_validations WHERE dat_id = OLD.dat_id;
+END;
+
 CREATE TABLE rom_dat_matches (
   content_id INTEGER NOT NULL REFERENCES rom_contents (id) ON DELETE CASCADE,
   dat_entry_id INTEGER NOT NULL REFERENCES dat_entries (id) ON DELETE CASCADE,
