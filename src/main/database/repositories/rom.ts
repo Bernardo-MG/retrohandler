@@ -11,6 +11,7 @@ import { isRomId } from '../../../domain/model/rom-identity';
 
 /** Persist logical releases and launch paths without accessing ROM files. */
 export class SqliteRomRepository implements RomRepository {
+
   constructor(private readonly executor: QueryExecutor) {}
 
   // Public methods
@@ -157,4 +158,5 @@ export class SqliteRomRepository implements RomRepository {
     }
     return rom;
   }
+
 }

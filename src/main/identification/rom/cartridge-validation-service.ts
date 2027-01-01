@@ -19,6 +19,7 @@ import { throwIfCancelled } from '../../components/cancellation';
 
 /** Explicit validation reads fresh fingerprints and persists only the result. */
 export class CartridgeValidationService {
+
   constructor(
     private readonly reader: Pick<IdentificationReader, 'definitionsForCatalogue' | 'definitionsForGames'>,
     private readonly inspector: Pick<RomContentInspector, 'inspectNew'>,
@@ -206,4 +207,5 @@ export class CartridgeValidationService {
         )
     );
   }
+
 }

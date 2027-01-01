@@ -46,6 +46,7 @@ interface LibraryState {
 }
 
 export class LibraryController extends ControllerState<LibraryState> {
+
   public readonly preferences: PreferencesController;
   public readonly romDetail: RomDetailController;
 
@@ -569,4 +570,5 @@ export class LibraryController extends ControllerState<LibraryState> {
       }
     });
   }
+
 }
