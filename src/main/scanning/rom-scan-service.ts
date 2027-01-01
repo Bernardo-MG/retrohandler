@@ -21,10 +21,14 @@ export class RomScanService {
   // Public methods
 
   public async scanFolder(folder: string, systemId: string, options?: ScanOptions): Promise<RomScanReceipt> {
-    const inventory = this.inspector ? this.repository.inspectionInventory?.() : undefined;
+    const inventory = this.repository.inspectionInventory?.();
     const pending = new Set<string>();
     for (const file of inventory?.values() ?? []) {
-      if (file.inspectionStatus !== 'inspected' && file.inspectionStatus !== 'unsupported') {
+      if (
+        this.inspector &&
+        file.inspectionStatus !== 'inspected' &&
+        file.inspectionStatus !== 'unsupported'
+      ) {
         pending.add(file.romId);
       }
     }
