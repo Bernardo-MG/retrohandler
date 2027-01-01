@@ -166,7 +166,6 @@ export class RomScanner {
         }
         roms.push({
           ...this.release(system.id, filename, members),
-          descriptorKnown: members.every((member) => !incomplete.has(fileKey(member)))
         });
         progress.romsFound = roms.length;
         if (roms.length % 50 === 0) {

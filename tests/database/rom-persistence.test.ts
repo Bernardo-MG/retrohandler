@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { test } from 'node:test';
 import { QueryExecutor, SqlQueryRegistry } from '../../src/main/components/sqlite';
@@ -214,7 +214,7 @@ test('scan a playlist with nested disc descriptors and register a single logical
     });
   }));
 
-test('scan folder-based releases, discover additions, relocate and remove without deleting physical files', () =>
+test('scan folder-based releases, discover additions and remove without deleting physical files', () =>
   withTestDirectory('library-', async (root) => {
     const original = path.join(root, 'original');
     const folder = path.join(original, 'Doom');
@@ -232,25 +232,11 @@ test('scan folder-based releases, discover additions, relocate and remove withou
       executor.execute({ sql: "UPDATE roms SET game_id = 1, title = 'Custom Doom' WHERE id = ?" }, rom.id);
       executor.execute({ sql: "INSERT INTO companies VALUES (1, 'Example')" });
       executor.execute({ sql: 'INSERT INTO rom_developers VALUES (?, 1)' }, rom.id);
-      const destination = path.join(root, 'destination');
-      await mkdir(destination);
-      const relocatedFolder = path.join(destination, 'Renamed');
-      await rename(folder, relocatedFolder);
-      assert.ok(repository.fileDetails(rom.id).every((file) => file.availability === 'available'));
-      const moved = repository.relocate(rom.id, destination, 'Renamed').toData();
-      assert.equal(moved.id, rom.id);
-      assert.equal(moved.title, 'Custom Doom');
-      assert.equal(moved.gameId, 1);
-      assert.deepEqual(
-        repository.filesForRom(rom.id).map((file) => file.relativePath),
-        ['Renamed', path.join('Renamed', 'DATA')]
-      );
-      assert.ok(repository.fileDetails(rom.id).every((file) => file.availability === 'available'));
       assert.equal(repository.remove([rom.id, rom.id]), 1);
       assert.equal(repository.findRom(rom.id), null);
       assert.deepEqual(executor.findAll({ sql: 'SELECT * FROM games' }), []);
       assert.deepEqual(executor.findAll({ sql: 'SELECT * FROM companies' }), []);
-      assert.equal(await readFile(path.join(relocatedFolder, 'DOOM.EXE'), 'utf8'), 'exe');
+      assert.equal(await readFile(path.join(folder, 'DOOM.EXE'), 'utf8'), 'exe');
     });
   }));
 
@@ -318,62 +304,6 @@ test('discover standalone cartridge files and archives as individual releases', 
         assert.equal(file.filename, rom.entryName);
       }
     });
-  }));
-
-test('reject relocation onto another registered release and keep both original records', () =>
-  withTestDirectory('library-', async (root) => {
-    await writeFile(path.join(root, 'a.nes'), 'a');
-    await writeFile(path.join(root, 'b.nes'), 'b');
-    await withLibrary(async (repository) => {
-      const service = new RomScanService(repository, new RomScanner());
-      const [a, b] = (await service.scanFolder(root, 'nes')).roms;
-      assert.throws(() => repository.relocate(a.id, root, b.entryName), /already belongs/);
-      assert.equal(repository.findRom(a.id)?.toData().entryName, a.entryName);
-      assert.equal(repository.findRom(b.id)?.toData().entryName, b.entryName);
-    });
-  }));
-
-test('reject relocation when a secondary file belongs to another ROM without changing records or files', () =>
-  withTestDirectory('library-', async (root) => {
-    const source = path.join(root, 'source');
-    const target = path.join(root, 'target');
-    await mkdir(source);
-    await mkdir(target);
-    for (const directory of [source, target]) {
-      await writeFile(path.join(directory, 'game.cue'), 'cue');
-      await writeFile(path.join(directory, 'track.bin'), 'track');
-    }
-    await withLibrary((repository) => {
-      const [rom, owner] = repository
-        .register([
-          {
-            path: source,
-            entryName: 'game.cue',
-            title: 'Game',
-            systemId: 'psx',
-            files: [path.join(source, 'game.cue'), path.join(source, 'track.bin')]
-          },
-          {
-            path: target,
-            entryName: 'track.bin',
-            title: 'Track',
-            systemId: 'psx',
-            files: [path.join(target, 'track.bin')]
-          }
-        ])
-        .map((rom) => rom.toData());
-      const originalFiles = repository.filesForRom(rom.id);
-      const ownerFiles = repository.filesForRom(owner.id);
-      assert.throws(() => repository.relocate(rom.id, target, 'game.cue'), /already registered/);
-      assert.deepEqual(repository.findRom(rom.id)?.toData(), rom);
-      assert.deepEqual(repository.findRom(owner.id)?.toData(), owner);
-      assert.deepEqual(repository.filesForRom(rom.id), originalFiles);
-      assert.deepEqual(repository.filesForRom(owner.id), ownerFiles);
-    });
-    for (const directory of [source, target]) {
-      assert.equal(await readFile(path.join(directory, 'game.cue'), 'utf8'), 'cue');
-      assert.equal(await readFile(path.join(directory, 'track.bin'), 'utf8'), 'track');
-    }
   }));
 
 test('failed registration and removal batches preserve existing ROM validation results', () =>

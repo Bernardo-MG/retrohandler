@@ -10,7 +10,6 @@ export interface RomRegistrationInput {
   path: string;
   entryName: string;
   files: readonly string[];
-  descriptorKnown?: boolean;
   entryPoints?: readonly Omit<RomEntryPointData, 'id' | 'romId'>[];
   disks?: readonly Omit<RomDiskData, 'id' | 'romId'>[];
 }
@@ -22,11 +21,13 @@ export interface InspectionTarget extends RomFileData {
 }
 
 export interface RomRepository {
+  findRom(id: string): Rom | null;
+  entryPointsForRom(id: string): RomEntryPointData[];
+  disksForRom(id: string): RomDiskData[];
   register(
     discoveries: readonly RomRegistrationInput[]
   ): Rom[];
   inspectionInventory(): ReadonlyMap<string, RomFileData>;
-  relocate(id: string, directory: string, entryName: string): Rom;
   remove(ids: readonly string[]): number;
   assignSystem(systemId: string, romIds: readonly string[]): number;
 }

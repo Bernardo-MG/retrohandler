@@ -141,89 +141,9 @@ export class SqliteRomRepository implements RomRepository, RomFileReader {
             }
           }
         }
-        if (discovery.descriptorKnown !== undefined) {
-          this.executor.execute('rom.setDescriptorEvidence', Number(discovery.descriptorKnown), rom.id);
-        }
         registered.set(rom.id, rom);
       }
       return [...registered.values()].map((rom) => new Rom(rom));
-    });
-  }
-
-  /** Relocate records to files the user has already moved; never move files ourselves. */
-  public relocate(id: string, directory: string, entryName: string): Rom {
-    if (!path.isAbsolute(directory) || !isFilenameSegment(entryName)) {
-      throw new Error('Invalid ROM relocation target.');
-    }
-    return this.executor.transaction(() => {
-      const rom = this.requireRom(id).toData();
-      const inventory = this.filesForRom(id);
-      const entryKey = this.locationKey(path.join(rom.path, rom.entryName));
-      const entryIsFile = inventory.some((file) => this.fileKey(rom, file) === entryKey);
-      const destinations = inventory.map((file) => {
-        if (entryIsFile) {
-          return path.join(
-            directory,
-            file.relativePath,
-            this.fileKey(rom, file) === entryKey ? entryName : file.filename
-          );
-        }
-        const absolute = path.resolve(rom.path, file.relativePath, file.filename);
-        const oldBoundary = path.join(rom.path, rom.entryName);
-        if (!childOf(oldBoundary, absolute)) {
-          throw new Error('Registered physical file is outside the ROM boundary.');
-        }
-        return path.join(directory, entryName, path.relative(oldBoundary, absolute));
-      });
-      const observed = this.observe({ ...rom, path: directory, entryName, files: destinations });
-      const { locations, files } = this.inventory();
-      const existing = locations.get(this.locationKey(path.join(observed.path, observed.entryName)));
-      if (existing && existing.id !== id) {
-        throw new Error('ROM entry already belongs to another ROM.');
-      }
-      if (observed.files.length !== inventory.length) {
-        throw new Error('Relocation would merge physical files.');
-      }
-      const observedByPath = new Map(
-        observed.files.map((file) => [
-          this.locationKey(path.join(observed.path, file.relativePath, file.filename)),
-          file
-        ])
-      );
-      const relocated = inventory.map((file, index) => {
-        const key = this.locationKey(realpathSync.native(destinations[index]));
-        const replacement = observedByPath.get(key);
-        const owner = files.get(key);
-        if (!replacement || (owner && owner.id !== file.id)) {
-          throw new Error('Relocation target is already registered or is not a unique physical file.');
-        }
-        return { file, replacement, key };
-      });
-      this.executor.execute('rom.relocateRom', observed.path, entryName, id);
-      for (const { file, replacement, key } of relocated) {
-        const model = new RomFile(file);
-        if (
-          model.relocate(
-            replacement.relativePath,
-            replacement.filename,
-            replacement.bytes,
-            replacement.modifiedAt,
-            key !== this.fileKey(rom, file)
-          )
-        ) {
-          const updated = model.toData();
-          this.executor.execute('rom-validation.deleteForRom', id);
-          this.executor.execute(
-            'rom.relocateFile',
-            updated.relativePath,
-            updated.filename,
-            updated.bytes,
-            updated.modifiedAt,
-            updated.id
-          );
-        }
-      }
-      return this.requireRom(id);
     });
   }
 

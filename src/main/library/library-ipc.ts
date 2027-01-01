@@ -1,6 +1,5 @@
 import type { Dialog, IpcMain } from 'electron';
 import { channels } from '../../contracts/ipc-channels';
-import { isFilenameSegment } from '../components/filesystem/filename';
 import type { LibraryService } from './library-service';
 import type { RomScanService } from '../scanning/rom-scan-service';
 import type { LibraryOperations } from './library-operations';
@@ -20,7 +19,7 @@ import {
 interface LibraryIpcDependencies {
   library: Pick<
     LibraryService,
-    'queryLibrary' | 'statistics' | 'fileDetails' | 'relocate' | 'remove' | 'assignSystem'
+    'queryLibrary' | 'statistics' | 'fileDetails' | 'remove' | 'assignSystem'
   >;
   scanner: Pick<RomScanService, 'scanFolder'>;
   groups: Pick<GameGroupService, 'create' | 'rename' | 'list' | 'assign' | 'remove'>;
@@ -78,22 +77,6 @@ export function registerLibraryIpc(
     );
   });
   ipcMain.handle(channels.cancelRomScan, (event, jobId: unknown) => scans.cancel(event.sender.id, jobId));
-  ipcMain.handle(
-    channels.relocateRom,
-    (_event, rawRomId: unknown, directory: unknown, entryName: unknown) => {
-      const romId = parseRomId(rawRomId);
-      if (
-        !isAbsoluteDirectoryPath(directory) ||
-        typeof entryName !== 'string' ||
-        entryName.length > 255 ||
-        !isFilenameSegment(entryName)
-      ) {
-        throw new Error('Invalid ROM relocation target.');
-      }
-      operations.assertIdle();
-      return library.relocate(romId, directory, entryName);
-    }
-  );
   ipcMain.handle(channels.removeRoms, (_event, ids: unknown) => {
     operations.assertIdle();
     return library.remove(parseRomIds(ids));

@@ -72,7 +72,6 @@ export interface LibraryApi {
   scanRoms(folder: string, systemId: string, jobId: string): Promise<RomScanReceipt>;
   cancelRomScan(jobId: string): Promise<boolean>;
   onRomScanProgress(listener: (update: { jobId: string; progress: ScanProgress }) => void): () => void;
-  relocateRom(romId: string, directory: string, entryName: string): Promise<RomData>;
   removeRoms(romIds: readonly string[]): Promise<number>;
   assignRomSystem(systemId: string, romIds: readonly string[]): Promise<number>;
   listGameGroups(): Promise<GameGroup[]>;

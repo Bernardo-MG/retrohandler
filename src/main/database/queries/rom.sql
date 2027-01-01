@@ -58,14 +58,6 @@ SELECT id, rom_id AS romId, relative_path AS relativePath, filename, bytes,
 FROM rom_files
 WHERE rom_id = ? AND relative_path = ? AND filename = ?;
 
--- name: relocateRom
-UPDATE roms SET path = ?, entry_name = ? WHERE id = ?;
-
--- name: relocateFile
-UPDATE rom_files SET relative_path = ?, filename = ?, bytes = ?, modified_at = ?,
-  inspection_status = 'pending'
-WHERE id = ?;
-
 -- name: removeRom
 DELETE FROM roms WHERE id = ?;
 
@@ -74,6 +66,3 @@ DELETE FROM games WHERE NOT EXISTS (SELECT 1 FROM roms WHERE roms.game_id = game
 
 -- name: assignSystem
 UPDATE roms SET system_id = ? WHERE id = ?;
-
--- name: setDescriptorEvidence
-UPDATE roms SET descriptor_known = ? WHERE id = ?;

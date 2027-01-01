@@ -22,7 +22,7 @@ export class LibraryService {
       'queryLibrary' | 'matchingRomIds' | 'findEntry' | 'statistics'
     >,
     private readonly identification: RomIdentificationEvaluator,
-    private readonly roms: Pick<RomRepository, 'relocate' | 'remove' | 'assignSystem'> & RomFileReader
+    private readonly roms: Pick<RomRepository, 'remove' | 'assignSystem'> & RomFileReader
   ) {}
 
   // Public methods
@@ -98,10 +98,6 @@ export class LibraryService {
       throwIfCancelled(signal);
     }
     return { items, total };
-  }
-
-  public relocate(id: string, directory: string, entryName: string) {
-    return this.roms.relocate(id, directory, entryName).toData();
   }
 
   public remove(ids: readonly string[]) {

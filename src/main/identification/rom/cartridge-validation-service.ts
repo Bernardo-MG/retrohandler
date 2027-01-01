@@ -1,5 +1,5 @@
 import path from 'node:path';
-import type { SqliteRomRepository } from '../../database/repositories/rom';
+import type { RomRepository } from '../../../domain/repositories/rom';
 import type { SystemCatalogue } from '../../systems/system-catalogue';
 import type { DatCatalogueRepository } from '../../../domain/repositories/dat-catalogue';
 import type { RomValidationRepository } from '../../../domain/repositories/rom-validation';
@@ -17,7 +17,7 @@ export class CartridgeValidationService {
     private readonly reader: Pick<IdentificationReader, 'definitionsForCatalogue'>,
     private readonly inspector: Pick<RomContentInspector, 'inspectNew'>,
     private readonly validations: RomValidationRepository,
-    private readonly roms: Pick<SqliteRomRepository, 'findRom' | 'entryPointsForRom' | 'disksForRom'>,
+    private readonly roms: Pick<RomRepository, 'findRom' | 'entryPointsForRom' | 'disksForRom'>,
     private readonly catalogues: Pick<DatCatalogueRepository, 'listDats'>,
     private readonly systems: () => SystemCatalogue
   ) {}

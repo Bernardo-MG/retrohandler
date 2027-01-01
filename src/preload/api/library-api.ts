@@ -12,7 +12,6 @@ export function createLibraryApi(client: IpcClient): LibraryApi {
     scanRoms: (folder, systemId, jobId) => client.invoke('scanRoms', folder, systemId, jobId),
     cancelRomScan: (jobId) => client.invoke('cancelRomScan', jobId),
     onRomScanProgress: (listener) => client.subscribe('onRomScanProgress', listener),
-    relocateRom: (romId, directory, entryName) => client.invoke('relocateRom', romId, directory, entryName),
     removeRoms: (romIds) => client.invoke('removeRoms', romIds),
     assignRomSystem: (systemId, romIds) => client.invoke('assignRomSystem', systemId, romIds),
     listGameGroups: () => client.invoke('listGameGroups'),

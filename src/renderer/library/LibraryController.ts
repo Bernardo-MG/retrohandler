@@ -78,7 +78,6 @@ export class LibraryController extends ControllerState<LibraryState> {
       | 'onLibraryQueryProgress'
       | 'onRomScanProgress'
       | 'queryLibrary'
-      | 'relocateRom'
       | 'removeDatCatalogue'
       | 'removeGameGroup'
       | 'removeRomArtwork'
@@ -373,11 +372,6 @@ export class LibraryController extends ControllerState<LibraryState> {
       removeGroup: (id: number) => void this.mutate(() => this.api.removeGameGroup(id)),
       open: (id: string) => void this.run(() => this.romDetail.open(id)),
       saveMetadata: (patch: MetadataPatch) => this.updateDetail(() => this.romDetail.save(patch)),
-      relocate: (id: string, entry: string) =>
-        void this.selectLocation(
-          () => this.api.chooseRomFolder(),
-          (folder) => this.updateDetail(() => this.api.relocateRom(id, folder, entry))
-        ),
       findArtwork: (type: ArtworkType) =>
         void this.run(() =>
           this.romDetail.findArtwork(type, this.preferences.getSnapshot().metadata.artwork)

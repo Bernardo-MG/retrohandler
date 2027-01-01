@@ -56,8 +56,5 @@ export function initializeLibrarySchema(executor: QueryExecutor): void {
         'Library database contains invalid relationships. Back it up and move it aside before starting.'
       );
     }
-    if (!executor.findOne('schema.hasDescriptorEvidence')) {
-      executor.executeBatch('schema.addDescriptorEvidence');
-    }
   });
 }

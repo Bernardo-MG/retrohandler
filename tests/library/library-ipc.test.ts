@@ -4,7 +4,7 @@ import { LibraryMetadataEditor } from '../../src/main/metadata/rom-metadata-edit
 import { SqliteReferenceCatalogueReader } from '../../src/main/database/repositories/reference-catalogues';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { test } from 'node:test';
 import type { IpcMainInvokeEvent } from 'electron';
@@ -279,8 +279,8 @@ async function libraryFixture(
   };
 }
 
-test('library IPC scans, browses, groups, assigns systems, relocates and removes logical releases', () =>
-  withLibrary(async ({ api, root, filename, romDirectory }) => {
+test('library IPC scans, browses, groups, assigns systems and removes logical releases', () =>
+  withLibrary(async ({ api, filename, romDirectory }) => {
     const progress: unknown[] = [];
     const unsubscribe = api.onRomScanProgress((update) => progress.push(update));
     assert.equal(await api.chooseRomFolder(), romDirectory);
@@ -301,14 +301,9 @@ test('library IPC scans, browses, groups, assigns systems, relocates and removes
     assert.equal((await api.queryLibrary({ ...query, systemId: 'snes' }, 'query3')).total, 1);
     assert.equal(await api.setGameGroup(null, [id]), 1);
     assert.deepEqual(await api.listGameGroups(), []);
-    const moved = path.join(root, 'moved');
-    await mkdir(moved);
-    await rename(filename, path.join(moved, 'Moved.nes'));
-    await assert.rejects(api.relocateRom(id, moved, '../bad'), /Invalid ROM relocation/);
-    assert.equal((await api.relocateRom(id, moved, 'Moved.nes')).id, id);
     assert.equal(await api.removeRoms([id]), 1);
     assert.equal((await api.getLibraryStatistics()).total.romCount, 0);
-    assert.equal(await readFile(path.join(moved, 'Moved.nes'), 'utf8'), 'rom');
+    assert.equal(await readFile(filename, 'utf8'), 'rom');
   }));
 
 test('library IPC applies selected metadata and independent artwork types, and rejects unsafe input', () =>

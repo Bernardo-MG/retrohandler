@@ -45,7 +45,6 @@ export const channels = {
   scanRoms: 'rom:scan',
   cancelRomScan: 'rom:scan-cancel',
   onRomScanProgress: 'rom:scan-progress',
-  relocateRom: 'rom:relocate',
   removeRoms: 'rom:remove',
   assignRomSystem: 'rom:system-assign',
   listGameGroups: 'game:list',

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { Rom } from '../../src/domain/model/rom';
 import { Game } from '../../src/domain/model/game';
@@ -485,7 +485,7 @@ test('ROM system assignment preserves physical inventory and rolls back a missin
     assert.throws(() => roms.assignSystem('nes', []), /valid ROM/);
   }));
 
-test('ROM registration and relocation return domain entities without moving physical files', () =>
+test('ROM registration returns domain entities without moving physical files', () =>
   withLibrary((_repository, executor) => {
     const root = mkdtempSync(path.join(tmpdir(), 'retrohandler-rom-'));
     try {
@@ -499,10 +499,6 @@ test('ROM registration and relocation return domain entities without moving phys
       const { id } = rom.toData();
       assert.equal(rom.toData().title, 'Game');
       assert.deepEqual(roms.findRom(id)?.toData(), rom.toData());
-      renameSync(filename, path.join(root, 'renamed.nes'));
-      const moved = roms.relocate(id, root, 'renamed.nes');
-      assert.ok(moved instanceof Rom);
-      assert.equal(moved.toData().entryName, 'renamed.nes');
       assert.equal(roms.fileDetails(id)[0].availability, 'available');
     } finally {
       rmSync(root, { recursive: true, force: true });

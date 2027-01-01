@@ -27,7 +27,6 @@ const requests = {
   chooseRomFolder: [],
   scanRoms: ['folder', 'nes', 'scan'],
   cancelRomScan: ['scan'],
-  relocateRom: ['rom', 'folder', 'game.nes'],
   removeRoms: [['rom']],
   assignRomSystem: ['nes', ['rom']],
   listGameGroups: [],
