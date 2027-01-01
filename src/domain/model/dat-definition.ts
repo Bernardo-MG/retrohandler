@@ -6,6 +6,7 @@ export interface DatGameComparisonInput {
   datId: number;
   name: string;
   parentId: number | null;
+  metadata?: Readonly<Record<string, string>>;
   entries: (DatEntryDefinition & { id: number })[];
   datName: string;
 }

@@ -1,6 +1,6 @@
 import type { QueryExecutor } from '../components/sqlite';
 
-const VERSION = 1;
+const VERSION = 2;
 const TABLES = [
   'companies',
   'dat_entries',

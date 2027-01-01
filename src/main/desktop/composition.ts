@@ -199,7 +199,9 @@ export async function createDesktop(root: string) {
     const roms = new SqliteRomRepository(database.executor);
     const reader = new SqliteLibraryRepository(database.executor);
     const games = new SqliteGameRepository(database.executor);
-    const metadata = createMetadataEditor(database.executor);
+    const references = new SqliteReferenceCatalogueReader(database.executor);
+    const metadataRepository = new SqliteRomMetadataRepository(database.executor, undefined, references);
+    const metadata = new LibraryMetadataEditor(metadataRepository, metadataRepository, references);
     const artworkReferences = new SqliteRomArtworkRepository(database.executor);
     const validations = new SqliteRomValidationRepository(database.executor);
     const identification = new IdentificationService(
@@ -239,7 +241,10 @@ export async function createDesktop(root: string) {
         validations,
         roms,
         new SqliteDatCatalogueRepository(database.executor),
-        catalogue
+        catalogue,
+        metadataRepository,
+        references,
+        (operation) => database.executor.transaction(operation)
       ),
       validations,
       ipc,
@@ -288,12 +293,4 @@ export async function createDesktop(root: string) {
     }
     throw error;
   }
-}
-
-function createMetadataEditor(
-  executor: ConstructorParameters<typeof SqliteRomMetadataRepository>[0]
-): LibraryMetadataEditor {
-  const references = new SqliteReferenceCatalogueReader(executor);
-  const repository = new SqliteRomMetadataRepository(executor, undefined, references);
-  return new LibraryMetadataEditor(repository, repository, references);
 }

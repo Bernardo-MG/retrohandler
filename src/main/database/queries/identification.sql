@@ -17,7 +17,7 @@ DELETE FROM dat_games WHERE dat_id = ?;
 DELETE FROM dat_sets WHERE id = ?;
 
 -- name: insertDatGame
-INSERT INTO dat_games (dat_id, name) VALUES (?, ?) RETURNING id;
+INSERT INTO dat_games (dat_id, name, metadata) VALUES (?, ?, ?) RETURNING id;
 
 -- name: updateDatParent
 UPDATE dat_games SET parent_id = ? WHERE id = ?;
@@ -36,7 +36,7 @@ FROM dat_sets s ORDER BY s.name, s.id;
 
 -- name: definitions
 SELECT g.id AS gameId, g.dat_id AS datId, s.name AS datName, g.name,
-  g.parent_id AS parentId, e.id AS entryId, e.filename, h.algorithm, h.hash
+  g.parent_id AS parentId, g.metadata AS metadataJson, e.id AS entryId, e.filename, h.algorithm, h.hash
 FROM dat_games g
 JOIN dat_sets s ON s.id = g.dat_id
 LEFT JOIN dat_entries e ON e.game_id = g.id

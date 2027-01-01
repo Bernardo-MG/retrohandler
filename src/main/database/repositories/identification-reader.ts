@@ -3,6 +3,7 @@ import type { DatGameComparisonInput } from '../../../domain/model/dat-definitio
 import type { FingerprintData, FingerprintAlgorithm } from '../../../domain/model/fingerprint';
 import { DatGame } from '../../../domain/model/dat-game';
 import { DatEntry } from '../../../domain/model/dat-entry';
+import { normalizeDatMetadata } from '../../../domain/model/dat-catalogue';
 import type { IdentificationReader } from '../../identification/identification-reader';
 
 import type { DatGameQuery, DatGameRecord, DatGameDetails } from '../../../contracts/dat-browse';
@@ -14,9 +15,10 @@ interface DigestRow {
   hash: string | null;
 }
 
-type DefinitionRow = Omit<DatGameComparisonInput, 'id' | 'entries'> &
+type DefinitionRow = Omit<DatGameComparisonInput, 'id' | 'entries' | 'metadata'> &
   DigestRow & {
     gameId: number;
+    metadataJson: string | null;
     entryId: number | null;
     filename: string | null;
   };
@@ -67,11 +69,7 @@ export class SqliteIdentificationReader implements IdentificationReader {
   // Private methods
 
   private definitions(
-    scope:
-      | 'definitionScope'
-      | 'datGameScope'
-      | 'catalogueDefinitionsScope'
-      | 'gameIdsScope',
+    scope: 'definitionScope' | 'datGameScope' | 'catalogueDefinitionsScope' | 'gameIdsScope',
     ...values: (string | number)[]
   ): DatGameComparisonInput[] {
     const sql = this.executor.queries.render('identification.definitions', {
@@ -88,6 +86,7 @@ export class SqliteIdentificationReader implements IdentificationReader {
           datName: row.datName,
           name: row.name,
           parentId: row.parentId,
+          ...(row.metadataJson ? { metadata: normalizeDatMetadata(JSON.parse(row.metadataJson)) } : {}),
           entries: []
         };
         games.set(row.gameId, game);

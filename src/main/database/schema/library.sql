@@ -125,6 +125,7 @@ CREATE TABLE dat_games (
   dat_id INTEGER NOT NULL REFERENCES dat_sets (id) ON DELETE CASCADE,
   name TEXT NOT NULL CHECK (length(trim(name)) > 0),
   parent_id INTEGER CHECK (parent_id IS NULL OR parent_id <> id),
+  metadata TEXT CHECK (metadata IS NULL OR (json_valid(metadata) AND json_type(metadata) = 'object')),
 
   UNIQUE (dat_id, name),
   UNIQUE (dat_id, id),

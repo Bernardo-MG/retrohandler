@@ -54,7 +54,12 @@ export class SqliteDatCatalogueRepository implements DatCatalogueRepository {
       const ids = new Map<string, number>();
       let entries = 0;
       for (const game of dat.games) {
-        const gameId = this.insert('insertDatGame', id, game.name);
+        const gameId = this.insert(
+          'insertDatGame',
+          id,
+          game.name,
+          game.metadata ? JSON.stringify(game.metadata) : null
+        );
         ids.set(game.name, gameId);
         for (const entry of game.entries) {
           const entryId = this.insert('insertDatEntry', gameId, entry.filename);

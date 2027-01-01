@@ -7,6 +7,9 @@ import type { RomValidationData } from '../../../domain/model/rom-validation';
 import { DatGame } from '../../../domain/model/dat-game';
 import { DatEntry } from '../../../domain/model/dat-entry';
 import { matchCartridge } from '../../../domain/services/cartridge-validation';
+import { agreedDatMetadata } from '../../../domain/services/dat-metadata';
+import type { RomMetadataRepository } from '../../../domain/repositories/rom-metadata';
+import type { ReferenceCatalogueReader } from '../../../domain/repositories/reference-catalogues';
 import type { IdentificationReader } from '../identification-reader';
 import type { RomContentInspector } from './content-inspector';
 import { throwIfCancelled } from '../../components/cancellation';
@@ -15,12 +18,15 @@ import { throwIfCancelled } from '../../components/cancellation';
 export class CartridgeValidationService {
 
   constructor(
-    private readonly reader: Pick<IdentificationReader, 'definitionsForCatalogue'>,
+    private readonly reader: Pick<IdentificationReader, 'definitionsForCatalogue' | 'definitionsForGames'>,
     private readonly inspector: Pick<RomContentInspector, 'inspectNew'>,
     private readonly validations: RomValidationRepository,
     private readonly roms: Pick<RomRepository, 'findRom' | 'entryPointsForRom' | 'disksForRom'>,
     private readonly catalogues: Pick<DatCatalogueRepository, 'listDats'>,
-    private readonly systems: () => SystemCatalogue
+    private readonly systems: () => SystemCatalogue,
+    private readonly metadata: Pick<RomMetadataRepository, 'update'>,
+    private readonly references: ReferenceCatalogueReader,
+    private readonly transaction: <T>(operation: () => T) => T
   ) {}
 
   public async validate(romId: string, datId: number, signal?: AbortSignal): Promise<RomValidationData[]> {
@@ -70,11 +76,33 @@ export class CartridgeValidationService {
     );
     const matches = matchCartridge(inspection.contents[0].fingerprints, games);
     throwIfCancelled(signal);
-    return this.validations.replace(
-      romId,
-      datId,
-      matches.map((game) => game.id!)
-    );
+    // Fingerprinting is finished before opening a short transaction for the two related writes.
+    return this.transaction(() => {
+      const records = this.validations.replace(
+        romId,
+        datId,
+        matches.map((game) => game.id!)
+      );
+      if (matches.length) {
+        const ids = [
+          ...new Set(
+            this.validations
+              .findForRom(romId)
+              .flatMap(({ datGameId }) => (datGameId === null ? [] : [datGameId]))
+          )
+        ];
+        const definitions = this.reader.definitionsForGames(ids);
+        if (definitions.length === ids.length) {
+          const patch = agreedDatMetadata(definitions, this.references.referenceCatalogues());
+          // A registered title may already have been edited; never replace it automatically.
+          delete patch.title;
+          if (Object.keys(patch).length) {
+            this.metadata.update(romId, patch, 'fill-missing');
+          }
+        }
+      }
+      return records;
+    });
   }
 
 }
