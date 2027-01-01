@@ -29,7 +29,7 @@ export class IdentificationService {
     private readonly datReader = new DatCatalogueReader(),
     private readonly evaluator = new CompletenessEvaluator(),
     private readonly descriptorFormats = new DiscDescriptorReader(),
-    private readonly validations?: Pick<RomValidationRepository, 'findForRom'>
+    private readonly validations?: Pick<RomValidationRepository, 'findForRom' | 'findForDat'>
   ) {}
 
   // Public methods
@@ -40,12 +40,25 @@ export class IdentificationService {
 
   /** A selected catalogue definition remains comparable even when no content matches it. */
   public async compareRom(romId: string, datGameId: number, signal?: AbortSignal): Promise<DatComparison> {
-    const files = await this.observeRom(romId, signal);
     throwIfCancelled(signal);
     const game = this.reader.findDefinitionForRom(datGameId, romId);
     if (!game) {
       throw new Error('DAT game definition not found for the ROM system.');
     }
+    if (this.validations) {
+      const exact = this.validations.findForRom(romId).some((record) => record.datGameId === datGameId);
+      return {
+        gameId: game.id,
+        datId: game.datId,
+        datName: game.datName,
+        name: game.name,
+        confidence: exact ? 'verified' : 'unknown',
+        completeness: exact
+          ? { status: 'complete', expected: 1, matched: 1, missing: 0, extra: 0, exact: true }
+          : { status: 'unknown', expected: game.entries.length, matched: 0, missing: null, extra: null, exact: false }
+      };
+    }
+    const files = await this.observeRom(romId, signal);
     return this.evaluator.compare(game, this.comparisonContext(romId, files));
   }
 
@@ -121,26 +134,21 @@ export class IdentificationService {
     if (!details) {
       return null;
     }
-    const contexts = this.recordedContexts(details.definition.datId);
     return {
       ...details,
-      recordedCoverage: this.evaluator.recordedCoverage([details.definition], contexts).get(id) ?? 'unknown'
+      recordedCoverage: this.coverageFor(details.definition.datId, [details.definition]).get(id) ?? 'unknown'
     };
   }
 
   public getDatCoverage(datId: number): DatCoverage {
     const counts: DatCoverage = { complete: 0, partial: 0, missing: 0, unknown: 0 };
-    const contexts = this.recordedContexts(datId);
-    for (const status of this.evaluator
-      .recordedCoverage(this.reader.definitionsForCatalogue(datId, ''), contexts)
-      .values()) {
+    for (const status of this.coverageFor(datId, this.reader.definitionsForCatalogue(datId, '')).values()) {
       counts[status]++;
     }
     return counts;
   }
 
   public queryDatGames(query: DatGameQuery): LibraryPage<DatGameRecord> {
-    const contexts = this.recordedContexts(query.datId);
     if (!query.coverage) {
       const page = this.reader.queryDatGames(query);
       const games = page.items.map((item) => {
@@ -150,14 +158,14 @@ export class IdentificationService {
         }
         return game.definition;
       });
-      const coverage = this.evaluator.recordedCoverage(games, contexts);
+      const coverage = this.coverageFor(query.datId, games);
       return {
         total: page.total,
         items: page.items.map((item) => ({ ...item, recordedCoverage: coverage.get(item.id) ?? 'unknown' }))
       };
     }
     const games = this.reader.definitionsForCatalogue(query.datId, query.search);
-    const coverage = this.evaluator.recordedCoverage(games, contexts);
+    const coverage = this.coverageFor(query.datId, games);
     const items = games
       .map((game) => ({
         id: game.id,
@@ -238,6 +246,14 @@ export class IdentificationService {
       })),
       matches
     };
+  }
+
+  private coverageFor(datId: number, games: ReturnType<IdentificationReader['definitionsForCatalogue']>) {
+    if (!this.validations) {
+      return this.evaluator.recordedCoverage(games, this.recordedContexts(datId));
+    }
+    const matched = new Set(this.validations.findForDat(datId).map((record) => record.datGameId));
+    return new Map(games.map((game) => [game.id, matched.has(game.id) ? 'complete' as const : 'unknown' as const]));
   }
 
   private recordedContexts(datId: number) {
