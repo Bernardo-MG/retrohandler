@@ -12,10 +12,7 @@ import { isFilenameSegment } from '../../components/filesystem/filename';
 import { childOf, resolveSafeDirectory } from '../../components/filesystem/paths';
 import { RegularFileIdentity } from '../../components/filesystem/regular-file-identity';
 import { FingerprintReader } from '../../components/hashing/fingerprint-reader';
-import type { FileInspection } from '../../../domain/model/rom-file';
-import type { FileAvailability } from '../../../domain/services/inspection-evidence';
-import type { InspectionTarget } from '../../../domain/repositories/rom';
-import { archiveEntryPath } from '../../../domain/model/rom-content';
+import type { FingerprintData } from '../../../domain/model/fingerprint';
 import { throwIfCancelled } from '../../components/cancellation';
 import { MAX_ROM_BYTES } from './limits';
 import { ChdFingerprintReader } from './chd-fingerprint';
@@ -23,12 +20,28 @@ import { streamFingerprints } from './fingerprints';
 
 const MAX_ARCHIVE_TOTAL_BYTES = 16 * 1024 * 1024 * 1024;
 
-type InspectionLocation = Pick<InspectionTarget, 'path' | 'entryName' | 'relativePath' | 'filename'>;
+interface InspectionLocation {
+  path: string;
+  entryName: string;
+  relativePath: string;
+  filename: string;
+}
 
-export interface InspectionObservation {
-  identity: RegularFileIdentity;
-  /** Null means an existing inspection still corresponds to the observed file version. */
-  inspection: FileInspection | null;
+interface FileInspection {
+  status: 'inspected' | 'unsupported';
+  contents: readonly { entryPath: string | null; bytes: number; fingerprints: readonly FingerprintData[] }[];
+}
+
+function archiveEntryPath(name: string): string {
+  const normalized = name.replace(/\\/g, '/');
+  if (
+    /[\0\r\n]/.test(normalized) ||
+    /^[A-Za-z]:/.test(normalized) ||
+    normalized.split('/').some((segment) => !segment || segment === '.' || segment === '..')
+  ) {
+    throw new Error(`Invalid archive member path: ${name}`);
+  }
+  return normalized;
 }
 
 /** Inspect every content member of one registered physical file without extracting or writing it. */
@@ -42,48 +55,24 @@ export class RomContentInspector {
 
   // Public methods
 
-  public async availability(target: InspectionTarget, signal?: AbortSignal): Promise<FileAvailability> {
-    throwIfCancelled(signal);
-    try {
-      const identity = await this.observe(target);
-      throwIfCancelled(signal);
-      return this.sameVersion(target, identity) ? 'available' : 'changed';
-    } catch (error) {
-      throwIfCancelled(signal);
-      return (error as NodeJS.ErrnoException).code === 'ENOENT' ? 'missing' : 'unavailable';
-    }
-  }
-
-  public async inspect(target: InspectionTarget, signal?: AbortSignal): Promise<InspectionObservation> {
-    throwIfCancelled(signal);
-    const identity = await this.observe(target);
-    if (target.inspectionStatus === 'inspected' && this.sameVersion(target, identity)) {
-      throwIfCancelled(signal);
-      return { identity, inspection: null };
-    }
-    return this.inspectObserved(identity, target.filename, signal);
-  }
-
   public async inspectNew(
     target: InspectionLocation,
     signal?: AbortSignal,
     directories?: Map<string, Promise<string>>
   ): Promise<FileInspection> {
     throwIfCancelled(signal);
-    const result = await this.inspectObserved(
+    return this.inspectObserved(
       await this.observe(target, directories),
       target.filename,
       signal
     );
-    return result.inspection!;
   }
 
   private async inspectObserved(
     identity: RegularFileIdentity,
     filename: string,
     signal?: AbortSignal
-  ): Promise<InspectionObservation> {
-    const { size: bytes, mtimeMs: modifiedAt } = identity.stats;
+  ): Promise<FileInspection> {
     const extension = path.extname(filename).toLowerCase();
     const contents = isArchiveExtension(extension)
       ? await this.inspectArchive(identity, signal)
@@ -94,7 +83,7 @@ export class RomContentInspector {
       contents.length && contents.every((content) => content.fingerprints.length)
         ? 'inspected'
         : 'unsupported';
-    return { identity, inspection: { bytes, modifiedAt, status, contents } };
+    return { status, contents };
   }
 
   // Private methods
@@ -223,10 +212,6 @@ export class RomContentInspector {
       throw new Error(`Path redirected or outside root: ${filename}`);
     }
     return identity;
-  }
-
-  private sameVersion(target: InspectionTarget, identity: RegularFileIdentity): boolean {
-    return identity.stats.size === target.bytes && identity.stats.mtimeMs === target.modifiedAt;
   }
 
 }

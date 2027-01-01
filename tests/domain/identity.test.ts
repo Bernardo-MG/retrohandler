@@ -5,7 +5,6 @@ import { Company } from '../../src/domain/model/company';
 import { DatCatalogue } from '../../src/domain/model/dat-catalogue';
 import { DatGame } from '../../src/domain/model/dat-game';
 import { DatEntry } from '../../src/domain/model/dat-entry';
-import { RomContent } from '../../src/domain/model/rom-content';
 import { Rom } from '../../src/domain/model/rom';
 import { RomFile } from '../../src/domain/model/rom-file';
 import { isRomId } from '../../src/domain/model/rom-identity';
@@ -81,13 +80,9 @@ test('numeric entity identities allow null before persistence and reject invalid
 });
 
 test('numeric owner and parent identities must be positive safe integers', () => {
-  const content = { id: 1, fileId: 2, entryPath: null, bytes: 4, fingerprints: [] };
   for (const id of [0, -1, 1.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1]) {
     assert.throws(() => new DatGame(1, id, 'Game', null, []), /identity/);
     assert.throws(() => new DatGame(1, 2, 'Game', id, []), /identity/);
-    assert.throws(() => new RomContent({ ...content, id }), /identity/);
-    assert.throws(() => new RomContent({ ...content, fileId: id }), /identity/);
   }
   assert.equal(new DatGame(1, 2, 'Game', 3, []).parentId, 3);
-  assert.deepEqual(new RomContent(content).toData(), content);
 });

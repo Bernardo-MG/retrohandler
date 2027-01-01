@@ -14,12 +14,6 @@ export interface RomRegistrationInput {
   disks?: readonly Omit<RomDiskData, 'id' | 'romId'>[];
 }
 
-/** Expected registered location and file version for an atomic inspection update. */
-export interface InspectionTarget extends RomFileData {
-  path: string;
-  entryName: string;
-}
-
 export interface RomRepository {
   findRom(id: string): Rom | null;
   entryPointsForRom(id: string): RomEntryPointData[];
