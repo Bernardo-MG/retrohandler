@@ -1,5 +1,5 @@
 -- name: findMetadata
-SELECT r.id AS romId, r.system_id AS systemId, r.entry_name AS entryName,
+SELECT r.id AS romId, r.system_id AS systemId,
   r.title, r.version, m.description, m.release_date AS releaseDate, m.max_players AS maxPlayers
 FROM roms r
 LEFT JOIN rom_metadata m ON m.rom_id = r.id

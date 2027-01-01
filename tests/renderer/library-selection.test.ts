@@ -8,7 +8,6 @@ function openRelease(): RomDetailState {
     detail: {
       romId: 'open',
       systemId: 'nes',
-      entryName: 'game.nes',
       title: 'Game',
       version: null,
       description: null,

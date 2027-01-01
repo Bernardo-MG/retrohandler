@@ -17,12 +17,12 @@ const MISSING = `${'a'.repeat(64)}.png`;
 
 function release(root: string, entryName: string, systemId = 'psx'): RomExportEntry {
   return {
-    id: `${systemId}/${entryName}`,
+    id: `${systemId}-${entryName}`,
     systemId,
     title: 'Logical & <Title>',
     path: root,
-    entryName,
-    files: [{ relativePath: '.', filename: entryName }],
+    entryPoints: [{ id: 1, romId: `${systemId}-${entryName}`, relativePath: entryName, label: null }],
+    disks: [],
     metadata: {
       description: 'Description & details',
       releaseDate: '1997-03',
@@ -35,7 +35,7 @@ function release(root: string, entryName: string, systemId = 'psx'): RomExportEn
   };
 }
 
-test('export emits a single record for a multi-disc release, archive and directory without copying ROMs', () =>
+test('export emits a single record for a multi-disc release, archive and executable without copying ROMs', () =>
   withTestDirectory('rh-library-retropie-', async (root) => {
     const source = path.join(root, 'roms');
     const destination = path.join(root, 'export');
@@ -46,13 +46,22 @@ test('export emits a single record for a multi-disc release, archive and directo
     await writeFile(path.join(source, 'Disc 1', 'track.bin'), 'track');
     await writeFile(path.join(source, 'Doom', 'DOOM.EXE'), 'program');
     const playlist = release(source, 'Game.m3u');
-    playlist.files = [
-      ...playlist.files,
-      { relativePath: 'Disc 1', filename: 'disc.cue' },
-      { relativePath: 'Disc 1', filename: 'track.bin' }
+    playlist.id = 'multi-disc';
+    playlist.entryPoints = [];
+    playlist.disks = [
+      { id: 2, romId: playlist.id, relativePath: 'Disc2.chd', number: 2, side: null, label: null, order: 2 },
+      {
+        id: 1,
+        romId: playlist.id,
+        relativePath: 'Disc 1/disc.cue',
+        number: 1,
+        side: null,
+        label: null,
+        order: 1
+      }
     ];
     const folder = release(source, 'Doom', 'dos');
-    folder.files = [{ relativePath: 'Doom', filename: 'DOOM.EXE' }];
+    folder.entryPoints = [{ id: 1, romId: folder.id, relativePath: 'Doom/DOOM.EXE', label: null }];
     const archive = release(path.join(root, 'offline'), 'Game.zip', 'snes');
     const cache = createTestImageCache(path.join(root, 'cache'));
     const cover = await cache.store(PNG);
@@ -74,12 +83,12 @@ test('export emits a single record for a multi-disc release, archive and directo
       overrides: {}
     });
     const receipt = await service.execute(service.plan(review, {}));
-    assert.equal(receipt.copied, 4);
+    assert.equal(receipt.copied, 5);
     assert.deepEqual(receipt.warnings, [`Cached artwork unavailable: ${MISSING}`]);
     const psx = path.join(destination, 'roms', 'psx');
     const xml = await readFile(path.join(psx, 'gamelist.xml'), 'utf8');
     assert.equal(xml.match(/<game>/g)?.length, 1);
-    assert.match(xml, /<path>\.\/Game\.m3u<\/path>/);
+    assert.match(xml, /<path>\.\/multi-disc\.m3u<\/path>/);
     assert.match(xml, /<name>Logical &amp; &lt;Title&gt;<\/name>/);
     assert.match(xml, /<desc>Description &amp; details<\/desc>/);
     assert.match(xml, /<releasedate>19970301T000000<\/releasedate>/);
@@ -91,30 +100,33 @@ test('export emits a single record for a multi-disc release, archive and directo
     assert.deepEqual(await readdir(path.join(psx, 'images')), [cover]);
     assert.match(
       await readFile(path.join(destination, 'roms', 'pc', 'gamelist.xml'), 'utf8'),
-      /<folder>\s*<path>\.\/Doom<\/path>/
+      /<game>\s*<path>\.\/Doom\/DOOM\.EXE<\/path>/
     );
     assert.match(
       await readFile(path.join(destination, 'roms', 'snes', 'gamelist.xml'), 'utf8'),
       /<path>\.\/Game\.zip<\/path>/
     );
-    await assert.rejects(stat(path.join(psx, 'Game.m3u')), { code: 'ENOENT' });
+    assert.equal(await readFile(path.join(psx, 'multi-disc.m3u'), 'utf8'), 'Disc 1/disc.cue\nDisc2.chd\n');
     await assert.rejects(stat(path.join(psx, 'Disc 1')), { code: 'ENOENT' });
     await assert.rejects(stat(path.join(destination, 'roms', 'pc', 'Doom')), { code: 'ENOENT' });
     assert.equal(await readFile(path.join(source, 'Disc 1', 'track.bin'), 'utf8'), 'track');
   }));
 
-test('folder records merge by normalized path and keep unrelated metadata', () => {
+test('executable records merge by normalized path and keep unrelated metadata', () => {
   const folder = release(path.resolve('offline'), 'Doom', 'dos');
-  folder.files = [{ relativePath: 'Doom', filename: 'DOOM.EXE' }];
+  folder.entryPoints = [{ id: 1, romId: folder.id, relativePath: 'Doom/DOOM.EXE', label: null }];
   const gamelist = new RetroPieGameList('pc');
   const old =
-    '<gameList><folder><path>./Doom/</path><name>Previous</name><favorite>true</favorite></folder><game><path>./other.sh</path><name>Other</name></game></gameList>';
+    '<gameList><game><path>./Doom/DOOM.EXE</path><name>Previous</name><favorite>true</favorite></game><game><path>./other.sh</path><name>Other</name></game></gameList>';
   const games = [{ entry: folder, image: null }];
   const xml = gamelist.merge(games, old);
-  assert.equal(xml.match(/<folder>/g)?.length, 1);
+  assert.equal(xml.match(/<game>/g)?.length, 2);
   assert.match(xml, /<name>Logical &amp; &lt;Title&gt;<\/name>/);
   assert.match(xml, /<favorite>true<\/favorite>/);
   assert.match(xml, /<name>Other<\/name>/);
   assert.equal(gamelist.merge(games, xml), xml);
-  assert.throws(() => gamelist.merge(games, old.replaceAll('folder', 'game')), /Ambiguous existing ROM path/);
+  assert.throws(
+    () => gamelist.merge(games, old.replaceAll('game>', 'folder>')),
+    /Ambiguous existing ROM path/
+  );
 });

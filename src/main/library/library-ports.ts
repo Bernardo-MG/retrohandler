@@ -6,7 +6,6 @@ import type {
   LibraryStatistics,
   GameGroup
 } from '../../contracts/library/library-browse';
-import type { RomFileDetails } from '../../contracts/library/rom-file-details';
 
 export interface LibraryReader {
   statistics(): LibraryStatistics;
@@ -20,8 +19,4 @@ export interface LibraryReader {
 
 export interface RomIdentificationEvaluator {
   evaluateRoms(ids: readonly string[], signal?: AbortSignal): Promise<Identification[]>;
-}
-
-export interface RomFileReader {
-  fileDetails(romId: string): RomFileDetails[];
 }

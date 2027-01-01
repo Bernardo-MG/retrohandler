@@ -15,8 +15,7 @@ import type { LibraryReader } from '../../library/library-ports';
 const NAMESPACE = 'library';
 const SORTS = {
   title: 'sortTitle',
-  system: 'sortSystem',
-  bytes: 'sortBytes'
+  system: 'sortSystem'
 } as const;
 
 /** Read logical releases and their optional game relationships. */
@@ -30,10 +29,9 @@ export class SqliteLibraryRepository implements LibraryReader {
     const sql = this.executor.queries.render(`${NAMESPACE}.findEntry`, {
       source: this.executor.queries.sql(`${NAMESPACE}.source`),
       columns: this.executor.queries.sql(`${NAMESPACE}.columns`),
-      details: this.executor.queries.sql(`${NAMESPACE}.details`),
-      files: this.fileTotals('WHERE rom_id = ?')
+      details: this.executor.queries.sql(`${NAMESPACE}.details`)
     });
-    return this.executor.findOne<LibraryRecord>({ sql }, romId, romId);
+    return this.executor.findOne<LibraryRecord>({ sql }, romId);
   }
 
   public findGame(id: number): GameGroup | null {
@@ -50,8 +48,7 @@ export class SqliteLibraryRepository implements LibraryReader {
       source,
       where,
       order,
-      direction,
-      files: query.sort === 'bytes' ? this.fileTotals() : ''
+      direction
     });
     return this.executor.findAll<{ id: string }>({ sql }, ...params).map(({ id }) => id);
   }
@@ -65,8 +62,7 @@ export class SqliteLibraryRepository implements LibraryReader {
       order,
       direction,
       columns: this.executor.queries.sql(`${NAMESPACE}.columns`),
-      details: this.executor.queries.sql(`${NAMESPACE}.details`),
-      files: this.fileTotals()
+      details: this.executor.queries.sql(`${NAMESPACE}.details`)
     });
     return this.executor.transaction(() => ({
       total: this.executor.findRequired<{ total: number }>({ sql: count }, ...params).total,
@@ -76,16 +72,13 @@ export class SqliteLibraryRepository implements LibraryReader {
 
   public statistics(): LibraryStatistics {
     const source = this.executor.queries.sql(`${NAMESPACE}.source`);
-    const files = this.fileTotals();
     const totals = this.executor.queries.render(`${NAMESPACE}.statistics`, {
       source,
-      files,
       system: '',
       grouping: ''
     });
     const systems = this.executor.queries.render(`${NAMESPACE}.statistics`, {
       source,
-      files,
       system: 'r.system_id AS systemId,',
       grouping: 'GROUP BY r.system_id ORDER BY r.system_id'
     });
@@ -96,10 +89,6 @@ export class SqliteLibraryRepository implements LibraryReader {
   }
 
   // Private methods
-
-  private fileTotals(scope: '' | 'WHERE rom_id = ?' = ''): string {
-    return this.executor.queries.render(`${NAMESPACE}.files`, { scope });
-  }
 
   private selection(query: LibraryQuery): {
     source: string;
@@ -122,7 +111,7 @@ export class SqliteLibraryRepository implements LibraryReader {
     const search = query.search.trim();
     if (search) {
       clauses.push(this.executor.queries.sql(`${NAMESPACE}.filterSearch`));
-      params.push(search, search, search, search);
+      params.push(search, search, search, search, search);
     }
     for (const [value, filter] of [
       [query.genre, 'filterGenre'],

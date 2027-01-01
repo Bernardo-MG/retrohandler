@@ -61,8 +61,8 @@ export async function verifyPackagedRenderer(fixture: string): Promise<void> {
       const scan = await api.scanRoms(${JSON.stringify(fixture)}, 'nes', crypto.randomUUID());
       if (scan.roms.length !== 1) return false;
       const id = scan.roms[0].id;
-      const files = await api.getRomFiles(id);
-      if (files.length !== 1 || files[0].availability !== 'available' || files[0].bytes !== 4) return false;
+      const entries = await api.getRomEntryPoints(id);
+      if (entries.length !== 1) return false;
       const page = await query();
       if (page.total !== 1 || page.items[0]?.id !== id) return false;
       await api.updateRomMetadata(id, { title: 'Acceptance updated' });

@@ -7,8 +7,7 @@ import {
   isArchiveExtension,
   type ArchiveReader
 } from '../../components/archives';
-import { statIfExists } from '../../components/filesystem/file-reader';
-import { isFilenameSegment } from '../../components/filesystem/filename';
+import { romRelativePath } from '../../../domain/model/rom-relative-path';
 import { childOf, resolveSafeDirectory } from '../../components/filesystem/paths';
 import { RegularFileIdentity } from '../../components/filesystem/regular-file-identity';
 import { FingerprintReader } from '../../components/hashing/fingerprint-reader';
@@ -22,26 +21,12 @@ const MAX_ARCHIVE_TOTAL_BYTES = 16 * 1024 * 1024 * 1024;
 
 interface InspectionLocation {
   path: string;
-  entryName: string;
   relativePath: string;
-  filename: string;
 }
 
 interface FileInspection {
   status: 'inspected' | 'unsupported';
   contents: readonly { entryPath: string | null; bytes: number; fingerprints: readonly FingerprintData[] }[];
-}
-
-function archiveEntryPath(name: string): string {
-  const normalized = name.replace(/\\/g, '/');
-  if (
-    /[\0\r\n]/.test(normalized) ||
-    /^[A-Za-z]:/.test(normalized) ||
-    normalized.split('/').some((segment) => !segment || segment === '.' || segment === '..')
-  ) {
-    throw new Error(`Invalid archive member path: ${name}`);
-  }
-  return normalized;
 }
 
 /** Inspect every content member of one registered physical file without extracting or writing it. */
@@ -61,11 +46,7 @@ export class RomContentInspector {
     directories?: Map<string, Promise<string>>
   ): Promise<FileInspection> {
     throwIfCancelled(signal);
-    return this.inspectObserved(
-      await this.observe(target, directories),
-      target.filename,
-      signal
-    );
+    return this.inspectObserved(await this.observe(target, directories), target.relativePath, signal);
   }
 
   private async inspectObserved(
@@ -115,7 +96,7 @@ export class RomContentInspector {
     const members = entries
       .filter((entry) => !entry.directory)
       .map((entry) => {
-        const entryPath = archiveEntryPath(entry.name);
+        const entryPath = romRelativePath(entry.name);
         if (paths.has(entryPath)) {
           throw new Error(`Ambiguous archive member: ${entryPath}`);
         }
@@ -180,28 +161,16 @@ export class RomContentInspector {
     };
     if (
       !path.isAbsolute(target.path) ||
-      !isFilenameSegment(target.filename) ||
-      !isFilenameSegment(target.entryName) ||
       path.isAbsolute(target.relativePath) ||
       !!path.win32.parse(target.relativePath).root ||
-      target.relativePath.split(/[/\\]/).includes('..') ||
-      target.relativePath !== path.normalize(target.relativePath)
+      romRelativePath(target.relativePath) !== target.relativePath
     ) {
       throw new Error('Invalid registered physical file path.');
     }
     const root = await resolveDirectory(target.path);
-    const filename = path.resolve(root, target.relativePath, target.filename);
+    const filename = path.resolve(root, target.relativePath);
     if (path.relative(root, target.path) || !childOf(root, filename)) {
       throw new Error('Physical file is outside the registered ROM directory.');
-    }
-    const entry = path.join(root, target.entryName);
-    const entryInfo = await statIfExists(entry);
-    if (
-      entryInfo &&
-      ((!entryInfo.isDirectory() && !entryInfo.isFile()) ||
-        (entryInfo.isDirectory() && !childOf(entry, filename)))
-    ) {
-      throw new Error('Physical file is outside the ROM entry boundary.');
     }
     const directory = await resolveDirectory(path.dirname(filename));
     if (path.relative(directory, path.dirname(filename))) {

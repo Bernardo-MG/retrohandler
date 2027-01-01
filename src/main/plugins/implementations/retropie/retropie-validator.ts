@@ -83,7 +83,7 @@ export class RetroPieValidator implements ExportValidator {
     return { references, validation };
   }
 
-  /** Check physical companion paths and reserved outputs after collision resolution. */
+  /** Check registered launch paths and reserved outputs after collision resolution. */
   public validateFolderExport({ folder, entries, includeArtwork }: FolderExport): void {
     this.validateFolder(folder);
     const hasArtwork =

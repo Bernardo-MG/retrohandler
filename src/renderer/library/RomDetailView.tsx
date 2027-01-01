@@ -72,25 +72,26 @@ export function RomDetailView({ model: m }: { model: ReturnType<typeof useLibrar
         {(['overview', 'files', 'identification', 'artwork'] as const).map((section) => (
           <button key={section} aria-pressed={tab === section} onClick={() => setTab(section)}>
             <InspectorIcon name={section} />
-            {section === 'identification' ? 'DAT matches' : section}
+            {section === 'identification' ? 'DAT matches' : section === 'files' ? 'Launch paths' : section}
           </button>
         ))}
       </nav>
       <section hidden={tab !== 'files'}>
-        <div className="inspector-section-heading">
-          <h3>Files</h3>
-          <span>
-            {m.files.length} {m.files.length === 1 ? 'file' : 'files'}
-          </span>
-        </div>
+        <h3>Entry points</h3>
         <ul className="inspector-file-list">
-          {m.files.map((f) => (
-            <li key={f.id}>
-              <InspectorIcon name={/\.(zip|7z|rar)$/i.test(f.filename) ? 'archive' : 'files'} size={20} />
-              <div>
-                <strong>{f.filename}</strong>
-                {f.relativePath !== '.' && f.relativePath && <small>{f.relativePath}</small>}
-              </div>
+          {m.entryPoints.map((entry) => (
+            <li key={entry.id}>
+              {entry.label ? `${entry.label}: ` : ''}
+              {entry.relativePath}
+            </li>
+          ))}
+        </ul>
+        <h3>Disks</h3>
+        <ul className="inspector-file-list">
+          {m.disks.map((disk) => (
+            <li key={disk.id}>
+              {disk.label ? `${disk.label}: ` : ''}
+              {disk.relativePath}
             </li>
           ))}
         </ul>

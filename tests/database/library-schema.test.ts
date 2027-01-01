@@ -19,7 +19,7 @@ test('open and reopen the initial library schema with all reference catalogues a
         executor.findRequired<{ count: number }>({
           sql: "SELECT count(*) AS count FROM sqlite_master WHERE type = 'table' AND name NOT GLOB 'sqlite_*'"
         }).count,
-        21
+        20
       );
       for (const table of ['genres', 'regions', 'languages']) {
         assert.ok(
@@ -28,12 +28,11 @@ test('open and reopen the initial library schema with all reference catalogues a
         );
       }
       executor.execute(
-        { sql: 'INSERT INTO roms (id, system_id, title, path, entry_name) VALUES (?, ?, ?, ?, ?)' },
+        { sql: 'INSERT INTO roms (id, system_id, title, path) VALUES (?, ?, ?, ?)' },
         'r',
         'nes',
         'Game',
-        root,
-        'game.nes'
+        root
       );
       assert.deepEqual(executor.findAll({ sql: 'PRAGMA foreign_key_check' }), []);
     } finally {
@@ -140,8 +139,8 @@ test('deleting a game ungroups its ROMs while deleting a ROM removes only its ow
       const executor = database.executor;
       for (const sql of [
         "INSERT INTO games VALUES (1, 'Group')",
-        "INSERT INTO roms (id, game_id, system_id, title, version, path, entry_name) VALUES ('r', 1, 'nes', 'ROM', NULL, '/games', 'r.nes')",
-        "INSERT INTO rom_files (id, rom_id, relative_path, filename, bytes) VALUES (1, 'r', '.', 'r.nes', 1)",
+        "INSERT INTO roms (id, game_id, system_id, title, version, path) VALUES ('r', 1, 'nes', 'ROM', NULL, '/games')",
+        "INSERT INTO rom_entry_points (id, rom_id, relative_path, label) VALUES (1, 'r', 'r.nes', NULL)",
         "INSERT INTO rom_metadata (rom_id, description) VALUES ('r', 'Description')",
         "INSERT INTO rom_artworks VALUES ('r', 'cover', 'image.png')",
         "INSERT INTO companies VALUES (1, 'Company')",
@@ -168,12 +167,13 @@ test('deleting a game ungroups its ROMs while deleting a ROM removes only its ow
         null
       );
       assert.equal(
-        executor.findRequired<{ count: number }>({ sql: 'SELECT count(*) AS count FROM rom_files' }).count,
+        executor.findRequired<{ count: number }>({ sql: 'SELECT count(*) AS count FROM rom_entry_points' })
+          .count,
         1
       );
       executor.execute({ sql: "DELETE FROM roms WHERE id = 'r'" });
       for (const table of [
-        'rom_files',
+        'rom_entry_points',
         'rom_metadata',
         'rom_artworks',
         'rom_developers',
@@ -204,8 +204,8 @@ test('DAT ownership permits multiple match candidates and rolls back cross-catal
     try {
       const executor = database.executor;
       for (const sql of [
-        "INSERT INTO roms (id, game_id, system_id, title, version, path, entry_name) VALUES ('r', NULL, 'nes', 'ROM', NULL, '/games', 'r.nes')",
-        "INSERT INTO rom_files (id, rom_id, relative_path, filename, bytes) VALUES (1, 'r', '.', 'r.nes', 1)",
+        "INSERT INTO roms (id, game_id, system_id, title, version, path) VALUES ('r', NULL, 'nes', 'ROM', NULL, '/games')",
+        "INSERT INTO rom_entry_points (id, rom_id, relative_path, label) VALUES (1, 'r', 'r.nes', NULL)",
         "INSERT INTO dat_sets VALUES (1, 'First', 'nes'), (2, 'Second', 'nes')",
         "INSERT INTO dat_games VALUES (1, 1, 'Parent', NULL), (2, 1, 'Child', 1), (3, 2, 'Parent', NULL)",
         "INSERT INTO dat_entries VALUES (1, 1, 'a'), (2, 2, 'a'), (3, 3, 'a')",
@@ -214,7 +214,10 @@ test('DAT ownership permits multiple match candidates and rolls back cross-catal
       ]) {
         executor.execute({ sql });
       }
-      assert.throws(() => executor.execute({ sql: "INSERT INTO rom_validations VALUES (4, 'r', 1, 1)" }), /UNIQUE/i);
+      assert.throws(
+        () => executor.execute({ sql: "INSERT INTO rom_validations VALUES (4, 'r', 1, 1)" }),
+        /UNIQUE/i
+      );
       assert.throws(
         () => executor.execute({ sql: "INSERT INTO dat_games VALUES (4, 2, 'Invalid', 1)" }),
         /FOREIGN KEY/i
@@ -236,13 +239,7 @@ test('DAT ownership permits multiple match candidates and rolls back cross-catal
         [1, 2, 3]
       );
       executor.execute({ sql: 'DELETE FROM dat_sets WHERE id = 1' });
-      for (const table of [
-        'dat_sets',
-        'dat_games',
-        'dat_entries',
-        'dat_fingerprints',
-        'rom_validations',
-      ]) {
+      for (const table of ['dat_sets', 'dat_games', 'dat_entries', 'dat_fingerprints', 'rom_validations']) {
         assert.equal(
           executor.findRequired<{ count: number }>({ sql: `SELECT count(*) AS count FROM ${table}` }).count,
           1,

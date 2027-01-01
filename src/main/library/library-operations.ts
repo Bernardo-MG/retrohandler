@@ -1,4 +1,4 @@
-/** Serialize operations that mutate the library or depend on a stable inventory during writes. */
+/** Serialize operations that mutate the library or depend on a stable catalogue during writes. */
 export class LibraryOperations {
 
   private active: string | null = null;

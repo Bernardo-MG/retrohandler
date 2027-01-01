@@ -34,8 +34,7 @@ function rom(): Rom {
     systemId: 'nes',
     title: current.title,
     version: current.version,
-    path: '/roms',
-    entryName: 'game.nes'
+    path: '/roms'
   });
 }
 

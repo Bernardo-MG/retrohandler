@@ -10,10 +10,9 @@ export interface RomData {
   title: string;
   version: string | null;
   path: string;
-  entryName: string;
 }
 
-/** A release owns its title and version; location and membership are persisted separately. */
+/** A release owns its title, version, base directory and optional game membership. */
 export class Rom {
 
   private state: RomData;
@@ -24,11 +23,7 @@ export class Rom {
       !isSystemId(data.systemId) ||
       (data.gameId !== null && !isNumericId(data.gameId)) ||
       !data.path ||
-      data.path.includes('\0') ||
-      !data.entryName ||
-      data.entryName === '.' ||
-      data.entryName === '..' ||
-      /[/\\\0]/.test(data.entryName)
+      data.path.includes('\0')
     ) {
       throw new Error('Invalid ROM identity or location.');
     }

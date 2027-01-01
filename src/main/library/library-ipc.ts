@@ -19,7 +19,7 @@ import {
 interface LibraryIpcDependencies {
   library: Pick<
     LibraryService,
-    'queryLibrary' | 'statistics' | 'fileDetails' | 'remove' | 'assignSystem'
+    'queryLibrary' | 'statistics' | 'entryPointsForRom' | 'disksForRom' | 'remove' | 'assignSystem'
   >;
   scanner: Pick<RomScanService, 'scanFolder'>;
   groups: Pick<GameGroupService, 'create' | 'rename' | 'list' | 'assign' | 'remove'>;
@@ -55,7 +55,10 @@ export function registerLibraryIpc(
     queries.cancel(event.sender.id, jobId)
   );
   ipcMain.handle(channels.getLibraryStatistics, () => library.statistics());
-  ipcMain.handle(channels.getRomFiles, (_event, romId: unknown) => library.fileDetails(parseRomId(romId)));
+  ipcMain.handle(channels.getRomEntryPoints, (_event, romId: unknown) =>
+    library.entryPointsForRom(parseRomId(romId))
+  );
+  ipcMain.handle(channels.getRomDisks, (_event, romId: unknown) => library.disksForRom(parseRomId(romId)));
   ipcMain.handle(channels.chooseRomFolder, async () => {
     const result = await dialog.showOpenDialog({ properties: ['openDirectory'] });
     return result.canceled ? null : (result.filePaths[0] ?? null);

@@ -3,21 +3,35 @@ import type { RomRegistrationInput } from '../../domain/repositories/rom';
 import { romRelativePath } from '../../domain/model/rom-relative-path';
 import type { DiscDescriptorReader } from '../rom/disc-descriptor-reader';
 
-const DISKS = new Set(['.cue', '.gdi', '.chd', '.iso', '.adf', '.d64', '.d71', '.d81', '.fdi', '.dsk', '.imd', '.ipf', '.fds']);
+const DISKS = new Set([
+  '.cue',
+  '.gdi',
+  '.chd',
+  '.iso',
+  '.adf',
+  '.d64',
+  '.d71',
+  '.d81',
+  '.fdi',
+  '.dsk',
+  '.imd',
+  '.ipf',
+  '.fds'
+]);
 
 /** Derive launch paths from discovery, without opening additional files. */
 export function discoverLaunchPaths(
-  rom: RomRegistrationInput,
+  rom: RomRegistrationInput & { entry: string; files: readonly string[]; directory: boolean },
   graph: ReadonlyMap<string, readonly string[]>,
   key: (filename: string) => string,
   descriptors: Pick<DiscDescriptorReader, 'isPlaylist' | 'supports'>,
   autoSelectEntryPoint: boolean
 ): Pick<RomRegistrationInput, 'entryPoints' | 'disks'> {
-  const entry = path.join(rom.path, rom.entryName);
+  const entry = rom.entry;
   const relative = (filename: string) => romRelativePath(path.relative(rom.path, filename));
   const extension = (filename: string) => path.extname(filename).toLowerCase();
   const isDisk = (filename: string) => DISKS.has(extension(filename)) || descriptors.supports(filename);
-  const entryIsFile = rom.files.some((filename) => key(filename) === key(entry));
+  const entryIsFile = !rom.directory;
   const entries: string[] = [];
   const disks: string[] = [];
   if (entryIsFile) {

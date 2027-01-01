@@ -51,7 +51,7 @@ test('library, export, metadata and window preferences survive a new store', () 
       ...defaultSettings().library,
       search: 'Mario',
       systemId: 'nes',
-      sort: 'bytes' as const,
+      sort: 'system' as const,
       descending: true,
       identification: 'verified' as const,
       view: 'grid' as const

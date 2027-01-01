@@ -105,7 +105,7 @@ test('RetroPie stages each requested artwork once and references only available 
       [`./images/${firstId}`, `./images/${firstId}`]
     );
     for (const game of entries) {
-      assert.ok(xml.includes(`<path>./${game.entryName}</path>`));
+      assert.ok(xml.includes(`<path>./${game.entryPoints[0].relativePath}</path>`));
     }
   }));
 

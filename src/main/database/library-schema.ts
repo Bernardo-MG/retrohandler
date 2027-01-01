@@ -15,7 +15,6 @@ const TABLES = [
   'rom_developers',
   'rom_disks',
   'rom_entry_points',
-  'rom_files',
   'rom_genres',
   'rom_languages',
   'rom_metadata',

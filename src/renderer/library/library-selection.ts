@@ -3,12 +3,14 @@ import type {
   RomArtworkData,
   ArtworkCandidate
 } from '../../contracts/metadata/rom-metadata';
-import type { RomFileDetails } from '../../contracts/library/rom-file-details';
+import type { RomEntryPointData } from '../../domain/model/rom-entry-point';
+import type { RomDiskData } from '../../domain/model/rom-disk';
 import type { Identification } from '../../contracts/identification';
 
 export interface RomDetailState {
   detail: RomMetadataDetails | null;
-  files: RomFileDetails[];
+  entryPoints: RomEntryPointData[];
+  disks: RomDiskData[];
   identity: Identification | null;
   artworks: RomArtworkData[];
   candidates: ArtworkCandidate[];
@@ -26,7 +28,7 @@ export class LibrarySelection {
   }
 
   public static emptyDetail(): RomDetailState {
-    return { detail: null, files: [], identity: null, artworks: [], candidates: [] };
+    return { detail: null, entryPoints: [], disks: [], identity: null, artworks: [], candidates: [] };
   }
 
   public static withCandidates(

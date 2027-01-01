@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Rom } from '../../src/domain/model/rom';
-import { RomFile } from '../../src/domain/model/rom-file';
+import { RomEntryPoint } from '../../src/domain/model/rom-entry-point';
 import { RomMetadata } from '../../src/domain/model/rom-metadata';
 
 test('domain snapshots survive structured cloning and validated reconstruction', () => {
@@ -11,17 +11,13 @@ test('domain snapshots survive structured cloning and validated reconstruction',
     systemId: 'nes',
     title: ' Game ',
     version: null,
-    path: '/roms',
-    entryName: 'game.nes'
+    path: '/roms'
   });
-  const file = new RomFile({
+  const file = new RomEntryPoint({
     id: 2,
     romId: 'rom',
-    relativePath: '.',
-    filename: 'game.nes',
-    bytes: 4,
-    modifiedAt: 1,
-    inspectionStatus: 'inspected'
+    relativePath: 'game.nes',
+    label: null
   });
   const catalogues = { genres: [], regions: [], languages: [] };
   const metadata = new RomMetadata(
@@ -43,34 +39,33 @@ test('domain snapshots survive structured cloning and validated reconstruction',
     metadata: metadata.toData()
   });
   assert.deepEqual(new Rom(snapshot.rom).toData(), rom.toData());
-  assert.deepEqual(new RomFile(snapshot.file).toData(), file.toData());
+  assert.deepEqual(new RomEntryPoint(snapshot.file).toData(), file.toData());
   assert.deepEqual(new RomMetadata(snapshot.metadata, catalogues).toData(), metadata.toData());
   assert.equal(snapshot.file.romId, snapshot.rom.id);
   snapshot.rom.title = 'Changed';
   assert.equal(rom.toData().title, 'Game');
 });
 
-test('ROM identity and registered file location reject invalid intrinsic values', () => {
+test('ROM identity and registered launch path reject invalid intrinsic values', () => {
   const rom = {
     id: 'rom',
     gameId: null,
     systemId: 'nes',
     title: 'Game',
     version: null,
-    path: '/roms',
-    entryName: 'game.nes'
+    path: '/roms'
   };
   assert.throws(() => new Rom({ ...rom, id: '' }), /Invalid ROM identity/);
   assert.throws(() => new Rom({ ...rom, gameId: 0 }), /Invalid ROM identity/);
-  assert.throws(() => new Rom({ ...rom, entryName: '../game.nes' }), /Invalid ROM identity/);
-  const file = new RomFile({
+  assert.throws(() => new Rom({ ...rom, path: '' }), /Invalid ROM identity/);
+  const file = new RomEntryPoint({
     id: 1,
     romId: 'rom',
-    relativePath: '.',
-    filename: 'game.nes',
-    bytes: 4,
-    modifiedAt: 1,
-    inspectionStatus: 'inspected'
+    relativePath: 'game.nes',
+    label: null
   });
-  assert.throws(() => new RomFile({ ...file.toData(), filename: '../game.nes' }), /Invalid registered physical file/);
+  assert.throws(
+    () => new RomEntryPoint({ ...file.toData(), relativePath: '../game.nes' }),
+    /Invalid ROM relative path/
+  );
 });

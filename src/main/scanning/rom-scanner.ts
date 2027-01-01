@@ -16,13 +16,12 @@ const MAX_FILES = 250_000;
 const MAX_WARNINGS = 10_000;
 const FOLDER_SYSTEMS = new Set(['dos', 'scummvm']);
 
-/** A discovered release and its absolute physical file paths. */
-export type DiscoveredRom = RomRegistrationInput;
+type Discovery = RomRegistrationInput & { entry: string; files: readonly string[]; directory: boolean };
 
 export interface RomScanResult {
   root: string;
   systemId: string;
-  roms: DiscoveredRom[];
+  roms: RomRegistrationInput[];
   ignored: number;
   warnings: ScanWarning[];
 }
@@ -90,22 +89,20 @@ export class RomScanner {
       for (const filename of listing.files) {
         throwIfCancelled(options.signal, 'Scan cancelled.');
         const key = fileKey(filename);
-        if (!options.registeredFiles?.has(key)) {
-          if (files.has(key)) {
-            throw new Error(`Duplicate filesystem location: ${filename}`);
-          }
-          if (files.size >= MAX_FILES) {
-            throw new Error(`Scan limit (${MAX_FILES.toLocaleString()} files) exceeded.`);
-          }
-          files.set(key, filename);
+        if (files.has(key)) {
+          throw new Error(`Duplicate filesystem location: ${filename}`);
         }
+        if (files.size >= MAX_FILES) {
+          throw new Error(`Scan limit (${MAX_FILES.toLocaleString()} files) exceeded.`);
+        }
+        files.set(key, filename);
       }
       report(listing.directory);
       await setImmediate();
     }
     progress.phase = 'preparing';
     report(root);
-    const roms: DiscoveredRom[] = [];
+    const roms: Discovery[] = [];
     const remaining = this.collectDirectories(root, system, files, roms);
     const candidates = [...remaining.values()]
       .filter((filename) => this.accepts(filename, system))
@@ -114,28 +111,20 @@ export class RomScanner {
     const pending = candidates.filter((filename) => this.isDescriptor(filename));
     const scheduled = new Set(pending.map(fileKey));
     const referenced = new Set<string>();
-    const incomplete = new Set<string>();
     let references = 0;
     for (const filename of pending) {
       throwIfCancelled(options.signal, 'Scan cancelled.');
       await assertUnredirectedPath(root, filename);
       const dependencies: string[] = [];
       const names = await this.descriptors.readReferences(filename);
-      if (!names.size) {
-        incomplete.add(fileKey(filename));
-      }
       for (const name of names) {
         throwIfCancelled(options.signal, 'Scan cancelled.');
         if (++references > MAX_FILES) {
           throw new Error('Scan descriptor reference limit exceeded.');
         }
         const target = this.descriptors.resolveReference(root, filename, name);
-        if (options.registeredFiles?.has(fileKey(target))) {
-          throw new Error(`Descriptor references an already registered ROM file: ${name}`);
-        }
         const actual = remaining.get(fileKey(target));
         if (actual === undefined) {
-          incomplete.add(fileKey(filename));
           warn(filename, new Error(`Missing descriptor dependency: ${name}`));
         } else {
           dependencies.push(actual);
@@ -164,9 +153,7 @@ export class RomScanner {
           }
           claimed.add(key);
         }
-        roms.push({
-          ...this.release(system.id, filename, members),
-        });
+        roms.push(this.release(system.id, filename, members));
         progress.romsFound = roms.length;
         if (roms.length % 50 === 0) {
           report(filename);
@@ -179,17 +166,21 @@ export class RomScanner {
       throw new Error('Circular disc descriptor or playlist references.');
     }
     const ignored = remaining.size - claimed.size;
-    for (const rom of roms) {
-      Object.assign(
-        rom,
-        discoverLaunchPaths(rom, graph, fileKey, this.descriptors, system.autoSelectEntryPoint === true)
-      );
-    }
-    roms.sort((left, right) => left.title.localeCompare(right.title));
+    const releases = roms.map(({ entry, files, directory, ...rom }) => ({
+      ...rom,
+      ...discoverLaunchPaths(
+        { ...rom, entry, files, directory },
+        graph,
+        fileKey,
+        this.descriptors,
+        system.autoSelectEntryPoint === true
+      )
+    }));
+    releases.sort((left, right) => left.title.localeCompare(right.title));
     progress.romsFound = roms.length;
     progress.ignored = ignored;
     report(root);
-    return { root, systemId, roms, ignored, warnings };
+    return { root, systemId, roms: releases, ignored, warnings };
   }
 
   // Private methods
@@ -208,7 +199,7 @@ export class RomScanner {
     root: string,
     system: SystemDefinition,
     files: ReadonlyMap<string, string>,
-    roms: DiscoveredRom[]
+    roms: Discovery[]
   ): ReadonlyMap<string, string> {
     if (!FOLDER_SYSTEMS.has(system.id)) {
       return files;
@@ -227,8 +218,9 @@ export class RomScanner {
     }
     for (const [entryName, members] of groups) {
       roms.push({
-        path: root,
-        entryName,
+        path: path.join(root, entryName),
+        entry: path.join(root, entryName),
+        directory: true,
         systemId: system.id,
         title: entryName.trim() || entryName,
         files: members.sort()
@@ -279,11 +271,12 @@ export class RomScanner {
     return this.descriptors.supports(filename) || this.descriptors.isPlaylist(filename);
   }
 
-  private release(systemId: string, filename: string, files: readonly string[]): DiscoveredRom {
+  private release(systemId: string, filename: string, files: readonly string[]): Discovery {
     const entryName = path.basename(filename);
     return {
       path: path.dirname(filename),
-      entryName,
+      entry: filename,
+      directory: false,
       title: path.parse(entryName).name.trim() || entryName,
       systemId,
       files

@@ -20,6 +20,7 @@ import { registerImageProtocol, type ImageProtocolOptions } from './protocols/im
 import {
   openLibraryDatabase,
   SqliteRomRepository,
+  SqliteRomValidationRepository,
   SqliteLibraryRepository,
   SqliteGameRepository,
   SqliteIdentificationReader,
@@ -56,7 +57,6 @@ import { registerSettingsIpc } from '../settings/settings-ipc';
 import { SystemConfigurationStore } from '../systems/system-configuration-store';
 import { registerSystemsIpc } from '../systems/systems-ipc';
 import { RomScanner } from '../scanning';
-import { SqliteRomValidationRepository } from '../database/repositories/rom-validation';
 import { CartridgeValidationService } from '../identification/rom/cartridge-validation-service';
 import { registerValidationIpc } from '../identification/validation-ipc';
 

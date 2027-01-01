@@ -176,7 +176,7 @@ test('preparation lists conflicts across folders and protectedRoots without writ
         candidates: entries.slice(0, 3).map((rom) => ({
           id: rom.id,
           source: rom.path,
-          path: path.join(rom.path, rom.entryName)
+          path: path.join(rom.path, rom.entryPoints[0].relativePath)
         }))
       }
     ]);
@@ -451,7 +451,7 @@ test('unavailable artwork references do not exclude ROMs from export', async () 
     });
     const xml = await readFile(path.join(dst, 'roms', 'nes', 'gamelist.xml'), 'utf8');
     for (const game of games) {
-      assert.ok(xml.includes(`<path>./${game.entryName}</path>`));
+      assert.ok(xml.includes(`<path>./${game.entryPoints[0].relativePath}</path>`));
     }
     assert.doesNotMatch(xml, /<image>/);
     assert.deepEqual(await readdir(path.join(dst, 'roms', 'nes')), ['gamelist.xml']);
@@ -478,7 +478,8 @@ test('export preserves stored ROM filenames regardless of archive format', async
 
 test('preparation reports unsupported filenames and rejects generated file collisions', async () =>
   fixture(async (root, src, dst) => {
-    const invalid = { ...entry(src, 'Invalid.zip'), entryName: '../Invalid.zip' };
+    const invalid = entry(src, 'Invalid.zip');
+    invalid.entryPoints = [{ ...invalid.entryPoints[0], relativePath: '../Invalid.zip' }];
     const entries = [entry(src, 'Valid.zip'), invalid];
     const service = retroPieExportService(
       new ExportInputPreparer(library(entries), protectedRoots()),
@@ -488,7 +489,7 @@ test('preparation reports unsupported filenames and rejects generated file colli
     assert.deepEqual((await service.prepare(request)).validation, {
       exportableRoms: 1,
       skippedRoms: 1,
-      warnings: ['Invalid ROM entry or empty physical inventory: ../Invalid.zip'],
+      warnings: ['Invalid ROM relative path.'],
       collisions: []
     });
     entries.push(entry(src, 'GAMELIST.XML'));

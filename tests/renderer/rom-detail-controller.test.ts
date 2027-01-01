@@ -13,7 +13,8 @@ test('closing a release invalidates a pending detail request', async () => {
       new Promise<RomMetadataDetails>((done) => {
         resolve = done;
       }),
-    getRomFiles: async () => [],
+    getRomEntryPoints: async () => [],
+    getRomDisks: async () => [],
     getRomIdentification: async () => null,
     listRomArtworks: async () => []
   } as unknown as DesktopApi;
@@ -28,7 +29,8 @@ test('closing a release invalidates a pending detail request', async () => {
 test('removing the open release clears detail state', async () => {
   const api = {
     getRomMetadata: async () => detail,
-    getRomFiles: async () => [],
+    getRomEntryPoints: async () => [],
+    getRomDisks: async () => [],
     getRomIdentification: async () => null,
     listRomArtworks: async () => []
   } as unknown as DesktopApi;

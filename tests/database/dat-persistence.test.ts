@@ -12,15 +12,28 @@ test('DAT changes invalidate validation records atomically', () =>
     const database = openLibraryDatabase(path.join(root, 'library.sqlite'), sqliteTestAdapter);
     try {
       const executor = database.executor;
-      executor.execute('rom.insertRom', 'rom', 'nes', 'Release', root, 'a.nes');
+      executor.execute('rom.insertRom', 'rom', 'nes', 'Release', root);
       const dats = new SqliteDatCatalogueRepository(executor);
       const validations = new SqliteRomValidationRepository(executor);
-      const definition = { name: 'Catalogue', games: [{ name: 'Release', parent: null, entries: [{ filename: 'a.nes', fingerprints: [{ algorithm: 'sha1' as const, hash: 'a'.repeat(40) }] }] }] };
+      const definition = {
+        name: 'Catalogue',
+        games: [
+          {
+            name: 'Release',
+            parent: null,
+            entries: [
+              { filename: 'a.nes', fingerprints: [{ algorithm: 'sha1' as const, hash: 'a'.repeat(40) }] }
+            ]
+          }
+        ]
+      };
       const dat = dats.importDat(definition, 'nes', false)!;
       const original = validations.replace('rom', dat.id, []);
       assert.equal(dats.importDat(definition, 'nes', false), null);
       assert.deepEqual(validations.findForRom('rom'), original);
-      executor.execute({ sql: "CREATE TRIGGER reject_game BEFORE INSERT ON dat_games BEGIN SELECT RAISE(ABORT, 'rejected'); END" });
+      executor.execute({
+        sql: "CREATE TRIGGER reject_game BEFORE INSERT ON dat_games BEGIN SELECT RAISE(ABORT, 'rejected'); END"
+      });
       assert.throws(() => dats.importDat(definition, 'nes', true), /rejected/);
       assert.deepEqual(validations.findForRom('rom'), original);
       executor.execute({ sql: 'DROP TRIGGER reject_game' });

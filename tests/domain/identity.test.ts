@@ -6,38 +6,34 @@ import { DatCatalogue } from '../../src/domain/model/dat-catalogue';
 import { DatGame } from '../../src/domain/model/dat-game';
 import { DatEntry } from '../../src/domain/model/dat-entry';
 import { Rom } from '../../src/domain/model/rom';
-import { RomFile } from '../../src/domain/model/rom-file';
+import { RomEntryPoint } from '../../src/domain/model/rom-entry-point';
 import { isRomId } from '../../src/domain/model/rom-identity';
 import { isSystemId } from '../../src/domain/model/system-identity';
 
-test('ROM identity is consistent across releases and registered files', () => {
+test('ROM identity is consistent across releases and entry points', () => {
   const rom = {
     id: 'rom',
     gameId: null,
     systemId: 'nes',
     title: 'Game',
     version: null,
-    path: '/roms',
-    entryName: 'game.nes'
+    path: '/roms'
   };
   const file = {
     id: 1,
     romId: 'rom',
-    relativePath: '.',
-    filename: 'game.nes',
-    bytes: 4,
-    modifiedAt: null,
-    inspectionStatus: 'pending' as const
+    relativePath: 'game.nes',
+    label: null
   };
   for (const id of ['', 'a'.repeat(129), 'a\0b']) {
     assert.equal(isRomId(id), false);
     assert.throws(() => new Rom({ ...rom, id }));
-    assert.throws(() => new RomFile({ ...file, romId: id }));
+    assert.throws(() => new RomEntryPoint({ ...file, romId: id }));
   }
   for (const id of ['rom', 'a'.repeat(128)]) {
     assert.equal(isRomId(id), true);
     assert.equal(new Rom({ ...rom, id }).toData().id, id);
-    assert.equal(new RomFile({ ...file, romId: id }).toData().romId, id);
+    assert.equal(new RomEntryPoint({ ...file, romId: id }).toData().romId, id);
   }
 });
 
@@ -48,8 +44,7 @@ test('ROM system identity follows the catalogue identifier rules', () => {
     systemId: 'nes',
     title: 'Game',
     version: null,
-    path: '/roms',
-    entryName: 'game.nes'
+    path: '/roms'
   };
   for (const systemId of ['', 'NES', 'a/b', 'constructor', 'prototype', 'a'.repeat(65)]) {
     assert.equal(isSystemId(systemId), false);

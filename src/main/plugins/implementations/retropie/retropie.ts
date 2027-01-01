@@ -16,6 +16,7 @@ import { RetroPieValidator } from './retropie-validator';
 import { createDefaultSystemCatalogue, type SystemCatalogue } from '../../../systems';
 import type { RomExportEntry } from '../../capabilities';
 import { RetroPieArtwork } from './retropie-artwork';
+import { RetroPieReference } from './retropie-reference';
 
 const MAX_XML_BYTES = 32 * 1024 * 1024;
 const MAX_FOLDER_BYTES = 256 * 1024 * 1024;
@@ -67,6 +68,13 @@ export class RetroPie implements Exporter, ExportValidator {
         ) {
           marquee = artwork.marquee;
         }
+      }
+      const reference = new RetroPieReference(entry);
+      if (reference.playlist !== null) {
+        const target = path.posix.join(retroPiePaths.folder(folder), reference.name);
+        const content = Buffer.from(reference.playlist, 'utf8');
+        const previous = await destination.readFile(target, MAX_XML_BYTES);
+        await batch.add({ path: target, content, previous, maxBytes: MAX_XML_BYTES });
       }
       games.push({ entry, image, marquee });
     }

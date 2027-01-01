@@ -9,19 +9,16 @@ import { throwIfCancelled } from '../components/cancellation';
 export class RomScanService {
 
   constructor(
-    private readonly repository: Pick<RomRepository, 'register'> &
-      Partial<Pick<RomRepository, 'inspectionInventory'>>,
+    private readonly repository: Pick<RomRepository, 'register'>,
     private readonly scanner: Pick<RomScanner, 'scan'>
   ) {}
 
   // Public methods
 
   public async scanFolder(folder: string, systemId: string, options?: ScanOptions): Promise<RomScanReceipt> {
-    const registeredFiles = new Set(this.repository.inspectionInventory?.().keys());
     let latest: ScanProgress | undefined;
     const result = await this.scanner.scan(folder, systemId, {
       ...options,
-      registeredFiles,
       onProgress: (progress) => {
         latest = progress;
         options?.onProgress?.(progress);

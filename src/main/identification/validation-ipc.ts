@@ -8,16 +8,16 @@ import type { CartridgeValidationService } from './rom/cartridge-validation-serv
 export function registerValidationIpc(
   service: Pick<CartridgeValidationService, 'validate'>,
   repository: Pick<RomValidationRepository, 'findForRom'>,
-  ipc: Pick<IpcMain, 'handle'>,
+  ipcMain: Pick<IpcMain, 'handle'>,
   operations: LibraryOperations,
   shutdown: AbortSignal
 ): void {
-  ipc.handle(channels.validateCartridge, (_event, romId: unknown, datId: unknown) =>
+  ipcMain.handle(channels.validateCartridge, (_event, romId: unknown, datId: unknown) =>
     operations.run('Cartridge validation', () =>
       service.validate(parseRomId(romId), parseRecordId(datId), shutdown)
     )
   );
-  ipc.handle(channels.getRomValidations, (_event, romId: unknown) =>
+  ipcMain.handle(channels.getRomValidations, (_event, romId: unknown) =>
     repository.findForRom(parseRomId(romId))
   );
 }

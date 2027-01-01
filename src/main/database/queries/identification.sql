@@ -64,7 +64,7 @@ WHERE dat_id = ? AND instr(lower(name), lower(?)) > 0;
 
 -- name: matchingRomsForDatGame
 SELECT DISTINCT r.id, r.game_id AS gameId, r.system_id AS systemId, r.title, r.version,
-  r.path, r.entry_name AS entryName
+  r.path
 FROM rom_validations v
 JOIN roms r ON r.id = v.rom_id
 WHERE v.dat_game_id = ?

@@ -182,11 +182,7 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
                 value={`${query.sort}:${query.descending ? 'desc' : 'asc'}`}
                 onChange={(e) =>
                   m.changeFilters({
-                    sort: e.target.value.startsWith('bytes:')
-                      ? 'bytes'
-                      : e.target.value.startsWith('system:')
-                        ? 'system'
-                        : 'title',
+                    sort: e.target.value.startsWith('system:') ? 'system' : 'title',
                     descending: e.target.value.endsWith(':desc')
                   })
                 }
@@ -195,8 +191,6 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
                 <option value="title:desc">Title (Z–A)</option>
                 <option value="system:asc">System (A–Z)</option>
                 <option value="system:desc">System (Z–A)</option>
-                <option value="bytes:asc">Size (smallest)</option>
-                <option value="bytes:desc">Size (largest)</option>
               </select>
             </label>
             <div className="library-view-toggle" role="group" aria-label="Release view">
@@ -328,7 +322,7 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
                     </div>
                     <button onClick={(event) => openRelease(event, r.id)}>{r.title}</button>
                     <span>
-                      {r.systemId} · {r.gameTitle ?? '—'} · {r.fileCount} files
+                      {r.systemId} · {r.gameTitle ?? '—'}
                     </span>
                     <span
                       className="release-status"
@@ -347,7 +341,6 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
                     <th className="release-title-column">Title</th>
                     {!m.appliedQuery.systemId && <th>System</th>}
                     <th className="release-group-column">Group</th>
-                    <th className="release-files-column">Files</th>
                     <th className="release-status-column">Status</th>
                   </tr>
                 </thead>
@@ -372,7 +365,6 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
                       </td>
                       {!m.appliedQuery.systemId && <td>{r.systemId}</td>}
                       <td>{r.gameTitle ?? '—'}</td>
-                      <td>{r.fileCount}</td>
                       <td>
                         <span
                           className="release-status"

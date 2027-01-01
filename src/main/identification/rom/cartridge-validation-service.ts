@@ -13,6 +13,7 @@ import { throwIfCancelled } from '../../components/cancellation';
 
 /** Explicit validation reads fresh fingerprints and persists only the result. */
 export class CartridgeValidationService {
+
   constructor(
     private readonly reader: Pick<IdentificationReader, 'definitionsForCatalogue'>,
     private readonly inspector: Pick<RomContentInspector, 'inspectNew'>,
@@ -31,26 +32,49 @@ export class CartridgeValidationService {
     }
     const system = this.systems().get(rom.systemId);
     const entries = this.roms.entryPointsForRom(romId);
-    if (system?.autoSelectEntryPoint !== true || entries.length !== 1 ||
-        this.roms.disksForRom(romId).length !== 0 || entries[0].relativePath !== rom.entryName) {
+    if (
+      system?.autoSelectEntryPoint !== true ||
+      entries.length !== 1 ||
+      this.roms.disksForRom(romId).length !== 0
+    ) {
       throw new Error('Cartridge validation requires one cartridge entry point and no disks.');
     }
-    const inspection = await this.inspector.inspectNew({
-      path: rom.path, entryName: rom.entryName, relativePath: '.', filename: rom.entryName
-    }, signal);
+    const inspection = await this.inspector.inspectNew(
+      {
+        path: rom.path,
+        relativePath: entries[0].relativePath
+      },
+      signal
+    );
     throwIfCancelled(signal);
-    if (inspection.status !== 'inspected' || inspection.contents.length !== 1 ||
-        !system.extensions.includes(path.extname(inspection.contents[0].entryPath ?? rom.entryName).toLowerCase()) ||
-        path.extname(inspection.contents[0].entryPath ?? rom.entryName).toLowerCase() === '.fds' ||
-        inspection.contents[0].fingerprints.some(({ algorithm }) => algorithm === 'chd_sha1')) {
+    if (
+      inspection.status !== 'inspected' ||
+      inspection.contents.length !== 1 ||
+      !system.extensions.includes(
+        path.extname(inspection.contents[0].entryPath ?? entries[0].relativePath).toLowerCase()
+      ) ||
+      path.extname(inspection.contents[0].entryPath ?? entries[0].relativePath).toLowerCase() === '.fds' ||
+      inspection.contents[0].fingerprints.some(({ algorithm }) => algorithm === 'chd_sha1')
+    ) {
       throw new Error('Cartridge validation requires one supported raw content member.');
     }
-    const games = this.reader.definitionsForCatalogue(datId, '').map((game) => new DatGame(
-      game.id, game.datId, game.name, game.parentId,
-      game.entries.map((entry) => new DatEntry(entry.id, entry.filename, entry.fingerprints))
-    ));
+    const games = this.reader.definitionsForCatalogue(datId, '').map(
+      (game) =>
+        new DatGame(
+          game.id,
+          game.datId,
+          game.name,
+          game.parentId,
+          game.entries.map((entry) => new DatEntry(entry.id, entry.filename, entry.fingerprints))
+        )
+    );
     const matches = matchCartridge(inspection.contents[0].fingerprints, games);
     throwIfCancelled(signal);
-    return this.validations.replace(romId, datId, matches.map((game) => game.id!));
+    return this.validations.replace(
+      romId,
+      datId,
+      matches.map((game) => game.id!)
+    );
   }
+
 }

@@ -20,8 +20,16 @@ test('bundled systems conform to the intrinsic catalogue schema', () => {
   const snes = catalogue.get('snes');
   assert.equal(snes?.name, 'Super Nintendo');
   assert.deepEqual(snes?.extensions, ['.sfc', '.smc']);
+  assert.equal(snes?.autoSelectEntryPoint, true);
+  assert.equal(catalogue.get('dos')?.autoSelectEntryPoint, false);
   for (const system of catalogue.list()) {
-    assert.deepEqual(Object.keys(system).sort(), ['extensions', 'id', 'manufacturer', 'name']);
+    assert.deepEqual(Object.keys(system).sort(), [
+      'autoSelectEntryPoint',
+      'extensions',
+      'id',
+      'manufacturer',
+      'name'
+    ]);
   }
   assert.deepEqual(catalogue.get('psx')?.extensions, ['.pbp', '.cue', '.chd', '.iso', '.bin']);
   assert.deepEqual(catalogue.get('psp')?.extensions, ['.cso', '.iso', '.chd']);

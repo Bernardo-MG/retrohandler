@@ -23,7 +23,7 @@ CREATE TABLE regions (
   name TEXT NOT NULL
 ) STRICT;
 
--- Library and physical files.
+-- Library and launch paths.
 
 CREATE TABLE games (
   id INTEGER PRIMARY KEY,
@@ -36,10 +36,7 @@ CREATE TABLE roms (
   system_id TEXT NOT NULL CHECK (length(trim(system_id)) > 0),
   title TEXT NOT NULL CHECK (length(trim(title)) > 0),
   version TEXT,
-  path TEXT NOT NULL CHECK (length(path) > 0),
-  entry_name TEXT NOT NULL CHECK (length(entry_name) > 0),
-
-  UNIQUE (path, entry_name)
+  path TEXT NOT NULL CHECK (length(path) > 0)
 ) STRICT;
 
 CREATE TABLE rom_entry_points (
@@ -60,19 +57,6 @@ CREATE TABLE rom_disks (
   launch_order INTEGER CHECK (launch_order > 0),
   UNIQUE (rom_id, relative_path),
   UNIQUE (rom_id, launch_order)
-) STRICT;
-
-CREATE TABLE rom_files (
-  id INTEGER PRIMARY KEY,
-  rom_id TEXT NOT NULL REFERENCES roms (id) ON DELETE CASCADE,
-  relative_path TEXT NOT NULL CHECK (length(relative_path) > 0),
-  filename TEXT NOT NULL CHECK (length(filename) > 0),
-  bytes INTEGER NOT NULL CHECK (bytes >= 0),
-  modified_at REAL,
-  inspection_status TEXT NOT NULL DEFAULT 'pending'
-    CHECK (inspection_status IN ('pending', 'inspected', 'unsupported', 'error')),
-
-  UNIQUE (rom_id, relative_path, filename)
 ) STRICT;
 
 -- ROM metadata and associations.
@@ -215,10 +199,10 @@ CREATE INDEX roms_game ON roms (game_id);
 
 CREATE INDEX roms_system_title ON roms (system_id, title COLLATE NOCASE);
 
--- Application invariants: validate canonical filesystem paths and exclusive file ownership,
+-- Application invariants: validate relative launch paths and canonical paths when reading files,
 -- normalize optional strings and company names, validate digest lengths and algorithm IDs,
--- validate artwork filenames, release date precision, DAT parent cycles, archive entry identity,
--- invalidate fingerprints and matches atomically, prune empty games and unused companies.
+-- validate artwork filenames, release date precision, DAT parent cycles and archive entry identity,
+-- invalidate validation results on relevant definition changes, prune empty games and unused companies.
 
 -- Application-controlled reference catalogues for the initial release.
 

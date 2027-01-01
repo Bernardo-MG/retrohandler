@@ -11,7 +11,7 @@ interface Reservation {
 export class RetroPieFolderInventory {
 
   private readonly paths = new Map<string, Reservation>();
-  private readonly exclusiveDirectories = new Map<string, RetroPieReference | null>();
+  private readonly exclusiveDirectories = new Set<string>();
 
   constructor(
     private readonly folder: string,
@@ -20,7 +20,7 @@ export class RetroPieFolderInventory {
     this.reserve(retroPiePaths.gamelist, 'file');
     if (artwork) {
       this.reserve(retroPiePaths.artworkDirectory, 'directory');
-      this.exclusiveDirectories.set(portablePathKey(retroPiePaths.artworkDirectory), null);
+      this.exclusiveDirectories.add(portablePathKey(retroPiePaths.artworkDirectory));
     }
   }
 
@@ -28,22 +28,12 @@ export class RetroPieFolderInventory {
 
   public validate(references: readonly RetroPieReference[]): void {
     for (const reference of references) {
-      if (reference.kind === 'folder') {
-        const key = portablePathKey(reference.name);
-        if (this.exclusiveDirectories.has(key)) {
-          this.conflict(reference.name);
-        }
-        this.reserve(reference.name, 'directory');
-        this.exclusiveDirectories.set(key, reference);
-      }
-    }
-    for (const reference of references) {
-      for (const file of reference.files) {
+      for (const file of reference.paths) {
         const segments = file.split('/');
         for (let index = 1; index <= segments.length; index++) {
           const name = segments.slice(0, index).join('/');
           const key = portablePathKey(name);
-          if (this.exclusiveDirectories.has(key) && this.exclusiveDirectories.get(key) !== reference) {
+          if (this.exclusiveDirectories.has(key)) {
             this.conflict(name);
           }
           this.reserve(name, index === segments.length ? 'file' : 'directory');

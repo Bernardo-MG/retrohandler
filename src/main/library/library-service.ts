@@ -10,10 +10,10 @@ import type {
   LibraryPage,
   LibraryRecord
 } from '../../contracts/library/library-browse';
-import type { RomIdentificationEvaluator, LibraryReader, RomFileReader } from './library-ports';
+import type { RomIdentificationEvaluator, LibraryReader } from './library-ports';
 import { throwIfCancelled } from '../components/cancellation';
 
-/** Calculate identification from current observations rather than storing a second status. */
+/** Derive identification from recorded DAT validations rather than storing a second status. */
 export class LibraryService {
 
   constructor(
@@ -22,7 +22,10 @@ export class LibraryService {
       'queryLibrary' | 'matchingRomIds' | 'findEntry' | 'statistics'
     >,
     private readonly identification: RomIdentificationEvaluator,
-    private readonly roms: Pick<RomRepository, 'remove' | 'assignSystem'> & RomFileReader
+    private readonly roms: Pick<
+      RomRepository,
+      'remove' | 'assignSystem' | 'entryPointsForRom' | 'disksForRom'
+    >
   ) {}
 
   // Public methods
@@ -31,8 +34,12 @@ export class LibraryService {
     return this.roms.assignSystem(systemId, ids);
   }
 
-  public fileDetails(id: string) {
-    return this.roms.fileDetails(id);
+  public entryPointsForRom(id: string) {
+    return this.roms.entryPointsForRom(id);
+  }
+
+  public disksForRom(id: string) {
+    return this.roms.disksForRom(id);
   }
 
   public async queryLibrary(

@@ -1,15 +1,12 @@
-import type { RomFileData } from '../model/rom-file';
 import type { Rom } from '../model/rom';
 import type { RomEntryPointData } from '../model/rom-entry-point';
 import type { RomDiskData } from '../model/rom-disk';
 
-/** A logical release and the physical locations to register. */
+/** A logical release with its base directory and selected relative launch paths. */
 export interface RomRegistrationInput {
   systemId: string;
   title: string;
   path: string;
-  entryName: string;
-  files: readonly string[];
   entryPoints?: readonly Omit<RomEntryPointData, 'id' | 'romId'>[];
   disks?: readonly Omit<RomDiskData, 'id' | 'romId'>[];
 }
@@ -18,10 +15,7 @@ export interface RomRepository {
   findRom(id: string): Rom | null;
   entryPointsForRom(id: string): RomEntryPointData[];
   disksForRom(id: string): RomDiskData[];
-  register(
-    discoveries: readonly RomRegistrationInput[]
-  ): Rom[];
-  inspectionInventory(): ReadonlyMap<string, RomFileData>;
+  register(discoveries: readonly RomRegistrationInput[]): Rom[];
   remove(ids: readonly string[]): number;
   assignSystem(systemId: string, romIds: readonly string[]): number;
 }

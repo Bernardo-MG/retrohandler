@@ -173,7 +173,9 @@ async function libraryFixture(
         systemId,
         ignored: 0,
         warnings: [],
-        roms: [{ systemId, title: 'Game', path: folder, entryName: 'Game.nes', files: [filename] }]
+        roms: [
+          { systemId, title: 'Game', path: folder, entryPoints: [{ relativePath: 'Game.nes', label: null }] }
+        ]
       };
     }
   });
@@ -250,7 +252,9 @@ async function libraryFixture(
   exporters.register(
     new ExportService(new ExportInputPreparer(exportLibrary, exportLibrary), exporter, {
       validate: (entries) => ({
-        references: new Map(entries.map((entry) => [entry.entryName, { folder: 'nes', entries: [entry] }])),
+        references: new Map(
+          entries.map((entry) => [entry.entryPoints[0].relativePath, { folder: 'nes', entries: [entry] }])
+        ),
         validation: { exportableRoms: entries.length, skippedRoms: 0, warnings: [], collisions: [] }
       }),
       validateFolderExport: () => undefined
@@ -291,7 +295,7 @@ test('library IPC scans, browses, groups, assigns systems and removes logical re
     const id = scan.roms[0].id;
     assert.equal((await api.getLibraryStatistics()).total.romCount, 1);
     assert.equal((await api.queryLibrary(query, 'query')).items[0].id, id);
-    assert.equal((await api.getRomFiles(id))[0].availability, 'available');
+    assert.equal((await api.getRomEntryPoints(id))[0].relativePath, 'Game.nes');
     const group = await api.createGameGroup('Group', [id]);
     assert.equal((await api.renameGameGroup(group.id, 'Renamed')).title, 'Renamed');
     assert.equal((await api.queryLibrary({ ...query, gameId: group.id }, 'query2')).total, 1);
@@ -402,7 +406,11 @@ test('library export IPC receives the normalized selection and protects the regi
     assert.equal(exported()[0].id, rom.id);
     assert.equal(exported()[0].metadata.releaseDate, '2000');
     assert.deepEqual(exported()[0].metadata.genreNames, ['Action']);
-    assert.deepEqual(exported()[0].files, [{ relativePath: '.', filename: 'Game.nes' }]);
+    assert.deepEqual(
+      exported()[0].entryPoints.map(({ relativePath }) => relativePath),
+      ['Game.nes']
+    );
+    assert.deepEqual(exported()[0].disks, []);
   }));
 
 test('ROM identifier parsing accepts only bounded nonempty strings and deduplicates selections', () => {

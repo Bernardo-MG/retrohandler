@@ -44,15 +44,14 @@ async function withLibrary<T>(
 }
 
 function seed(executor: QueryExecutor): void {
-  executor.execute('rom.insertRom', 'a', 'nes', 'Mario', '/roms/nes', 'Mario (USA).nes');
-  executor.execute('rom.insertRom', 'b', 'nes', 'Mario', '/other/nes', 'Mario (Japan).nes');
-  executor.execute('rom.insertRom', 'c', 'snes', 'Zelda', '/roms/snes', 'Zelda.sfc');
-  executor.execute('rom.insertRom', 'd', 'nes', 'Game_%', '/roms/nes', 'Game_%.nes');
-  executor.execute('rom.insertFile', 'a', '.', 'Mario (USA).nes', 10, 1);
-  executor.execute('rom.insertFile', 'a', '.', 'Mario.txt', 5, 1);
-  executor.execute('rom.insertFile', 'b', '.', 'Mario (Japan).nes', 8, 1);
-  executor.execute('rom.insertFile', 'c', '.', 'Zelda.sfc', 20, 1);
-  executor.execute('rom.insertFile', 'd', '.', 'Game_%.nes', 1, 1);
+  executor.execute('rom.insertRom', 'a', 'nes', 'Mario', '/roms/nes');
+  executor.execute('rom.insertRom', 'b', 'nes', 'Mario', '/other/nes');
+  executor.execute('rom.insertRom', 'c', 'snes', 'Zelda', '/roms/snes');
+  executor.execute('rom.insertRom', 'd', 'nes', 'Game_%', '/roms/nes');
+  executor.execute('rom.insertEntryPoint', 'a', 'Mario (USA).nes', null);
+  executor.execute('rom.insertEntryPoint', 'b', 'Mario (Japan).nes', null);
+  executor.execute('rom.insertEntryPoint', 'c', 'Zelda.sfc', null);
+  executor.execute('rom.insertEntryPoint', 'd', 'Game_%.nes', null);
   executor.execute({ sql: 'UPDATE roms SET version = ? WHERE id = ?' }, 'Rev 1', 'a');
   executor.execute({ sql: 'INSERT INTO rom_metadata VALUES (?, ?, ?, ?)' }, 'a', 'Description', '1985', 2);
   executor.execute({ sql: 'INSERT INTO rom_artworks VALUES (?, ?, ?)' }, 'a', 'boxart', COVER);
@@ -116,24 +115,18 @@ test('an empty library has no groups or systems and zero totals', () =>
     assert.deepEqual(repository.listGames(), []);
     assert.equal(repository.findEntry('absent'), null);
     const statistics = repository.statistics();
-    assert.deepEqual(
-      { ...statistics.total },
-      { romCount: 0, groupedRomCount: 0, gameCount: 0, fileCount: 0, bytes: 0 }
-    );
+    assert.deepEqual({ ...statistics.total }, { romCount: 0, groupedRomCount: 0, gameCount: 0 });
     assert.deepEqual(statistics.systems, []);
   }));
 
-test('browse logical ROMs across directories and count their physical files only once', () =>
+test('browse logical ROMs across directories', () =>
   withLibrary((repository, executor) => {
     seed(executor);
-    const page = repository.queryLibrary(query({ systemId: 'nes', sort: 'bytes', descending: true }));
+    const page = repository.queryLibrary(query({ systemId: 'nes', sort: 'title', descending: true }));
     assert.equal(page.total, 3);
     assert.deepEqual(
-      page.items.map(({ id, bytes, fileCount }) => [id, bytes, fileCount]),
-      [
-        ['a', 15, 2],
-        ['b', 8, 1]
-      ]
+      page.items.map(({ id }) => id),
+      ['a', 'b']
     );
     assert.equal(page.items[0].releaseDate, '1985');
     assert.equal(page.items[0].boxartFilename, COVER);
@@ -141,7 +134,7 @@ test('browse logical ROMs across directories and count their physical files only
     assert.equal(page.items[1].releaseDate, null);
     assert.deepEqual(
       repository
-        .queryLibrary(query({ systemId: 'nes', sort: 'bytes', descending: true, offset: 2 }))
+        .queryLibrary(query({ systemId: 'nes', sort: 'title', descending: true, offset: 2 }))
         .items.map(({ id }) => id),
       ['d']
     );
@@ -152,7 +145,7 @@ test('browse logical ROMs across directories and count their physical files only
     assert.deepEqual(repository.queryLibrary(query({ offset: 100 })), { items: [], total: 4 });
   }));
 
-test('title, system and byte ordering have deterministic pagination for duplicate titles', () =>
+test('title and system ordering have deterministic pagination for duplicate titles', () =>
   withLibrary((repository, executor) => {
     seed(executor);
     assert.deepEqual(
@@ -171,7 +164,6 @@ test('title, system and byte ordering have deterministic pagination for duplicat
       repository.matchingRomIds(query({ sort: 'system', descending: true, offset: 1, limit: 1 })),
       ['c', 'a', 'b', 'd']
     );
-    assert.deepEqual(repository.matchingRomIds(query({ sort: 'bytes' })), ['d', 'b', 'a', 'c']);
   }));
 
 test('literal search and reference filters intersect without duplicating matching releases', () =>
@@ -303,20 +295,17 @@ test('reject empty group selections, invalid group titles and malformed browsing
     );
   }));
 
-test('statistics count releases, unique groups and physical bytes across systems', () =>
+test('statistics count releases and unique groups across systems', () =>
   withLibrary((repository, executor, games) => {
     seed(executor);
     games.createGame('Cross-system', ['a', 'c']);
     const statistics = repository.statistics();
-    assert.deepEqual(
-      { ...statistics.total },
-      { romCount: 4, groupedRomCount: 2, gameCount: 1, fileCount: 5, bytes: 44 }
-    );
+    assert.deepEqual({ ...statistics.total }, { romCount: 4, groupedRomCount: 2, gameCount: 1 });
     assert.deepEqual(
       statistics.systems.map((system) => ({ ...system })),
       [
-        { systemId: 'nes', romCount: 3, groupedRomCount: 1, gameCount: 1, fileCount: 4, bytes: 24 },
-        { systemId: 'snes', romCount: 1, groupedRomCount: 1, gameCount: 1, fileCount: 1, bytes: 20 }
+        { systemId: 'nes', romCount: 3, groupedRomCount: 1, gameCount: 1 },
+        { systemId: 'snes', romCount: 1, groupedRomCount: 1, gameCount: 1 }
       ]
     );
   }));
@@ -359,7 +348,7 @@ test('apply identification and completeness filters before pagination and return
       query({
         identification: 'verified',
         completeness: 'complete',
-        sort: 'bytes',
+        sort: 'title',
         descending: true,
         offset: 1,
         limit: 1
@@ -471,16 +460,16 @@ test('unknown completeness includes inconclusive comparisons and absent definiti
     });
   }));
 
-test('ROM system assignment preserves physical inventory and rolls back a missing release', () =>
+test('ROM system assignment preserves launch paths and rolls back a missing release', () =>
   withLibrary((repository, executor) => {
     seed(executor);
     const roms = new SqliteRomRepository(executor);
-    const files = roms.filesForRom('a');
+    const files = roms.entryPointsForRom('a');
     assert.throws(() => roms.assignSystem('snes', ['a', 'missing']), /ROM not found/);
     assert.equal(repository.findEntry('a')?.systemId, 'nes');
     assert.equal(roms.assignSystem('snes', ['a', 'a']), 1);
     assert.equal(repository.findEntry('a')?.systemId, 'snes');
-    assert.deepEqual(roms.filesForRom('a'), files);
+    assert.deepEqual(roms.entryPointsForRom('a'), files);
     assert.throws(() => roms.assignSystem('../nes', ['a']), /Invalid system ID/);
     assert.throws(() => roms.assignSystem('nes', []), /valid ROM/);
   }));
@@ -493,13 +482,18 @@ test('ROM registration returns domain entities without moving physical files', (
       writeFileSync(filename, 'rom');
       const roms = new SqliteRomRepository(executor);
       const [rom] = roms.register([
-        { systemId: 'nes', title: ' Game ', path: root, entryName: 'game.nes', files: [filename] }
+        {
+          systemId: 'nes',
+          title: ' Game ',
+          path: root,
+          entryPoints: [{ relativePath: 'game.nes', label: null }]
+        }
       ]);
       assert.ok(rom instanceof Rom);
       const { id } = rom.toData();
       assert.equal(rom.toData().title, 'Game');
       assert.deepEqual(roms.findRom(id)?.toData(), rom.toData());
-      assert.equal(roms.fileDetails(id)[0].availability, 'available');
+      assert.equal(roms.entryPointsForRom(id)[0].relativePath, 'game.nes');
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

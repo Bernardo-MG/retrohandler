@@ -65,7 +65,8 @@ export class LibraryController extends ControllerState<LibraryState> {
       | 'enrichRomMetadata'
       | 'getLibraryStatistics'
       | 'getReferenceCatalogues'
-      | 'getRomFiles'
+      | 'getRomEntryPoints'
+      | 'getRomDisks'
       | 'getRomIdentification'
       | 'getRomMetadata'
       | 'getSystemConfiguration'
@@ -138,11 +139,9 @@ export class LibraryController extends ControllerState<LibraryState> {
         if (this.job.matches(jobId)) {
           this.setProgress(
             p.phase === 'registering'
-              ? `Step 3 of 5 · Validating and registering ${p.romsFound} releases…`
+              ? `Step 3 of 5 · Registering ${p.romsFound} releases…`
               : p.phase === 'preparing'
-                ? p.inspected === undefined
-                  ? `Step 2 of 5 · Preparing releases… ${p.romsFound} found`
-                  : `Step 2 of 5 · Fingerprinting… ${p.inspected} files`
+                ? `Step 2 of 5 · Preparing releases… ${p.romsFound} found`
                 : `Step 1 of 5 · Discovering files… ${p.filesVisited} visited`
           );
         }

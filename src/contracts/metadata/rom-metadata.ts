@@ -11,7 +11,6 @@ export type { MetadataField, MetadataPatch } from '../../domain/services/metadat
 export interface RomMetadataDetails extends MetadataValues {
   romId: string;
   systemId: string;
-  entryName: string;
 }
 
 export interface ArtworkCandidate {

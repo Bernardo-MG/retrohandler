@@ -47,8 +47,6 @@ export interface LibraryBrowseQuery extends LibraryQuery {
 /** One row per logical ROM, regardless of its physical file or archive content count. */
 export interface LibraryRecord extends RomData {
   gameTitle: string | null;
-  fileCount: number;
-  bytes: number;
   releaseDate: string | null;
   boxartFilename: string | null;
 }
@@ -67,8 +65,6 @@ export interface LibraryCounts {
   romCount: number;
   groupedRomCount: number;
   gameCount: number;
-  fileCount: number;
-  bytes: number;
 }
 
 export interface LibrarySystemCounts extends LibraryCounts {

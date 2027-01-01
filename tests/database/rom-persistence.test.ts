@@ -33,7 +33,7 @@ async function withLibrary<T>(
   }
 }
 
-test('library schema contains the 21 v1 tables with valid foreign keys', async () => {
+test('library schema contains the 20 v1 tables with valid foreign keys', async () => {
   await withLibrary((_repository, executor) => {
     const tables = executor.findAll<{ name: string }>({
       sql: "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT GLOB 'sqlite_*' ORDER BY name"
@@ -54,7 +54,6 @@ test('library schema contains the 21 v1 tables with valid foreign keys', async (
         'rom_developers',
         'rom_disks',
         'rom_entry_points',
-        'rom_files',
         'rom_genres',
         'rom_languages',
         'rom_metadata',
@@ -72,43 +71,32 @@ test('library schema contains the 21 v1 tables with valid foreign keys', async (
   });
 });
 
-test('register a folder release with relative file paths and preserve its identity on rediscovery', () =>
+test('register launch paths without observing the source directory', () =>
   withTestDirectory('library-', async (root) => {
-    const folder = path.join(root, 'Doom');
-    const data = path.join(folder, 'DATA');
-    await mkdir(data, { recursive: true });
-    const executable = path.join(folder, 'DOOM.EXE');
-    const level = path.join(data, 'LEVEL.DAT');
-    await writeFile(executable, 'exe');
-    await writeFile(level, 'level');
-    await withLibrary((repository, executor) => {
+    await withLibrary((repository) => {
+      const folder = path.join(root, 'offline', 'Doom');
       const discovery = {
-        path: root,
-        entryName: 'Doom',
+        path: folder,
         title: 'Doom',
         systemId: 'dos',
-        files: [executable, level]
+        entryPoints: [
+          { relativePath: 'DOOM.EXE', label: 'Game' },
+          { relativePath: 'SETUP.EXE', label: 'Setup' }
+        ],
+        disks: [{ relativePath: 'install.iso', label: 'Install', number: null, side: null, order: null }]
       };
       const [rom] = repository.register([discovery]).map((rom) => rom.toData());
-      assert.match(rom.id, /^[0-9a-f-]{36}$/);
+      assert.equal(rom.path, folder);
       assert.deepEqual(
-        repository.filesForRom(rom.id).map((file) => [file.relativePath, file.filename]),
-        [
-          ['Doom', 'DOOM.EXE'],
-          [path.join('Doom', 'DATA'), 'LEVEL.DAT']
-        ]
+        repository.entryPointsForRom(rom.id).map(({ relativePath, label }) => ({ relativePath, label })),
+        discovery.entryPoints
       );
-      executor.execute(
-        { sql: 'UPDATE roms SET title = ?, system_id = ? WHERE id = ?' },
-        'My Doom',
-        'pc',
-        rom.id
+      assert.deepEqual(
+        repository.disksForRom(rom.id).map(({ id: _id, romId: _romId, ...disk }) => disk),
+        discovery.disks
       );
       const [again] = repository.register([discovery]).map((rom) => rom.toData());
-      assert.equal(again.id, rom.id);
-      assert.equal(again.title, 'My Doom');
-      assert.equal(again.systemId, 'pc');
-      assert.equal(repository.filesForRom(rom.id).length, 2);
+      assert.notEqual(again.id, rom.id);
     });
   }));
 
@@ -119,10 +107,9 @@ test('register only valid normalized ROM titles and reject invalid batches atomi
     await withLibrary((repository, executor) => {
       const discovery = {
         path: root,
-        entryName: 'game.nes',
         title: '  Game  ',
         systemId: 'nes',
-        files: [file]
+        entryPoints: [{ relativePath: 'game.nes', label: null }]
       };
       for (const title of ['   ', 'Game\0Title']) {
         assert.throws(() => repository.register([discovery, { ...discovery, title }]), /Invalid/);
@@ -133,48 +120,6 @@ test('register only valid normalized ROM titles and reject invalid batches atomi
       }
       const [rom] = repository.register([discovery]).map((rom) => rom.toData());
       assert.equal(rom.title, 'Game');
-    });
-  }));
-
-test('reject overlapping physical file ownership atomically', () =>
-  withTestDirectory('library-', async (root) => {
-    const folder = path.join(root, 'Game');
-    await mkdir(folder);
-    const file = path.join(folder, 'game.bin');
-    await writeFile(file, 'data');
-    await withLibrary((repository, executor) => {
-      const directory = { path: root, entryName: 'Game', title: 'Game', systemId: 'dos', files: [file] };
-      const standalone = {
-        path: folder,
-        entryName: 'game.bin',
-        title: 'Game',
-        systemId: 'psx',
-        files: [file]
-      };
-      assert.throws(() => repository.register([directory, standalone]), /already belongs/);
-      assert.equal(
-        executor.findRequired<{ total: number }>({ sql: 'SELECT count(*) AS total FROM roms' }).total,
-        0
-      );
-      const [rom] = repository.register([standalone]).map((rom) => rom.toData());
-      assert.equal(repository.filesForRom(rom.id)[0].relativePath, '.');
-    });
-  }));
-
-test('reject a physical file outside a directory release boundary', () =>
-  withTestDirectory('library-', async (root) => {
-    const folder = path.join(root, 'Game');
-    await mkdir(folder);
-    const outside = path.join(root, 'outside.bin');
-    await writeFile(outside, 'data');
-    await withLibrary((repository) => {
-      assert.throws(
-        () =>
-          repository.register([
-            { path: root, entryName: 'Game', title: 'Game', systemId: 'dos', files: [outside] }
-          ]),
-        /outside the ROM boundary/
-      );
     });
   }));
 
@@ -195,22 +140,18 @@ test('scan a playlist with nested disc descriptors and register a single logical
       assert.deepEqual(result.warnings, []);
       const [rom] = result.roms;
       assert.equal(rom.title, 'Game (USA)');
-      assert.equal(rom.entryName, 'Game (USA).m3u');
+      assert.equal(rom.path, root);
       assert.deepEqual(
-        repository
-          .filesForRom(rom.id)
-          .map((file) => file.filename)
-          .sort(),
-        ['Disc2.chd', 'Game (USA).m3u', 'game.cue', 'track.bin']
+        repository.disksForRom(rom.id).map(({ relativePath, order }) => [relativePath, order]),
+        [
+          ['Disc 1/game.cue', 1],
+          ['Disc2.chd', 2]
+        ]
       );
       await unlink(path.join(disc, 'track.bin'));
       const again = await service.scanFolder(root, 'psx');
-      assert.equal(again.roms[0].id, rom.id);
+      assert.notEqual(again.roms[0].id, rom.id);
       assert.equal(again.warnings.length, 1);
-      assert.equal(
-        repository.fileDetails(rom.id).find((file) => file.filename === 'track.bin')?.availability,
-        'available'
-      );
     });
   }));
 
@@ -223,11 +164,9 @@ test('scan folder-based releases, discover additions and remove without deleting
     await withLibrary(async (repository, executor) => {
       const service = new RomScanService(repository, new RomScanner());
       const [rom] = (await service.scanFolder(original, 'dos')).roms;
-      assert.equal(rom.entryName, 'Doom');
+      assert.equal(rom.path, folder);
+      assert.deepEqual(repository.entryPointsForRom(rom.id), []);
       await writeFile(path.join(folder, 'DATA', 'LEVEL.DAT'), 'level');
-      assert.equal((await service.scanFolder(original, 'dos')).roms[0].id, rom.id);
-      const files = repository.filesForRom(rom.id);
-      assert.equal(files.length, 2);
       executor.execute({ sql: "INSERT INTO games (id, title) VALUES (1, 'Doom')" });
       executor.execute({ sql: "UPDATE roms SET game_id = 1, title = 'Custom Doom' WHERE id = ?" }, rom.id);
       executor.execute({ sql: "INSERT INTO companies VALUES (1, 'Example')" });
@@ -293,15 +232,16 @@ test('discover standalone cartridge files and archives as individual releases', 
       const service = new RomScanService(repository, new RomScanner());
       const result = await service.scanFolder(root, 'nes');
       assert.equal(result.ignored, 1);
-      assert.deepEqual(result.roms.map((rom) => rom.entryName).sort(), [
-        'Game (Japan).zip',
-        'Game (USA).nes'
-      ]);
+      assert.deepEqual(
+        result.roms
+          .flatMap((rom) => repository.entryPointsForRom(rom.id).map(({ relativePath }) => relativePath))
+          .sort(),
+        ['Game (Japan).zip', 'Game (USA).nes']
+      );
       for (const rom of result.roms) {
-        const [file] = repository.filesForRom(rom.id);
-        assert.equal(repository.filesForRom(rom.id).length, 1);
-        assert.equal(file.relativePath, '.');
-        assert.equal(file.filename, rom.entryName);
+        assert.equal(repository.entryPointsForRom(rom.id).length, 1);
+        assert.equal(rom.path, root);
+        assert.deepEqual(repository.disksForRom(rom.id), []);
       }
     });
   }));
@@ -310,48 +250,56 @@ test('failed registration and removal batches preserve existing ROM validation r
   withTestDirectory('library-', async (root) => {
     const file = path.join(root, 'game.bin');
     await writeFile(file, 'old');
-    const discovery = { path: root, entryName: 'game.bin', title: 'Game', systemId: 'psx', files: [file] };
+    const discovery = {
+      path: root,
+      title: 'Game',
+      systemId: 'psx',
+      entryPoints: [{ relativePath: 'game.bin', label: null }]
+    };
     await withLibrary(async (repository, executor) => {
       const [rom] = repository.register([discovery]).map((rom) => rom.toData());
-      const [physical] = repository.filesForRom(rom.id);
-      executor.execute(
-        { sql: "UPDATE rom_files SET inspection_status = 'inspected' WHERE id = ?" },
-        physical.id
-      );
       executor.execute({ sql: "INSERT INTO dat_sets VALUES (1, 'Example', 'psx')" });
       executor.execute({ sql: "INSERT INTO dat_games (id, dat_id, name) VALUES (1, 1, 'Game')" });
       executor.execute({ sql: "INSERT INTO dat_entries VALUES (1, 1, 'game.bin')" });
-      executor.execute({ sql: 'INSERT INTO rom_validations (rom_id, dat_id, dat_game_id) VALUES (?, 1, 1)' }, rom.id);
-      const originalFiles = repository.filesForRom(rom.id);
-      const evidence = () => [
-        executor.findAll({ sql: 'SELECT * FROM rom_validations' })
-      ];
+      executor.execute(
+        { sql: 'INSERT INTO rom_validations (rom_id, dat_id, dat_game_id) VALUES (?, 1, 1)' },
+        rom.id
+      );
+      const originalFiles = repository.entryPointsForRom(rom.id);
+      const evidence = () => [executor.findAll({ sql: 'SELECT * FROM rom_validations' })];
       const originalEvidence = evidence();
       await writeFile(file, 'changed contents');
       assert.throws(() => repository.register([discovery, { ...discovery, title: ' ' }]), /Invalid/);
       assert.deepEqual(repository.findRom(rom.id)?.toData(), rom);
-      assert.deepEqual(repository.filesForRom(rom.id), originalFiles);
+      assert.deepEqual(repository.entryPointsForRom(rom.id), originalFiles);
       assert.deepEqual(evidence(), originalEvidence);
       assert.throws(() => repository.remove([rom.id, 'missing']));
       assert.deepEqual(repository.findRom(rom.id)?.toData(), rom);
-      assert.deepEqual(repository.filesForRom(rom.id), originalFiles);
+      assert.deepEqual(repository.entryPointsForRom(rom.id), originalFiles);
       assert.deepEqual(evidence(), originalEvidence);
       assert.deepEqual(executor.findAll({ sql: 'PRAGMA foreign_key_check' }), []);
       assert.equal(await readFile(file, 'utf8'), 'changed contents');
     });
   }));
 
-test('repeat scan does not reopen a registered disc descriptor', () =>
+test('invalid relative launch paths roll back registration', () =>
   withTestDirectory('library-', async (root) => {
-    const cue = path.join(root, 'game.cue');
-    await writeFile(cue, 'FILE "game.bin" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n');
-    await writeFile(path.join(root, 'game.bin'), 'rom');
-    await withLibrary(async (repository) => {
-      const service = new RomScanService(repository, new RomScanner());
-      const first = await service.scanFolder(root, 'psx');
-      assert.equal(first.roms.length, 1);
-      await writeFile(cue, 'FILE "game.cue" BINARY\n');
-      const again = await service.scanFolder(root, 'psx');
-      assert.equal(again.roms.length, 0);
+    await withLibrary((repository, executor) => {
+      const discovery = {
+        path: root,
+        systemId: 'nes',
+        title: 'Game',
+        entryPoints: [{ relativePath: 'game.nes', label: null }]
+      };
+      assert.throws(
+        () =>
+          repository.register([
+            discovery,
+            { ...discovery, entryPoints: [{ relativePath: '../other.nes', label: null }] }
+          ]),
+        /Invalid ROM relative path/
+      );
+      assert.deepEqual(executor.findAll({ sql: 'SELECT * FROM roms' }), []);
+      assert.deepEqual(executor.findAll({ sql: 'SELECT * FROM rom_entry_points' }), []);
     });
   }));

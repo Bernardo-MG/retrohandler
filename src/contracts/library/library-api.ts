@@ -2,7 +2,8 @@ import type { DatCatalogueSummary } from '../../domain/model/dat-catalogue';
 import type { RomValidationData } from '../../domain/model/rom-validation';
 import type { RomData } from '../../domain/model/rom';
 import type { ScanProgress, ScanWarning } from './rom-scan';
-import type { RomFileDetails } from './rom-file-details';
+import type { RomEntryPointData } from '../../domain/model/rom-entry-point';
+import type { RomDiskData } from '../../domain/model/rom-disk';
 import type { Identification, DatComparison } from '../identification';
 import type {
   LibraryBrowseQuery,
@@ -67,7 +68,8 @@ export interface LibraryApi {
     listener: (update: { jobId: string; progress: { processed: number; total: number } }) => void
   ): () => void;
   getLibraryStatistics(): Promise<LibraryStatistics>;
-  getRomFiles(romId: string): Promise<RomFileDetails[]>;
+  getRomEntryPoints(romId: string): Promise<RomEntryPointData[]>;
+  getRomDisks(romId: string): Promise<RomDiskData[]>;
   chooseRomFolder(): Promise<string | null>;
   scanRoms(folder: string, systemId: string, jobId: string): Promise<RomScanReceipt>;
   cancelRomScan(jobId: string): Promise<boolean>;

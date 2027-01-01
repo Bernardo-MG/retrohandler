@@ -43,8 +43,8 @@ function entry(root: string, id: string, entryName: string, systemId = 'psx'): R
     title: id,
     systemId,
     path: root,
-    entryName,
-    files: [{ relativePath: '.', filename: entryName }],
+    entryPoints: [{ id: 1, romId: id, relativePath: entryName, label: null }],
+    disks: [],
     metadata: {
       description: null,
       releaseDate: null,
@@ -55,6 +55,10 @@ function entry(root: string, id: string, entryName: string, systemId = 'psx'): R
     },
     artworks: []
   };
+}
+
+function disk(romId: string, relativePath: string) {
+  return { id: 1, romId, relativePath, number: null, side: null, label: null, order: 1 };
 }
 
 function options(destination: string, overrides: Partial<ExportOptions> = {}): ExportOptions {
@@ -74,16 +78,16 @@ function workflow(entries: RomExportEntry[]) {
   );
 }
 
-test('export selection reads each logical release once with its own normalized metadata, artwork and files', () =>
+test('export selection reads each logical release once with its own normalized metadata, artwork and launch paths', () =>
   withTestDirectory('rh-library-export-', async (root) =>
     withLibrary((repository, executor) => {
       const first = path.join(root, 'first');
       const second = path.join(root, 'second');
-      executor.execute('rom.insertRom', 'a', 'psx', 'Disc release', first, 'Game.m3u');
-      executor.execute('rom.insertRom', 'b', 'snes', 'Archive release', second, 'Game.zip');
-      executor.execute('rom.insertFile', 'a', '.', 'Game.m3u', 8, 1);
-      executor.execute('rom.insertFile', 'a', 'Disc 1', 'Track.bin', 64, 1);
-      executor.execute('rom.insertFile', 'b', '.', 'Game.zip', 12, 1);
+      executor.execute('rom.insertRom', 'a', 'psx', 'Disc release', first);
+      executor.execute('rom.insertRom', 'b', 'snes', 'Archive release', second);
+      executor.execute('rom.insertEntryPoint', 'a', 'Game.m3u', null);
+      executor.execute('rom.insertDisk', 'a', 'Disc 1/disc.cue', null, null, null, 1);
+      executor.execute('rom.insertEntryPoint', 'b', 'Game.zip', null);
       executor.execute({ sql: "INSERT INTO games (id, title) VALUES (1, 'Group title')" });
       executor.execute({ sql: 'UPDATE roms SET game_id = 1' });
       const metadata = createMetadataEditor(executor);
@@ -106,9 +110,16 @@ test('export selection reads each logical release once with its own normalized m
       assert.deepEqual(selection[0], {
         ...entry(first, 'a', 'Game.m3u'),
         title: 'Disc release',
-        files: [
-          { relativePath: '.', filename: 'Game.m3u' },
-          { relativePath: 'Disc 1', filename: 'Track.bin' }
+        disks: [
+          {
+            id: 1,
+            romId: 'a',
+            relativePath: 'Disc 1/disc.cue',
+            number: null,
+            side: null,
+            label: null,
+            order: 1
+          }
         ],
         metadata: {
           description: 'Release description',
@@ -125,7 +136,9 @@ test('export selection reads each logical release once with its own normalized m
       });
       assert.deepEqual(selection[1].metadata, entry(second, 'b', 'Game.zip').metadata);
       assert.deepEqual(selection[1].artworks, []);
-      assert.deepEqual(selection[1].files, [{ relativePath: '.', filename: 'Game.zip' }]);
+      assert.deepEqual(selection[1].entryPoints, [
+        { id: 2, romId: 'b', relativePath: 'Game.zip', label: null }
+      ]);
       assert.deepEqual(
         repository.selectExportEntries('snes').map(({ id }) => id),
         ['b']
@@ -141,8 +154,8 @@ test('export selection includes releases beyond the visible library page', () =>
       executor.transaction(() => {
         for (let index = 0; index < 205; index++) {
           const name = `Game ${index}.nes`;
-          executor.execute('rom.insertRom', String(index), 'nes', name, root, name);
-          executor.execute('rom.insertFile', String(index), '.', name, 12, 1);
+          executor.execute('rom.insertRom', String(index), 'nes', name, root);
+          executor.execute('rom.insertEntryPoint', String(index), name, null);
         }
       });
       assert.equal(repository.selectExportEntries('nes').length, 205);
@@ -154,9 +167,9 @@ test('destination protection includes offline and unselected ROM roots, includin
     withLibrary(async (repository, executor) => {
       const selected = path.join(root, 'offline');
       const unselected = path.join(root, 'other');
-      executor.execute('rom.insertRom', 'a', 'nes', 'Game A', selected, 'A.nes');
-      executor.execute('rom.insertFile', 'a', '.', 'A.nes', 1, 1);
-      executor.execute('rom.insertRom', 'b', 'snes', 'Game B', unselected, 'B.sfc');
+      executor.execute('rom.insertRom', 'a', 'nes', 'Game A', selected);
+      executor.execute('rom.insertEntryPoint', 'a', 'A.nes', null);
+      executor.execute('rom.insertRom', 'b', 'snes', 'Game B', unselected);
       const preparer = new ExportInputPreparer(repository, repository);
       const destination = path.join(root, 'export');
       await assert.rejects(
@@ -169,7 +182,7 @@ test('destination protection includes offline and unselected ROM roots, includin
         prepared.entries.map(({ id }) => id),
         ['a']
       );
-      executor.execute('rom.insertRom', 'c', 'gb', 'Game C', destination, 'C.gb');
+      executor.execute('rom.insertRom', 'c', 'gb', 'Game C', destination);
       await assert.rejects(prepared.destination.validateProtection(), /overlaps/);
       await assert.rejects(stat(destination), { code: 'ENOENT' });
     })
@@ -189,7 +202,7 @@ test('logical entry collisions across systems require an explicit release select
         candidates: [first, second].map((rom) => ({
           id: rom.id,
           source: rom.path,
-          path: path.join(rom.path, rom.entryName)
+          path: path.join(rom.path, rom.entryPoints[0].relativePath)
         }))
       }
     ]);
@@ -204,8 +217,8 @@ test('selected multi-file releases cannot claim the same companion file in a sha
   withTestDirectory('rh-library-export-', async (root) => {
     const first = entry(path.join(root, 'one'), 'a', 'First.cue');
     const second = entry(path.join(root, 'two'), 'b', 'Second.m3u');
-    first.files = [...first.files, { relativePath: 'Tracks', filename: 'Disc.bin' }];
-    second.files = [...second.files, { relativePath: 'Tracks', filename: 'DISC.BIN' }];
+    first.disks = [disk(first.id, 'Tracks/Disc.bin')];
+    second.disks = [disk(second.id, 'Tracks/DISC.BIN')];
     const service = workflow([first, second]);
     const destination = path.join(root, 'export');
     const review = await service.prepare(options(destination));
@@ -217,22 +230,16 @@ test('selected multi-file releases cannot claim the same companion file in a sha
     await assert.rejects(stat(destination), { code: 'ENOENT' });
   }));
 
-test('directory releases reserve their subtree while distinct companions can share a directory', () =>
+test('distinct launch paths can share a directory, but files cannot conflict with directories', () =>
   withTestDirectory('rh-library-export-', async (root) => {
     const validator = new RetroPieValidator();
     const destination = new FileDestination(path.join(root, 'export'));
     const first = entry(root, 'a', 'First.m3u');
     const second = entry(root, 'b', 'Second.cue');
-    first.files = [...first.files, { relativePath: 'Tracks', filename: 'one.bin' }];
-    second.files = [...second.files, { relativePath: 'Tracks', filename: 'two.bin' }];
+    first.disks = [disk(first.id, 'Tracks/one.bin')];
+    second.disks = [disk(second.id, 'Tracks/two.bin')];
     const folderExport = { destination, folder: 'psx', entries: [first, second], includeArtwork: false };
     assert.doesNotThrow(() => validator.validateFolderExport(folderExport));
-    const folder = entry(root, 'directory', 'Tracks');
-    folder.files = [{ relativePath: 'Tracks', filename: 'data.bin' }];
-    assert.throws(
-      () => validator.validateFolderExport({ ...folderExport, entries: [first, folder] }),
-      /Duplicate export destination/
-    );
     const file = entry(root, 'file', 'Tracks');
     assert.throws(
       () => validator.validateFolderExport({ ...folderExport, entries: [file, first] }),
@@ -246,9 +253,9 @@ test('companion paths may not collide with gamelist or the selected artwork name
     const destination = new FileDestination(path.join(root, 'export'));
     const rom = entry(root, 'a', 'Game.m3u');
     const folderExport = { destination, folder: 'psx', entries: [rom], includeArtwork: false };
-    rom.files = [...rom.files, { relativePath: '.', filename: 'GAMELIST.XML' }];
+    rom.disks = [disk(rom.id, 'GAMELIST.XML')];
     assert.throws(() => validator.validateFolderExport(folderExport), /Duplicate export destination/);
-    rom.files = [rom.files[0], { relativePath: 'images', filename: 'track.bin' }];
+    rom.disks = [disk(rom.id, 'images/track.bin')];
     rom.artworks = [{ type: 'logo', filename: LOGO }];
     assert.doesNotThrow(() => validator.validateFolderExport(folderExport));
     assert.throws(
@@ -257,18 +264,18 @@ test('companion paths may not collide with gamelist or the selected artwork name
     );
   }));
 
-test('invalid physical inventories are reported and not silently reduced to an entry filename', () =>
+test('invalid or ambiguous registered launch paths are reported', () =>
   withTestDirectory('rh-library-export-', (root) => {
     const validator = new RetroPieValidator();
     const valid = entry(root, 'valid', 'Game.zip');
     const invalid = entry(root, 'invalid', 'Bad.m3u');
-    for (const files of [
-      [],
-      [{ relativePath: '..', filename: 'track.bin' }],
-      [{ relativePath: '.', filename: 'not-the-entry.bin' }],
-      [{ relativePath: 'Bad.m3u', filename: 'NUL' }]
-    ]) {
-      invalid.files = files;
+    for (const paths of [[], ['../track.bin'], ['one.exe', 'two.exe'], ['NUL']]) {
+      invalid.entryPoints = paths.map((relativePath, index) => ({
+        id: index + 1,
+        romId: invalid.id,
+        relativePath,
+        label: null
+      }));
       const result = validator.validate([valid, invalid], {});
       assert.equal(result.validation.exportableRoms, 1);
       assert.equal(result.validation.skippedRoms, 1);
@@ -287,7 +294,7 @@ function createMetadataEditor(
 
 test('metadata repository preserves shared company identity and removes unused companies', () =>
   withLibrary((_repository, executor) => {
-    executor.execute('rom.insertRom', 'a', 'nes', 'Game', '/roms', 'a.nes');
+    executor.execute('rom.insertRom', 'a', 'nes', 'Game', '/roms');
     const repository = new SqliteRomMetadataRepository(executor);
     const first = repository.update('a', { developers: [' Studio '], publishers: ['studio'] });
     const developer = first.metadata.developers[0];

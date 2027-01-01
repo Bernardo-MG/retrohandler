@@ -12,8 +12,8 @@ export function exportEntry(
     systemId,
     title,
     path,
-    entryName,
-    files: [{ relativePath: '.', filename: entryName }],
+    entryPoints: [{ id: 1, romId: id, relativePath: entryName, label: null }],
+    disks: [],
     artworks: [],
     metadata: {
       description: null,

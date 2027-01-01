@@ -22,7 +22,8 @@ export class RomDetailController extends ControllerState<RomDetailState> {
       DesktopApi,
       | 'applyRomMetadata'
       | 'assignRomArtwork'
-      | 'getRomFiles'
+      | 'getRomEntryPoints'
+      | 'getRomDisks'
       | 'getRomIdentification'
       | 'getRomMetadata'
       | 'listArtworkProviders'
@@ -132,9 +133,10 @@ export class RomDetailController extends ControllerState<RomDetailState> {
 
   public async open(id: string) {
     const revision = ++this.revision;
-    const [metadata, physical, identification, images] = await Promise.all([
+    const [metadata, entryPoints, disks, identification, images] = await Promise.all([
       this.api.getRomMetadata(id),
-      this.api.getRomFiles(id),
+      this.api.getRomEntryPoints(id),
+      this.api.getRomDisks(id),
       this.api.getRomIdentification(id),
       this.api.listRomArtworks(id)
     ]);
@@ -143,7 +145,8 @@ export class RomDetailController extends ControllerState<RomDetailState> {
     }
     this.update({
       detail: metadata,
-      files: physical,
+      entryPoints,
+      disks,
       identity: identification,
       artworks: images,
       candidates: []
