@@ -61,6 +61,8 @@ export const channels = {
   importDatCatalogue: 'dat:import',
   assignDatSystem: 'dat:assign-system',
   removeDatCatalogue: 'dat:remove',
+  validateCartridge: 'validation:cartridge',
+  getRomValidations: 'validation:get',
   inspectRom: 'identification:inspect-rom',
   inspectSystem: 'identification:inspect-system',
   cancelInspection: 'identification:inspect-cancel',

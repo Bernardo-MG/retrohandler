@@ -56,6 +56,9 @@ import { registerSettingsIpc } from '../settings/settings-ipc';
 import { SystemConfigurationStore } from '../systems/system-configuration-store';
 import { registerSystemsIpc } from '../systems/systems-ipc';
 import { RomScanner } from '../scanning';
+import { SqliteRomValidationRepository } from '../database/repositories/rom-validation';
+import { CartridgeValidationService } from '../identification/rom/cartridge-validation-service';
+import { registerValidationIpc } from '../identification/validation-ipc';
 
 export const ARTWORK_PROTOCOL_OPTIONS: Readonly<ImageProtocolOptions> = {
   scheme: 'retro-art',
@@ -231,6 +234,18 @@ export async function createDesktop(root: string) {
       operations,
       ipc.signal,
       (id) => !!catalogue().get(id)
+    );
+    const validations = new SqliteRomValidationRepository(database.executor);
+    registerValidationIpc(
+      new CartridgeValidationService(
+        new SqliteIdentificationReader(database.executor),
+        new RomContentInspector(createArchiveReader()),
+        validations
+      ),
+      validations,
+      ipc,
+      operations,
+      ipc.signal
     );
     registerMetadataProviderIpc(metadataProviders, ipc, ipc.signal);
     registerRomMetadataIpc(

@@ -29,6 +29,8 @@ export function createLibraryApi(client: IpcClient): LibraryApi {
       client.invoke('importDatCatalogue', filename, systemId, replaceExisting),
     assignDatSystem: (id, systemId) => client.invoke('assignDatSystem', id, systemId),
     removeDatCatalogue: (id) => client.invoke('removeDatCatalogue', id),
+    validateCartridge: (romId, datId) => client.invoke('validateCartridge', romId, datId),
+    getRomValidations: (romId) => client.invoke('getRomValidations', romId),
     inspectRom: (romId, jobId) => client.invoke('inspectRom', romId, jobId),
     inspectSystem: (systemId, jobId) => client.invoke('inspectSystem', systemId, jobId),
     cancelInspection: (jobId) => client.invoke('cancelInspection', jobId),

@@ -1,4 +1,5 @@
 import type { DatCatalogueSummary } from '../../domain/model/dat-catalogue';
+import type { RomValidationData } from '../../domain/model/rom-validation';
 import type { RomData } from '../../domain/model/rom';
 import type { ScanProgress, ScanWarning } from './rom-scan';
 import type { RomFileDetails } from './rom-file-details';
@@ -97,6 +98,8 @@ export interface LibraryApi {
   ): Promise<DatCatalogueSummary | null>;
   assignDatSystem(id: number, systemId: string): Promise<boolean>;
   removeDatCatalogue(id: number): Promise<boolean>;
+  validateCartridge(romId: string, datId: number): Promise<RomValidationData[]>;
+  getRomValidations(romId: string): Promise<RomValidationData[]>;
   inspectRom(romId: string, jobId: string): Promise<FileInspectionReceipt[]>;
   inspectSystem(systemId: string, jobId: string): Promise<FileInspectionReceipt[]>;
   cancelInspection(jobId: string): Promise<boolean>;
