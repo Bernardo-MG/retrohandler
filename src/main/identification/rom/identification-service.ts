@@ -1,4 +1,5 @@
 import type { DatCatalogueSummary } from '../../../domain/model/dat-catalogue';
+import type { RomValidationRepository } from '../../../domain/repositories/rom-validation';
 import type { Identification, DatComparison } from '../../../domain/services/identification-result';
 import { type InspectionTarget, type RomRepository } from '../../../domain/repositories/rom';
 import type { DatCatalogueRepository } from '../../../domain/repositories/dat-catalogue';
@@ -27,7 +28,8 @@ export class IdentificationService {
     private readonly roms: Pick<RomRepository, 'rebuildMatches'>,
     private readonly datReader = new DatCatalogueReader(),
     private readonly evaluator = new CompletenessEvaluator(),
-    private readonly descriptorFormats = new DiscDescriptorReader()
+    private readonly descriptorFormats = new DiscDescriptorReader(),
+    private readonly validations?: Pick<RomValidationRepository, 'findForRom'>
   ) {}
 
   // Public methods
@@ -48,6 +50,24 @@ export class IdentificationService {
   }
 
   public async evaluateRom(romId: string, signal?: AbortSignal): Promise<Identification> {
+    throwIfCancelled(signal);
+    if (this.validations) {
+      const records = this.validations.findForRom(romId);
+      const ids = [...new Set(records.flatMap((record) => record.datGameId === null ? [] : [record.datGameId]))];
+      const comparisons: DatComparison[] = this.reader.definitionsForGames(ids).map((game) => ({
+        gameId: game.id,
+        datId: game.datId,
+        datName: game.datName,
+        name: game.name,
+        confidence: 'verified',
+        completeness: { status: 'complete', expected: 1, matched: 1, missing: 0, extra: 0, exact: true }
+      }));
+      return {
+        status: comparisons.length > 1 ? 'ambiguous' : comparisons.length ? 'verified' : records.length ? 'unknown' : 'pending',
+        completeness: comparisons[0]?.completeness ?? null,
+        comparisons
+      };
+    }
     const files = await this.observeRom(romId, signal);
     const playlist = files.some(({ file }) => this.descriptorFormats.isPlaylist(file.filename));
     const hasDescriptor =
@@ -65,6 +85,9 @@ export class IdentificationService {
     throwIfCancelled(signal);
     if (!ids.length) {
       return [];
+    }
+    if (this.validations) {
+      return Promise.all(ids.map((id) => this.evaluateRom(id, signal)));
     }
     const contexts = this.loadContexts(ids);
     const known = this.reader.descriptorEvidenceForRoms(ids);

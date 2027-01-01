@@ -201,10 +201,15 @@ export async function createDesktop(root: string) {
     const games = new SqliteGameRepository(database.executor);
     const metadata = createMetadataEditor(database.executor);
     const artworkReferences = new SqliteRomArtworkRepository(database.executor);
+    const validations = new SqliteRomValidationRepository(database.executor);
     const identification = new IdentificationService(
       new SqliteIdentificationReader(database.executor),
       new SqliteDatCatalogueRepository(database.executor),
-      roms
+      roms,
+      undefined,
+      undefined,
+      undefined,
+      validations
     );
     const library = new LibraryService(reader, identification, roms);
     const scanner = new RomScanService(roms, new RomScanner(catalogue));
@@ -231,7 +236,6 @@ export async function createDesktop(root: string) {
       ipc.signal,
       (id) => !!catalogue().get(id)
     );
-    const validations = new SqliteRomValidationRepository(database.executor);
     registerValidationIpc(
       new CartridgeValidationService(
         new SqliteIdentificationReader(database.executor),
