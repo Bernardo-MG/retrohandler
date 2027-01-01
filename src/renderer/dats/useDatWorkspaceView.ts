@@ -11,6 +11,7 @@ export interface DatWorkspaceProps {
   onImport(systemId: string, confirmReplacement: () => boolean): void;
   onAssign(id: number, systemId: string): void;
   onRemove(id: number): void;
+  onMatch(id: number): Promise<boolean | undefined>;
 }
 
 export function useDatWorkspaceView(

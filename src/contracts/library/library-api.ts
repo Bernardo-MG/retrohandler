@@ -4,7 +4,7 @@ import type { RomData } from '../../domain/model/rom';
 import type { ScanProgress, ScanWarning } from './rom-scan';
 import type { RomEntryPointData } from '../../domain/model/rom-entry-point';
 import type { RomDiskData } from '../../domain/model/rom-disk';
-import type { ValidationSummary } from '../rom-validation';
+import type { DatMatchingResult, ValidationSummary } from '../rom-validation';
 import type {
   LibraryBrowseQuery,
   LibraryEntry,
@@ -99,6 +99,7 @@ export interface LibraryApi {
   ): Promise<DatCatalogueSummary | null>;
   assignDatSystem(id: number, systemId: string): Promise<boolean>;
   removeDatCatalogue(id: number): Promise<boolean>;
+  validateDatCatalogue(datId: number): Promise<DatMatchingResult>;
   validateCartridge(romId: string, datId: number): Promise<RomValidationData[]>;
   getRomValidationSummary(romId: string): Promise<ValidationSummary>;
   getRomMetadata(romId: string): Promise<RomMetadataDetails | null>;

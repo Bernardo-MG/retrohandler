@@ -3,6 +3,11 @@ SELECT id, game_id AS gameId, system_id AS systemId, title, version, path
 FROM roms
 WHERE id = ?;
 
+-- name: listForSystem
+SELECT id, game_id AS gameId, system_id AS systemId, title, version, path
+FROM roms
+WHERE system_id = ? ORDER BY id;
+
 -- name: insertRom
 INSERT INTO roms (id, system_id, title, path)
 VALUES (?, ?, ?, ?);

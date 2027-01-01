@@ -56,7 +56,7 @@ export function DatValidationView({
                 </div>
               ))}
               <button disabled={!validation?.eligible || busy} onClick={() => onValidate(dat.id)}>
-                {records.length ? 'Validate again' : 'Validate'}
+                {records.length ? 'Match again' : 'Match'}
               </button>
             </article>
           );

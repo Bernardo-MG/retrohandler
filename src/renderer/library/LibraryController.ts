@@ -40,7 +40,6 @@ interface LibraryState {
 }
 
 export class LibraryController extends ControllerState<LibraryState> {
-
   public readonly preferences: PreferencesController;
   public readonly romDetail: RomDetailController;
 
@@ -70,6 +69,7 @@ export class LibraryController extends ControllerState<LibraryState> {
       | 'getRomDisks'
       | 'getRomValidationSummary'
       | 'validateCartridge'
+      | 'validateDatCatalogue'
       | 'updateRomLaunchPaths'
       | 'chooseRomLaunchPaths'
       | 'getRomMetadata'
@@ -353,6 +353,17 @@ export class LibraryController extends ControllerState<LibraryState> {
         ),
       assignDatSystem: (id: number, systemId: string) =>
         void this.mutate(() => this.api.assignDatSystem(id, systemId)),
+      matchDat: (id: number) =>
+        this.mutate(async () => {
+          this.setProgress('Matching registered releases against the selected DAT…');
+          const result = await this.api.validateDatCatalogue(id);
+          this.setNotice(
+            `${result.verified} verified; ${result.ambiguous} ambiguous; ${result.noMatch} no match; ${result.skipped} skipped; ${result.errors} errors.`
+          );
+          if (result.firstError) {
+            this.setError(result.firstError);
+          }
+        }),
       removeDat: (id: number) => void this.mutate(() => this.api.removeDatCatalogue(id)),
       remove: () =>
         void this.mutate(async () => {
@@ -515,5 +526,4 @@ export class LibraryController extends ControllerState<LibraryState> {
       }
     });
   }
-
 }

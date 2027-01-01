@@ -124,7 +124,12 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
         </div>
       )}
       {workspace === 'library' && m.panel !== 'settings' && (
-        <AssignedCatalogues catalogues={assignedCatalogues} busy={busy} onBrowse={browseAssigned} />
+        <AssignedCatalogues
+          catalogues={assignedCatalogues}
+          busy={busy}
+          onBrowse={browseAssigned}
+          onMatch={m.matchDat}
+        />
       )}
       <div
         className={workspace === 'library' && m.panel !== 'settings' && detail ? 'library-split' : undefined}
@@ -397,6 +402,7 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
             onImport={m.importDat}
             onAssign={m.assignDatSystem}
             onRemove={m.removeDat}
+            onMatch={m.matchDat}
           />
         )}
         <aside className="library-inspector" hidden={workspace !== 'library' || m.panel === 'settings'}>

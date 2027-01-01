@@ -1,4 +1,6 @@
 import path from 'node:path';
+import type { RomData } from '../../../domain/model/rom';
+import type { DatMatchingResult } from '../../../contracts/rom-validation';
 import type { RomRepository } from '../../../domain/repositories/rom';
 import type { SystemCatalogue } from '../../systems/system-catalogue';
 import type { DatCatalogueRepository } from '../../../domain/repositories/dat-catalogue';
@@ -16,12 +18,14 @@ import { throwIfCancelled } from '../../components/cancellation';
 
 /** Explicit validation reads fresh fingerprints and persists only the result. */
 export class CartridgeValidationService {
-
   constructor(
     private readonly reader: Pick<IdentificationReader, 'definitionsForCatalogue' | 'definitionsForGames'>,
     private readonly inspector: Pick<RomContentInspector, 'inspectNew'>,
     private readonly validations: RomValidationRepository,
-    private readonly roms: Pick<RomRepository, 'findRom' | 'entryPointsForRom' | 'disksForRom'>,
+    private readonly roms: Pick<
+      RomRepository,
+      'findRom' | 'listForSystem' | 'entryPointsForRom' | 'disksForRom'
+    >,
     private readonly catalogues: Pick<DatCatalogueRepository, 'listDats'>,
     private readonly systems: () => SystemCatalogue,
     private readonly metadata: Pick<RomMetadataRepository, 'update'>,
@@ -50,6 +54,58 @@ export class CartridgeValidationService {
     if (!rom || !dat || dat.systemId !== rom.systemId) {
       throw new Error('DAT catalogue not found for the ROM system.');
     }
+    return this.validateRelease(rom, datId, this.loadGames(datId), signal);
+  }
+
+  /** Explicitly match all registered releases of the selected DAT's system. */
+  public async validateCatalogue(datId: number, signal?: AbortSignal): Promise<DatMatchingResult> {
+    throwIfCancelled(signal);
+    const dat = this.catalogues.listDats().find((item) => item.id === datId);
+    if (!dat) {
+      throw new Error('DAT catalogue not found.');
+    }
+    const result: DatMatchingResult = {
+      verified: 0,
+      ambiguous: 0,
+      noMatch: 0,
+      skipped: 0,
+      errors: 0,
+      firstError: null
+    };
+    const games = this.loadGames(datId);
+    for (const release of this.roms.listForSystem(dat.systemId)) {
+      throwIfCancelled(signal);
+      const rom = release.toData();
+      if (this.cartridgePath(rom.id, rom.systemId) === null) {
+        result.skipped++;
+      } else {
+        try {
+          const records = await this.validateRelease(rom, datId, games, signal);
+          const matches = records.filter(({ datGameId }) => datGameId !== null).length;
+          if (matches > 1) {
+            result.ambiguous++;
+          } else if (matches === 1) {
+            result.verified++;
+          } else {
+            result.noMatch++;
+          }
+        } catch (reason) {
+          throwIfCancelled(signal);
+          result.errors++;
+          result.firstError ??= `${rom.title}: ${String(reason)}`;
+        }
+      }
+    }
+    return result;
+  }
+
+  private async validateRelease(
+    rom: RomData,
+    datId: number,
+    games: readonly DatGame[],
+    signal?: AbortSignal
+  ): Promise<RomValidationData[]> {
+    const romId = rom.id;
     const system = this.systems().get(rom.systemId);
     const relativePath = this.cartridgePath(romId, rom.systemId);
     if (!system || relativePath === null) {
@@ -74,16 +130,6 @@ export class CartridgeValidationService {
     ) {
       throw new Error('Cartridge validation requires one supported raw content member.');
     }
-    const games = this.reader.definitionsForCatalogue(datId, '').map(
-      (game) =>
-        new DatGame(
-          game.id,
-          game.datId,
-          game.name,
-          game.parentId,
-          game.entries.map((entry) => new DatEntry(entry.id, entry.filename, entry.fingerprints))
-        )
-    );
     const matches = matchCartridge(inspection.contents[0].fingerprints, games);
     throwIfCancelled(signal);
     // Fingerprinting is finished before opening a short transaction for the two related writes.
@@ -115,4 +161,16 @@ export class CartridgeValidationService {
     });
   }
 
+  private loadGames(datId: number): DatGame[] {
+    return this.reader.definitionsForCatalogue(datId, '').map(
+      (game) =>
+        new DatGame(
+          game.id,
+          game.datId,
+          game.name,
+          game.parentId,
+          game.entries.map((entry) => new DatEntry(entry.id, entry.filename, entry.fingerprints))
+        )
+    );
+  }
 }

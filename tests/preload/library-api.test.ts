@@ -46,6 +46,7 @@ const requests = {
   assignDatSystem: [1, 'nes'],
   removeDatCatalogue: [1],
   validateCartridge: ['rom', 1],
+  validateDatCatalogue: [1],
   getRomValidationSummary: ['rom'],
   getRomMetadata: ['rom'],
   getReferenceCatalogues: [],

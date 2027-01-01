@@ -8,11 +8,15 @@ import { useDatBrowserView } from './useDatBrowserView';
 export function DatBrowser({
   catalogue,
   onBack,
-  onOpenRom
+  onOpenRom,
+  busy,
+  onMatch
 }: {
   readonly catalogue: DatCatalogueSummary;
   onBack(): void;
   onOpenRom(id: string): void;
+  busy: boolean;
+  onMatch(): Promise<boolean | undefined>;
 }) {
   const {
     coverage,
@@ -29,14 +33,18 @@ export function DatBrowser({
     changeSearch,
     changeFilter,
     previousPage,
-    nextPage
-  } = useDatBrowserView(catalogue);
+    nextPage,
+    match
+  } = useDatBrowserView(catalogue, onMatch);
   return (
     <section className="dat-workspace">
-      <button className="secondary" onClick={onBack}>
+      <button className="secondary" disabled={busy} onClick={onBack}>
         Back
       </button>
       <h2>{catalogue.name}</h2>
+      <button disabled={busy} onClick={match}>
+        Match releases
+      </button>
       <p>{catalogue.games} reference games · Recorded coverage (not a filesystem scan)</p>
       {coverageError && <p role="alert">{coverageError}</p>}
       {coverage && (

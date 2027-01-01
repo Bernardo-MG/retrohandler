@@ -187,3 +187,32 @@ test('validation and launch-path edits refresh release details and the library, 
   assert.equal(validationCalls, 1);
   assert.match(controller.getSnapshot().error, /selection changed/);
 });
+
+test('DAT matching is explicit, uses the selected catalogue and refreshes the library', async () => {
+  const calls: number[] = [];
+  let refreshes = 0;
+  const api = {
+    validateDatCatalogue: async (id: number) => {
+      calls.push(id);
+      return { verified: 2, ambiguous: 1, noMatch: 3, skipped: 4, errors: 1, firstError: 'Unavailable file' };
+    },
+    queryLibrary: async () => {
+      refreshes++;
+      return { items: [], total: 0 };
+    },
+    getSystemConfiguration: async () => ({ catalogue: { systems: [] } }),
+    listGameGroups: async () => [],
+    listDatCatalogues: async () => [],
+    getReferenceCatalogues: async () => ({}),
+    getLibraryStatistics: async () => ({ systems: [] })
+  } as unknown as DesktopApi;
+  const controller = new LibraryController(api, { settings: defaultSettings(), warning: null });
+  await controller.load();
+  assert.deepEqual(calls, []);
+  assert.equal(await controller.actions().matchDat(7), true);
+  assert.deepEqual(calls, [7]);
+  assert.equal(refreshes, 2);
+  assert.match(controller.getSnapshot().notice, /2 verified; 1 ambiguous; 3 no match; 4 skipped; 1 errors/);
+  assert.equal(controller.getSnapshot().error, 'Unavailable file');
+  assert.equal(controller.getSnapshot().busy, false);
+});

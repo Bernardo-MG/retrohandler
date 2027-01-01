@@ -240,7 +240,7 @@ async function libraryFixture(
     {
       listDats: () => dats.listDats(),
       queryDatGames: () => ({ items: [], total: 0 }),
-      getDatCoverage: () => ({ verified: 0, unmatched: 0 }),
+      getDatCoverage: (id) => new SqliteIdentificationReader(database.executor).getDatCoverage(id),
       getDatGame: () => null,
       assignDatSystem: (id, systemId) => dats.assignSystem(id, systemId),
       removeDat: (id) => dats.removeDat(id),
@@ -545,6 +545,99 @@ test('validation IPC records independent outcomes, rejects incompatible requests
     await api.updateRomLaunchPaths(rom.id, [], []);
     assert.deepEqual((await api.getRomValidationSummary(rom.id)).records, []);
     await assert.rejects(api.validateCartridge(rom.id, exact.id), /requires one cartridge entry point/);
+  }));
+
+test('explicit DAT matching evaluates only the selected catalogue and its registered system', () =>
+  withLibrary(async ({ api, transport, romDirectory, database, operations }) => {
+    await writeFile(path.join(romDirectory, 'different.nes'), 'different');
+    await writeFile(path.join(romDirectory, 'ambiguous.nes'), 'ambiguous');
+    const scanned = (await api.scanRoms(romDirectory, 'nes', 'batch-match-scan')).roms;
+    const [matched] = scanned;
+    const repository = new SqliteRomRepository(database.executor);
+    const [different, ambiguous, skipped, unavailable, other] = repository
+      .register([
+        {
+          systemId: 'nes',
+          title: 'different',
+          path: romDirectory,
+          entryPoints: [{ relativePath: 'different.nes', label: null }]
+        },
+        {
+          systemId: 'nes',
+          title: 'ambiguous',
+          path: romDirectory,
+          entryPoints: [{ relativePath: 'ambiguous.nes', label: null }]
+        },
+        { systemId: 'nes', title: 'No entry', path: romDirectory },
+        {
+          systemId: 'nes',
+          title: 'Unavailable',
+          path: romDirectory,
+          entryPoints: [{ relativePath: 'absent.nes', label: null }]
+        },
+        {
+          systemId: 'snes',
+          title: 'Other system',
+          path: romDirectory,
+          entryPoints: [{ relativePath: 'Game.nes', label: null }]
+        }
+      ])
+      .map((rom) => rom.toData());
+    const dats = new SqliteDatCatalogueRepository(database.executor);
+    const entry = (name: string, content: string) => ({
+      name,
+      parent: null,
+      entries: [
+        {
+          filename: 'game.nes',
+          fingerprints: [
+            { algorithm: 'sha1' as const, hash: createHash('sha1').update(content).digest('hex') }
+          ]
+        }
+      ]
+    });
+    const chosen = dats.importDat(
+      {
+        name: 'Chosen',
+        games: [entry('Game', 'rom'), entry('First', 'ambiguous'), entry('Second', 'ambiguous')]
+      },
+      'nes',
+      false
+    )!;
+    const independent = dats.importDat(
+      { name: 'Independent', games: [entry('Different', 'different')] },
+      'nes',
+      false
+    )!;
+    for (const rom of [matched, different, ambiguous, skipped, unavailable, other]) {
+      assert.deepEqual((await api.getRomValidationSummary(rom.id)).records, []);
+    }
+    await api.validateCartridge(different.id, independent.id);
+    await assert.rejects(transport.invoke(channels.validateDatCatalogue, 0), /Invalid record ID/);
+    await assert.rejects(api.validateDatCatalogue(9999), /DAT catalogue not found/);
+    await operations.run('test operation', async () => {
+      await assert.rejects(api.validateDatCatalogue(chosen.id), /already running/);
+    });
+    const result = await api.validateDatCatalogue(chosen.id);
+    assert.deepEqual(
+      { ...result, firstError: null },
+      { verified: 1, ambiguous: 1, noMatch: 1, skipped: 1, errors: 1, firstError: null }
+    );
+    assert.match(result.firstError ?? '', /Unavailable/);
+    assert.equal((await api.getRomValidationSummary(matched.id)).records[0].datId, chosen.id);
+    assert.equal((await api.getRomValidationSummary(ambiguous.id)).records.length, 2);
+    const records = (await api.getRomValidationSummary(different.id)).records;
+    assert.equal(records.find((record) => record.datId === chosen.id)?.datGameId, null);
+    assert.notEqual(records.find((record) => record.datId === independent.id)?.datGameId, null);
+    for (const rom of [skipped, unavailable, other]) {
+      assert.deepEqual((await api.getRomValidationSummary(rom.id)).records, []);
+    }
+    assert.deepEqual(await api.getDatCoverage(chosen.id), { verified: 3, unmatched: 0 });
+    await writeFile(path.join(romDirectory, 'Game.nes'), 'changed');
+    const repeated = await api.validateDatCatalogue(chosen.id);
+    assert.equal(repeated.verified, 0);
+    assert.equal(repeated.noMatch, 2);
+    assert.equal((await api.getRomValidationSummary(matched.id)).records[0].datGameId, null);
   }));
 
 test('native launch-path selection returns relative paths and does not change library records', () =>

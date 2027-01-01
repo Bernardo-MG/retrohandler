@@ -14,7 +14,8 @@ export function DatWorkspace({
   onOpenRom,
   onImport,
   onAssign,
-  onRemove
+  onRemove,
+  onMatch
 }: DatWorkspaceProps) {
   const {
     search,
@@ -37,7 +38,16 @@ export function DatWorkspace({
     removeCatalogue
   } = useDatWorkspaceView({ catalogues, browseId, onImport, onRemove });
   if (browsing) {
-    return <DatBrowser key={browsing.id} catalogue={browsing} onBack={onBack} onOpenRom={onOpenRom} />;
+    return (
+      <DatBrowser
+        key={browsing.id}
+        catalogue={browsing}
+        onBack={onBack}
+        onOpenRom={onOpenRom}
+        busy={busy}
+        onMatch={() => onMatch(browsing.id)}
+      />
+    );
   }
 
   return (
@@ -89,6 +99,7 @@ export function DatWorkspace({
                 <th>Catalogue</th>
                 <th>Assigned system</th>
                 <th>Games</th>
+                <th>Matching</th>
               </tr>
             </thead>
             <tbody>
@@ -101,6 +112,11 @@ export function DatWorkspace({
                   </td>
                   <td>{systems.find((system) => system.id === dat.systemId)?.name ?? dat.systemId}</td>
                   <td>{dat.games}</td>
+                  <td>
+                    <button className="dat-match-action" disabled={busy} onClick={() => void onMatch(dat.id)}>
+                      Match releases
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>

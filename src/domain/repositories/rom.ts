@@ -13,6 +13,7 @@ export interface RomRegistrationInput {
 
 export interface RomRepository {
   findRom(id: string): Rom | null;
+  listForSystem(systemId: string): Rom[];
   entryPointsForRom(id: string): RomEntryPointData[];
   disksForRom(id: string): RomDiskData[];
   updateLaunchPaths(

@@ -58,6 +58,7 @@ export const channels = {
   assignDatSystem: 'dat:assign-system',
   removeDatCatalogue: 'dat:remove',
   validateCartridge: 'validation:cartridge',
+  validateDatCatalogue: 'validation:catalogue',
   getRomValidationSummary: 'validation:summary',
   getRomMetadata: 'rom-metadata:get',
   getReferenceCatalogues: 'rom-metadata:references',
