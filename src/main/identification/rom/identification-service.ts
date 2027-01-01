@@ -1,9 +1,7 @@
 import type { DatCatalogueSummary } from '../../../domain/model/dat-catalogue';
 import type { RomValidationRepository } from '../../../domain/repositories/rom-validation';
 import type { Identification, DatComparison } from '../../../domain/services/identification-result';
-import { type InspectionTarget, type RomRepository } from '../../../domain/repositories/rom';
 import type { DatCatalogueRepository } from '../../../domain/repositories/dat-catalogue';
-import type { FileInspectionReceipt } from '../../../contracts/identification';
 import type { IdentificationReader } from '../identification-reader';
 import { throwIfCancelled } from '../../components/cancellation';
 import { DatCatalogueReader } from '../dat/dat-catalogue-reader';
@@ -11,18 +9,12 @@ import { DatCatalogueReader } from '../dat/dat-catalogue-reader';
 import type { DatGameQuery, DatGameRecord, DatGameDetails, DatCoverage } from '../../../contracts/dat-browse';
 import type { LibraryPage } from '../../../contracts/library/library-browse';
 
-export interface IdentificationOptions {
-  signal?: AbortSignal;
-  onProgress?: (receipt: FileInspectionReceipt, processed: number, total: number) => void;
-}
-
-/** Evaluate recorded evidence and rebuild DAT matches without accessing ROM files. */
+/** Read persisted DAT validation results without accessing ROM files. */
 export class IdentificationService {
 
   constructor(
     private readonly reader: IdentificationReader,
     private readonly catalogues: DatCatalogueRepository,
-    private readonly roms: Pick<RomRepository, 'rebuildMatches'>,
     private readonly validations: Pick<RomValidationRepository, 'findForRom' | 'findForDat'>,
     private readonly datReader = new DatCatalogueReader()
   ) {}
@@ -142,30 +134,6 @@ export class IdentificationService {
     return this.catalogues.importDat(dat, systemId, replaceExisting);
   }
 
-  public async inspectFile(id: number, signal?: AbortSignal): Promise<FileInspectionReceipt> {
-    const target = this.reader.findTarget(id);
-    if (!target) {
-      throw new Error('Registered physical file not found.');
-    }
-    throwIfCancelled(signal);
-    this.roms.rebuildMatches('file', id);
-    return this.recordedReceipt(target);
-  }
-
-  public async inspectRom(
-    romId: string,
-    options: IdentificationOptions = {}
-  ): Promise<FileInspectionReceipt[]> {
-    return this.rebuild('rom', romId, this.romTargets(romId), options);
-  }
-
-  public async inspectSystem(
-    systemId: string,
-    options: IdentificationOptions = {}
-  ): Promise<FileInspectionReceipt[]> {
-    return this.rebuild('system', systemId, this.reader.targetsForSystem(systemId), options);
-  }
-
   public listDats(): DatCatalogueSummary[] {
     return this.catalogues.listDats();
   }
@@ -181,40 +149,5 @@ export class IdentificationService {
     return new Map(games.map((game) => [game.id, matched.has(game.id) ? 'complete' as const : 'unknown' as const]));
   }
 
-  private recordedReceipt(target: InspectionTarget): FileInspectionReceipt {
-    return {
-      fileId: target.id,
-      status:
-        target.inspectionStatus === 'pending'
-          ? 'error'
-          : target.inspectionStatus === 'inspected'
-            ? 'cached'
-            : target.inspectionStatus,
-      ...(target.inspectionStatus === 'pending' ? { message: 'Scan ROMs to collect fingerprints.' } : {})
-    };
-  }
-
-  private rebuild(
-    scope: 'rom' | 'system',
-    id: string,
-    targets: readonly InspectionTarget[],
-    options: IdentificationOptions
-  ): FileInspectionReceipt[] {
-    throwIfCancelled(options.signal);
-    this.roms.rebuildMatches(scope, id);
-    const receipts = targets.map((target) => this.recordedReceipt(target));
-    if (receipts.length) {
-      options.onProgress?.(receipts[receipts.length - 1], receipts.length, receipts.length);
-    }
-    return receipts;
-  }
-
-  private romTargets(romId: string): InspectionTarget[] {
-    const targets = this.reader.targetsForRom(romId);
-    if (!targets.length) {
-      throw new Error('ROM has no registered physical files.');
-    }
-    return targets;
-  }
 
 }

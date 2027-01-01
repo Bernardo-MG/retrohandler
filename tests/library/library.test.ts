@@ -28,6 +28,7 @@ async function withLibrary<T>(
   const database = path.resolve(__dirname, '../../src/main/database');
   registry.load('librarySchema', path.join(database, 'schema/library.sql'));
   registry.load('identification', path.join(database, 'queries/identification.sql'));
+  registry.load('rom-validation', path.join(database, 'queries/rom-validation.sql'));
   registry.load('rom', path.join(database, 'queries/rom.sql'));
   registry.load('game', path.join(database, 'queries/game.sql'));
   registry.load('library', path.join(database, 'queries/library.sql'));

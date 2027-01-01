@@ -3,7 +3,7 @@ import type { RomValidationData } from '../../domain/model/rom-validation';
 import type { RomData } from '../../domain/model/rom';
 import type { ScanProgress, ScanWarning } from './rom-scan';
 import type { RomFileDetails } from './rom-file-details';
-import type { Identification, DatComparison, FileInspectionReceipt } from '../identification';
+import type { Identification, DatComparison } from '../identification';
 import type {
   LibraryBrowseQuery,
   LibraryEntry,
@@ -55,12 +55,6 @@ export interface RomEnrichmentRequest {
   artworkTypes?: readonly ArtworkType[];
 }
 
-export interface InspectionProgress {
-  receipt: FileInspectionReceipt;
-  processed: number;
-  total: number;
-}
-
 export interface RomArtworkProvider extends RegistryIdentity {
   artworkTypes: readonly ArtworkType[];
 }
@@ -100,12 +94,6 @@ export interface LibraryApi {
   removeDatCatalogue(id: number): Promise<boolean>;
   validateCartridge(romId: string, datId: number): Promise<RomValidationData[]>;
   getRomValidations(romId: string): Promise<RomValidationData[]>;
-  inspectRom(romId: string, jobId: string): Promise<FileInspectionReceipt[]>;
-  inspectSystem(systemId: string, jobId: string): Promise<FileInspectionReceipt[]>;
-  cancelInspection(jobId: string): Promise<boolean>;
-  onInspectionProgress(
-    listener: (update: { jobId: string; progress: InspectionProgress }) => void
-  ): () => void;
   getRomIdentification(romId: string): Promise<Identification>;
   compareRom(romId: string, datGameId: number): Promise<DatComparison>;
   getRomMetadata(romId: string): Promise<RomMetadataDetails | null>;

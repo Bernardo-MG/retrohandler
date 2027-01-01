@@ -24,6 +24,7 @@ test('DAT import and ROM inspection refresh matches within their respective tran
   const database = path.resolve(__dirname, '../../src/main/database');
   registry.load('librarySchema', path.join(database, 'schema/library.sql'));
   registry.load('identification', path.join(database, 'queries/identification.sql'));
+  registry.load('rom-validation', path.join(database, 'queries/rom-validation.sql'));
   const handle = sqliteTestAdapter(':memory:');
   try {
     handle.pragma('foreign_keys = ON');

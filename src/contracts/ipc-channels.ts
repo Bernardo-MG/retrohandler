@@ -63,10 +63,6 @@ export const channels = {
   removeDatCatalogue: 'dat:remove',
   validateCartridge: 'validation:cartridge',
   getRomValidations: 'validation:get',
-  inspectRom: 'identification:inspect-rom',
-  inspectSystem: 'identification:inspect-system',
-  cancelInspection: 'identification:inspect-cancel',
-  onInspectionProgress: 'identification:inspect-progress',
   getRomIdentification: 'identification:get',
   compareRom: 'identification:compare',
   getRomMetadata: 'rom-metadata:get',
@@ -90,6 +86,5 @@ export type ProgressMethod =
   | 'onMetadataCatalogueProgress'
   | 'onLibraryQueryProgress'
   | 'onRomScanProgress'
-  | 'onInspectionProgress'
   | 'onRomEnrichmentProgress';
 export type RequestMethod = Exclude<keyof typeof channels, ProgressMethod>;

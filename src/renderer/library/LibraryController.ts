@@ -56,7 +56,6 @@ export class LibraryController extends ControllerState<LibraryState> {
       | 'assignDatSystem'
       | 'assignRomArtwork'
       | 'assignRomSystem'
-      | 'cancelInspection'
       | 'cancelLibraryQuery'
       | 'cancelRomEnrichment'
       | 'cancelRomScan'
@@ -71,13 +70,10 @@ export class LibraryController extends ControllerState<LibraryState> {
       | 'getRomMetadata'
       | 'getSystemConfiguration'
       | 'importDatCatalogue'
-      | 'inspectRom'
-      | 'inspectSystem'
       | 'listArtworkProviders'
       | 'listDatCatalogues'
       | 'listGameGroups'
       | 'listRomArtworks'
-      | 'onInspectionProgress'
       | 'onRomEnrichmentProgress'
       | 'onLibraryQueryProgress'
       | 'onRomScanProgress'
@@ -150,11 +146,6 @@ export class LibraryController extends ControllerState<LibraryState> {
                   : `Step 2 of 5 · Fingerprinting… ${p.inspected} files`
                 : `Step 1 of 5 · Discovering files… ${p.filesVisited} visited`
           );
-        }
-      }),
-      this.api.onInspectionProgress(({ jobId, progress: p }) => {
-        if (this.job.matches(jobId)) {
-          this.setProgress(`Inspected ${p.processed} / ${p.total} files`);
         }
       }),
       this.api.onRomEnrichmentProgress(({ jobId, progress: p }) => {
@@ -321,24 +312,6 @@ export class LibraryController extends ControllerState<LibraryState> {
         void this.job.cancel().catch((reason) => this.setError(String(reason)));
       },
       scan: (system: string) => void this.scan(system),
-      inspect: (id: string) =>
-        void this.updateDetail(async () => {
-          const job = crypto.randomUUID();
-          await this.executeJob(
-            job,
-            () => this.api.cancelInspection(job),
-            () => this.api.inspectRom(id, job)
-          );
-        }),
-      inspectSystem: (system: string) =>
-        void this.mutate(async () => {
-          const job = crypto.randomUUID();
-          await this.executeJob(
-            job,
-            () => this.api.cancelInspection(job),
-            () => this.api.inspectSystem(system, job)
-          );
-        }),
       applyMetadata: (provider: string, candidate: string, fields: readonly MetadataField[]) =>
         this.romDetail.getSnapshot().detail
           ? this.updateDetail(() => this.romDetail.applyMetadata(provider, candidate, fields))

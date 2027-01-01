@@ -87,17 +87,6 @@ class Transport extends EventEmitter implements IpcTransport {
   }
 }
 
-function waitForCancellation(signal: AbortSignal): Promise<never> {
-  return new Promise((_resolve, reject) => {
-    const abort = () => reject(Object.assign(new Error('Cancelled.'), { name: 'AbortError' }));
-    if (signal.aborted) {
-      abort();
-    } else {
-      signal.addEventListener('abort', abort, { once: true });
-    }
-  });
-}
-
 async function withLibrary<T>(
   run: (fixture: Awaited<ReturnType<typeof libraryFixture>>) => Promise<T>
 ): Promise<T> {
@@ -210,10 +199,6 @@ async function libraryFixture(
     operations,
     lifecycle.signal
   );
-  let inspectionStarted: (() => void) | undefined;
-  const started = new Promise<void>((resolve) => {
-    inspectionStarted = resolve;
-  });
   const definition = {
     name: 'Catalogue',
     games: [
@@ -241,14 +226,7 @@ async function libraryFixture(
         name: 'Game',
         confidence: 'unknown',
         completeness: { status: 'missing', expected: 1, matched: 0, missing: 1, extra: 0, exact: false }
-      }),
-      inspectRom: async (_id, options) => {
-        assert.ok(options?.signal);
-        options.onProgress?.({ fileId: 1, status: 'cached' }, 1, 1);
-        inspectionStarted?.();
-        return waitForCancellation(options.signal);
-      },
-      inspectSystem: async () => []
+      })
     },
     lifecycle,
     {
@@ -297,7 +275,6 @@ async function libraryFixture(
     destination,
     database,
     imageId,
-    started,
     exported: () => exported
   };
 }
@@ -386,8 +363,8 @@ test('library IPC applies selected metadata and independent artwork types, and r
     );
   }));
 
-test('library DAT replacement is confirmed and inspection cancellation is sender-owned', () =>
-  withLibrary(async ({ api, other, romDirectory, started }) => {
+test('library DAT replacement is confirmed', () =>
+  withLibrary(async ({ api, romDirectory }) => {
     const [rom] = (await api.scanRoms(romDirectory, 'nes', 'scan')).roms;
     const filename = await api.chooseDatFile();
     assert.ok(filename);
@@ -398,17 +375,6 @@ test('library DAT replacement is confirmed and inspection cancellation is sender
     assert.equal(await api.importDatCatalogue(filename, 'nes', false), null);
     assert.equal((await api.listDatCatalogues()).length, 1);
     assert.equal((await api.importDatCatalogue(filename, 'nes', true))?.id, imported.id);
-    const progress: unknown[] = [];
-    const unsubscribe = api.onInspectionProgress((update) => progress.push(update));
-    const inspection = api.inspectRom(rom.id, 'inspect');
-    await started;
-    assert.equal(progress.length, 1);
-    assert.equal(await other.cancelInspection('inspect'), false);
-    await assert.rejects(api.removeRoms([rom.id]), /already running/);
-    const rejected = assert.rejects(inspection, { name: 'AbortError' });
-    assert.equal(await api.cancelInspection('inspect'), true);
-    await rejected;
-    unsubscribe();
     assert.equal((await api.getRomIdentification(rom.id)).status, 'pending');
     assert.equal((await api.compareRom(rom.id, 1)).completeness.status, 'missing');
     await assert.rejects(api.assignDatSystem(imported.id, 'unknown'), /Unknown system ID/);

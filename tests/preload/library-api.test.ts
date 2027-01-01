@@ -43,9 +43,8 @@ const requests = {
   importDatCatalogue: ['catalogue.dat', 'nes', false],
   assignDatSystem: [1, 'nes'],
   removeDatCatalogue: [1],
-  inspectRom: ['rom', 'inspect'],
-  inspectSystem: ['nes', 'inspect'],
-  cancelInspection: ['inspect'],
+  validateCartridge: ['rom', 1],
+  getRomValidations: ['rom'],
   getRomIdentification: ['rom'],
   compareRom: ['rom', 2],
   getRomMetadata: ['rom'],
@@ -82,7 +81,6 @@ test('library progress exposes only the payload and independent unsubscribe func
   for (const method of [
     'onLibraryQueryProgress',
     'onRomScanProgress',
-    'onInspectionProgress',
     'onRomEnrichmentProgress'
   ] as const) {
     const received: unknown[][] = [];

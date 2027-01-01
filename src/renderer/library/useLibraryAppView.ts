@@ -113,12 +113,6 @@ export function useLibraryAppView(initial: SettingsSnapshot) {
     setScanOpen(false);
     m.scan(systemId);
   }
-  function identify() {
-    if (m.appliedQuery.systemId) {
-      m.inspectSystem(m.appliedQuery.systemId);
-    }
-  }
-
   return {
     bulk,
     setBulk,
@@ -143,7 +137,6 @@ export function useLibraryAppView(initial: SettingsSnapshot) {
     browseDat,
     backFromDat,
     openDatRom,
-    scan,
-    identify
+    scan
   };
 }
