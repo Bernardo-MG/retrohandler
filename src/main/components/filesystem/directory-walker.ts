@@ -105,7 +105,7 @@ export class DirectoryWalker {
       if (directory === root || budget.visited > this.maxEntries) {
         throw error;
       }
-      // A partial scan must report unreadable children to protect saved inventory.
+      // A partial scan must report unreadable children to report incomplete discovery.
       options.onWarning?.(directory, error);
       return null;
     }

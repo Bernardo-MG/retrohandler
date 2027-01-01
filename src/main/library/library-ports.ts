@@ -1,4 +1,4 @@
-import type { Identification } from '../../domain/services/identification-result';
+import type { ValidationStatus } from '../../contracts/rom-validation';
 import type {
   LibraryQuery,
   LibraryRecord,
@@ -6,7 +6,6 @@ import type {
   LibraryStatistics,
   GameGroup
 } from '../../contracts/library/library-browse';
-import type { RomFileDetails } from '../../contracts/library/rom-file-details';
 
 export interface LibraryReader {
   statistics(): LibraryStatistics;
@@ -18,10 +17,6 @@ export interface LibraryReader {
   findEntry(romId: string): LibraryRecord | null;
 }
 
-export interface RomIdentificationEvaluator {
-  evaluateRoms(ids: readonly string[], signal?: AbortSignal): Promise<Identification[]>;
-}
-
-export interface RomFileReader {
-  fileDetails(romId: string): RomFileDetails[];
+export interface RomValidationStatusReader {
+  statusesForRoms(ids: readonly string[], signal?: AbortSignal): Promise<ValidationStatus[]>;
 }

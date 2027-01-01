@@ -1,5 +1,5 @@
 import { RomArtwork, type ArtworkType, type RomArtworkData } from '../../../domain/model/rom-artwork';
-import type { MetadataUpdateMode } from '../../../domain/services/metadata-update-data';
+import type { MetadataUpdateMode } from '../../../domain/model/metadata-update-data';
 import type { RomArtworkRepository, ArtworkReferences } from '../../../domain/repositories/artwork';
 import type { QueryExecutor } from '../../components/sqlite';
 

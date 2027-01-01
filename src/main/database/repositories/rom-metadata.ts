@@ -6,7 +6,7 @@ import type {
   MetadataPatch,
   MetadataUpdateMode,
   MetadataValues
-} from '../../../domain/services/metadata-update-data';
+} from '../../../domain/model/metadata-update-data';
 import { SqliteCompanyRepository } from './company';
 import { SqliteReferenceCatalogueReader } from './reference-catalogues';
 import type { CompanyRepository } from '../../../domain/repositories/company';

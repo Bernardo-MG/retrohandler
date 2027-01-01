@@ -4,6 +4,34 @@ import { DatEntry } from './dat-entry';
 import { DatGame } from './dat-game';
 import type { FingerprintData } from './fingerprint';
 
+// Logiqx description usually duplicates the DAT name; it is not a game synopsis.
+export const DAT_METADATA_TAGS = [
+  'title',
+  'version',
+  'description',
+  'year',
+  'releasedate',
+  'publisher',
+  'developer',
+  'region',
+  'language',
+  'genre',
+  'players',
+  'synopsis'
+] as const;
+
+/** Retain only supported, bounded, explicitly supplied game metadata. */
+export function normalizeDatMetadata(fields: Readonly<Record<string, string>> = {}): Record<string, string> {
+  const result: Record<string, string> = {};
+  for (const tag of DAT_METADATA_TAGS) {
+    const value = fields[tag];
+    if (typeof value === 'string' && value.trim() && value.length <= 8192 && !value.includes('\0')) {
+      result[tag] = value.trim();
+    }
+  }
+  return result;
+}
+
 export interface DatCatalogueSummary {
   id: number;
   name: string;
@@ -20,6 +48,7 @@ export interface DatEntryDefinition {
 export interface DatGameDefinition {
   name: string;
   parent: string | null;
+  metadata?: Readonly<Record<string, string>>;
   entries: readonly DatEntryDefinition[];
 }
 
@@ -62,7 +91,9 @@ export class DatCatalogue {
       const validated = new DatGame(null, null, game.name, null, entries);
       parents.set(validated.name, game.parent);
       hasFingerprints ||= validated.entries.some((entry) => entry.fingerprints.length > 0);
+      const metadata = normalizeDatMetadata(game.metadata);
       return {
+        ...(Object.keys(metadata).length ? { metadata } : {}),
         name: validated.name,
         parent: game.parent,
         entries: validated.entries.map(({ filename, fingerprints }) => ({ filename, fingerprints }))

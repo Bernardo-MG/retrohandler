@@ -1,3 +1,5 @@
+import type { DatMatchingProgress } from '../../contracts/rom-validation';
+import type { SystemDefinition } from '../../contracts/systems';
 import type { DesktopApi } from '../../contracts/desktop-api';
 import { ControllerState } from '../controllers/controller-state';
 import type { SettingsSnapshot, AppSettings } from '../../contracts/settings/settings';
@@ -23,7 +25,7 @@ interface LibraryState {
   appliedQuery: LibraryBrowseQuery;
   rows: LibraryEntry[];
   total: number;
-  systems: readonly { id: string; name: string }[];
+  systems: readonly SystemDefinition[];
   systemCounts: LibrarySystemCounts[];
   groups: GameGroup[];
   dats: Awaited<ReturnType<DesktopApi['listDatCatalogues']>>;
@@ -33,6 +35,11 @@ interface LibraryState {
   error: string;
   notice: string;
   progress: string;
+  matching: {
+    name: string;
+    progress: DatMatchingProgress | null;
+    phase: 'matching' | 'cancelling' | 'refreshing';
+  } | null;
   canCancel: boolean;
   busy: boolean;
   panel: 'settings' | 'export' | null;
@@ -56,7 +63,6 @@ export class LibraryController extends ControllerState<LibraryState> {
       | 'assignDatSystem'
       | 'assignRomArtwork'
       | 'assignRomSystem'
-      | 'cancelInspection'
       | 'cancelLibraryQuery'
       | 'cancelRomEnrichment'
       | 'cancelRomScan'
@@ -66,23 +72,26 @@ export class LibraryController extends ControllerState<LibraryState> {
       | 'enrichRomMetadata'
       | 'getLibraryStatistics'
       | 'getReferenceCatalogues'
-      | 'getRomFiles'
-      | 'getRomIdentification'
+      | 'getRomEntryPoints'
+      | 'getRomDisks'
+      | 'getRomValidationSummary'
+      | 'validateCartridge'
+      | 'validateDatCatalogue'
+      | 'cancelDatMatching'
+      | 'onDatMatchingProgress'
+      | 'updateRomLaunchPaths'
+      | 'chooseRomLaunchPaths'
       | 'getRomMetadata'
       | 'getSystemConfiguration'
       | 'importDatCatalogue'
-      | 'inspectRom'
-      | 'inspectSystem'
       | 'listArtworkProviders'
       | 'listDatCatalogues'
       | 'listGameGroups'
       | 'listRomArtworks'
-      | 'onInspectionProgress'
       | 'onRomEnrichmentProgress'
       | 'onLibraryQueryProgress'
       | 'onRomScanProgress'
       | 'queryLibrary'
-      | 'relocateRom'
       | 'removeDatCatalogue'
       | 'removeGameGroup'
       | 'removeRomArtwork'
@@ -101,7 +110,7 @@ export class LibraryController extends ControllerState<LibraryState> {
       systemId: initial.settings.library.systemId,
       sort: initial.settings.library.sort,
       descending: initial.settings.library.descending,
-      identification: null,
+
       offset: 0,
       limit: 50
     };
@@ -120,6 +129,7 @@ export class LibraryController extends ControllerState<LibraryState> {
       error: initial.warning ?? '',
       notice: '',
       progress: '',
+      matching: null,
       canCancel: false,
       busy: false,
       panel: null
@@ -143,18 +153,17 @@ export class LibraryController extends ControllerState<LibraryState> {
         if (this.job.matches(jobId)) {
           this.setProgress(
             p.phase === 'registering'
-              ? `Step 3 of 5 · Validating and registering ${p.romsFound} releases…`
+              ? `Step 3 of 5 · Registering ${p.romsFound} releases…`
               : p.phase === 'preparing'
-                ? p.inspected === undefined
-                  ? `Step 2 of 5 · Preparing releases… ${p.romsFound} found`
-                  : `Step 2 of 5 · Fingerprinting… ${p.inspected} files`
+                ? `Step 2 of 5 · Preparing releases… ${p.romsFound} found`
                 : `Step 1 of 5 · Discovering files… ${p.filesVisited} visited`
           );
         }
       }),
-      this.api.onInspectionProgress(({ jobId, progress: p }) => {
-        if (this.job.matches(jobId)) {
-          this.setProgress(`Inspected ${p.processed} / ${p.total} files`);
+      this.api.onDatMatchingProgress(({ jobId, progress }) => {
+        const { matching } = this.getSnapshot();
+        if (matching && this.job.matches(jobId)) {
+          this.update({ matching: { ...matching, progress } });
         }
       }),
       this.api.onRomEnrichmentProgress(({ jobId, progress: p }) => {
@@ -186,6 +195,11 @@ export class LibraryController extends ControllerState<LibraryState> {
       void this.run(async () => {
         await this.preferences.settled();
         this.update({ panel: value });
+      });
+    } else if (value === null && this.getSnapshot().panel === 'settings') {
+      return this.run(async () => {
+        this.update({ panel: null });
+        await this.refresh(this.getSnapshot().appliedQuery);
       });
     } else {
       this.update({ panel: value });
@@ -259,19 +273,19 @@ export class LibraryController extends ControllerState<LibraryState> {
       saveSettings: (value: AppSettings) => {
         const { appliedQuery } = this.getSnapshot();
         this.preferences.applyPreferences(value);
-        const { search, systemId, sort, descending, identification } = value.library;
+        const { search, systemId, sort, descending } = value.library;
         const next = {
           ...appliedQuery,
           search,
           systemId,
           sort,
           descending,
-          identification,
+
           status: null,
           offset: 0
         };
         this.update({ query: next });
-        this.setPanel(null);
+        this.update({ panel: null });
         void this.run(() => this.refresh(next));
       },
       setView: (view: 'list' | 'grid') =>
@@ -289,14 +303,13 @@ export class LibraryController extends ControllerState<LibraryState> {
         this.run(async () => {
           const { query } = this.getSnapshot();
           await this.refresh({ ...query, offset: 0 });
-          const { search, systemId, sort, descending, identification } = query;
+          const { search, systemId, sort, descending } = query;
           this.preferences.rememberLibrary({
             ...this.preferences.getSnapshot().library,
             search,
             systemId,
             sort,
-            descending,
-            identification: identification ?? null
+            descending
           });
         }),
       previous: () => {
@@ -321,24 +334,6 @@ export class LibraryController extends ControllerState<LibraryState> {
         void this.job.cancel().catch((reason) => this.setError(String(reason)));
       },
       scan: (system: string) => void this.scan(system),
-      inspect: (id: string) =>
-        void this.updateDetail(async () => {
-          const job = crypto.randomUUID();
-          await this.executeJob(
-            job,
-            () => this.api.cancelInspection(job),
-            () => this.api.inspectRom(id, job)
-          );
-        }),
-      inspectSystem: (system: string) =>
-        void this.mutate(async () => {
-          const job = crypto.randomUUID();
-          await this.executeJob(
-            job,
-            () => this.api.cancelInspection(job),
-            () => this.api.inspectSystem(system, job)
-          );
-        }),
       applyMetadata: (provider: string, candidate: string, fields: readonly MetadataField[]) =>
         this.romDetail.getSnapshot().detail
           ? this.updateDetail(() => this.romDetail.applyMetadata(provider, candidate, fields))
@@ -374,6 +369,26 @@ export class LibraryController extends ControllerState<LibraryState> {
         ),
       assignDatSystem: (id: number, systemId: string) =>
         void this.mutate(() => this.api.assignDatSystem(id, systemId)),
+      cancelMatching: () => void this.cancelMatching(),
+      matchDat: (id: number) =>
+        this.mutate(async () => {
+          const name = this.getSnapshot().dats.find((dat) => dat.id === id)?.name ?? 'DAT catalogue';
+          const jobId = crypto.randomUUID();
+          this.update({ matching: { name, progress: null, phase: 'matching' } });
+          const result = await this.executeJob(
+            jobId,
+            () => this.api.cancelDatMatching(jobId),
+            () => this.api.validateDatCatalogue(id, jobId)
+          );
+          const matching = this.getSnapshot().matching!;
+          this.update({ matching: { ...matching, phase: 'refreshing' } });
+          this.setNotice(
+            `${result.cancelled ? 'Cancelled: ' : ''}${result.verified} verified; ${result.ambiguous} ambiguous; ${result.noMatch} no match; ${result.skipped} skipped; ${result.errors} errors.`
+          );
+          if (result.firstError) {
+            this.setError(result.firstError);
+          }
+        }),
       removeDat: (id: number) => void this.mutate(() => this.api.removeDatCatalogue(id)),
       remove: () =>
         void this.mutate(async () => {
@@ -384,13 +399,7 @@ export class LibraryController extends ControllerState<LibraryState> {
       closeDetail: () => this.romDetail.close(),
       assignSystem: (id: string) =>
         void this.mutate(async () => {
-          const { selected } = this.getSnapshot();
-          const { detail } = this.romDetail.getSnapshot();
-          const detailRevision = this.romDetail.generation;
-          await this.api.assignRomSystem(id, selected);
-          if (detail && detailRevision === this.romDetail.generation && selected.includes(detail.romId)) {
-            await this.romDetail.open(detail.romId);
-          }
+          await this.api.assignRomSystem(id, this.getSnapshot().selected);
         }),
       createGroup: (title: string) =>
         void this.mutate(() => this.api.createGameGroup(title, this.getSnapshot().selected)),
@@ -399,16 +408,29 @@ export class LibraryController extends ControllerState<LibraryState> {
       renameGroup: (id: number, title: string) => void this.mutate(() => this.api.renameGameGroup(id, title)),
       removeGroup: (id: number) => void this.mutate(() => this.api.removeGameGroup(id)),
       open: (id: string) => void this.run(() => this.romDetail.open(id)),
+      validateCartridge: (romId: string, datId: number) =>
+        this.updateDetail(async () => {
+          if (this.romDetail.getSnapshot().detail?.romId !== romId) {
+            throw new Error('Release selection changed.');
+          }
+          this.setProgress('Validating cartridge…');
+          await this.api.validateCartridge(romId, datId);
+        }),
+      chooseLaunchPaths: (romId: string) => {
+        if (this.active || this.romDetail.getSnapshot().detail?.romId !== romId) {
+          return Promise.reject(new Error('Release selection is unavailable.'));
+        }
+        return this.api.chooseRomLaunchPaths(romId);
+      },
+      saveLaunchPaths: (...args: Parameters<DesktopApi['updateRomLaunchPaths']>) =>
+        this.updateDetail(() => {
+          if (this.romDetail.getSnapshot().detail?.romId !== args[0]) {
+            throw new Error('Release selection changed.');
+          }
+          return this.api.updateRomLaunchPaths(...args);
+        }),
       saveMetadata: (patch: MetadataPatch) => this.updateDetail(() => this.romDetail.save(patch)),
-      relocate: (id: string, entry: string) =>
-        void this.selectLocation(
-          () => this.api.chooseRomFolder(),
-          (folder) => this.updateDetail(() => this.api.relocateRom(id, folder, entry))
-        ),
-      findArtwork: (type: ArtworkType) =>
-        void this.run(() =>
-          this.romDetail.findArtwork(type, this.preferences.getSnapshot().metadata.artwork)
-        ),
+      findArtwork: (type: ArtworkType) => void this.run(() => this.romDetail.findArtwork(type)),
       assignArtwork: (candidate: ArtworkCandidate) =>
         void this.updateDetail(() => this.romDetail.assignArtwork(candidate)),
       removeArtwork: (type: ArtworkType) => void this.updateDetail(() => this.romDetail.removeArtwork(type))
@@ -467,6 +489,25 @@ export class LibraryController extends ControllerState<LibraryState> {
     }
   }
 
+  private async cancelMatching() {
+    const { matching } = this.getSnapshot();
+    if (!matching || matching.phase !== 'matching') {
+      return;
+    }
+    this.update({ matching: { ...matching, phase: 'cancelling' } });
+    try {
+      if (await this.job.cancel()) {
+        return;
+      }
+    } catch (reason) {
+      this.setError(String(reason));
+    }
+    const current = this.getSnapshot().matching;
+    if (current?.phase === 'cancelling') {
+      this.update({ matching: { ...current, phase: 'matching' } });
+    }
+  }
+
   private async executeJob<T>(id: string, cancel: () => Promise<boolean>, action: () => Promise<T>) {
     this.setCanCancel(true);
     try {
@@ -479,6 +520,10 @@ export class LibraryController extends ControllerState<LibraryState> {
   private mutate(action: () => Promise<unknown>) {
     return this.run(async () => {
       await action();
+      const { detail } = this.romDetail.getSnapshot();
+      if (detail) {
+        await this.romDetail.open(detail.romId);
+      }
       await this.refresh({ ...this.getSnapshot().appliedQuery, offset: 0 });
     });
   }
@@ -498,7 +543,7 @@ export class LibraryController extends ControllerState<LibraryState> {
       }
     } finally {
       this.active = false;
-      this.update({ busy: false, canCancel: false, progress: '' });
+      this.update({ busy: false, canCancel: false, progress: '', matching: null });
     }
   }
 

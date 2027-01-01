@@ -8,7 +8,7 @@ export function defaultSettings(): AppSettings {
       systemId: null,
       sort: 'title',
       descending: false,
-      identification: null,
+
       view: 'list'
     },
     export: {
@@ -17,7 +17,7 @@ export function defaultSettings(): AppSettings {
       overrides: {},
       exporterId: 'retropie'
     },
-    metadata: { startWith: 'manual', artwork: 'libretro' },
+
     window: { bounds: null, maximized: false }
   };
 }

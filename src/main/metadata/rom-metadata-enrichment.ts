@@ -1,6 +1,6 @@
 import type { RomEnrichmentProgress, RomEnrichmentResult } from '../../contracts/library/library-api';
 import { setImmediate } from 'node:timers/promises';
-import { METADATA_FIELDS } from '../../domain/services/metadata-update-data';
+import { METADATA_FIELDS } from '../../domain/model/metadata-update-data';
 import type { RomMetadataDetails } from '../../contracts/metadata/rom-metadata';
 import type { ArtworkType } from '../../domain/model/rom-artwork';
 import type { ReferenceCatalogues } from '../../domain/model/reference-catalogues';
@@ -23,7 +23,6 @@ export interface RomMetadataEnrichmentOptions {
 
 function lookupIdentity(metadata: RomMetadataDetails, references: ReferenceCatalogues): CoverLookup {
   const taggedTitle = romTitleTags(metadata.title);
-  const entry = romTitleTags(metadata.entryName.replace(/\.[^.]+$/, ''));
   const region = metadata.regions
     .map((code) => references.regions.find((item) => item.code === code)?.name)
     .filter(Boolean)
@@ -31,8 +30,8 @@ function lookupIdentity(metadata: RomMetadataDetails, references: ReferenceCatal
   return {
     system: metadata.systemId,
     title: taggedTitle.title || metadata.title,
-    region: region || taggedTitle.region || entry.region,
-    revision: metadata.version ?? taggedTitle.revision ?? entry.revision
+    region: region || taggedTitle.region,
+    revision: metadata.version ?? taggedTitle.revision
   };
 }
 

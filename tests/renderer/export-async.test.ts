@@ -5,9 +5,9 @@ import type { ExportReceipt, ExportReview } from '../../src/contracts/plugins/ex
 import { ExportController } from '../../src/renderer/export/ExportController';
 
 function statistics(...ids: string[]) {
-  const counts = { romCount: 1, groupedRomCount: 0, gameCount: 0, fileCount: 1, bytes: 1 };
+  const counts = { romCount: 1, groupedRomCount: 0, gameCount: 0 };
   return {
-    total: { ...counts, romCount: ids.length, fileCount: ids.length, bytes: ids.length },
+    total: { ...counts, romCount: ids.length },
     systems: ids.map((systemId) => ({ ...counts, systemId }))
   };
 }

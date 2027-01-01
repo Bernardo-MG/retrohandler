@@ -11,7 +11,7 @@ export function useLibraryAppView(initial: SettingsSnapshot) {
   const [workspace, setWorkspace] = useState<'library' | 'dats'>('library');
   const m = useLibraryApp(initial);
 
-  const { query, detail, busy } = m;
+  const { query, detail, busy, panel, appliedQuery, search } = m;
   const assignedCatalogues = useMemo(
     () => m.dats.filter((dat) => dat.systemId === m.appliedQuery.systemId),
     [m.dats, m.appliedQuery.systemId]
@@ -39,10 +39,10 @@ export function useLibraryAppView(initial: SettingsSnapshot) {
   }, [busy, releaseId]);
 
   useEffect(() => {
-    if (busy || m.panel !== null || workspace !== 'library' || scanOpen) {
+    if (busy || panel !== null || workspace !== 'library' || scanOpen) {
       return;
     }
-    const applied = m.appliedQuery;
+    const applied = appliedQuery;
     if (
       query.search === applied.search &&
       query.status === applied.status &&
@@ -52,10 +52,10 @@ export function useLibraryAppView(initial: SettingsSnapshot) {
       return;
     }
     const timer = setTimeout(() => {
-      void m.search();
+      void search();
     }, 350);
     return () => clearTimeout(timer);
-  }, [busy, m.panel, workspace, scanOpen, query, m.appliedQuery, m.search]);
+  }, [busy, panel, workspace, scanOpen, query, appliedQuery, search]);
 
   function selectAllSystems() {
     void m.selectSystem(null);
@@ -113,12 +113,6 @@ export function useLibraryAppView(initial: SettingsSnapshot) {
     setScanOpen(false);
     m.scan(systemId);
   }
-  function identify() {
-    if (m.appliedQuery.systemId) {
-      m.inspectSystem(m.appliedQuery.systemId);
-    }
-  }
-
   return {
     bulk,
     setBulk,
@@ -143,7 +137,6 @@ export function useLibraryAppView(initial: SettingsSnapshot) {
     browseDat,
     backFromDat,
     openDatRom,
-    scan,
-    identify
+    scan
   };
 }

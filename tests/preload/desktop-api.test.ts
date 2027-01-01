@@ -28,7 +28,6 @@ const requests: [keyof DesktopApi, string, unknown[]][] = [
   ['resetPluginConfiguration', 'plugins:reset-configuration', ['retropie']],
   ['getSettings', 'settings:get', []],
   ['saveSettings', 'settings:save', ['patch']],
-  ['resetSettings', 'settings:reset', []],
   ['getStorageInfo', 'settings:storage', []],
   ['openStorageFolder', 'settings:open-storage', []],
   ['cleanupArtworkCache', 'settings:cleanup-artwork', []],
@@ -36,19 +35,12 @@ const requests: [keyof DesktopApi, string, unknown[]][] = [
   ['prepareExport', 'export:prepare', ['retropie', 'options']],
   ['runExport', 'export:run', ['preparation', 'selections']],
   ['discardExport', 'export:discard', ['preparation']],
-  ['listMetadataCatalogueProviders', 'metadata:catalogue-providers', []],
-  ['getMetadataCatalogueStatus', 'metadata:catalogue-status', ['provider']],
   ['clearMetadataCatalogue', 'metadata:catalogue-clear', ['provider']],
-  ['refreshMetadataCatalogue', 'metadata:catalogue-refresh', ['provider', 'job']],
-  ['cancelMetadataCatalogueUpdate', 'metadata:catalogue-cancel', ['job']],
   ['searchMetadata', 'metadata:search', ['launchbox', 'query', 'system', 'job']],
   ['cancelMetadataSearch', 'metadata:search-cancel', ['job']]
 ];
 
-const progress: [keyof DesktopApi, string][] = [
-  ['onMetadataCatalogueProgress', 'metadata:catalogue-progress'],
-  ['onMetadataSearchProgress', 'metadata:search-progress']
-];
+const progress: [keyof DesktopApi, string][] = [['onMetadataSearchProgress', 'metadata:search-progress']];
 
 test('the bridge exposes shared desktop methods and forwards requests unchanged', async () => {
   const transport = new FakeTransport();

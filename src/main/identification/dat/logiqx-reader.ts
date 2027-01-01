@@ -3,6 +3,7 @@ import { open } from 'node:fs/promises';
 import { SaxesParser } from 'saxes';
 import { RegularFileIdentity } from '../../components/filesystem/regular-file-identity';
 import { throwIfCancelled } from '../../components/cancellation';
+import { DAT_METADATA_TAGS } from '../../../domain/model/dat-catalogue';
 
 const MAX_DAT_BYTES = 64 * 1024 * 1024;
 const CHUNK_BYTES = 64 * 1024;
@@ -12,7 +13,7 @@ type EntryReader = (kind: 'rom' | 'disk', fields: Attributes) => void;
 
 export interface DatVisitor {
   name(value: string): void;
-  game(fields: Attributes): EntryReader;
+  game(fields: Attributes): { entry: EntryReader; metadata(tag: string, value: string): void };
 }
 
 /** Bounded Logiqx traversal shared by DAT consumers; never fetches a DTD or expands custom entities. */
@@ -79,7 +80,8 @@ export class LogiqxReader {
   private createParser(visitor: DatVisitor): SaxesParser<{ xmlns: false }> {
     const parser = new SaxesParser<{ xmlns: false }>({ xmlns: false });
     let depth = 0;
-    let readEntry: EntryReader | null = null;
+    let game: ReturnType<DatVisitor['game']> | null = null;
+    let metadata: { tag: string; value: string; valid: boolean } | null = null;
     let inHeader = false;
     let headerName: string | null = null;
     let hasHeaderName = false;
@@ -115,20 +117,31 @@ export class LogiqxReader {
       }
       if (depth === 2) {
         inHeader = tag === 'header';
-        readEntry = tag === 'game' || tag === 'machine' ? visitor.game(this.attributes(attributes)) : null;
+        game = tag === 'game' || tag === 'machine' ? visitor.game(this.attributes(attributes)) : null;
       } else if (depth === 3 && inHeader && tag === 'name' && !hasHeaderName) {
         headerName = '';
-      } else if (depth === 3 && readEntry && (tag === 'rom' || tag === 'disk')) {
-        readEntry(tag, this.attributes(attributes));
+      } else if (depth === 3 && game && (tag === 'rom' || tag === 'disk')) {
+        game.entry(tag, this.attributes(attributes));
+      } else if (depth === 3 && game && DAT_METADATA_TAGS.some((field) => field === tag)) {
+        metadata = { tag, value: '', valid: true };
+      } else if (metadata && depth > 3) {
+        metadata.valid = false;
       }
     });
-    const collectHeader = (text: string): void => {
+    const collectText = (text: string): void => {
       if (headerName !== null) {
         headerName += text;
       }
+      if (metadata?.valid) {
+        if (metadata.value.length + text.length <= 8192) {
+          metadata.value += text;
+        } else {
+          metadata.valid = false;
+        }
+      }
     };
-    parser.on('text', collectHeader);
-    parser.on('cdata', collectHeader);
+    parser.on('text', collectText);
+    parser.on('cdata', collectText);
     parser.on('closetag', () => {
       if (depth === 3 && headerName !== null) {
         const name = headerName.trim().slice(0, 250);
@@ -138,8 +151,14 @@ export class LogiqxReader {
         headerName = null;
         hasHeaderName = true;
       }
+      if (depth === 3 && metadata) {
+        if (metadata.valid) {
+          game?.metadata(metadata.tag, metadata.value);
+        }
+        metadata = null;
+      }
       if (depth === 2) {
-        readEntry = null;
+        game = null;
         inHeader = false;
       }
       depth--;

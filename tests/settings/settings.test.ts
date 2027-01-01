@@ -30,8 +30,6 @@ function fixture(run: (root: string, file: string) => void) {
 test('application defaults select the existing built-in plugin IDs', () => {
   const settings = defaultSettings();
   assert.equal(settings.export.exporterId, 'retropie');
-  assert.equal(settings.metadata.artwork, 'libretro');
-  assert.equal(settings.metadata.startWith, 'manual');
 });
 
 test('a missing settings file starts with independent defaults', () =>
@@ -44,16 +42,16 @@ test('a missing settings file starts with independent defaults', () =>
     assert.equal(existsSync(file), false);
   }));
 
-test('library, export, metadata and window preferences survive a new store', () =>
+test('library, export and window preferences survive a new store', () =>
   fixture((root, file) => {
     const store = new SettingsStore(new JsonConfigurationFile(file));
     const library = {
       ...defaultSettings().library,
       search: 'Mario',
       systemId: 'nes',
-      sort: 'bytes' as const,
+      sort: 'system' as const,
       descending: true,
-      identification: 'verified' as const,
+
       view: 'grid' as const
     };
     const exportOptions = {
@@ -63,8 +61,7 @@ test('library, export, metadata and window preferences survive a new store', () 
     };
     store.update({
       library,
-      export: exportOptions,
-      metadata: { startWith: 'launchbox', artwork: 'saved-only' }
+      export: exportOptions
     });
     const window = {
       bounds: {
@@ -81,7 +78,7 @@ test('library, export, metadata and window preferences survive a new store', () 
       version: 1,
       library,
       export: exportOptions,
-      metadata: { startWith: 'launchbox', artwork: 'saved-only' },
+
       window
     });
     assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), restored);
@@ -102,18 +99,16 @@ test('section updates preserve all unrelated preferences', () =>
       },
       maximized: true
     });
-    store.update({ metadata: { startWith: 'launchbox', artwork: 'libretro' } });
     const saved = new SettingsStore(new JsonConfigurationFile(file)).snapshot().settings;
     assert.equal(saved.library.view, 'grid');
     assert.equal(saved.export.destination, path.join(root, 'export'));
     assert.equal(saved.window.maximized, true);
-    assert.equal(saved.metadata.startWith, 'launchbox');
   }));
 
 test('invalid settings patches are rejected before touching the current file', () =>
   fixture((_root, file) => {
     const store = new SettingsStore(new JsonConfigurationFile(file));
-    store.update({ metadata: { startWith: 'launchbox', artwork: 'libretro' } });
+    store.update({ library: { ...defaultSettings().library, search: 'Mario' } });
     const previous = readFileSync(file);
     const invalid: unknown[] = [
       null,
@@ -124,12 +119,11 @@ test('invalid settings patches are rejected before touching the current file', (
       { library: { ...defaultSettings().library, sort: 'wrong' } },
       { library: { ...defaultSettings().library, search: 'a'.repeat(257) } },
       { library: { ...defaultSettings().library, systemId: '../roms' } },
-      { library: { ...defaultSettings().library, identification: 'made-up' } },
+
       { export: { ...defaultSettings().export, destination: '../outside' } },
       { export: { ...defaultSettings().export, overrides: { nes: 'bad\0value' } } },
       { export: { ...defaultSettings().export, overrides: JSON.parse('{"__proto__":"nes"}') } },
-      { metadata: { startWith: '../invalid', artwork: 'libretro' } },
-      { metadata: { startWith: 'manual', artwork: '' } },
+
       { export: { ...defaultSettings().export, exporterId: '../invalid' } },
       { export: { ...defaultSettings().export, exporterId: undefined } }
     ];
@@ -150,7 +144,7 @@ test('invalid settings patches are rejected before touching the current file', (
       /Invalid/
     );
     assert.deepEqual(readFileSync(file), previous);
-    assert.equal(store.snapshot().settings.metadata.startWith, 'launchbox');
+    assert.equal(store.snapshot().settings.library.search, 'Mario');
   }));
 
 test('full settings validation rejects unsupported schemas and unknown fields', () => {
@@ -166,12 +160,10 @@ test('full settings validation rejects unsupported schemas and unknown fields', 
 test('arbitrary valid capability IDs survive settings persistence', () =>
   fixture((_root, file) => {
     const store = new SettingsStore(new JsonConfigurationFile(file));
-    const metadata = { startWith: 'metadata-provider', artwork: 'artwork-provider' };
     const exportOptions = { ...defaultSettings().export, exporterId: 'another-exporter' };
-    store.update({ metadata, export: exportOptions });
+    store.update({ export: exportOptions });
     const restored = new SettingsStore(new JsonConfigurationFile(file)).snapshot();
     assert.equal(restored.warning, null);
-    assert.deepEqual(restored.settings.metadata, metadata);
     assert.deepEqual(restored.settings.export, exportOptions);
   }));
 
@@ -185,10 +177,10 @@ test('a corrupt settings file is backed up byte for byte before recovery', () =>
     const backup = readdirSync(root).find((name) => name.startsWith('settings.json.corrupt-'));
     assert.ok(backup);
     assert.equal(readFileSync(path.join(root, backup), 'utf8'), bad);
-    store.update({ metadata: { startWith: 'launchbox', artwork: 'libretro' } });
+    store.update({ library: { ...defaultSettings().library, search: 'Mario' } });
     assert.equal(
-      new SettingsStore(new JsonConfigurationFile(file)).snapshot().settings.metadata.startWith,
-      'launchbox'
+      new SettingsStore(new JsonConfigurationFile(file)).snapshot().settings.library.search,
+      'Mario'
     );
     assert.equal(readFileSync(path.join(root, backup), 'utf8'), bad);
   }));
@@ -202,33 +194,29 @@ test('oversized settings are backed up without parsing and the configured limit 
     const backup = readdirSync(root).find((name) => name.startsWith('settings.json.corrupt-'));
     assert.ok(backup);
     assert.deepEqual(readFileSync(path.join(root, backup)), data);
-    store.reset();
-    assert.deepEqual(
-      new SettingsStore(new JsonConfigurationFile(file, 4096)).snapshot().settings,
-      defaultSettings()
-    );
+    const updated = store.update({ library: { ...defaultSettings().library, search: 'Mario' } });
+    assert.deepEqual(new SettingsStore(new JsonConfigurationFile(file, 4096)).snapshot().settings, updated);
   }));
 
 test('a syntactically valid file with invalid values also recovers safely', () =>
   fixture((root, file) => {
     writeFileSync(
       file,
-      JSON.stringify({ ...defaultSettings(), metadata: { startWith: '', artwork: 'libretro' } })
+      JSON.stringify({ ...defaultSettings(), library: { ...defaultSettings().library, sort: '' } })
     );
     const store = new SettingsStore(new JsonConfigurationFile(file));
-    assert.equal(store.snapshot().settings.metadata.startWith, 'manual');
+    assert.equal(store.snapshot().settings.library.search, '');
     assert.ok(readdirSync(root).some((name) => name.startsWith('settings.json.corrupt-')));
   }));
 
-test('a newer settings schema is not renamed, reset or overwritten', () =>
+test('a newer settings schema is not renamed or overwritten', () =>
   fixture((root, file) => {
     const future = JSON.stringify({ version: 2, futurePreference: 'retain' });
     writeFileSync(file, future);
     const store = new SettingsStore(new JsonConfigurationFile(file));
     assert.match(store.snapshot().warning ?? '', /newer RetroHandler/);
-    assert.throws(() => store.reset(), /newer RetroHandler/);
     assert.throws(
-      () => store.update({ metadata: { startWith: 'launchbox', artwork: 'libretro' } }),
+      () => store.update({ library: { ...defaultSettings().library, search: 'Mario' } }),
       /newer RetroHandler/
     );
     assert.equal(readFileSync(file, 'utf8'), future);
@@ -238,47 +226,15 @@ test('a newer settings schema is not renamed, reset or overwritten', () =>
 test('failed writes do not change the in-memory settings or leave temporary files', () =>
   fixture((root, file) => {
     const store = new SettingsStore(new JsonConfigurationFile(file));
-    store.update({ metadata: { startWith: 'launchbox', artwork: 'libretro' } });
+    store.update({ library: { ...defaultSettings().library, search: 'Mario' } });
     rmSync(file);
     mkdirSync(file); // A replacement directory must not be overwritten or removed.
     assert.throws(
-      () => store.update({ metadata: { startWith: 'manual', artwork: 'libretro' } }),
+      () => store.update({ library: { ...defaultSettings().library, search: 'Other' } }),
       /regular file/
     );
-    assert.equal(store.snapshot().settings.metadata.startWith, 'launchbox');
+    assert.equal(store.snapshot().settings.library.search, 'Mario');
     assert.deepEqual(readdirSync(root), ['settings.json']);
-  }));
-
-test('settings reset does not delete the database, ROMs or artwork', () =>
-  fixture((root, file) => {
-    const database = path.join(root, 'retrohandler.sqlite');
-    const artwork = path.join(root, 'artwork');
-    const rom = path.join(root, 'game.zip');
-    mkdirSync(artwork);
-    writeFileSync(database, 'library');
-    writeFileSync(rom, 'rom');
-    writeFileSync(path.join(artwork, 'cover.png'), 'cover');
-    const store = new SettingsStore(new JsonConfigurationFile(file));
-    store.update({
-      export: { ...defaultSettings().export, destination: root }
-    });
-    store.saveWindow({
-      bounds: {
-        x: 5,
-        y: 5,
-        width: 1000,
-        height: 700
-      },
-      maximized: true
-    });
-    assert.deepEqual(store.reset(), defaultSettings());
-    assert.deepEqual(
-      new SettingsStore(new JsonConfigurationFile(file)).snapshot().settings,
-      defaultSettings()
-    );
-    assert.equal(readFileSync(database, 'utf8'), 'library');
-    assert.equal(readFileSync(rom, 'utf8'), 'rom');
-    assert.equal(readFileSync(path.join(artwork, 'cover.png'), 'utf8'), 'cover');
   }));
 
 test('symlinked settings files are never read or overwritten', { skip: process.platform === 'win32' }, () =>
@@ -288,7 +244,10 @@ test('symlinked settings files are never read or overwritten', { skip: process.p
     symlinkSync(external, file);
     const store = new SettingsStore(new JsonConfigurationFile(file));
     assert.match(store.snapshot().warning ?? '', /not a regular file/);
-    assert.throws(() => store.reset(), /disabled/);
+    assert.throws(
+      () => store.update({ library: { ...defaultSettings().library, search: 'Mario' } }),
+      /disabled/
+    );
     assert.deepEqual(JSON.parse(readFileSync(external, 'utf8')), defaultSettings());
   })
 );

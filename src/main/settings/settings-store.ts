@@ -57,10 +57,6 @@ export class SettingsStore {
 
   // Public methods
 
-  public reset(): AppSettings {
-    return this.commit(defaultSettings(), true);
-  }
-
   public saveWindow(value: unknown): AppSettings {
     return this.commit({ ...this.current, window: validateWindowPreferences(value) });
   }
@@ -81,11 +77,11 @@ export class SettingsStore {
     this.warning = `Invalid settings were backed up to ${backup}. Defaults have been restored.`;
   }
 
-  private commit(next: AppSettings, force = false): AppSettings {
+  private commit(next: AppSettings): AppSettings {
     if (!this.writable) {
       throw new Error(this.warning ?? 'Settings are read-only.');
     }
-    if (!force && JSON.stringify(next) === JSON.stringify(this.current)) {
+    if (JSON.stringify(next) === JSON.stringify(this.current)) {
       return structuredClone(this.current);
     }
     this.file.write(next);

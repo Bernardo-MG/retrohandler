@@ -30,7 +30,6 @@ test('domain models and rules have no dependencies outside the domain', () => {
   const files = sourceFiles(root);
   assert.ok(files.includes(path.join(root, 'model', 'rom.ts')));
   assert.ok(files.includes(path.join(root, 'model', 'rom-metadata.ts')));
-  assert.ok(files.includes(path.join(root, 'services', 'identification-result.ts')));
   const violations = files.flatMap((file) =>
     imports(file)
       .filter(
@@ -59,17 +58,11 @@ function forbiddenTransportImports(file: string, contents?: string): string[] {
   return imports(file, contents).filter((reference) => {
     if (!reference.startsWith('.')) return true;
     const target = path.resolve(path.dirname(file), reference);
-    return (
-      !inside(contracts, target) &&
-      !inside(models, target) &&
-      !['identification-result', 'completeness-result', 'inspection-evidence', 'metadata-update-data'].some(
-        (name) => target === path.join(root, 'services', name)
-      )
-    );
+    return !inside(contracts, target) && !inside(models, target);
   });
 }
 
-test('transport contracts depend only on contracts, domain models and shared evaluation data', () => {
+test('transport contracts depend only on contracts and domain models', () => {
   const contracts = path.resolve(root, '../contracts');
   const violations = sourceFiles(contracts).flatMap((file) =>
     forbiddenTransportImports(file).map((reference) => `${path.relative(contracts, file)}: ${reference}`)

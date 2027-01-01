@@ -1,4 +1,4 @@
-import type { RomMetadataData } from '../model/rom-metadata';
+import type { RomMetadataData } from './rom-metadata';
 
 export type MetadataUpdateMode = 'replace' | 'fill-missing';
 

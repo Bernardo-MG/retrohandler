@@ -3,6 +3,8 @@ export interface SystemDefinition {
   readonly name: string;
   readonly manufacturer: string | null;
   readonly extensions: readonly string[];
+  /** Automatically select a single cartridge launch path. Defaults to false. */
+  readonly autoSelectEntryPoint?: boolean;
 }
 
 export interface SystemCatalogueDefinition {

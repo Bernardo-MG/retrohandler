@@ -29,7 +29,10 @@ export class RetroPieGameList {
     const existing = GameListDocument.parse(previousXml);
     const merger = new GameListMerger((value) => this.normalizeGameReference(value));
     const fallbackTitles = new Set(
-      games.filter(({ entry }) => entry.title === entry.entryName).map(({ entry }) => entry.entryName)
+      games
+        .map(({ entry }) => ({ entry, name: new RetroPieReference(entry).name }))
+        .filter(({ entry, name }) => entry.title === name)
+        .map(({ name }) => name)
     );
     return merger.merge(existing, generated, {
       shouldPreserveField: ({ normalizedPath, incoming, existing: fields }) =>
@@ -67,7 +70,7 @@ export class RetroPieGameList {
     const reference = new RetroPieReference(entry);
     const metadata = entry.metadata;
     return {
-      kind: reference.kind,
+      kind: 'game',
       path: `./${reference.name}`,
       name: entry.title,
       description: metadata.description ?? undefined,

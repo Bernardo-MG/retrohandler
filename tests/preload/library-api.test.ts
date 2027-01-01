@@ -23,11 +23,13 @@ const requests = {
   ],
   cancelLibraryQuery: ['query'],
   getLibraryStatistics: [],
-  getRomFiles: ['rom'],
+  getRomEntryPoints: ['rom'],
+  getRomDisks: ['rom'],
+  chooseRomLaunchPaths: ['rom'],
+  updateRomLaunchPaths: ['rom', [{ relativePath: 'game.nes', label: null }], []],
   chooseRomFolder: [],
   scanRoms: ['folder', 'nes', 'scan'],
   cancelRomScan: ['scan'],
-  relocateRom: ['rom', 'folder', 'game.nes'],
   removeRoms: [['rom']],
   assignRomSystem: ['nes', ['rom']],
   listGameGroups: [],
@@ -43,11 +45,10 @@ const requests = {
   importDatCatalogue: ['catalogue.dat', 'nes', false],
   assignDatSystem: [1, 'nes'],
   removeDatCatalogue: [1],
-  inspectRom: ['rom', 'inspect'],
-  inspectSystem: ['nes', 'inspect'],
-  cancelInspection: ['inspect'],
-  getRomIdentification: ['rom'],
-  compareRom: ['rom', 2],
+  validateCartridge: ['rom', 1],
+  validateDatCatalogue: [1, 'match'],
+  cancelDatMatching: ['match'],
+  getRomValidationSummary: ['rom'],
   getRomMetadata: ['rom'],
   getReferenceCatalogues: [],
   updateRomMetadata: ['rom', { releaseDate: '2000', genres: ['action'] }],
@@ -55,7 +56,6 @@ const requests = {
   applyRomMetadata: ['provider', 'rom', 'candidate', ['title']],
   listRomArtworks: ['rom'],
   listArtworkProviders: [],
-  findRomArtwork: ['provider', { system: 'nes', title: 'Game', type: 'boxart' }],
   searchRomArtwork: ['provider', { system: 'nes', query: 'Game', type: 'logo' }],
   assignRomArtwork: ['rom', 'boxart', 'image.png'],
   removeRomArtwork: ['rom', 'boxart'],
@@ -82,8 +82,8 @@ test('library progress exposes only the payload and independent unsubscribe func
   for (const method of [
     'onLibraryQueryProgress',
     'onRomScanProgress',
-    'onInspectionProgress',
-    'onRomEnrichmentProgress'
+    'onRomEnrichmentProgress',
+    'onDatMatchingProgress'
   ] as const) {
     const received: unknown[][] = [];
     const unsubscribe = Reflect.apply(api[method], api, [(...args: unknown[]) => received.push(args)]);

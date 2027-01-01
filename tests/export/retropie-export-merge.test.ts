@@ -123,8 +123,8 @@ test('merges matching metadata, preserves unrelated records and old statistics, 
 
 test('existing scraped title and missing metadata survive when local metadata is empty', async () =>
   fixture(async (f) => {
-    f.entry.title = f.entry.entryName;
-    f.entry.metadata = exportEntry(f.source, f.entry.entryName, f.entry.id).metadata;
+    f.entry.title = f.entry.entryPoints[0].relativePath;
+    f.entry.metadata = exportEntry(f.source, f.entry.entryPoints[0].relativePath, f.entry.id).metadata;
     await writeFile(f.xml, doc(oldGame()));
     const service = retroPieExportService(
       new ExportInputPreparer(library([f.entry]), protectedRoots()),

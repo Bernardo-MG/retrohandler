@@ -1,9 +1,14 @@
 import type { RegistryIdentity } from '../../../contracts/registry-identity';
-import type {
-  CatalogueProgress,
-  MetadataCatalogueResult,
-  MetadataCatalogueStatus
-} from '../../../contracts/plugins/metadata-catalogue';
+/** Transfer and extraction report bytes; importing reports records. */
+export type CatalogueProgress =
+  | { phase: 'download' | 'extract'; processed: number; total: number | null; unit: 'bytes' }
+  | { phase: 'import'; processed: number; total: number | null; unit: 'records' };
+
+export interface MetadataCatalogueResult {
+  count: number;
+}
+
+export type MetadataCatalogueStatus = 'missing' | 'available' | 'incompatible' | 'invalid';
 
 export interface CatalogueOperationControl {
   signal: AbortSignal;

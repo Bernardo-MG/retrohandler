@@ -95,3 +95,37 @@ test('DAT streaming read decodes UTF-8 characters and entities across file chunk
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test('DAT imports bounded explicit game metadata, not nested records or conflicting scalar fields', async () => {
+  const xml = `<datafile><header><name>Test DAT</name><year>2025</year></header>
+    <game name="Game (USA)">
+      <description>Game &amp; Friends</description><publisher><![CDATA[Studio & Co]]></publisher>
+      <year>1999</year><language>En,Fr</language><region>Europe</region>
+      <version>1</version><version>2</version><version>1</version>
+      <synopsis><nested>Invalid synopsis</nested></synopsis>
+      <developer>${'x'.repeat(8193)}</developer><extension><players>4</players></extension>
+      ${rom()}
+    </game><machine name="Other"><title>Other title</title>${rom()}</machine></datafile>`;
+  const expected = [
+    {
+      description: 'Game & Friends',
+      publisher: 'Studio & Co',
+      year: '1999',
+      language: 'En,Fr',
+      region: 'Europe'
+    },
+    { title: 'Other title' }
+  ];
+  assert.deepEqual(
+    datReader.parse(xml).games.map((game) => game.metadata),
+    expected
+  );
+  const root = await mkdtemp(path.join(os.tmpdir(), 'rh-dat-metadata-'));
+  try {
+    const file = path.join(root, 'test.dat');
+    await writeFile(file, xml);
+    assert.deepEqual(await datReader.read(file), datReader.parse(xml));
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

@@ -1,7 +1,7 @@
 import type { RomMetadataEditor } from './metadata-editor-port';
 import type { RomMetadataRepository } from '../../domain/repositories/rom-metadata';
 import type { ReferenceCatalogueReader } from '../../domain/repositories/reference-catalogues';
-import type { MetadataPatch, MetadataUpdateMode } from '../../domain/services/metadata-update-data';
+import type { MetadataPatch, MetadataUpdateMode } from '../../domain/model/metadata-update-data';
 import type { RomMetadataDetails } from '../../contracts/metadata/rom-metadata';
 
 export class LibraryMetadataEditor implements RomMetadataEditor {
@@ -37,8 +37,8 @@ export class LibraryMetadataEditor implements RomMetadataEditor {
     rom,
     metadata
   }: NonNullable<ReturnType<RomMetadataRepository['find']>>): RomMetadataDetails {
-    const { id, systemId, entryName, title, version } = rom.toData();
-    return { romId: id, systemId, entryName, title, version, ...metadata.toData() };
+    const { id, systemId, title, version } = rom.toData();
+    return { romId: id, systemId, title, version, ...metadata.toData() };
   }
 
 }

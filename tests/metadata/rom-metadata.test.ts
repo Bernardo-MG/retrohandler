@@ -53,12 +53,11 @@ async function withLibrary<T>(
       ['c', 'Game', 'snes']
     ]) {
       executor.execute(
-        { sql: 'INSERT INTO roms (id, system_id, title, path, entry_name) VALUES (?, ?, ?, ?, ?)' },
+        { sql: 'INSERT INTO roms (id, system_id, title, path) VALUES (?, ?, ?, ?)' },
         id,
         system,
         title,
-        '/roms',
-        `${id}.nes`
+        '/roms'
       );
     }
     return await run({

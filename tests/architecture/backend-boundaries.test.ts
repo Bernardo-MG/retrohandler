@@ -10,7 +10,8 @@ const componentsRoot = path.join(mainRoot, 'components');
 const sqliteConnection = path.join(componentsRoot, 'sqlite', 'database-connection.ts');
 const ipcFiles = sourceFiles(mainRoot).filter((file) => file.endsWith('-ipc.ts'));
 const isTransport = (file: string): boolean =>
-  /(?:-ipc|library-validation|export-validation)$/.test(file) || inside(path.join(mainRoot, 'ipc'), file);
+  /(?:-ipc|-ipc-validation|library-validation|export-validation)$/.test(file) ||
+  inside(path.join(mainRoot, 'ipc'), file);
 const domainRoot = path.resolve(mainRoot, '../domain');
 const sharedContracts = path.resolve(mainRoot, '../contracts');
 
@@ -226,4 +227,18 @@ test('normal startup and package verification use the same desktop composition',
     assert.match(source, /\bcreateDesktop\(/);
     assert.doesNotMatch(source, /\bregister\w+Ipc\(/);
   }
+});
+
+test('reusable components depend only on infrastructure and the shared image identity rule', () => {
+  const imageIdentity = path.join(domainRoot, 'model/image-identity');
+  const violations = sourceFiles(componentsRoot).flatMap((file) =>
+    imports(file)
+      .filter((reference) => {
+        if (!reference.startsWith('.')) return false;
+        const target = path.resolve(path.dirname(file), reference);
+        return !inside(componentsRoot, target) && target !== imageIdentity;
+      })
+      .map((reference) => referenceName(file, reference))
+  );
+  assert.deepEqual(violations, []);
 });

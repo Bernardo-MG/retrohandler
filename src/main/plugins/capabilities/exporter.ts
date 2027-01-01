@@ -1,3 +1,5 @@
+import type { RomEntryPointData } from '../../../domain/model/rom-entry-point';
+import type { RomDiskData } from '../../../domain/model/rom-disk';
 import type { ArtworkType } from '../../../domain/model/rom-artwork';
 import type { RegistryIdentity } from '../../../contracts/registry-identity';
 import type { ExportReceipt, ExportValidation } from '../../../contracts/plugins/export';
@@ -9,7 +11,6 @@ export interface RomExportEntry {
   systemId: string;
   title: string;
   path: string;
-  entryName: string;
   metadata: {
     description: string | null;
     releaseDate: string | null;
@@ -18,7 +19,8 @@ export interface RomExportEntry {
     publishers: readonly string[];
     genreNames: readonly string[];
   };
-  files: readonly { relativePath: string; filename: string }[];
+  entryPoints: readonly RomEntryPointData[];
+  disks: readonly RomDiskData[];
   artworks: readonly { type: ArtworkType; filename: string }[];
 }
 

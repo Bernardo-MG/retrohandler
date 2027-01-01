@@ -5,6 +5,7 @@ import { initializeLibrarySchema } from './library-schema';
 export { SqliteIdentificationReader } from './repositories/identification-reader';
 export { SqliteDatCatalogueRepository } from './repositories/dat-catalogue';
 export { SqliteLibraryExportRepository } from './repositories/library-export';
+export { SqliteRomValidationRepository } from './repositories/rom-validation';
 export { SqliteRomRepository } from './repositories/rom';
 export { SqliteGameRepository } from './repositories/game';
 export { SqliteLibraryRepository } from './repositories/library';

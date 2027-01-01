@@ -4,7 +4,6 @@ import type { DesktopApi } from './desktop-api';
 export const channels = {
   getSettings: 'settings:get',
   saveSettings: 'settings:save',
-  resetSettings: 'settings:reset',
   getStorageInfo: 'settings:storage',
   openStorageFolder: 'settings:open-storage',
   cleanupArtworkCache: 'settings:cleanup-artwork',
@@ -24,12 +23,7 @@ export const channels = {
   searchMetadata: 'metadata:search',
   cancelMetadataSearch: 'metadata:search-cancel',
   onMetadataSearchProgress: 'metadata:search-progress',
-  listMetadataCatalogueProviders: 'metadata:catalogue-providers',
-  getMetadataCatalogueStatus: 'metadata:catalogue-status',
   clearMetadataCatalogue: 'metadata:catalogue-clear',
-  refreshMetadataCatalogue: 'metadata:catalogue-refresh',
-  cancelMetadataCatalogueUpdate: 'metadata:catalogue-cancel',
-  onMetadataCatalogueProgress: 'metadata:catalogue-progress',
 
   chooseExportFolder: 'export:choose',
   prepareExport: 'export:prepare',
@@ -40,12 +34,14 @@ export const channels = {
   cancelLibraryQuery: 'library:query-cancel',
   onLibraryQueryProgress: 'library:query-progress',
   getLibraryStatistics: 'library:statistics',
-  getRomFiles: 'rom:files',
+  getRomEntryPoints: 'rom:entry-points',
+  getRomDisks: 'rom:disks',
+  chooseRomLaunchPaths: 'rom:launch-paths-choose',
+  updateRomLaunchPaths: 'rom:launch-paths-update',
   chooseRomFolder: 'rom:choose-folder',
   scanRoms: 'rom:scan',
   cancelRomScan: 'rom:scan-cancel',
   onRomScanProgress: 'rom:scan-progress',
-  relocateRom: 'rom:relocate',
   removeRoms: 'rom:remove',
   assignRomSystem: 'rom:system-assign',
   listGameGroups: 'game:list',
@@ -61,12 +57,11 @@ export const channels = {
   importDatCatalogue: 'dat:import',
   assignDatSystem: 'dat:assign-system',
   removeDatCatalogue: 'dat:remove',
-  inspectRom: 'identification:inspect-rom',
-  inspectSystem: 'identification:inspect-system',
-  cancelInspection: 'identification:inspect-cancel',
-  onInspectionProgress: 'identification:inspect-progress',
-  getRomIdentification: 'identification:get',
-  compareRom: 'identification:compare',
+  validateCartridge: 'validation:cartridge',
+  validateDatCatalogue: 'validation:catalogue',
+  cancelDatMatching: 'validation:catalogue-cancel',
+  onDatMatchingProgress: 'validation:catalogue-progress',
+  getRomValidationSummary: 'validation:summary',
   getRomMetadata: 'rom-metadata:get',
   getReferenceCatalogues: 'rom-metadata:references',
   updateRomMetadata: 'rom-metadata:update',
@@ -74,7 +69,6 @@ export const channels = {
   applyRomMetadata: 'rom-metadata:apply',
   listRomArtworks: 'rom-artwork:list',
   listArtworkProviders: 'plugins:list-artwork-providers',
-  findRomArtwork: 'rom-artwork:find',
   searchRomArtwork: 'rom-artwork:search',
   assignRomArtwork: 'rom-artwork:assign',
   removeRomArtwork: 'rom-artwork:remove',
@@ -85,9 +79,8 @@ export const channels = {
 
 export type ProgressMethod =
   | 'onMetadataSearchProgress'
-  | 'onMetadataCatalogueProgress'
   | 'onLibraryQueryProgress'
   | 'onRomScanProgress'
-  | 'onInspectionProgress'
+  | 'onDatMatchingProgress'
   | 'onRomEnrichmentProgress';
 export type RequestMethod = Exclude<keyof typeof channels, ProgressMethod>;

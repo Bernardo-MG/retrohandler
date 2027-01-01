@@ -6,18 +6,9 @@ LEFT JOIN games g ON g.id = r.game_id
 LEFT JOIN rom_metadata m ON m.rom_id = r.id
 LEFT JOIN rom_artworks a ON a.rom_id = r.id AND a.type = 'boxart'
 
--- name: files
-LEFT JOIN (
-  SELECT rom_id, COUNT(*) AS file_count, SUM(bytes) AS bytes
-  FROM rom_files
-  {{scope}}
-  GROUP BY rom_id
-) f ON f.rom_id = r.id
-
 -- name: columns
 r.id, r.game_id AS gameId, r.system_id AS systemId, r.title, r.version,
-  r.path, r.entry_name AS entryName, g.title AS gameTitle,
-  COALESCE(f.file_count, 0) AS fileCount, COALESCE(f.bytes, 0) AS bytes,
+  r.path, g.title AS gameTitle,
   m.release_date AS releaseDate, a.filename AS boxartFilename
 
 -- name: filterSystem
@@ -27,7 +18,9 @@ r.system_id = ?
 r.game_id IS ?
 
 -- name: filterSearch
-(instr(lower(r.title), lower(?)) > 0 OR instr(lower(r.entry_name), lower(?)) > 0
+(instr(lower(r.title), lower(?)) > 0
+  OR EXISTS (SELECT 1 FROM rom_entry_points ep WHERE ep.rom_id = r.id AND instr(lower(ep.relative_path), lower(?)) > 0)
+  OR EXISTS (SELECT 1 FROM rom_disks d WHERE d.rom_id = r.id AND instr(lower(d.relative_path), lower(?)) > 0)
   OR instr(lower(COALESCE(r.version, '')), lower(?)) > 0
   OR instr(lower(COALESCE(g.title, '')), lower(?)) > 0)
 
@@ -46,9 +39,6 @@ r.title COLLATE NOCASE
 -- name: sortSystem
 r.system_id
 
--- name: sortBytes
-COALESCE(f.bytes, 0)
-
 -- name: count
 SELECT COUNT(*) AS total
 {{source}}
@@ -58,7 +48,6 @@ SELECT COUNT(*) AS total
 SELECT {{columns}}
 {{source}}
 {{details}}
-{{files}}
 {{where}}
 ORDER BY {{order}} {{direction}}, r.id ASC
 LIMIT ? OFFSET ?;
@@ -66,7 +55,6 @@ LIMIT ? OFFSET ?;
 -- name: matchingIds
 SELECT r.id
 {{source}}
-{{files}}
 {{where}}
 ORDER BY {{order}} {{direction}}, r.id ASC;
 
@@ -74,15 +62,12 @@ ORDER BY {{order}} {{direction}}, r.id ASC;
 SELECT {{columns}}
 {{source}}
 {{details}}
-{{files}}
 WHERE r.id = ?;
 
 -- name: statistics
 SELECT {{system}} COUNT(*) AS romCount, COUNT(r.game_id) AS groupedRomCount,
-  COUNT(DISTINCT r.game_id) AS gameCount,
-  COALESCE(SUM(f.file_count), 0) AS fileCount, COALESCE(SUM(f.bytes), 0) AS bytes
+  COUNT(DISTINCT r.game_id) AS gameCount
 {{source}}
-{{files}}
 {{grouping}};
 
 -- name: findGame

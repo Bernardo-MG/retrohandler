@@ -1,8 +1,10 @@
 import type { DatCatalogueSummary } from '../../domain/model/dat-catalogue';
+import type { RomValidationData } from '../../domain/model/rom-validation';
 import type { RomData } from '../../domain/model/rom';
 import type { ScanProgress, ScanWarning } from './rom-scan';
-import type { RomFileDetails } from './rom-file-details';
-import type { Identification, DatComparison, FileInspectionReceipt } from '../identification';
+import type { RomEntryPointData } from '../../domain/model/rom-entry-point';
+import type { RomDiskData } from '../../domain/model/rom-disk';
+import type { DatMatchingProgress, DatMatchingResult, ValidationSummary } from '../rom-validation';
 import type {
   LibraryBrowseQuery,
   LibraryEntry,
@@ -19,7 +21,7 @@ import type {
   ReferenceCatalogues,
   RomArtworkData
 } from '../metadata/rom-metadata';
-import type { CoverLookup, CoverSearch } from '../plugins/artwork';
+import type { CoverSearch } from '../plugins/artwork';
 import type { RegistryIdentity } from '../registry-identity';
 
 import type { DatGameQuery, DatGameRecord, DatGameDetails, DatCoverage } from '../dat-browse';
@@ -54,12 +56,6 @@ export interface RomEnrichmentRequest {
   artworkTypes?: readonly ArtworkType[];
 }
 
-export interface InspectionProgress {
-  receipt: FileInspectionReceipt;
-  processed: number;
-  total: number;
-}
-
 export interface RomArtworkProvider extends RegistryIdentity {
   artworkTypes: readonly ArtworkType[];
 }
@@ -72,12 +68,18 @@ export interface LibraryApi {
     listener: (update: { jobId: string; progress: { processed: number; total: number } }) => void
   ): () => void;
   getLibraryStatistics(): Promise<LibraryStatistics>;
-  getRomFiles(romId: string): Promise<RomFileDetails[]>;
+  getRomEntryPoints(romId: string): Promise<RomEntryPointData[]>;
+  getRomDisks(romId: string): Promise<RomDiskData[]>;
+  chooseRomLaunchPaths(romId: string): Promise<string[]>;
+  updateRomLaunchPaths(
+    romId: string,
+    entryPoints: readonly Omit<RomEntryPointData, 'id' | 'romId'>[],
+    disks: readonly Omit<RomDiskData, 'id' | 'romId'>[]
+  ): Promise<void>;
   chooseRomFolder(): Promise<string | null>;
   scanRoms(folder: string, systemId: string, jobId: string): Promise<RomScanReceipt>;
   cancelRomScan(jobId: string): Promise<boolean>;
   onRomScanProgress(listener: (update: { jobId: string; progress: ScanProgress }) => void): () => void;
-  relocateRom(romId: string, directory: string, entryName: string): Promise<RomData>;
   removeRoms(romIds: readonly string[]): Promise<number>;
   assignRomSystem(systemId: string, romIds: readonly string[]): Promise<number>;
   listGameGroups(): Promise<GameGroup[]>;
@@ -97,14 +99,13 @@ export interface LibraryApi {
   ): Promise<DatCatalogueSummary | null>;
   assignDatSystem(id: number, systemId: string): Promise<boolean>;
   removeDatCatalogue(id: number): Promise<boolean>;
-  inspectRom(romId: string, jobId: string): Promise<FileInspectionReceipt[]>;
-  inspectSystem(systemId: string, jobId: string): Promise<FileInspectionReceipt[]>;
-  cancelInspection(jobId: string): Promise<boolean>;
-  onInspectionProgress(
-    listener: (update: { jobId: string; progress: InspectionProgress }) => void
+  validateDatCatalogue(datId: number, jobId: string): Promise<DatMatchingResult>;
+  cancelDatMatching(jobId: string): Promise<boolean>;
+  onDatMatchingProgress(
+    listener: (update: { jobId: string; progress: DatMatchingProgress }) => void
   ): () => void;
-  getRomIdentification(romId: string): Promise<Identification>;
-  compareRom(romId: string, datGameId: number): Promise<DatComparison>;
+  validateCartridge(romId: string, datId: number): Promise<RomValidationData[]>;
+  getRomValidationSummary(romId: string): Promise<ValidationSummary>;
   getRomMetadata(romId: string): Promise<RomMetadataDetails | null>;
   getReferenceCatalogues(): Promise<ReferenceCatalogues>;
   updateRomMetadata(romId: string, patch: MetadataPatch): Promise<RomMetadataDetails>;
@@ -117,7 +118,6 @@ export interface LibraryApi {
   ): Promise<RomMetadataDetails>;
   listRomArtworks(romId: string): Promise<RomArtworkData[]>;
   listArtworkProviders(): Promise<RomArtworkProvider[]>;
-  findRomArtwork(providerId: string, query: CoverLookup & { type: ArtworkType }): Promise<string | null>;
   searchRomArtwork(
     providerId: string,
     query: CoverSearch & { type: ArtworkType }

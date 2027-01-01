@@ -121,21 +121,169 @@ test('restarting library initialization waits for cancellation and ignores the o
   assert.equal(controller.getSnapshot().busy, false);
 });
 
-test('provider discovery selects available saved preferences without starting a search', async () => {
+test('provider discovery lists capabilities without starting a search', async () => {
   const api = {
     listMetadataProviders: async () => [{ id: 'metadata', name: 'Metadata' }],
     listArtworkProviders: async () => [{ id: 'art', name: 'Art', artworkTypes: ['boxart'] }]
   } as unknown as DesktopApi;
-  const controller = new RomProviderController(api, 'Mario', { startWith: 'metadata', artwork: 'art' });
+  const controller = new RomProviderController(api, 'Mario');
   await controller.load();
-  assert.equal(controller.getSnapshot().provider, 'metadata');
-  assert.equal(controller.getSnapshot().artworkProvider, 'art');
+  assert.equal(controller.getSnapshot().providers[0]?.id, 'metadata');
+  assert.equal(controller.getSnapshot().artworkProviders[0]?.id, 'art');
   assert.equal(controller.getSnapshot().searching, false);
-  const unavailable = new RomProviderController(api, 'Mario', {
-    startWith: 'missing',
-    artwork: 'saved-only'
-  });
-  await unavailable.load();
-  assert.equal(unavailable.getSnapshot().provider, '');
-  assert.equal(unavailable.getSnapshot().artworkProvider, '');
+});
+
+test('validation and launch-path edits refresh release details and the library, including no-match results', async () => {
+  const detail = { romId: 'rom', systemId: 'nes', title: 'Game' } as RomMetadataDetails;
+  let validations: Awaited<ReturnType<DesktopApi['getRomValidationSummary']>>['records'] = [];
+  let entries: Awaited<ReturnType<DesktopApi['getRomEntryPoints']>> = [
+    { id: 1, romId: 'rom', relativePath: 'game.nes', label: null }
+  ];
+  let refreshes = 0;
+  let validationCalls = 0;
+  const api = {
+    getRomMetadata: async () => detail,
+    getRomEntryPoints: async () => entries,
+    getRomDisks: async () => [],
+    getRomValidationSummary: async () => ({
+      status: validations.length ? 'no-match' : 'not-validated',
+      eligible: true,
+      records: validations
+    }),
+    listRomArtworks: async () => [],
+    validateCartridge: async (romId: string, datId: number) => {
+      validationCalls++;
+      validations = [{ id: 1, romId, datId, datGameId: null, datGameName: null }];
+      return validations;
+    },
+    updateRomLaunchPaths: async (_id: string, paths: Omit<(typeof entries)[number], 'id' | 'romId'>[]) => {
+      entries = paths.map((entry, index) => ({ ...entry, id: index + 1, romId: 'rom' }));
+      validations = [];
+    },
+    queryLibrary: async () => {
+      refreshes++;
+      return { items: [], total: 0 };
+    },
+    getSystemConfiguration: async () => ({ catalogue: { systems: [] } }),
+    listGameGroups: async () => [],
+    listDatCatalogues: async () => [],
+    getReferenceCatalogues: async () => ({}),
+    getLibraryStatistics: async () => ({ systems: [] })
+  } as unknown as DesktopApi;
+  const controller = new LibraryController(api, { settings: defaultSettings(), warning: null });
+  await controller.romDetail.open('rom');
+  assert.equal(await controller.actions().validateCartridge('rom', 2), true);
+  assert.deepEqual(controller.romDetail.getSnapshot().validation?.records, [
+    { id: 1, romId: 'rom', datId: 2, datGameId: null, datGameName: null }
+  ]);
+  assert.equal(
+    await controller.actions().saveLaunchPaths('rom', [{ relativePath: 'other.nes', label: null }], []),
+    true
+  );
+  assert.equal(controller.romDetail.getSnapshot().entryPoints[0].relativePath, 'other.nes');
+  assert.deepEqual(controller.romDetail.getSnapshot().validation?.records, []);
+  assert.equal(refreshes, 2);
+  assert.equal(await controller.actions().validateCartridge('stale', 2), undefined);
+  assert.equal(validationCalls, 1);
+  assert.match(controller.getSnapshot().error, /selection changed/);
+});
+
+test('DAT matching is explicit, uses the selected catalogue and refreshes the library', async () => {
+  const calls: number[] = [];
+  let refreshes = 0;
+  const api = {
+    validateDatCatalogue: async (id: number) => {
+      calls.push(id);
+      return {
+        verified: 2,
+        ambiguous: 1,
+        noMatch: 3,
+        skipped: 4,
+        errors: 1,
+        firstError: 'Unavailable file',
+        cancelled: false
+      };
+    },
+    queryLibrary: async () => {
+      refreshes++;
+      return { items: [], total: 0 };
+    },
+    getSystemConfiguration: async () => ({ catalogue: { systems: [] } }),
+    listGameGroups: async () => [],
+    listDatCatalogues: async () => [],
+    getReferenceCatalogues: async () => ({}),
+    getLibraryStatistics: async () => ({ systems: [] })
+  } as unknown as DesktopApi;
+  const controller = new LibraryController(api, { settings: defaultSettings(), warning: null });
+  await controller.load();
+  assert.deepEqual(calls, []);
+  assert.equal(await controller.actions().matchDat(7), true);
+  assert.deepEqual(calls, [7]);
+  assert.equal(refreshes, 2);
+  assert.match(controller.getSnapshot().notice, /2 verified; 1 ambiguous; 3 no match; 4 skipped; 1 errors/);
+  assert.equal(controller.getSnapshot().error, 'Unavailable file');
+  assert.equal(controller.getSnapshot().busy, false);
+});
+
+test('DAT matching tracks only its own progress and stays busy through cancellation and refresh', async () => {
+  type Result = Awaited<ReturnType<DesktopApi['validateDatCatalogue']>>;
+  type Listener = Parameters<DesktopApi['onDatMatchingProgress']>[0];
+  let listener!: Listener;
+  let jobId = '';
+  let finish!: (result: Result) => void;
+  let refresh!: () => void;
+  let cancels = 0;
+  const api = {
+    onLibraryQueryProgress: () => () => undefined,
+    onRomScanProgress: () => () => undefined,
+    onRomEnrichmentProgress: () => () => undefined,
+    onDatMatchingProgress: (callback: Listener) => {
+      listener = callback;
+      return () => undefined;
+    },
+    validateDatCatalogue: (_id: number, job: string) => {
+      jobId = job;
+      return new Promise<Result>((resolve) => {
+        finish = resolve;
+      });
+    },
+    cancelDatMatching: async (job: string) => {
+      assert.equal(job, jobId);
+      cancels++;
+      return true;
+    },
+    queryLibrary: () =>
+      new Promise((resolve) => {
+        refresh = () => resolve({ items: [], total: 0 });
+      }),
+    getSystemConfiguration: async () => ({ catalogue: { systems: [] } }),
+    listGameGroups: async () => [],
+    listDatCatalogues: async () => [],
+    getReferenceCatalogues: async () => ({}),
+    getLibraryStatistics: async () => ({ systems: [] })
+  } as unknown as DesktopApi;
+  const controller = new LibraryController(api, { settings: defaultSettings(), warning: null });
+  const unsubscribe = controller.subscribeProgress();
+  const pending = controller.actions().matchDat(7);
+  assert.equal(controller.getSnapshot().busy, true);
+  assert.equal(controller.getSnapshot().matching?.phase, 'matching');
+  const progress = { total: 8, verified: 1, ambiguous: 0, noMatch: 0, skipped: 0, errors: 0 };
+  listener({ jobId: 'unrelated', progress });
+  assert.equal(controller.getSnapshot().matching?.progress, null);
+  listener({ jobId, progress });
+  assert.deepEqual(controller.getSnapshot().matching?.progress, progress);
+  controller.actions().cancelMatching();
+  controller.actions().cancelMatching();
+  assert.equal(cancels, 1);
+  assert.equal(controller.getSnapshot().matching?.phase, 'cancelling');
+  finish({ verified: 1, ambiguous: 0, noMatch: 0, skipped: 0, errors: 0, firstError: null, cancelled: true });
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.equal(controller.getSnapshot().matching?.phase, 'refreshing');
+  assert.equal(controller.getSnapshot().busy, true);
+  refresh();
+  assert.equal(await pending, true);
+  assert.equal(controller.getSnapshot().matching, null);
+  assert.equal(controller.getSnapshot().busy, false);
+  assert.match(controller.getSnapshot().notice, /Cancelled: 1 verified/);
+  unsubscribe();
 });

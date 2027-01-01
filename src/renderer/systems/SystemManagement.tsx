@@ -146,6 +146,18 @@ function SystemFields({
         <input value={system.manufacturer ?? ''} onChange={actions.manufacturer} />
       </label>
       <ListField label="ROM extensions" values={system.extensions} change={actions.extensions} />
+      <label className="settings-check">
+        <input
+          type="checkbox"
+          checked={system.autoSelectEntryPoint === true}
+          onChange={(event) => update({ ...system, autoSelectEntryPoint: event.target.checked })}
+        />
+        Automatically select cartridge entry points
+      </label>
+      <p>
+        Applies to future scans and enables single-cartridge DAT validation. Existing launch paths are
+        unchanged.
+      </p>
     </div>
   );
 }

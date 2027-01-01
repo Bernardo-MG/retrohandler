@@ -8,7 +8,6 @@ function openRelease(): RomDetailState {
     detail: {
       romId: 'open',
       systemId: 'nes',
-      entryName: 'game.nes',
       title: 'Game',
       version: null,
       description: null,
@@ -24,23 +23,6 @@ function openRelease(): RomDetailState {
     candidates: [{ type: 'logo', filename: 'logo.png', title: 'Game' }]
   };
 }
-
-test('removing the open release clears its complete detail state', () => {
-  assert.deepEqual(
-    LibrarySelection.afterRemoval(openRelease(), ['other', 'open']),
-    LibrarySelection.emptyDetail()
-  );
-});
-
-test('removing unrelated releases preserves the open release and its edits', () => {
-  const state = openRelease();
-  assert.equal(LibrarySelection.afterRemoval(state, ['other']), state);
-});
-
-test('removing releases without an open detail preserves the empty state', () => {
-  const state = LibrarySelection.emptyDetail();
-  assert.equal(LibrarySelection.afterRemoval(state, ['other']), state);
-});
 
 test('changing the artwork search title clears candidates while preserving other details', () => {
   const state = openRelease();

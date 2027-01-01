@@ -1,6 +1,6 @@
 import type { QueryExecutor } from '../components/sqlite';
 
-const VERSION = 1;
+const VERSION = 2;
 const TABLES = [
   'companies',
   'dat_entries',
@@ -12,16 +12,15 @@ const TABLES = [
   'languages',
   'regions',
   'rom_artworks',
-  'rom_contents',
-  'rom_dat_matches',
   'rom_developers',
-  'rom_files',
-  'rom_fingerprints',
+  'rom_disks',
+  'rom_entry_points',
   'rom_genres',
   'rom_languages',
   'rom_metadata',
   'rom_publishers',
   'rom_regions',
+  'rom_validations',
   'roms'
 ] as const;
 
@@ -45,7 +44,7 @@ export function initializeLibrarySchema(executor: QueryExecutor): void {
     if (
       tables.length !== TABLES.length ||
       TABLES.some((table, index) => tables[index] !== table) ||
-      objects.some(({ type }) => type !== 'table' && type !== 'index')
+      objects.some(({ type }) => type !== 'table' && type !== 'index' && type !== 'trigger')
     ) {
       throw new Error(
         'Database does not match the library schema. Back it up and move it aside before starting.'
@@ -55,10 +54,6 @@ export function initializeLibrarySchema(executor: QueryExecutor): void {
       throw new Error(
         'Library database contains invalid relationships. Back it up and move it aside before starting.'
       );
-    }
-    executor.executeBatch('schema.ensureContentFileIndex');
-    if (!executor.findOne('schema.hasDescriptorEvidence')) {
-      executor.executeBatch('schema.addDescriptorEvidence');
     }
   });
 }

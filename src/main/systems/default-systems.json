@@ -4,175 +4,204 @@
       "id": "nes",
       "name": "Nintendo Entertainment System",
       "manufacturer": "Nintendo",
-      "extensions": [".nes", ".fds"]
+      "extensions": [".nes", ".fds"],
+      "autoSelectEntryPoint": true
     },
     {
       "id": "snes",
       "name": "Super Nintendo",
       "manufacturer": "Nintendo",
-      "extensions": [".sfc", ".smc"]
+      "extensions": [".sfc", ".smc"],
+      "autoSelectEntryPoint": true
     },
     {
       "id": "gb",
       "name": "Game Boy",
       "manufacturer": "Nintendo",
-      "extensions": [".gb"]
+      "extensions": [".gb"],
+      "autoSelectEntryPoint": true
     },
     {
       "id": "gbc",
       "name": "Game Boy Color",
       "manufacturer": "Nintendo",
-      "extensions": [".gbc"]
+      "extensions": [".gbc"],
+      "autoSelectEntryPoint": true
     },
     {
       "id": "gba",
       "name": "Game Boy Advance",
       "manufacturer": "Nintendo",
-      "extensions": [".gba"]
+      "extensions": [".gba"],
+      "autoSelectEntryPoint": true
     },
     {
       "id": "n64",
       "name": "Nintendo 64",
       "manufacturer": "Nintendo",
-      "extensions": [".n64", ".z64", ".v64"]
+      "extensions": [".n64", ".z64", ".v64"],
+      "autoSelectEntryPoint": true
     },
     {
       "id": "nds",
       "name": "Nintendo DS",
       "manufacturer": "Nintendo",
-      "extensions": [".nds"]
+      "extensions": [".nds"],
+      "autoSelectEntryPoint": true
     },
     {
       "id": "megadrive",
       "name": "Mega Drive / Genesis",
       "manufacturer": "Sega",
-      "extensions": [".md", ".gen", ".smd", ".bin"]
+      "extensions": [".md", ".gen", ".smd", ".bin"],
+      "autoSelectEntryPoint": true
     },
     {
       "id": "segacd",
       "name": "Sega CD / Mega-CD",
       "manufacturer": "Sega",
-      "extensions": [".cue", ".chd", ".iso", ".bin"]
+      "extensions": [".cue", ".chd", ".iso", ".bin"],
+      "autoSelectEntryPoint": false
     },
     {
       "id": "mastersystem",
       "name": "Master System",
       "manufacturer": "Sega",
-      "extensions": [".sms"]
+      "extensions": [".sms"],
+      "autoSelectEntryPoint": true
     },
     {
       "id": "gamegear",
       "name": "Game Gear",
       "manufacturer": "Sega",
-      "extensions": [".gg"]
+      "extensions": [".gg"],
+      "autoSelectEntryPoint": true
     },
     {
       "id": "psx",
       "name": "PlayStation",
       "manufacturer": "Sony",
-      "extensions": [".pbp", ".cue", ".chd", ".iso", ".bin"]
+      "extensions": [".pbp", ".cue", ".chd", ".iso", ".bin"],
+      "autoSelectEntryPoint": false
     },
     {
       "id": "ps2",
       "name": "PlayStation 2",
       "manufacturer": "Sony",
-      "extensions": [".iso", ".chd", ".bin", ".cue"]
+      "extensions": [".iso", ".chd", ".bin", ".cue"],
+      "autoSelectEntryPoint": false
     },
     {
       "id": "psp",
       "name": "PlayStation Portable",
       "manufacturer": "Sony",
-      "extensions": [".cso", ".iso", ".chd"]
+      "extensions": [".cso", ".iso", ".chd"],
+      "autoSelectEntryPoint": false
     },
     {
       "id": "dreamcast",
       "name": "Dreamcast",
       "manufacturer": "Sega",
-      "extensions": [".gdi", ".cdi", ".chd", ".cue", ".bin"]
+      "extensions": [".gdi", ".cdi", ".chd", ".cue", ".bin"],
+      "autoSelectEntryPoint": false
     },
     {
       "id": "saturn",
       "name": "Sega Saturn",
       "manufacturer": "Sega",
-      "extensions": [".cue", ".chd", ".iso", ".bin"]
+      "extensions": [".cue", ".chd", ".iso", ".bin"],
+      "autoSelectEntryPoint": false
     },
     {
       "id": "arcade",
       "name": "Arcade",
       "manufacturer": null,
-      "extensions": [".chd"]
+      "extensions": [".chd"],
+      "autoSelectEntryPoint": false
     },
     {
       "id": "neogeo",
       "name": "Neo Geo",
       "manufacturer": "SNK",
-      "extensions": []
+      "extensions": [],
+      "autoSelectEntryPoint": false
     },
     {
       "id": "ngp",
       "name": "Neo Geo Pocket",
       "manufacturer": "SNK",
-      "extensions": [".ngp"]
+      "extensions": [".ngp"],
+      "autoSelectEntryPoint": true
     },
     {
       "id": "ngpc",
       "name": "Neo Geo Pocket Color",
       "manufacturer": "SNK",
-      "extensions": [".ngc"]
+      "extensions": [".ngc"],
+      "autoSelectEntryPoint": true
     },
     {
       "id": "wonderswan",
       "name": "WonderSwan",
       "manufacturer": "Bandai",
-      "extensions": [".ws"]
+      "extensions": [".ws"],
+      "autoSelectEntryPoint": true
     },
     {
       "id": "wonderswancolor",
       "name": "WonderSwan Color",
       "manufacturer": "Bandai",
-      "extensions": [".wsc"]
+      "extensions": [".wsc"],
+      "autoSelectEntryPoint": true
     },
     {
       "id": "pcengine",
       "name": "PC Engine / TurboGrafx-16",
       "manufacturer": "NEC",
-      "extensions": [".pce", ".cue", ".chd", ".iso", ".bin"]
+      "extensions": [".pce", ".cue", ".chd", ".iso", ".bin"],
+      "autoSelectEntryPoint": false
     },
     {
       "id": "atari2600",
       "name": "Atari 2600",
       "manufacturer": "Atari",
-      "extensions": [".a26", ".bin"]
+      "extensions": [".a26", ".bin"],
+      "autoSelectEntryPoint": true
     },
     {
       "id": "atari7800",
       "name": "Atari 7800",
       "manufacturer": "Atari",
-      "extensions": [".a78", ".bin"]
+      "extensions": [".a78", ".bin"],
+      "autoSelectEntryPoint": true
     },
     {
       "id": "msx",
       "name": "MSX",
       "manufacturer": null,
-      "extensions": [".rom"]
+      "extensions": [".rom"],
+      "autoSelectEntryPoint": true
     },
     {
       "id": "coleco",
       "name": "ColecoVision",
       "manufacturer": "Coleco",
-      "extensions": [".rom"]
+      "extensions": [".rom"],
+      "autoSelectEntryPoint": true
     },
     {
       "id": "dos",
       "name": "DOS",
       "manufacturer": null,
-      "extensions": []
+      "extensions": [],
+      "autoSelectEntryPoint": false
     },
     {
       "id": "scummvm",
       "name": "ScummVM",
       "manufacturer": null,
-      "extensions": []
+      "extensions": [],
+      "autoSelectEntryPoint": false
     }
   ]
 }

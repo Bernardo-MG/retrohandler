@@ -4,7 +4,7 @@ import { app, BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'el
 import { pathToFileURL } from 'node:url';
 import { developmentRendererUrl, packagedRendererPath } from './window/renderer-paths';
 import { IpcLifecycle } from '../ipc/ipc-lifecycle';
-import { RomContentInspector, IdentificationService } from '../identification';
+import { RomContentInspector, DatCatalogueService, RomValidationQueries } from '../identification';
 import { CompositeArchiveReader, SevenZipArchiveReader, ZipArchiveReader } from '../components/archives';
 import { MAX_ROM_BYTES } from '../identification/rom/limits';
 import type { ArtworkReferences } from '../../domain/repositories/artwork';
@@ -20,6 +20,7 @@ import { registerImageProtocol, type ImageProtocolOptions } from './protocols/im
 import {
   openLibraryDatabase,
   SqliteRomRepository,
+  SqliteRomValidationRepository,
   SqliteLibraryRepository,
   SqliteGameRepository,
   SqliteIdentificationReader,
@@ -31,7 +32,7 @@ import {
 } from '../database';
 import { registerMetadataProviderIpc } from '../metadata/metadata-ipc';
 import { registerLibraryIpc } from '../library/library-ipc';
-import { registerIdentificationIpc } from '../identification/identification-ipc';
+import { registerDatCatalogueIpc } from '../identification/dat-catalogue-ipc';
 import { registerRomMetadataIpc } from '../metadata/rom-metadata-ipc';
 import { ImageCache } from '../components/images';
 import { HttpClient } from '../components/http/http-client';
@@ -56,6 +57,8 @@ import { registerSettingsIpc } from '../settings/settings-ipc';
 import { SystemConfigurationStore } from '../systems/system-configuration-store';
 import { registerSystemsIpc } from '../systems/systems-ipc';
 import { RomScanner } from '../scanning';
+import { CartridgeValidationService } from '../identification/rom/cartridge-validation-service';
+import { registerValidationIpc } from '../identification/validation-ipc';
 
 export const ARTWORK_PROTOCOL_OPTIONS: Readonly<ImageProtocolOptions> = {
   scheme: 'retro-art',
@@ -196,19 +199,17 @@ export async function createDesktop(root: string) {
     const roms = new SqliteRomRepository(database.executor);
     const reader = new SqliteLibraryRepository(database.executor);
     const games = new SqliteGameRepository(database.executor);
-    const metadata = createMetadataEditor(database.executor);
+    const references = new SqliteReferenceCatalogueReader(database.executor);
+    const metadataRepository = new SqliteRomMetadataRepository(database.executor, undefined, references);
+    const metadata = new LibraryMetadataEditor(metadataRepository, metadataRepository, references);
     const artworkReferences = new SqliteRomArtworkRepository(database.executor);
-    const identification = new IdentificationService(
-      new SqliteIdentificationReader(database.executor),
-      new SqliteDatCatalogueRepository(database.executor),
-      roms
-    );
-    const library = new LibraryService(reader, identification, roms);
-    const scanner = new RomScanService(
-      roms,
-      new RomScanner(catalogue),
-      new RomContentInspector(createArchiveReader())
-    );
+    const validations = new SqliteRomValidationRepository(database.executor);
+    const datReader = new SqliteIdentificationReader(database.executor);
+    const datCatalogues = new SqliteDatCatalogueRepository(database.executor);
+    const validationQueries = new RomValidationQueries(datReader, validations);
+    const datService = new DatCatalogueService(datReader, datCatalogues);
+    const library = new LibraryService(reader, validationQueries, roms);
+    const scanner = new RomScanService(roms, new RomScanner(catalogue));
     const artworkService = new RomArtworkService(artworkReferences, artwork);
     const metadataService = new RomMetadataService(metadata);
     const enrichment = new RomMetadataEnrichment(metadata, artworkService);
@@ -224,13 +225,23 @@ export async function createDesktop(root: string) {
       operations,
       ipc.signal
     );
-    registerIdentificationIpc(
-      identification,
+    registerDatCatalogueIpc(datService, ipc, dialog, operations, ipc.signal, (id) => !!catalogue().get(id));
+    registerValidationIpc(
+      new CartridgeValidationService(
+        datReader,
+        new RomContentInspector(createArchiveReader()),
+        validations,
+        roms,
+        datCatalogues,
+        catalogue,
+        metadataRepository,
+        references,
+        (operation) => database.executor.transaction(operation)
+      ),
+      validationQueries,
       ipc,
-      dialog,
       operations,
-      ipc.signal,
-      (id) => !!catalogue().get(id)
+      ipc.signal
     );
     registerMetadataProviderIpc(metadataProviders, ipc, ipc.signal);
     registerRomMetadataIpc(
@@ -250,7 +261,7 @@ export async function createDesktop(root: string) {
     registerExportIpc(new ExportWorkflowService(exportServices), ipc, dialog, operations);
     registerSystemsIpc(dependencies.systems, ipc, operations, () => [
       ...library.statistics().systems.map(({ systemId }) => systemId),
-      ...identification.listDats().map(({ systemId }) => systemId)
+      ...datService.listDats().map(({ systemId }) => systemId)
     ]);
     registerCommonDesktopIpc({ ...dependencies, ipc }, databasePath, artworkReferences, exportServices);
     const unregisterImages = registerImageProtocol(artwork, ARTWORK_PROTOCOL_OPTIONS);
@@ -274,12 +285,4 @@ export async function createDesktop(root: string) {
     }
     throw error;
   }
-}
-
-function createMetadataEditor(
-  executor: ConstructorParameters<typeof SqliteRomMetadataRepository>[0]
-): LibraryMetadataEditor {
-  const references = new SqliteReferenceCatalogueReader(executor);
-  const repository = new SqliteRomMetadataRepository(executor, undefined, references);
-  return new LibraryMetadataEditor(repository, repository, references);
 }

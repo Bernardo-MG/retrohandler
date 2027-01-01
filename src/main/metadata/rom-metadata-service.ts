@@ -3,7 +3,7 @@ import {
   type MetadataField,
   type MetadataPatch,
   type MetadataUpdateMode
-} from '../../domain/services/metadata-update-data';
+} from '../../domain/model/metadata-update-data';
 import type { RomMetadataDetails } from '../../contracts/metadata/rom-metadata';
 import type { ProviderMetadata } from '../../contracts/plugins/metadata';
 import type { RomMetadataEditor } from './metadata-editor-port';

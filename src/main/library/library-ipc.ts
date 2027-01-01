@@ -1,6 +1,9 @@
+import { parseRomId, parseRecordId, parseSystemId, parseJobId } from '../ipc/validation';
+import path from 'node:path';
+import { childOf } from '../components/filesystem/paths';
+import { romRelativePath } from '../../domain/model/rom-relative-path';
 import type { Dialog, IpcMain } from 'electron';
 import { channels } from '../../contracts/ipc-channels';
-import { isFilenameSegment } from '../components/filesystem/filename';
 import type { LibraryService } from './library-service';
 import type { RomScanService } from '../scanning/rom-scan-service';
 import type { LibraryOperations } from './library-operations';
@@ -8,19 +11,24 @@ import type { GameGroupService } from './game-group-service';
 import { RendererJobs, sendProgress } from '../ipc/renderer-jobs';
 import { isAbsoluteDirectoryPath } from '../ipc/validation';
 import {
-  parseRecordId,
-  parseJobId,
+  parseEntryPoints,
+  parseDisks,
   parseLibraryQuery,
-  parseRomId,
   parseRomIds,
-  parseSystemId,
   parseGameTitle
 } from './library-validation';
 
 interface LibraryIpcDependencies {
   library: Pick<
     LibraryService,
-    'queryLibrary' | 'statistics' | 'fileDetails' | 'relocate' | 'remove' | 'assignSystem'
+    | 'queryLibrary'
+    | 'statistics'
+    | 'entryPointsForRom'
+    | 'disksForRom'
+    | 'directoryForRom'
+    | 'updateLaunchPaths'
+    | 'remove'
+    | 'assignSystem'
   >;
   scanner: Pick<RomScanService, 'scanFolder'>;
   groups: Pick<GameGroupService, 'create' | 'rename' | 'list' | 'assign' | 'remove'>;
@@ -56,7 +64,43 @@ export function registerLibraryIpc(
     queries.cancel(event.sender.id, jobId)
   );
   ipcMain.handle(channels.getLibraryStatistics, () => library.statistics());
-  ipcMain.handle(channels.getRomFiles, (_event, romId: unknown) => library.fileDetails(parseRomId(romId)));
+  ipcMain.handle(channels.getRomEntryPoints, (_event, romId: unknown) =>
+    library.entryPointsForRom(parseRomId(romId))
+  );
+  ipcMain.handle(channels.getRomDisks, (_event, romId: unknown) => library.disksForRom(parseRomId(romId)));
+  ipcMain.handle(channels.chooseRomLaunchPaths, async (_event, romId: unknown) => {
+    const id = parseRomId(romId);
+    operations.assertIdle();
+    const root = library.directoryForRom(id);
+    const result = await dialog.showOpenDialog({
+      defaultPath: root,
+      properties: ['openFile', 'multiSelections']
+    });
+    if (result.canceled) {
+      return [];
+    }
+    operations.assertIdle();
+    if (library.directoryForRom(id) !== root) {
+      throw new Error('ROM directory changed during selection.');
+    }
+    return [
+      ...new Set(
+        result.filePaths.map((file) => {
+          if (!path.isAbsolute(file) || !childOf(root, file)) {
+            throw new Error('Select files inside the registered ROM directory.');
+          }
+          return romRelativePath(path.relative(root, file));
+        })
+      )
+    ];
+  });
+  ipcMain.handle(
+    channels.updateRomLaunchPaths,
+    (_event, romId: unknown, entries: unknown, disks: unknown) => {
+      operations.assertIdle();
+      library.updateLaunchPaths(parseRomId(romId), parseEntryPoints(entries), parseDisks(disks));
+    }
+  );
   ipcMain.handle(channels.chooseRomFolder, async () => {
     const result = await dialog.showOpenDialog({ properties: ['openDirectory'] });
     return result.canceled ? null : (result.filePaths[0] ?? null);
@@ -78,22 +122,6 @@ export function registerLibraryIpc(
     );
   });
   ipcMain.handle(channels.cancelRomScan, (event, jobId: unknown) => scans.cancel(event.sender.id, jobId));
-  ipcMain.handle(
-    channels.relocateRom,
-    (_event, rawRomId: unknown, directory: unknown, entryName: unknown) => {
-      const romId = parseRomId(rawRomId);
-      if (
-        !isAbsoluteDirectoryPath(directory) ||
-        typeof entryName !== 'string' ||
-        entryName.length > 255 ||
-        !isFilenameSegment(entryName)
-      ) {
-        throw new Error('Invalid ROM relocation target.');
-      }
-      operations.assertIdle();
-      return library.relocate(romId, directory, entryName);
-    }
-  );
   ipcMain.handle(channels.removeRoms, (_event, ids: unknown) => {
     operations.assertIdle();
     return library.remove(parseRomIds(ids));

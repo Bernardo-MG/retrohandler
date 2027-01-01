@@ -3,11 +3,13 @@ import { useAssignedCataloguesView } from './useAssignedCataloguesView';
 export function AssignedCatalogues({
   catalogues,
   busy,
-  onBrowse
+  onBrowse,
+  onMatch
 }: {
   catalogues: readonly { id: number; name: string; games: number }[];
   busy: boolean;
   onBrowse: (id: number) => void;
+  onMatch: (id: number) => void;
 }) {
   const { setExpanded, coverage, error } = useAssignedCataloguesView(catalogues, busy);
   return (
@@ -22,10 +24,12 @@ export function AssignedCatalogues({
           <button disabled={busy} onClick={() => onBrowse(dat.id)}>
             Browse catalogue
           </button>
+          <button disabled={busy} onClick={() => onMatch(dat.id)}>
+            Match releases
+          </button>
           {coverage[dat.id] && (
             <p>
-              {coverage[dat.id].complete} complete · {coverage[dat.id].partial} partial ·{' '}
-              {coverage[dat.id].missing} missing · {coverage[dat.id].unknown} unknown
+              {coverage[dat.id].verified} verified · {coverage[dat.id].unmatched} unmatched
             </p>
           )}
         </div>

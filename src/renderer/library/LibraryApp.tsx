@@ -1,9 +1,10 @@
 import type { SettingsSnapshot } from '../../contracts/settings/settings';
 import { RomDetailView } from './RomDetailView';
-import { RELEASE_STATUSES, releaseStatus } from '../../contracts/library/library-browse';
+import { VALIDATION_STATUSES } from '../../contracts/rom-validation';
 import { ExportPanel } from '../export/ExportPanel';
 import { SettingsPanel } from '../settings/SettingsPanel';
 import { RomProviderPanel } from './RomProviderPanel';
+import { DatMatchingDialog } from './DatMatchingDialog';
 import { ScanDialog } from './ScanDialog';
 import { AppShell } from '../app/AppShell';
 import { DatWorkspace } from '../dats/DatWorkspace';
@@ -36,8 +37,7 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
     browseDat,
     backFromDat,
     openDatRom,
-    scan,
-    identify
+    scan
   } = useLibraryAppView(initial);
   return (
     <AppShell
@@ -74,26 +74,6 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
                 <path d="m20 19 2 2" />
               </svg>
               Scan ROMs
-            </button>
-            <button
-              disabled={busy || m.panel !== null || scanOpen || !m.appliedQuery.systemId}
-              onClick={identify}
-            >
-              <svg
-                aria-hidden="true"
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M4 3h12l4 4v14H4zM16 3v5h4" />
-                <path d="m8 14 3 3 5-6" />
-              </svg>
-              Identify ROMs
             </button>
           </div>
         )
@@ -135,7 +115,7 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
         </p>
       )}
       {m.notice && <p role="status">{m.notice}</p>}
-      {busy && (
+      {busy && !m.matching && (
         <div className="library-job-status">
           <div className="library-job-message">
             <span role="status">{m.progress || 'Working…'}</span>
@@ -145,7 +125,12 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
         </div>
       )}
       {workspace === 'library' && m.panel !== 'settings' && (
-        <AssignedCatalogues catalogues={assignedCatalogues} busy={busy} onBrowse={browseAssigned} />
+        <AssignedCatalogues
+          catalogues={assignedCatalogues}
+          busy={busy}
+          onBrowse={browseAssigned}
+          onMatch={m.matchDat}
+        />
       )}
       <div
         className={workspace === 'library' && m.panel !== 'settings' && detail ? 'library-split' : undefined}
@@ -183,16 +168,14 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
                 value={query.status ?? ''}
                 onChange={(e) =>
                   m.changeFilters({
-                    status: RELEASE_STATUSES.find((status) => status === e.target.value) ?? null,
-                    identification: null,
-                    completeness: null
+                    status: VALIDATION_STATUSES.find((status) => status === e.target.value) ?? null
                   })
                 }
               >
                 <option value="">All</option>
-                {RELEASE_STATUSES.map((status) => (
+                {VALIDATION_STATUSES.map((status) => (
                   <option key={status} value={status}>
-                    {status[0].toUpperCase() + status.slice(1)}
+                    {status.replaceAll('-', ' ')}
                   </option>
                 ))}
               </select>
@@ -203,11 +186,7 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
                 value={`${query.sort}:${query.descending ? 'desc' : 'asc'}`}
                 onChange={(e) =>
                   m.changeFilters({
-                    sort: e.target.value.startsWith('bytes:')
-                      ? 'bytes'
-                      : e.target.value.startsWith('system:')
-                        ? 'system'
-                        : 'title',
+                    sort: e.target.value.startsWith('system:') ? 'system' : 'title',
                     descending: e.target.value.endsWith(':desc')
                   })
                 }
@@ -216,8 +195,6 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
                 <option value="title:desc">Title (Z–A)</option>
                 <option value="system:asc">System (A–Z)</option>
                 <option value="system:desc">System (Z–A)</option>
-                <option value="bytes:asc">Size (smallest)</option>
-                <option value="bytes:desc">Size (largest)</option>
               </select>
             </label>
             <div className="library-view-toggle" role="group" aria-label="Release view">
@@ -349,13 +326,10 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
                     </div>
                     <button onClick={(event) => openRelease(event, r.id)}>{r.title}</button>
                     <span>
-                      {r.systemId} · {r.gameTitle ?? '—'} · {r.fileCount} files
+                      {r.systemId} · {r.gameTitle ?? '—'}
                     </span>
-                    <span
-                      className="release-status"
-                      data-status={releaseStatus(r.identificationStatus, r.completeness)}
-                    >
-                      {releaseStatus(r.identificationStatus, r.completeness)}
+                    <span className="release-status" data-status={r.validationStatus}>
+                      {r.validationStatus.replaceAll('-', ' ')}
                     </span>
                   </li>
                 ))}
@@ -368,7 +342,6 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
                     <th className="release-title-column">Title</th>
                     {!m.appliedQuery.systemId && <th>System</th>}
                     <th className="release-group-column">Group</th>
-                    <th className="release-files-column">Files</th>
                     <th className="release-status-column">Status</th>
                   </tr>
                 </thead>
@@ -393,13 +366,9 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
                       </td>
                       {!m.appliedQuery.systemId && <td>{r.systemId}</td>}
                       <td>{r.gameTitle ?? '—'}</td>
-                      <td>{r.fileCount}</td>
                       <td>
-                        <span
-                          className="release-status"
-                          data-status={releaseStatus(r.identificationStatus, r.completeness)}
-                        >
-                          {releaseStatus(r.identificationStatus, r.completeness)}
+                        <span className="release-status" data-status={r.validationStatus}>
+                          {r.validationStatus.replaceAll('-', ' ')}
                         </span>
                       </td>
                     </tr>
@@ -434,6 +403,7 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
             onImport={m.importDat}
             onAssign={m.assignDatSystem}
             onRemove={m.removeDat}
+            onMatch={m.matchDat}
           />
         )}
         <aside className="library-inspector" hidden={workspace !== 'library' || m.panel === 'settings'}>
@@ -444,7 +414,6 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
         <details>
           <summary>Provider enrichment</summary>
           <RomProviderPanel
-            preferences={m.settings.metadata}
             detail={detail}
             systemId={query.systemId}
             busy={busy}
@@ -453,6 +422,7 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
           />
         </details>
       )}
+      {m.matching && <DatMatchingDialog {...m.matching} message={m.progress} onCancel={m.cancelMatching} />}
       {scanOpen && (
         <ScanDialog
           systems={m.systems}

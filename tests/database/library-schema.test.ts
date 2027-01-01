@@ -13,13 +13,13 @@ test('open and reopen the initial library schema with all reference catalogues a
       const executor = database.executor;
       assert.equal(
         executor.findRequired<{ user_version: number }>({ sql: 'PRAGMA user_version' }).user_version,
-        1
+        2
       );
       assert.equal(
         executor.findRequired<{ count: number }>({
           sql: "SELECT count(*) AS count FROM sqlite_master WHERE type = 'table' AND name NOT GLOB 'sqlite_*'"
         }).count,
-        21
+        20
       );
       for (const table of ['genres', 'regions', 'languages']) {
         assert.ok(
@@ -28,12 +28,11 @@ test('open and reopen the initial library schema with all reference catalogues a
         );
       }
       executor.execute(
-        { sql: 'INSERT INTO roms (id, system_id, title, path, entry_name) VALUES (?, ?, ?, ?, ?)' },
+        { sql: 'INSERT INTO roms (id, system_id, title, path) VALUES (?, ?, ?, ?)' },
         'r',
         'nes',
         'Game',
-        root,
-        'game.nes'
+        root
       );
       assert.deepEqual(executor.findAll({ sql: 'PRAGMA foreign_key_check' }), []);
     } finally {
@@ -56,10 +55,7 @@ test('a previous version-1 library is rejected without migrating or dropping its
       "CREATE TABLE rom_sources (root_path TEXT); INSERT INTO rom_sources VALUES ('/games'); PRAGMA user_version = 1"
     );
     previous.close();
-    assert.throws(
-      () => openLibraryDatabase(filename, sqliteTestAdapter),
-      /does not match the library schema/
-    );
+    assert.throws(() => openLibraryDatabase(filename, sqliteTestAdapter), /database version/);
     const reopened = sqliteTestAdapter(filename);
     try {
       assert.equal(
@@ -71,11 +67,11 @@ test('a previous version-1 library is rejected without migrating or dropping its
     }
   }));
 
-test('unknown version, incomplete version-1 schema and unversioned nonempty database are rejected', () =>
+test('unknown version, incomplete current schema and unversioned nonempty database are rejected', () =>
   withTestDirectory('library-schema-', (root) => {
     for (const [name, sql] of [
-      ['future', 'PRAGMA user_version = 2'],
-      ['incomplete', 'CREATE TABLE roms (id TEXT); PRAGMA user_version = 1'],
+      ['future', 'PRAGMA user_version = 3'],
+      ['incomplete', 'CREATE TABLE roms (id TEXT); PRAGMA user_version = 2'],
       ['unversioned', 'CREATE TABLE unrelated (id INTEGER)']
     ]) {
       const filename = path.join(root, `${name}.sqlite`);
@@ -140,10 +136,8 @@ test('deleting a game ungroups its ROMs while deleting a ROM removes only its ow
       const executor = database.executor;
       for (const sql of [
         "INSERT INTO games VALUES (1, 'Group')",
-        "INSERT INTO roms (id, game_id, system_id, title, version, path, entry_name) VALUES ('r', 1, 'nes', 'ROM', NULL, '/games', 'r.nes')",
-        "INSERT INTO rom_files (id, rom_id, relative_path, filename, bytes) VALUES (1, 'r', '.', 'r.nes', 1)",
-        'INSERT INTO rom_contents VALUES (1, 1, NULL, 1)',
-        "INSERT INTO rom_fingerprints VALUES (1, 'crc32', '12345678')",
+        "INSERT INTO roms (id, game_id, system_id, title, version, path) VALUES ('r', 1, 'nes', 'ROM', NULL, '/games')",
+        "INSERT INTO rom_entry_points (id, rom_id, relative_path, label) VALUES (1, 'r', 'r.nes', NULL)",
         "INSERT INTO rom_metadata (rom_id, description) VALUES ('r', 'Description')",
         "INSERT INTO rom_artworks VALUES ('r', 'cover', 'image.png')",
         "INSERT INTO companies VALUES (1, 'Company')",
@@ -170,14 +164,13 @@ test('deleting a game ungroups its ROMs while deleting a ROM removes only its ow
         null
       );
       assert.equal(
-        executor.findRequired<{ count: number }>({ sql: 'SELECT count(*) AS count FROM rom_contents' }).count,
+        executor.findRequired<{ count: number }>({ sql: 'SELECT count(*) AS count FROM rom_entry_points' })
+          .count,
         1
       );
       executor.execute({ sql: "DELETE FROM roms WHERE id = 'r'" });
       for (const table of [
-        'rom_files',
-        'rom_contents',
-        'rom_fingerprints',
+        'rom_entry_points',
         'rom_metadata',
         'rom_artworks',
         'rom_developers',
@@ -208,49 +201,47 @@ test('DAT ownership permits multiple match candidates and rolls back cross-catal
     try {
       const executor = database.executor;
       for (const sql of [
-        "INSERT INTO roms (id, game_id, system_id, title, version, path, entry_name) VALUES ('r', NULL, 'nes', 'ROM', NULL, '/games', 'r.nes')",
-        "INSERT INTO rom_files (id, rom_id, relative_path, filename, bytes) VALUES (1, 'r', '.', 'r.nes', 1)",
-        'INSERT INTO rom_contents VALUES (1, 1, NULL, 1)',
-        "INSERT INTO rom_fingerprints VALUES (1, 'crc32', '12345678')",
+        "INSERT INTO roms (id, game_id, system_id, title, version, path) VALUES ('r', NULL, 'nes', 'ROM', NULL, '/games')",
+        "INSERT INTO rom_entry_points (id, rom_id, relative_path, label) VALUES (1, 'r', 'r.nes', NULL)",
         "INSERT INTO dat_sets VALUES (1, 'First', 'nes'), (2, 'Second', 'nes')",
-        "INSERT INTO dat_games VALUES (1, 1, 'Parent', NULL), (2, 1, 'Child', 1), (3, 2, 'Parent', NULL)",
+        "INSERT INTO dat_games (id, dat_id, name, parent_id) VALUES (1, 1, 'Parent', NULL), (2, 1, 'Child', 1), (3, 2, 'Parent', NULL)",
         "INSERT INTO dat_entries VALUES (1, 1, 'a'), (2, 2, 'a'), (3, 3, 'a')",
         "INSERT INTO dat_fingerprints VALUES (1, 'crc32', '12345678'), (2, 'crc32', '12345678'), (3, 'crc32', '12345678')",
-        'INSERT INTO rom_dat_matches VALUES (1, 1), (1, 2), (1, 3)'
+        "INSERT INTO rom_validations VALUES (1, 'r', 1, 1), (2, 'r', 1, 2), (3, 'r', 2, 3)"
       ]) {
         executor.execute({ sql });
       }
-      assert.throws(() => executor.execute({ sql: 'INSERT INTO rom_dat_matches VALUES (1, 1)' }), /UNIQUE/i);
       assert.throws(
-        () => executor.execute({ sql: "INSERT INTO dat_games VALUES (4, 2, 'Invalid', 1)" }),
+        () => executor.execute({ sql: "INSERT INTO rom_validations VALUES (4, 'r', 1, 1)" }),
+        /UNIQUE/i
+      );
+      assert.throws(
+        () =>
+          executor.execute({
+            sql: "INSERT INTO dat_games (id, dat_id, name, parent_id) VALUES (4, 2, 'Invalid', 1)"
+          }),
         /FOREIGN KEY/i
       );
       assert.throws(
         () =>
           executor.transaction(() => {
             executor.execute({ sql: 'DELETE FROM dat_sets WHERE id = 1' });
-            executor.execute({ sql: "INSERT INTO dat_games VALUES (4, 2, 'Invalid', 1)" });
+            executor.execute({
+              sql: "INSERT INTO dat_games (id, dat_id, name, parent_id) VALUES (4, 2, 'Invalid', 1)"
+            });
           }),
         /FOREIGN KEY/i
       );
       assert.deepEqual(
         executor
           .findAll<{
-            dat_entry_id: number;
-          }>({ sql: 'SELECT dat_entry_id FROM rom_dat_matches ORDER BY dat_entry_id' })
-          .map((row) => row.dat_entry_id),
+            dat_game_id: number;
+          }>({ sql: 'SELECT dat_game_id FROM rom_validations ORDER BY dat_game_id' })
+          .map((row) => row.dat_game_id),
         [1, 2, 3]
       );
       executor.execute({ sql: 'DELETE FROM dat_sets WHERE id = 1' });
-      for (const table of [
-        'dat_sets',
-        'dat_games',
-        'dat_entries',
-        'dat_fingerprints',
-        'rom_dat_matches',
-        'rom_contents',
-        'rom_fingerprints'
-      ]) {
+      for (const table of ['dat_sets', 'dat_games', 'dat_entries', 'dat_fingerprints', 'rom_validations']) {
         assert.equal(
           executor.findRequired<{ count: number }>({ sql: `SELECT count(*) AS count FROM ${table}` }).count,
           1,
@@ -259,8 +250,8 @@ test('DAT ownership permits multiple match candidates and rolls back cross-catal
       }
       assert.deepEqual(
         executor
-          .findAll<{ dat_entry_id: number }>({ sql: 'SELECT dat_entry_id FROM rom_dat_matches' })
-          .map((row) => row.dat_entry_id),
+          .findAll<{ dat_game_id: number }>({ sql: 'SELECT dat_game_id FROM rom_validations' })
+          .map((row) => row.dat_game_id),
         [3]
       );
       assert.deepEqual(executor.findAll({ sql: 'PRAGMA foreign_key_check' }), []);

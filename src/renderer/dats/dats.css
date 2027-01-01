@@ -85,6 +85,13 @@
   max-width: 100%;
 }
 
+.dat-results td button.dat-match-action {
+  border: 1px solid var(--control-border);
+  border-radius: 6px;
+  padding: 6px 10px;
+  white-space: nowrap;
+}
+
 .dat-results .release-selected {
   background: var(--selection);
 }

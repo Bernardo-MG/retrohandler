@@ -1,6 +1,6 @@
 -- name: selectRoms
 SELECT r.id, r.system_id AS systemId, r.title,
-  r.path, r.entry_name AS entryName, m.description, m.release_date AS releaseDate,
+  r.path, m.description, m.release_date AS releaseDate,
   m.max_players AS maxPlayers
 FROM roms r
 LEFT JOIN rom_metadata m ON m.rom_id = r.id

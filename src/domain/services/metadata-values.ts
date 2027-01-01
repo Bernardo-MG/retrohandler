@@ -4,7 +4,7 @@ import {
   type MetadataPatch,
   METADATA_FIELDS,
   type MetadataUpdateMode
-} from './metadata-update-data';
+} from '../model/metadata-update-data';
 import type { ReferenceCatalogues } from '../model/reference-catalogues';
 import { Rom } from '../model/rom';
 

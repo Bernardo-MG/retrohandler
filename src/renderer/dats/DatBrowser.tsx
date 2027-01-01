@@ -1,4 +1,4 @@
-import { COMPLETENESS_STATUSES } from '../../contracts/identification';
+import { DAT_COVERAGE_STATUSES } from '../../contracts/dat-browse';
 import type { DatCatalogueSummary } from '../../domain/model/dat-catalogue';
 
 import { pageSize } from './DatBrowserController';
@@ -8,11 +8,15 @@ import { useDatBrowserView } from './useDatBrowserView';
 export function DatBrowser({
   catalogue,
   onBack,
-  onOpenRom
+  onOpenRom,
+  busy,
+  onMatch
 }: {
   readonly catalogue: DatCatalogueSummary;
   onBack(): void;
   onOpenRom(id: string): void;
+  busy: boolean;
+  onMatch(): Promise<boolean | undefined>;
 }) {
   const {
     coverage,
@@ -29,18 +33,22 @@ export function DatBrowser({
     changeSearch,
     changeFilter,
     previousPage,
-    nextPage
-  } = useDatBrowserView(catalogue);
+    nextPage,
+    match
+  } = useDatBrowserView(catalogue, onMatch);
   return (
     <section className="dat-workspace">
-      <button className="secondary" onClick={onBack}>
+      <button className="secondary" disabled={busy} onClick={onBack}>
         Back
       </button>
       <h2>{catalogue.name}</h2>
+      <button disabled={busy} onClick={match}>
+        Match releases
+      </button>
       <p>{catalogue.games} reference games · Recorded coverage (not a filesystem scan)</p>
       {coverageError && <p role="alert">{coverageError}</p>}
       {coverage && (
-        <p>{COMPLETENESS_STATUSES.map((status) => `${coverage[status]} ${status}`).join(' · ')}</p>
+        <p>{DAT_COVERAGE_STATUSES.map((status) => `${coverage[status]} ${status}`).join(' · ')}</p>
       )}
       <div className="dat-filters">
         <label>
@@ -50,7 +58,7 @@ export function DatBrowser({
           Coverage{' '}
           <select value={filter ?? ''} onChange={changeFilter}>
             <option value="">All games</option>
-            {COMPLETENESS_STATUSES.map((status) => (
+            {DAT_COVERAGE_STATUSES.map((status) => (
               <option key={status}>{status}</option>
             ))}
           </select>

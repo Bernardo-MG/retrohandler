@@ -51,5 +51,9 @@
   "src/renderer/library/RomProviderDialog.tsx": "Requires React rendering or browser lifecycle integration",
   "src/renderer/library/useMetadataEditDialog.ts": "Requires React rendering or browser lifecycle integration",
   "src/renderer/library/useMetadataPreview.ts": "Requires React rendering or browser lifecycle integration",
-  "src/renderer/library/useRomProviderDialog.ts": "Requires React rendering or browser lifecycle integration"
+  "src/renderer/library/useRomProviderDialog.ts": "Requires React rendering or browser lifecycle integration",
+  "src/renderer/library/LaunchPathsDialog.tsx": "Requires React rendering or browser lifecycle integration",
+  "src/renderer/library/DatMatchingDialog.tsx": "Requires React rendering or browser lifecycle integration",
+  "src/renderer/library/DatValidationView.tsx": "Requires React rendering or browser lifecycle integration",
+  "src/renderer/library/useLaunchPathsDialog.ts": "Requires React rendering or browser lifecycle integration"
 }

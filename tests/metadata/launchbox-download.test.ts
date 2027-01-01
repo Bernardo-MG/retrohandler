@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { sqliteTestAdapter } from '../helpers/sqlite-test-adapter';
 import { createDefaultSystemCatalogue } from '../../src/main/systems';
 import { LaunchBoxDatabase } from '../../src/main/plugins/implementations/launchbox/launchbox-database';
-import type { CatalogueProgress } from '../../src/contracts/plugins/metadata-catalogue';
+import type { CatalogueProgress } from '../../src/main/plugins/capabilities/metadata-catalogue-manager';
 import { Registry } from '../../src/main/components/registry';
 import type {
   CatalogueOperationControl,

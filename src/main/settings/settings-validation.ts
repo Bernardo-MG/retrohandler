@@ -6,16 +6,14 @@ import type {
   SettingsPatch,
   WindowBounds,
   WindowPreferences,
-  ExportPreferences,
-  MetadataPreferences
+  ExportPreferences
 } from '../../contracts/settings/settings';
 import { isSystemId } from '../../domain/model/system-identity';
 import { isExportMappings } from '../../contracts/plugins/export';
 import { LIBRARY_SORTS } from '../../contracts/library/library';
-import { IDENTIFICATION_STATUSES } from '../../contracts/identification';
 import { isIntegerInRange, isOneOf } from '../../contracts/validation';
 
-const SECTIONS = ['library', 'export', 'metadata'] as const;
+const SECTIONS = ['library', 'export'] as const;
 const invalid = (): never => {
   throw new Error('Invalid application settings.');
 };
@@ -57,13 +55,13 @@ function absolute(value: unknown, allowEmpty = false): string {
   return name;
 }
 function library(value: unknown): LibraryPreferences {
-  const v = record(value, ['search', 'systemId', 'sort', 'descending', 'identification', 'view']);
+  const v = record(value, ['search', 'systemId', 'sort', 'descending', 'view']);
   return {
     search: text(v.search, 256),
     systemId: v.systemId === null || isSystemId(v.systemId) ? v.systemId : invalid(),
     sort: oneOf(v.sort, LIBRARY_SORTS),
     descending: bool(v.descending),
-    identification: v.identification === null ? null : oneOf(v.identification, IDENTIFICATION_STATUSES),
+
     view: oneOf(v.view, ['list', 'grid'])
   };
 }
@@ -87,13 +85,6 @@ function exportPreferences(value: unknown): ExportPreferences {
     overrides: { ...raw },
     ...(typeof v.exporterId === 'string' ? { exporterId: v.exporterId } : {})
   };
-}
-function metadata(value: unknown): MetadataPreferences {
-  const v = record(value, ['startWith', 'artwork']);
-  if (!isRegistryId(v.startWith) || !isRegistryId(v.artwork)) {
-    return invalid();
-  }
-  return { startWith: v.startWith, artwork: v.artwork };
 }
 function integer(value: unknown, min: number, max: number): number {
   return isIntegerInRange(value, min, max) ? value : invalid();
@@ -121,7 +112,6 @@ export function validateSettings(value: unknown): AppSettings {
     version: 1,
     library: library(v.library),
     export: exportPreferences(v.export),
-    metadata: metadata(v.metadata),
     window: validateWindowPreferences(v.window)
   };
 }
@@ -137,9 +127,6 @@ export function validateSettingsPatch(value: unknown): SettingsPatch {
   }
   if ('export' in v) {
     result.export = exportPreferences(v.export);
-  }
-  if ('metadata' in v) {
-    result.metadata = metadata(v.metadata);
   }
   return result;
 }

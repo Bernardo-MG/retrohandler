@@ -2,7 +2,6 @@ import type { DatCatalogueSummary } from '../../../domain/model/dat-catalogue';
 import type { QueryExecutor } from '../../components/sqlite';
 import { DatCatalogue, type DatCatalogueDefinition } from '../../../domain/model/dat-catalogue';
 import type { DatCatalogueRepository } from '../../../domain/repositories/dat-catalogue';
-import { refreshDatMatches } from './dat-matches';
 
 export class SqliteDatCatalogueRepository implements DatCatalogueRepository {
 
@@ -26,9 +25,7 @@ export class SqliteDatCatalogueRepository implements DatCatalogueRepository {
       if (this.executor.findOne('identification.findDatSet', current.name, catalogue.systemId)) {
         throw new Error('A DAT catalogue with this name already exists for the target system.');
       }
-      this.executor.execute('identification.deleteDatMatches', id);
       this.executor.execute('identification.assignDatSystem', catalogue.systemId, id);
-      refreshDatMatches(this.executor, 'matchDatScope', id);
       return true;
     });
   }
@@ -51,12 +48,18 @@ export class SqliteDatCatalogueRepository implements DatCatalogueRepository {
       }
       const id = previous?.id ?? this.insert('insertDatSet', dat.name, catalogue.systemId);
       if (previous) {
+        this.executor.execute('rom-validation.deleteForDat', id);
         this.executor.execute('identification.deleteDatGames', id);
       }
       const ids = new Map<string, number>();
       let entries = 0;
       for (const game of dat.games) {
-        const gameId = this.insert('insertDatGame', id, game.name);
+        const gameId = this.insert(
+          'insertDatGame',
+          id,
+          game.name,
+          game.metadata ? JSON.stringify(game.metadata) : null
+        );
         ids.set(game.name, gameId);
         for (const entry of game.entries) {
           const entryId = this.insert('insertDatEntry', gameId, entry.filename);
@@ -71,7 +74,6 @@ export class SqliteDatCatalogueRepository implements DatCatalogueRepository {
           this.executor.execute('identification.updateDatParent', ids.get(game.parent), ids.get(game.name));
         }
       }
-      refreshDatMatches(this.executor, 'matchDatScope', id);
       return { id, name: dat.name, systemId: catalogue.systemId, games: dat.games.length, entries };
     });
   }

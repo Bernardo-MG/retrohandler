@@ -23,7 +23,7 @@ CREATE TABLE regions (
   name TEXT NOT NULL
 ) STRICT;
 
--- Library and physical files.
+-- Library and launch paths.
 
 CREATE TABLE games (
   id INTEGER PRIMARY KEY,
@@ -36,39 +36,27 @@ CREATE TABLE roms (
   system_id TEXT NOT NULL CHECK (length(trim(system_id)) > 0),
   title TEXT NOT NULL CHECK (length(trim(title)) > 0),
   version TEXT,
-  path TEXT NOT NULL CHECK (length(path) > 0),
-  entry_name TEXT NOT NULL CHECK (length(entry_name) > 0),
-  descriptor_known INTEGER CHECK (descriptor_known IN (0, 1)),
-
-  UNIQUE (path, entry_name)
+  path TEXT NOT NULL CHECK (length(path) > 0)
 ) STRICT;
 
-CREATE TABLE rom_files (
+CREATE TABLE rom_entry_points (
   id INTEGER PRIMARY KEY,
   rom_id TEXT NOT NULL REFERENCES roms (id) ON DELETE CASCADE,
   relative_path TEXT NOT NULL CHECK (length(relative_path) > 0),
-  filename TEXT NOT NULL CHECK (length(filename) > 0),
-  bytes INTEGER NOT NULL CHECK (bytes >= 0),
-  modified_at REAL,
-  inspection_status TEXT NOT NULL DEFAULT 'pending'
-    CHECK (inspection_status IN ('pending', 'inspected', 'unsupported', 'error')),
-
-  UNIQUE (rom_id, relative_path, filename)
+  label TEXT,
+  UNIQUE (rom_id, relative_path)
 ) STRICT;
 
-CREATE TABLE rom_contents (
+CREATE TABLE rom_disks (
   id INTEGER PRIMARY KEY,
-  file_id INTEGER NOT NULL REFERENCES rom_files (id) ON DELETE CASCADE,
-  entry_path TEXT CHECK (entry_path IS NULL OR length(entry_path) > 0),
-  bytes INTEGER NOT NULL CHECK (bytes >= 0)
-) STRICT;
-
-CREATE TABLE rom_fingerprints (
-  content_id INTEGER NOT NULL REFERENCES rom_contents (id) ON DELETE CASCADE,
-  algorithm TEXT NOT NULL CHECK (length(trim(algorithm)) > 0),
-  hash TEXT NOT NULL CHECK (length(hash) > 0 AND hash NOT GLOB '*[^0-9a-f]*'),
-
-  PRIMARY KEY (content_id, algorithm)
+  rom_id TEXT NOT NULL REFERENCES roms (id) ON DELETE CASCADE,
+  relative_path TEXT NOT NULL CHECK (length(relative_path) > 0),
+  number INTEGER CHECK (number > 0),
+  side TEXT,
+  label TEXT,
+  launch_order INTEGER CHECK (launch_order > 0),
+  UNIQUE (rom_id, relative_path),
+  UNIQUE (rom_id, launch_order)
 ) STRICT;
 
 -- ROM metadata and associations.
@@ -137,6 +125,7 @@ CREATE TABLE dat_games (
   dat_id INTEGER NOT NULL REFERENCES dat_sets (id) ON DELETE CASCADE,
   name TEXT NOT NULL CHECK (length(trim(name)) > 0),
   parent_id INTEGER CHECK (parent_id IS NULL OR parent_id <> id),
+  metadata TEXT CHECK (metadata IS NULL OR (json_valid(metadata) AND json_type(metadata) = 'object')),
 
   UNIQUE (dat_id, name),
   UNIQUE (dat_id, id),
@@ -160,12 +149,36 @@ CREATE TABLE dat_fingerprints (
   PRIMARY KEY (dat_entry_id, algorithm)
 ) STRICT;
 
-CREATE TABLE rom_dat_matches (
-  content_id INTEGER NOT NULL REFERENCES rom_contents (id) ON DELETE CASCADE,
-  dat_entry_id INTEGER NOT NULL REFERENCES dat_entries (id) ON DELETE CASCADE,
-
-  PRIMARY KEY (content_id, dat_entry_id)
+CREATE TABLE rom_validations (
+  id INTEGER PRIMARY KEY,
+  rom_id TEXT NOT NULL REFERENCES roms (id) ON DELETE CASCADE,
+  dat_id INTEGER NOT NULL REFERENCES dat_sets (id) ON DELETE CASCADE,
+  dat_game_id INTEGER,
+  UNIQUE (rom_id, dat_id, dat_game_id),
+  FOREIGN KEY (dat_id, dat_game_id) REFERENCES dat_games (dat_id, id) ON DELETE CASCADE
 ) STRICT;
+
+CREATE UNIQUE INDEX rom_validations_no_match ON rom_validations (rom_id, dat_id)
+  WHERE dat_game_id IS NULL;
+
+CREATE INDEX rom_validations_dat ON rom_validations (dat_id);
+
+CREATE TRIGGER invalidate_rom_validations_system AFTER UPDATE OF system_id ON roms
+WHEN OLD.system_id <> NEW.system_id
+BEGIN
+  DELETE FROM rom_validations WHERE rom_id = NEW.id;
+END;
+
+CREATE TRIGGER invalidate_dat_validations_system AFTER UPDATE OF system_id ON dat_sets
+WHEN OLD.system_id <> NEW.system_id
+BEGIN
+  DELETE FROM rom_validations WHERE dat_id = NEW.id;
+END;
+
+CREATE TRIGGER invalidate_dat_validations_games BEFORE DELETE ON dat_games
+BEGIN
+  DELETE FROM rom_validations WHERE dat_id = OLD.dat_id;
+END;
 
 -- Indexes.
 
@@ -173,17 +186,7 @@ CREATE INDEX dat_fingerprints_lookup ON dat_fingerprints (algorithm, hash);
 
 CREATE INDEX dat_games_parent ON dat_games (dat_id, parent_id);
 
-CREATE INDEX rom_contents_file ON rom_contents (file_id);
-
-CREATE UNIQUE INDEX rom_contents_archive ON rom_contents (file_id, entry_path) WHERE entry_path IS NOT NULL;
-
-CREATE UNIQUE INDEX rom_contents_raw ON rom_contents (file_id) WHERE entry_path IS NULL;
-
-CREATE INDEX rom_dat_matches_entry ON rom_dat_matches (dat_entry_id);
-
 CREATE INDEX rom_developers_company ON rom_developers (company_id);
-
-CREATE INDEX rom_fingerprints_lookup ON rom_fingerprints (algorithm, hash);
 
 CREATE INDEX rom_genres_genre ON rom_genres (genre_code);
 
@@ -197,10 +200,10 @@ CREATE INDEX roms_game ON roms (game_id);
 
 CREATE INDEX roms_system_title ON roms (system_id, title COLLATE NOCASE);
 
--- Application invariants: validate canonical filesystem paths and exclusive file ownership,
+-- Application invariants: validate relative launch paths and canonical paths when reading files,
 -- normalize optional strings and company names, validate digest lengths and algorithm IDs,
--- validate artwork filenames, release date precision, DAT parent cycles, archive entry identity,
--- invalidate fingerprints and matches atomically, prune empty games and unused companies.
+-- validate artwork filenames, release date precision, DAT parent cycles and archive entry identity,
+-- invalidate validation results on relevant definition changes, prune empty games and unused companies.
 
 -- Application-controlled reference catalogues for the initial release.
 

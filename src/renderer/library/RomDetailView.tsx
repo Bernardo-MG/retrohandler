@@ -1,3 +1,5 @@
+import { LaunchPathsDialog } from './LaunchPathsDialog';
+import { DatValidationView } from './DatValidationView';
 import { MetadataEditDialog } from './MetadataEditDialog';
 import { InspectorIcon } from './InspectorIcon';
 import { ARTWORK_TYPES, type ArtworkType } from '../../contracts/metadata/rom-metadata';
@@ -24,6 +26,8 @@ export function RomDetailView({ model: m }: { model: ReturnType<typeof useLibrar
     setTab,
     editing,
     setEditing,
+    launchEditing,
+    setLaunchEditing,
     heading,
     cover,
     status,
@@ -72,24 +76,45 @@ export function RomDetailView({ model: m }: { model: ReturnType<typeof useLibrar
         {(['overview', 'files', 'identification', 'artwork'] as const).map((section) => (
           <button key={section} aria-pressed={tab === section} onClick={() => setTab(section)}>
             <InspectorIcon name={section} />
-            {section === 'identification' ? 'DAT matches' : section}
+            {section === 'identification' ? 'DAT validation' : section === 'files' ? 'Launch paths' : section}
           </button>
         ))}
       </nav>
       <section hidden={tab !== 'files'}>
         <div className="inspector-section-heading">
-          <h3>Files</h3>
-          <span>
-            {m.files.length} {m.files.length === 1 ? 'file' : 'files'}
-          </span>
+          <h3>Entry points</h3>
+          <button onClick={() => setLaunchEditing(true)}>
+            <InspectorIcon name="edit" /> Edit launch paths
+          </button>
         </div>
-        <ul className="inspector-file-list">
-          {m.files.map((f) => (
-            <li key={f.id}>
-              <InspectorIcon name={/\.(zip|7z|rar)$/i.test(f.filename) ? 'archive' : 'files'} size={20} />
+        {!m.entryPoints.length && <p>No entry points selected.</p>}
+        <ul className="inspector-launch-list">
+          {m.entryPoints.map((entry) => (
+            <li key={entry.id}>
               <div>
-                <strong>{f.filename}</strong>
-                {f.relativePath !== '.' && f.relativePath && <small>{f.relativePath}</small>}
+                {entry.relativePath}
+                {entry.label && <small>{entry.label}</small>}
+              </div>
+            </li>
+          ))}
+        </ul>
+        <h3>Disks</h3>
+        {!m.disks.length && <p>No disks selected.</p>}
+        <ul className="inspector-launch-list">
+          {m.disks.map((disk) => (
+            <li key={disk.id}>
+              <div>
+                {disk.relativePath}
+                <small>
+                  {[
+                    disk.label,
+                    disk.number !== null ? `Disk ${disk.number}` : null,
+                    disk.side ? `Side ${disk.side}` : null,
+                    disk.order !== null ? `Order ${disk.order}` : 'Outside launch sequence'
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </small>
               </div>
             </li>
           ))}
@@ -102,50 +127,12 @@ export function RomDetailView({ model: m }: { model: ReturnType<typeof useLibrar
         )}
       </section>
       <section hidden={tab !== 'identification'}>
-        <div className="inspector-section-heading">
-          <h3>DAT matches</h3>
-          <span>{m.identity?.comparisons.length ?? 0}</span>
-        </div>
-        {!m.identity?.comparisons.length && <p>No matching DAT releases found.</p>}
-        <div className="inspector-matches">
-          {m.identity?.comparisons.map((c) => (
-            <article className="inspector-match" key={`${c.datId}-${c.gameId}`}>
-              <strong className="inspector-match-title">
-                <InspectorIcon name="identification" size={20} />
-                {c.datName}
-              </strong>
-              <div className="inspector-match-release">
-                <small>Matched release</small>
-                <div>{c.name}</div>
-              </div>
-              <div className="inspector-section-heading">
-                <small>Matched files</small>
-                <span>
-                  {c.completeness.matched} / {c.completeness.expected}
-                </span>
-              </div>
-              {c.completeness.expected > 0 && (
-                <progress
-                  aria-label="Matched files"
-                  value={c.completeness.matched}
-                  max={c.completeness.expected}
-                />
-              )}
-              <span
-                className="release-status"
-                data-status={
-                  c.confidence === 'verified'
-                    ? 'complete'
-                    : c.confidence === 'probable'
-                      ? 'partial'
-                      : 'unknown'
-                }
-              >
-                {c.confidence}
-              </span>
-            </article>
-          ))}
-        </div>
+        <DatValidationView
+          catalogues={m.dats.filter((dat) => dat.systemId === detail.systemId)}
+          validation={m.validation}
+          busy={m.busy}
+          onValidate={(datId) => void m.validateCartridge(detail.romId, datId)}
+        />
       </section>
       <section hidden={tab !== 'overview'}>
         <dl className="release-metadata">
@@ -226,26 +213,24 @@ export function RomDetailView({ model: m }: { model: ReturnType<typeof useLibrar
               </div>
               <div className="inspector-artwork-footer">
                 <strong>{artworkLabels[type]}</strong>
-                {m.settings.metadata.artwork !== 'saved-only' && (
-                  <button
-                    title={`Search ${artworkLabels[type]}`}
-                    aria-label={`Search ${artworkLabels[type]}`}
-                    onClick={() => openArtworkSearch(type)}
+                <button
+                  title={`Search ${artworkLabels[type]}`}
+                  aria-label={`Search ${artworkLabels[type]}`}
+                  onClick={() => openArtworkSearch(type)}
+                >
+                  <svg
+                    aria-hidden="true"
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
                   >
-                    <svg
-                      aria-hidden="true"
-                      width="16"
-                      height="16"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                    >
-                      <circle cx="11" cy="11" r="7" />
-                      <path d="m16 16 5 5" />
-                    </svg>
-                  </button>
-                )}
+                    <circle cx="11" cy="11" r="7" />
+                    <path d="m16 16 5 5" />
+                  </svg>
+                </button>
                 {m.artworks.some((a) => a.type === type) && (
                   <button
                     title={`Remove ${artworkLabels[type]}`}
@@ -260,6 +245,19 @@ export function RomDetailView({ model: m }: { model: ReturnType<typeof useLibrar
           ))}
         </div>
       </section>
+      {launchEditing && (
+        <LaunchPathsDialog
+          key={detail.romId}
+          entryPoints={m.entryPoints}
+          disks={m.disks}
+          directory={m.rows.find((row) => row.id === detail.romId)?.path}
+          busy={m.busy}
+          error={m.error}
+          choosePaths={() => m.chooseLaunchPaths(detail.romId)}
+          savePaths={(entries, disks) => m.saveLaunchPaths(detail.romId, entries, disks)}
+          onClose={() => setLaunchEditing(false)}
+        />
+      )}
       {editing && (
         <MetadataEditDialog key={detail.romId} model={m} detail={detail} onClose={() => setEditing(false)} />
       )}
@@ -274,7 +272,6 @@ export function RomDetailView({ model: m }: { model: ReturnType<typeof useLibrar
       )}
       {searchOpen && (
         <RomProviderDialog
-          preferences={m.settings.metadata}
           references={m.references}
           detail={detail}
           systemId={m.query.systemId}

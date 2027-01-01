@@ -1,4 +1,3 @@
-import type { MetadataPreferences } from '../../contracts/settings/settings';
 import type { DesktopApi } from '../../contracts/desktop-api';
 import { ControllerState } from '../controllers/controller-state';
 import type { ArtworkType, RomMetadataDetails, MetadataField } from '../../contracts/metadata/rom-metadata';
@@ -8,7 +7,6 @@ import { ProviderSearch } from './provider-search';
 import type { RegistryIdentity } from '../../contracts/registry-identity';
 
 export interface RomProviderProps {
-  readonly preferences: MetadataPreferences;
   readonly detail: RomMetadataDetails | null;
   readonly systemId: string | null;
   readonly busy: boolean;
@@ -49,8 +47,7 @@ export class RomProviderController extends ControllerState<ProviderState> {
       'listArtworkProviders' | 'listMetadataProviders' | 'searchMetadata'
     > &
       Partial<Pick<DesktopApi, 'onMetadataSearchProgress' | 'cancelMetadataSearch'>>,
-    title: string,
-    private readonly preferences?: MetadataPreferences
+    title: string
   ) {
     super({
       providers: [],
@@ -107,13 +104,7 @@ export class RomProviderController extends ControllerState<ProviderState> {
         this.api.listArtworkProviders()
       ]);
       if (revision === this.discovery) {
-        const provider = providers.some((item) => item.id === this.preferences?.startWith)
-          ? (this.preferences?.startWith ?? '')
-          : '';
-        const artworkProvider = artworkProviders.some((item) => item.id === this.preferences?.artwork)
-          ? (this.preferences?.artwork ?? '')
-          : '';
-        this.update({ providers, artworkProviders, provider, artworkProvider });
+        this.update({ providers, artworkProviders });
       }
     } catch (reason) {
       if (revision === this.discovery) {
