@@ -1,3 +1,5 @@
+import { LaunchPathsDialog } from './LaunchPathsDialog';
+import { DatValidationView } from './DatValidationView';
 import { MetadataEditDialog } from './MetadataEditDialog';
 import { InspectorIcon } from './InspectorIcon';
 import { ARTWORK_TYPES, type ArtworkType } from '../../contracts/metadata/rom-metadata';
@@ -24,6 +26,8 @@ export function RomDetailView({ model: m }: { model: ReturnType<typeof useLibrar
     setTab,
     editing,
     setEditing,
+    launchEditing,
+    setLaunchEditing,
     heading,
     cover,
     status,
@@ -72,26 +76,46 @@ export function RomDetailView({ model: m }: { model: ReturnType<typeof useLibrar
         {(['overview', 'files', 'identification', 'artwork'] as const).map((section) => (
           <button key={section} aria-pressed={tab === section} onClick={() => setTab(section)}>
             <InspectorIcon name={section} />
-            {section === 'identification' ? 'DAT matches' : section === 'files' ? 'Launch paths' : section}
+            {section === 'identification' ? 'DAT validation' : section === 'files' ? 'Launch paths' : section}
           </button>
         ))}
       </nav>
       <section hidden={tab !== 'files'}>
-        <h3>Entry points</h3>
-        <ul className="inspector-file-list">
+        <div className="inspector-section-heading">
+          <h3>Entry points</h3>
+          <button onClick={() => setLaunchEditing(true)}>
+            <InspectorIcon name="edit" /> Edit launch paths
+          </button>
+        </div>
+        {!m.entryPoints.length && <p>No entry points selected.</p>}
+        <ul className="inspector-launch-list">
           {m.entryPoints.map((entry) => (
             <li key={entry.id}>
-              {entry.label ? `${entry.label}: ` : ''}
-              {entry.relativePath}
+              <div>
+                {entry.relativePath}
+                {entry.label && <small>{entry.label}</small>}
+              </div>
             </li>
           ))}
         </ul>
         <h3>Disks</h3>
-        <ul className="inspector-file-list">
+        {!m.disks.length && <p>No disks selected.</p>}
+        <ul className="inspector-launch-list">
           {m.disks.map((disk) => (
             <li key={disk.id}>
-              {disk.label ? `${disk.label}: ` : ''}
-              {disk.relativePath}
+              <div>
+                {disk.relativePath}
+                <small>
+                  {[
+                    disk.label,
+                    disk.number !== null ? `Disk ${disk.number}` : null,
+                    disk.side ? `Side ${disk.side}` : null,
+                    disk.order !== null ? `Order ${disk.order}` : 'Outside launch sequence'
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </small>
+              </div>
             </li>
           ))}
         </ul>
@@ -103,50 +127,7 @@ export function RomDetailView({ model: m }: { model: ReturnType<typeof useLibrar
         )}
       </section>
       <section hidden={tab !== 'identification'}>
-        <div className="inspector-section-heading">
-          <h3>DAT matches</h3>
-          <span>{m.identity?.comparisons.length ?? 0}</span>
-        </div>
-        {!m.identity?.comparisons.length && <p>No matching DAT releases found.</p>}
-        <div className="inspector-matches">
-          {m.identity?.comparisons.map((c) => (
-            <article className="inspector-match" key={`${c.datId}-${c.gameId}`}>
-              <strong className="inspector-match-title">
-                <InspectorIcon name="identification" size={20} />
-                {c.datName}
-              </strong>
-              <div className="inspector-match-release">
-                <small>Matched release</small>
-                <div>{c.name}</div>
-              </div>
-              <div className="inspector-section-heading">
-                <small>Matched files</small>
-                <span>
-                  {c.completeness.matched} / {c.completeness.expected}
-                </span>
-              </div>
-              {c.completeness.expected > 0 && (
-                <progress
-                  aria-label="Matched files"
-                  value={c.completeness.matched}
-                  max={c.completeness.expected}
-                />
-              )}
-              <span
-                className="release-status"
-                data-status={
-                  c.confidence === 'verified'
-                    ? 'complete'
-                    : c.confidence === 'probable'
-                      ? 'partial'
-                      : 'unknown'
-                }
-              >
-                {c.confidence}
-              </span>
-            </article>
-          ))}
-        </div>
+        <DatValidationView model={m} romId={detail.romId} systemId={detail.systemId} />
       </section>
       <section hidden={tab !== 'overview'}>
         <dl className="release-metadata">
@@ -261,6 +242,14 @@ export function RomDetailView({ model: m }: { model: ReturnType<typeof useLibrar
           ))}
         </div>
       </section>
+      {launchEditing && (
+        <LaunchPathsDialog
+          key={detail.romId}
+          model={m}
+          romId={detail.romId}
+          onClose={() => setLaunchEditing(false)}
+        />
+      )}
       {editing && (
         <MetadataEditDialog key={detail.romId} model={m} detail={detail} onClose={() => setEditing(false)} />
       )}

@@ -62,7 +62,7 @@ function forbiddenTransportImports(file: string, contents?: string): string[] {
     return (
       !inside(contracts, target) &&
       !inside(models, target) &&
-      !['identification-result', 'completeness-result', 'inspection-evidence', 'metadata-update-data'].some(
+      !['identification-result', 'completeness-result', 'metadata-update-data'].some(
         (name) => target === path.join(root, 'services', name)
       )
     );

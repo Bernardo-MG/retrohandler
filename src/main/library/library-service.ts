@@ -24,7 +24,7 @@ export class LibraryService {
     private readonly identification: RomIdentificationEvaluator,
     private readonly roms: Pick<
       RomRepository,
-      'remove' | 'assignSystem' | 'entryPointsForRom' | 'disksForRom'
+      'remove' | 'assignSystem' | 'findRom' | 'entryPointsForRom' | 'disksForRom' | 'updateLaunchPaths'
     >
   ) {}
 
@@ -40,6 +40,18 @@ export class LibraryService {
 
   public disksForRom(id: string) {
     return this.roms.disksForRom(id);
+  }
+
+  public directoryForRom(id: string): string {
+    const rom = this.roms.findRom(id);
+    if (!rom) {
+      throw new Error('ROM not found in the library.');
+    }
+    return rom.toData().path;
+  }
+
+  public updateLaunchPaths(...args: Parameters<RomRepository['updateLaunchPaths']>) {
+    this.roms.updateLaunchPaths(...args);
   }
 
   public async queryLibrary(

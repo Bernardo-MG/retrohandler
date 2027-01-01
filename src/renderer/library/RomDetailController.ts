@@ -25,6 +25,7 @@ export class RomDetailController extends ControllerState<RomDetailState> {
       | 'getRomEntryPoints'
       | 'getRomDisks'
       | 'getRomIdentification'
+      | 'getRomValidations'
       | 'getRomMetadata'
       | 'listArtworkProviders'
       | 'listRomArtworks'
@@ -133,11 +134,12 @@ export class RomDetailController extends ControllerState<RomDetailState> {
 
   public async open(id: string) {
     const revision = ++this.revision;
-    const [metadata, entryPoints, disks, identification, images] = await Promise.all([
+    const [metadata, entryPoints, disks, identification, validations, images] = await Promise.all([
       this.api.getRomMetadata(id),
       this.api.getRomEntryPoints(id),
       this.api.getRomDisks(id),
       this.api.getRomIdentification(id),
+      this.api.getRomValidations(id),
       this.api.listRomArtworks(id)
     ]);
     if (revision !== this.revision) {
@@ -148,6 +150,7 @@ export class RomDetailController extends ControllerState<RomDetailState> {
       entryPoints,
       disks,
       identity: identification,
+      validations,
       artworks: images,
       candidates: []
     });

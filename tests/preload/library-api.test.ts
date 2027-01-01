@@ -25,6 +25,8 @@ const requests = {
   getLibraryStatistics: [],
   getRomEntryPoints: ['rom'],
   getRomDisks: ['rom'],
+  chooseRomLaunchPaths: ['rom'],
+  updateRomLaunchPaths: ['rom', [{ relativePath: 'game.nes', label: null }], []],
   chooseRomFolder: [],
   scanRoms: ['folder', 'nes', 'scan'],
   cancelRomScan: ['scan'],

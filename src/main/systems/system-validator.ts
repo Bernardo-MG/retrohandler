@@ -62,7 +62,9 @@ function system(value: unknown): SystemDefinition {
     name: text(raw.name, 'name'),
     manufacturer: raw.manufacturer === null ? null : text(raw.manufacturer, 'manufacturer'),
     extensions: extensions(raw.extensions, 'extensions'),
-    ...(typeof raw.autoSelectEntryPoint === 'boolean' ? { autoSelectEntryPoint: raw.autoSelectEntryPoint } : {})
+    ...(typeof raw.autoSelectEntryPoint === 'boolean'
+      ? { autoSelectEntryPoint: raw.autoSelectEntryPoint }
+      : {})
   });
 }
 

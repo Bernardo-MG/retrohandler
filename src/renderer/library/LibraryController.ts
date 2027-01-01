@@ -1,3 +1,4 @@
+import type { SystemDefinition } from '../../contracts/systems';
 import type { DesktopApi } from '../../contracts/desktop-api';
 import { ControllerState } from '../controllers/controller-state';
 import type { SettingsSnapshot, AppSettings } from '../../contracts/settings/settings';
@@ -23,7 +24,7 @@ interface LibraryState {
   appliedQuery: LibraryBrowseQuery;
   rows: LibraryEntry[];
   total: number;
-  systems: readonly { id: string; name: string }[];
+  systems: readonly SystemDefinition[];
   systemCounts: LibrarySystemCounts[];
   groups: GameGroup[];
   dats: Awaited<ReturnType<DesktopApi['listDatCatalogues']>>;
@@ -68,6 +69,10 @@ export class LibraryController extends ControllerState<LibraryState> {
       | 'getRomEntryPoints'
       | 'getRomDisks'
       | 'getRomIdentification'
+      | 'getRomValidations'
+      | 'validateCartridge'
+      | 'updateRomLaunchPaths'
+      | 'chooseRomLaunchPaths'
       | 'getRomMetadata'
       | 'getSystemConfiguration'
       | 'importDatCatalogue'
@@ -176,6 +181,11 @@ export class LibraryController extends ControllerState<LibraryState> {
         await this.preferences.settled();
         this.update({ panel: value });
       });
+    } else if (value === null && this.getSnapshot().panel === 'settings') {
+      return this.run(async () => {
+        this.update({ panel: null });
+        await this.refresh(this.getSnapshot().appliedQuery);
+      });
     } else {
       this.update({ panel: value });
     }
@@ -260,7 +270,7 @@ export class LibraryController extends ControllerState<LibraryState> {
           offset: 0
         };
         this.update({ query: next });
-        this.setPanel(null);
+        this.update({ panel: null });
         void this.run(() => this.refresh(next));
       },
       setView: (view: 'list' | 'grid') =>
@@ -355,13 +365,7 @@ export class LibraryController extends ControllerState<LibraryState> {
       closeDetail: () => this.romDetail.close(),
       assignSystem: (id: string) =>
         void this.mutate(async () => {
-          const { selected } = this.getSnapshot();
-          const { detail } = this.romDetail.getSnapshot();
-          const detailRevision = this.romDetail.generation;
-          await this.api.assignRomSystem(id, selected);
-          if (detail && detailRevision === this.romDetail.generation && selected.includes(detail.romId)) {
-            await this.romDetail.open(detail.romId);
-          }
+          await this.api.assignRomSystem(id, this.getSnapshot().selected);
         }),
       createGroup: (title: string) =>
         void this.mutate(() => this.api.createGameGroup(title, this.getSnapshot().selected)),
@@ -370,6 +374,27 @@ export class LibraryController extends ControllerState<LibraryState> {
       renameGroup: (id: number, title: string) => void this.mutate(() => this.api.renameGameGroup(id, title)),
       removeGroup: (id: number) => void this.mutate(() => this.api.removeGameGroup(id)),
       open: (id: string) => void this.run(() => this.romDetail.open(id)),
+      validateCartridge: (romId: string, datId: number) =>
+        this.updateDetail(async () => {
+          if (this.romDetail.getSnapshot().detail?.romId !== romId) {
+            throw new Error('Release selection changed.');
+          }
+          this.setProgress('Validating cartridge…');
+          await this.api.validateCartridge(romId, datId);
+        }),
+      chooseLaunchPaths: (romId: string) => {
+        if (this.active || this.romDetail.getSnapshot().detail?.romId !== romId) {
+          return Promise.reject(new Error('Release selection is unavailable.'));
+        }
+        return this.api.chooseRomLaunchPaths(romId);
+      },
+      saveLaunchPaths: (...args: Parameters<DesktopApi['updateRomLaunchPaths']>) =>
+        this.updateDetail(() => {
+          if (this.romDetail.getSnapshot().detail?.romId !== args[0]) {
+            throw new Error('Release selection changed.');
+          }
+          return this.api.updateRomLaunchPaths(...args);
+        }),
       saveMetadata: (patch: MetadataPatch) => this.updateDetail(() => this.romDetail.save(patch)),
       findArtwork: (type: ArtworkType) =>
         void this.run(() =>
@@ -445,6 +470,10 @@ export class LibraryController extends ControllerState<LibraryState> {
   private mutate(action: () => Promise<unknown>) {
     return this.run(async () => {
       await action();
+      const { detail } = this.romDetail.getSnapshot();
+      if (detail) {
+        await this.romDetail.open(detail.romId);
+      }
       await this.refresh({ ...this.getSnapshot().appliedQuery, offset: 0 });
     });
   }

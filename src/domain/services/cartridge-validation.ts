@@ -12,9 +12,6 @@ export function matchCartridge(
       return false;
     }
     const expected = game.entries[0].fingerprints;
-    return (
-      expected.length > 0 &&
-      expected.every(({ algorithm, hash }) => actual.get(algorithm) === hash)
-    );
+    return expected.length > 0 && expected.every(({ algorithm, hash }) => actual.get(algorithm) === hash);
   });
 }

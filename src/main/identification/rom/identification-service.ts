@@ -41,14 +41,23 @@ export class IdentificationService {
       confidence: exact ? 'verified' : 'unknown',
       completeness: exact
         ? { status: 'complete', expected: 1, matched: 1, missing: 0, extra: 0, exact: true }
-        : { status: 'unknown', expected: game.entries.length, matched: 0, missing: null, extra: null, exact: false }
+        : {
+            status: 'unknown',
+            expected: game.entries.length,
+            matched: 0,
+            missing: null,
+            extra: null,
+            exact: false
+          }
     };
   }
 
   public async evaluateRom(romId: string, signal?: AbortSignal): Promise<Identification> {
     throwIfCancelled(signal);
     const records = this.validations.findForRom(romId);
-    const ids = [...new Set(records.flatMap((record) => record.datGameId === null ? [] : [record.datGameId]))];
+    const ids = [
+      ...new Set(records.flatMap((record) => (record.datGameId === null ? [] : [record.datGameId])))
+    ];
     const comparisons: DatComparison[] = this.reader.definitionsForGames(ids).map((game) => ({
       gameId: game.id,
       datId: game.datId,
@@ -58,7 +67,14 @@ export class IdentificationService {
       completeness: { status: 'complete', expected: 1, matched: 1, missing: 0, extra: 0, exact: true }
     }));
     return {
-      status: comparisons.length > 1 ? 'ambiguous' : comparisons.length ? 'verified' : records.length ? 'unknown' : 'pending',
+      status:
+        comparisons.length > 1
+          ? 'ambiguous'
+          : comparisons.length
+            ? 'verified'
+            : records.length
+              ? 'unknown'
+              : 'pending',
       completeness: comparisons[0]?.completeness ?? null,
       comparisons
     };
@@ -146,8 +162,9 @@ export class IdentificationService {
 
   private coverageFor(datId: number, games: ReturnType<IdentificationReader['definitionsForCatalogue']>) {
     const matched = new Set(this.validations.findForDat(datId).map((record) => record.datGameId));
-    return new Map(games.map((game) => [game.id, matched.has(game.id) ? 'complete' as const : 'unknown' as const]));
+    return new Map(
+      games.map((game) => [game.id, matched.has(game.id) ? ('complete' as const) : ('unknown' as const)])
+    );
   }
-
 
 }

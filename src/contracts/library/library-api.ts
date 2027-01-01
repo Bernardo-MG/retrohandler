@@ -70,6 +70,12 @@ export interface LibraryApi {
   getLibraryStatistics(): Promise<LibraryStatistics>;
   getRomEntryPoints(romId: string): Promise<RomEntryPointData[]>;
   getRomDisks(romId: string): Promise<RomDiskData[]>;
+  chooseRomLaunchPaths(romId: string): Promise<string[]>;
+  updateRomLaunchPaths(
+    romId: string,
+    entryPoints: readonly Omit<RomEntryPointData, 'id' | 'romId'>[],
+    disks: readonly Omit<RomDiskData, 'id' | 'romId'>[]
+  ): Promise<void>;
   chooseRomFolder(): Promise<string | null>;
   scanRoms(folder: string, systemId: string, jobId: string): Promise<RomScanReceipt>;
   cancelRomScan(jobId: string): Promise<boolean>;

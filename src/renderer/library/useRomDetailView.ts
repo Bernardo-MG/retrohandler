@@ -8,6 +8,7 @@ export function useRomDetailView(m: ReturnType<typeof useLibraryApp>) {
   const { detail, busy } = m;
   const [tab, setTab] = useState<'overview' | 'files' | 'identification' | 'artwork'>('overview');
   const [editing, setEditing] = useState(false);
+  const [launchEditing, setLaunchEditing] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [artworkSearch, setArtworkSearch] = useState<ArtworkType | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -59,6 +60,8 @@ export function useRomDetailView(m: ReturnType<typeof useLibraryApp>) {
     setTab,
     editing,
     setEditing,
+    launchEditing,
+    setLaunchEditing,
     heading,
     cover,
     status,

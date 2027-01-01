@@ -42,6 +42,8 @@ export const channels = {
   getLibraryStatistics: 'library:statistics',
   getRomEntryPoints: 'rom:entry-points',
   getRomDisks: 'rom:disks',
+  chooseRomLaunchPaths: 'rom:launch-paths-choose',
+  updateRomLaunchPaths: 'rom:launch-paths-update',
   chooseRomFolder: 'rom:choose-folder',
   scanRoms: 'rom:scan',
   cancelRomScan: 'rom:scan-cancel',

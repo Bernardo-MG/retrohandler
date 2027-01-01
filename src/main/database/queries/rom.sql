@@ -32,3 +32,9 @@ DELETE FROM games WHERE NOT EXISTS (SELECT 1 FROM roms WHERE roms.game_id = game
 
 -- name: assignSystem
 UPDATE roms SET system_id = ? WHERE id = ?;
+
+-- name: deleteEntryPoints
+DELETE FROM rom_entry_points WHERE rom_id = ?;
+
+-- name: deleteDisks
+DELETE FROM rom_disks WHERE rom_id = ?;

@@ -1,3 +1,6 @@
+import path from 'node:path';
+import { childOf } from '../components/filesystem/paths';
+import { romRelativePath } from '../../domain/model/rom-relative-path';
 import type { Dialog, IpcMain } from 'electron';
 import { channels } from '../../contracts/ipc-channels';
 import type { LibraryService } from './library-service';
@@ -8,6 +11,8 @@ import { RendererJobs, sendProgress } from '../ipc/renderer-jobs';
 import { isAbsoluteDirectoryPath } from '../ipc/validation';
 import {
   parseRecordId,
+  parseEntryPoints,
+  parseDisks,
   parseJobId,
   parseLibraryQuery,
   parseRomId,
@@ -19,7 +24,14 @@ import {
 interface LibraryIpcDependencies {
   library: Pick<
     LibraryService,
-    'queryLibrary' | 'statistics' | 'entryPointsForRom' | 'disksForRom' | 'remove' | 'assignSystem'
+    | 'queryLibrary'
+    | 'statistics'
+    | 'entryPointsForRom'
+    | 'disksForRom'
+    | 'directoryForRom'
+    | 'updateLaunchPaths'
+    | 'remove'
+    | 'assignSystem'
   >;
   scanner: Pick<RomScanService, 'scanFolder'>;
   groups: Pick<GameGroupService, 'create' | 'rename' | 'list' | 'assign' | 'remove'>;
@@ -59,6 +71,39 @@ export function registerLibraryIpc(
     library.entryPointsForRom(parseRomId(romId))
   );
   ipcMain.handle(channels.getRomDisks, (_event, romId: unknown) => library.disksForRom(parseRomId(romId)));
+  ipcMain.handle(channels.chooseRomLaunchPaths, async (_event, romId: unknown) => {
+    const id = parseRomId(romId);
+    operations.assertIdle();
+    const root = library.directoryForRom(id);
+    const result = await dialog.showOpenDialog({
+      defaultPath: root,
+      properties: ['openFile', 'multiSelections']
+    });
+    if (result.canceled) {
+      return [];
+    }
+    operations.assertIdle();
+    if (library.directoryForRom(id) !== root) {
+      throw new Error('ROM directory changed during selection.');
+    }
+    return [
+      ...new Set(
+        result.filePaths.map((file) => {
+          if (!path.isAbsolute(file) || !childOf(root, file)) {
+            throw new Error('Select files inside the registered ROM directory.');
+          }
+          return romRelativePath(path.relative(root, file));
+        })
+      )
+    ];
+  });
+  ipcMain.handle(
+    channels.updateRomLaunchPaths,
+    (_event, romId: unknown, entries: unknown, disks: unknown) => {
+      operations.assertIdle();
+      library.updateLaunchPaths(parseRomId(romId), parseEntryPoints(entries), parseDisks(disks));
+    }
+  );
   ipcMain.handle(channels.chooseRomFolder, async () => {
     const result = await dialog.showOpenDialog({ properties: ['openDirectory'] });
     return result.canceled ? null : (result.filePaths[0] ?? null);

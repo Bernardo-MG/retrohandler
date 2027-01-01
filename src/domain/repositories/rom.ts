@@ -15,6 +15,11 @@ export interface RomRepository {
   findRom(id: string): Rom | null;
   entryPointsForRom(id: string): RomEntryPointData[];
   disksForRom(id: string): RomDiskData[];
+  updateLaunchPaths(
+    id: string,
+    entryPoints: readonly Omit<RomEntryPointData, 'id' | 'romId'>[],
+    disks: readonly Omit<RomDiskData, 'id' | 'romId'>[]
+  ): void;
   register(discoveries: readonly RomRegistrationInput[]): Rom[];
   remove(ids: readonly string[]): number;
   assignSystem(systemId: string, romIds: readonly string[]): number;

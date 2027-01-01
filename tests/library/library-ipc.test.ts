@@ -3,6 +3,7 @@ import { GameGroupService } from '../../src/main/library/game-group-service';
 import { LibraryMetadataEditor } from '../../src/main/metadata/rom-metadata-editor';
 import { SqliteReferenceCatalogueReader } from '../../src/main/database/repositories/reference-catalogues';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -21,7 +22,9 @@ import {
   SqliteLibraryRepository,
   SqliteGameRepository,
   SqliteRomMetadataRepository,
-  SqliteRomRepository
+  SqliteRomRepository,
+  SqliteRomValidationRepository,
+  SqliteIdentificationReader
 } from '../../src/main/database';
 import { Registry } from '../../src/main/components/registry';
 import type {
@@ -32,6 +35,11 @@ import type {
 import { ExportInputPreparer, ExportService } from '../../src/main/export';
 import { IpcLifecycle } from '../../src/main/ipc/ipc-lifecycle';
 import { registerLibraryIpc } from '../../src/main/library/library-ipc';
+import { registerValidationIpc } from '../../src/main/identification/validation-ipc';
+import { CartridgeValidationService } from '../../src/main/identification/rom/cartridge-validation-service';
+import { RomContentInspector } from '../../src/main/identification';
+import { ZipArchiveReader } from '../../src/main/components/archives';
+import { createDefaultSystemCatalogue } from '../../src/main/systems/default-system-catalogue';
 import { registerIdentificationIpc } from '../../src/main/identification/identification-ipc';
 import { registerRomMetadataIpc } from '../../src/main/metadata/rom-metadata-ipc';
 import { registerMetadataProviderIpc } from '../../src/main/metadata/metadata-ipc';
@@ -179,10 +187,20 @@ async function libraryFixture(
       };
     }
   });
+  let launchSelection = { canceled: false, filePaths: [filename] };
   registerLibraryIpc(
     { library, scanner, groups: new GameGroupService(games, reader) },
     lifecycle,
-    { showOpenDialog: async () => ({ canceled: false, filePaths: [romDirectory] }) },
+    {
+      showOpenDialog: async (options) => {
+        if ('properties' in options && options.properties?.includes('openFile')) {
+          assert.equal(options.defaultPath, romDirectory);
+          assert.ok(options.properties.includes('multiSelections'));
+          return launchSelection;
+        }
+        return { canceled: false, filePaths: [romDirectory] };
+      }
+    },
     operations,
     lifecycle.signal
   );
@@ -238,6 +256,24 @@ async function libraryFixture(
     lifecycle.signal,
     (id) => id === 'nes'
   );
+  const validations = new SqliteRomValidationRepository(database.executor);
+  registerValidationIpc(
+    new CartridgeValidationService(
+      new SqliteIdentificationReader(database.executor),
+      new RomContentInspector(new ZipArchiveReader({ maxArchiveBytes: 1024, maxEntryBytes: 1024 })),
+      validations,
+      roms,
+      dats,
+      createDefaultSystemCatalogue,
+      new SqliteRomMetadataRepository(database.executor),
+      new SqliteReferenceCatalogueReader(database.executor),
+      (operation) => database.executor.transaction(operation)
+    ),
+    validations,
+    lifecycle,
+    operations,
+    lifecycle.signal
+  );
   const exportLibrary = new SqliteLibraryExportRepository(database.executor);
   const exporters = new Registry<ExportService>();
   let exported: readonly RomExportEntry[] = [];
@@ -278,6 +314,10 @@ async function libraryFixture(
     romDirectory,
     destination,
     database,
+    operations,
+    selectLaunchFiles: (files: string[] | null) => {
+      launchSelection = { canceled: files === null, filePaths: files ?? [] };
+    },
     imageId,
     exported: () => exported
   };
@@ -430,3 +470,97 @@ function createMetadataEditor(
   const repository = new SqliteRomMetadataRepository(executor, undefined, references);
   return new LibraryMetadataEditor(repository, repository, references);
 }
+
+test('library IPC edits launch paths and rejects malformed or unsafe data before changing records', () =>
+  withLibrary(async ({ api, transport, filename, romDirectory }) => {
+    const [rom] = (await api.scanRoms(romDirectory, 'nes', 'launch-scan')).roms;
+    const entries = [
+      { relativePath: 'sub\\game.nes', label: ' Game ' },
+      { relativePath: 'setup.exe', label: null }
+    ];
+    const disks = [{ relativePath: 'install.iso', number: null, side: 'A', label: 'Install', order: null }];
+    await api.updateRomLaunchPaths(rom.id, entries, disks);
+    const storedEntries = await api.getRomEntryPoints(rom.id);
+    const storedDisks = await api.getRomDisks(rom.id);
+    assert.deepEqual(
+      storedEntries.map(({ relativePath, label }) => ({ relativePath, label })),
+      [{ relativePath: 'sub/game.nes', label: 'Game' }, entries[1]]
+    );
+    assert.equal(storedDisks[0].order, null);
+    for (const [invalidEntries, invalidDisks] of [
+      [null, []],
+      [[{ relativePath: '../other.nes', label: null }], []],
+      [[{ relativePath: 'game.nes', label: 42 }], []],
+      [entries, null],
+      [entries, [{ ...disks[0], order: 0 }]],
+      [entries, [{ ...disks[0], number: 1.5 }]],
+      [entries, [{ ...disks[0], side: 'A\0' }]]
+    ]) {
+      await assert.rejects(
+        transport.invoke(channels.updateRomLaunchPaths, rom.id, invalidEntries, invalidDisks),
+        /Invalid/
+      );
+    }
+    assert.deepEqual(await api.getRomEntryPoints(rom.id), storedEntries);
+    assert.deepEqual(await api.getRomDisks(rom.id), storedDisks);
+    assert.equal(await readFile(filename, 'utf8'), 'rom');
+  }));
+
+test('validation IPC records independent outcomes, rejects incompatible requests and serializes path edits', () =>
+  withLibrary(async ({ api, transport, filename, romDirectory, database, operations }) => {
+    const [rom] = (await api.scanRoms(romDirectory, 'nes', 'validation-scan')).roms;
+    const noMatch = (await api.importDatCatalogue((await api.chooseDatFile()) as string, 'nes', false))!;
+    const exact = new SqliteDatCatalogueRepository(database.executor).importDat(
+      {
+        name: 'Exact',
+        games: [
+          {
+            name: 'Game',
+            parent: null,
+            entries: [
+              {
+                filename: 'Game.nes',
+                fingerprints: [{ algorithm: 'sha1', hash: createHash('sha1').update('rom').digest('hex') }]
+              }
+            ]
+          }
+        ]
+      },
+      'nes',
+      false
+    )!;
+    assert.deepEqual(await api.getRomValidations(rom.id), []);
+    assert.equal((await api.validateCartridge(rom.id, noMatch.id))[0].datGameId, null);
+    const matched = (await api.validateCartridge(rom.id, exact.id))[0];
+    assert.notEqual(matched.datGameId, null);
+    const records = await api.getRomValidations(rom.id);
+    assert.equal(records.length, 2);
+    await assert.rejects(transport.invoke(channels.validateCartridge, rom.id, 0), /Invalid record ID/);
+    await assert.rejects(transport.invoke(channels.getRomValidations, null), /Invalid ROM ID/);
+    await assert.rejects(api.validateCartridge(rom.id, 9999), /DAT catalogue not found/);
+    await operations.run('test operation', async () => {
+      await assert.rejects(api.updateRomLaunchPaths(rom.id, [], []), /already running/);
+      await assert.rejects(api.validateCartridge(rom.id, exact.id), /already running/);
+    });
+    assert.deepEqual(await api.getRomValidations(rom.id), records);
+    await writeFile(filename, 'different');
+    assert.equal((await api.validateCartridge(rom.id, exact.id))[0].datGameId, null);
+    assert.equal((await api.getRomValidations(rom.id)).length, 2);
+    await api.updateRomLaunchPaths(rom.id, [], []);
+    assert.deepEqual(await api.getRomValidations(rom.id), []);
+    await assert.rejects(api.validateCartridge(rom.id, exact.id), /requires one cartridge entry point/);
+  }));
+
+test('native launch-path selection returns relative paths and does not change library records', () =>
+  withLibrary(async ({ api, filename, romDirectory, selectLaunchFiles, root }) => {
+    const [rom] = (await api.scanRoms(romDirectory, 'nes', 'choose-scan')).roms;
+    const before = await api.getRomEntryPoints(rom.id);
+    selectLaunchFiles([filename, path.join(romDirectory, 'setup.exe'), filename]);
+    assert.deepEqual(await api.chooseRomLaunchPaths(rom.id), ['Game.nes', 'setup.exe']);
+    selectLaunchFiles(null);
+    assert.deepEqual(await api.chooseRomLaunchPaths(rom.id), []);
+    selectLaunchFiles([path.join(root, 'outside.nes')]);
+    await assert.rejects(api.chooseRomLaunchPaths(rom.id), /inside the registered ROM directory/);
+    await assert.rejects(api.chooseRomLaunchPaths('missing'), /ROM not found/);
+    assert.deepEqual(await api.getRomEntryPoints(rom.id), before);
+  }));

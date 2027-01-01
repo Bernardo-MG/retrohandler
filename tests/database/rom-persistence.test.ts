@@ -25,7 +25,7 @@ async function withLibrary<T>(
     const executor = new QueryExecutor(handle, registry);
     executor.transaction(() => {
       executor.executeBatch('librarySchema.create');
-      executor.setUserVersion(1);
+      executor.setUserVersion(2);
     });
     return await run(new SqliteRomRepository(executor), executor);
   } finally {
@@ -33,7 +33,7 @@ async function withLibrary<T>(
   }
 }
 
-test('library schema contains the 20 v1 tables with valid foreign keys', async () => {
+test('library schema contains the 20 v2 tables with valid foreign keys', async () => {
   await withLibrary((_repository, executor) => {
     const tables = executor.findAll<{ name: string }>({
       sql: "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT GLOB 'sqlite_*' ORDER BY name"
@@ -65,7 +65,7 @@ test('library schema contains the 20 v1 tables with valid foreign keys', async (
     );
     assert.equal(
       executor.findRequired<{ user_version: number }>({ sql: 'PRAGMA user_version' }).user_version,
-      1
+      2
     );
     assert.deepEqual(executor.findAll({ sql: 'PRAGMA foreign_key_check' }), []);
   });
@@ -301,5 +301,59 @@ test('invalid relative launch paths roll back registration', () =>
       );
       assert.deepEqual(executor.findAll({ sql: 'SELECT * FROM roms' }), []);
       assert.deepEqual(executor.findAll({ sql: 'SELECT * FROM rom_entry_points' }), []);
+    });
+  }));
+
+test('edit selected launch paths atomically and invalidate validation only when paths change', () =>
+  withTestDirectory('library-', async (root) => {
+    await withLibrary((repository, executor) => {
+      const entries = [{ relativePath: 'game.nes', label: null }];
+      const [rom] = repository
+        .register([{ path: root, systemId: 'nes', title: 'Game', entryPoints: entries }])
+        .map((rom) => rom.toData());
+      executor.execute({ sql: "INSERT INTO dat_sets (id, name, system_id) VALUES (1, 'DAT', 'nes')" });
+      executor.execute({ sql: "INSERT INTO dat_games (id, dat_id, name) VALUES (1, 1, 'Game')" });
+      executor.execute('rom-validation.insert', rom.id, 1, 1);
+      const records = () => executor.findAll('rom-validation.findForRom', rom.id);
+      const original = records();
+      repository.updateLaunchPaths(rom.id, [{ ...entries[0], label: 'Launch' }], []);
+      assert.equal(repository.entryPointsForRom(rom.id)[0].label, 'Launch');
+      assert.deepEqual(records(), original);
+      const disk = { relativePath: 'disk1.iso', number: 1, label: null, side: 'A', order: 1 };
+      assert.throws(
+        () => repository.updateLaunchPaths(rom.id, entries, [disk, { ...disk, relativePath: 'disk2.iso' }]),
+        /UNIQUE/
+      );
+      assert.equal(repository.entryPointsForRom(rom.id)[0].label, 'Launch');
+      assert.deepEqual(repository.disksForRom(rom.id), []);
+      assert.deepEqual(records(), original);
+      assert.throws(
+        () => repository.updateLaunchPaths(rom.id, [...entries, entries[0]], []),
+        /Duplicate launch path/
+      );
+      assert.throws(
+        () => repository.updateLaunchPaths(rom.id, [{ relativePath: '../game.nes', label: null }], []),
+        /Invalid ROM relative path/
+      );
+      assert.deepEqual(records(), original);
+      repository.updateLaunchPaths(
+        rom.id,
+        [
+          { relativePath: 'game.zip/START.EXE', label: 'Game' },
+          { relativePath: 'game.zip/SETUP.EXE', label: 'Setup' }
+        ],
+        [
+          disk,
+          { ...disk, relativePath: 'install.iso', label: 'Install', number: null, side: null, order: null }
+        ]
+      );
+      assert.equal(repository.entryPointsForRom(rom.id).length, 2);
+      assert.equal(repository.disksForRom(rom.id)[1].order, null);
+      assert.deepEqual(records(), []);
+      assert.deepEqual(repository.findRom(rom.id)?.toData(), rom);
+      repository.updateLaunchPaths(rom.id, [], []);
+      assert.deepEqual(repository.entryPointsForRom(rom.id), []);
+      assert.deepEqual(repository.disksForRom(rom.id), []);
+      assert.throws(() => repository.updateLaunchPaths('missing', [], []), /ROM not found/);
     });
   }));

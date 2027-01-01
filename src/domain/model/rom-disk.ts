@@ -14,6 +14,7 @@ export interface RomDiskData {
 }
 
 export class RomDisk {
+
   private readonly state: RomDiskData;
 
   constructor(data: RomDiskData) {
@@ -38,4 +39,5 @@ export class RomDisk {
   public toData(): RomDiskData {
     return { ...this.state };
   }
+
 }

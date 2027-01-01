@@ -16,6 +16,7 @@ test('closing a release invalidates a pending detail request', async () => {
     getRomEntryPoints: async () => [],
     getRomDisks: async () => [],
     getRomIdentification: async () => null,
+    getRomValidations: async () => [],
     listRomArtworks: async () => []
   } as unknown as DesktopApi;
   const controller = new RomDetailController(api);
@@ -32,6 +33,7 @@ test('removing the open release clears detail state', async () => {
     getRomEntryPoints: async () => [],
     getRomDisks: async () => [],
     getRomIdentification: async () => null,
+    getRomValidations: async () => [],
     listRomArtworks: async () => []
   } as unknown as DesktopApi;
   const controller = new RomDetailController(api);

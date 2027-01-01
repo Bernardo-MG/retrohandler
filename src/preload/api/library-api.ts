@@ -9,6 +9,9 @@ export function createLibraryApi(client: IpcClient): LibraryApi {
     getLibraryStatistics: () => client.invoke('getLibraryStatistics'),
     getRomEntryPoints: (romId) => client.invoke('getRomEntryPoints', romId),
     getRomDisks: (romId) => client.invoke('getRomDisks', romId),
+    chooseRomLaunchPaths: (romId) => client.invoke('chooseRomLaunchPaths', romId),
+    updateRomLaunchPaths: (romId, entries, disks) =>
+      client.invoke('updateRomLaunchPaths', romId, entries, disks),
     chooseRomFolder: () => client.invoke('chooseRomFolder'),
     scanRoms: (folder, systemId, jobId) => client.invoke('scanRoms', folder, systemId, jobId),
     cancelRomScan: (jobId) => client.invoke('cancelRomScan', jobId),

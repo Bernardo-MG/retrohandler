@@ -139,3 +139,55 @@ test('provider discovery selects available saved preferences without starting a 
   assert.equal(unavailable.getSnapshot().provider, '');
   assert.equal(unavailable.getSnapshot().artworkProvider, '');
 });
+
+test('validation and launch-path edits refresh release details and the library, including no-match results', async () => {
+  const detail = { romId: 'rom', systemId: 'nes', title: 'Game' } as RomMetadataDetails;
+  let validations: Awaited<ReturnType<DesktopApi['getRomValidations']>> = [];
+  let entries: Awaited<ReturnType<DesktopApi['getRomEntryPoints']>> = [
+    { id: 1, romId: 'rom', relativePath: 'game.nes', label: null }
+  ];
+  let refreshes = 0;
+  let validationCalls = 0;
+  const api = {
+    getRomMetadata: async () => detail,
+    getRomEntryPoints: async () => entries,
+    getRomDisks: async () => [],
+    getRomIdentification: async () => null,
+    getRomValidations: async () => validations,
+    listRomArtworks: async () => [],
+    validateCartridge: async (romId: string, datId: number) => {
+      validationCalls++;
+      validations = [{ id: 1, romId, datId, datGameId: null }];
+      return validations;
+    },
+    updateRomLaunchPaths: async (_id: string, paths: Omit<(typeof entries)[number], 'id' | 'romId'>[]) => {
+      entries = paths.map((entry, index) => ({ ...entry, id: index + 1, romId: 'rom' }));
+      validations = [];
+    },
+    queryLibrary: async () => {
+      refreshes++;
+      return { items: [], total: 0 };
+    },
+    getSystemConfiguration: async () => ({ catalogue: { systems: [] } }),
+    listGameGroups: async () => [],
+    listDatCatalogues: async () => [],
+    getReferenceCatalogues: async () => ({}),
+    getLibraryStatistics: async () => ({ systems: [] })
+  } as unknown as DesktopApi;
+  const controller = new LibraryController(api, { settings: defaultSettings(), warning: null });
+  await controller.romDetail.open('rom');
+  assert.equal(await controller.actions().validateCartridge('rom', 2), true);
+  assert.deepEqual(controller.romDetail.getSnapshot().validations, [
+    { id: 1, romId: 'rom', datId: 2, datGameId: null }
+  ]);
+  assert.equal(
+    await controller.actions().saveLaunchPaths('rom', [{ relativePath: 'other.nes', label: null }], []),
+    true
+  );
+  assert.equal(controller.romDetail.getSnapshot().entryPoints[0].relativePath, 'other.nes');
+  assert.deepEqual(controller.romDetail.getSnapshot().validations, []);
+  assert.equal(refreshes, 2);
+  assert.equal(await controller.actions().validateCartridge('stale', 2), undefined);
+  assert.equal(validationCalls, 1);
+  assert.match(controller.getSnapshot().error, /selection changed/);
+});

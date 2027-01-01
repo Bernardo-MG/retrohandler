@@ -53,6 +53,48 @@ export class SqliteRomRepository implements RomRepository {
     return this.executor.findAll<RomDiskData>('rom.disksForRom', id).map((row) => new RomDisk(row).toData());
   }
 
+  /** Replace the selected launch paths atomically, without reading the filesystem. */
+  public updateLaunchPaths(
+    id: string,
+    entryPoints: readonly Omit<RomEntryPointData, 'id' | 'romId'>[],
+    disks: readonly Omit<RomDiskData, 'id' | 'romId'>[]
+  ): void {
+    this.executor.transaction(() => {
+      this.requireRom(id);
+      const entries = entryPoints.map((entry) => new RomEntryPoint({ ...entry, id: 1, romId: id }).toData());
+      const media = disks.map((disk) => new RomDisk({ ...disk, id: 1, romId: id }).toData());
+      const paths = (items: readonly { relativePath: string }[]) =>
+        items.map((item) => item.relativePath).sort();
+      if (new Set(paths(entries)).size !== entries.length || new Set(paths(media)).size !== media.length) {
+        throw new Error('Duplicate launch path.');
+      }
+      const oldEntries = this.entryPointsForRom(id);
+      const oldDisks = this.disksForRom(id);
+      const changed =
+        JSON.stringify(paths(oldEntries)) !== JSON.stringify(paths(entries)) ||
+        JSON.stringify(paths(oldDisks)) !== JSON.stringify(paths(media));
+      this.executor.execute('rom.deleteEntryPoints', id);
+      this.executor.execute('rom.deleteDisks', id);
+      for (const entry of entries) {
+        this.executor.execute('rom.insertEntryPoint', id, entry.relativePath, entry.label);
+      }
+      for (const disk of media) {
+        this.executor.execute(
+          'rom.insertDisk',
+          id,
+          disk.relativePath,
+          disk.number,
+          disk.side,
+          disk.label,
+          disk.order
+        );
+      }
+      if (changed) {
+        this.executor.execute('rom-validation.deleteForRom', id);
+      }
+    });
+  }
+
   public register(discoveries: readonly RomRegistrationInput[]): Rom[] {
     return this.executor.transaction(() =>
       discoveries.map((discovery) => {

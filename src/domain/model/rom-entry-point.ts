@@ -10,6 +10,7 @@ export interface RomEntryPointData {
 }
 
 export class RomEntryPoint {
+
   private readonly state: RomEntryPointData;
 
   constructor(data: RomEntryPointData) {
@@ -26,4 +27,5 @@ export class RomEntryPoint {
   public toData(): RomEntryPointData {
     return { ...this.state };
   }
+
 }
