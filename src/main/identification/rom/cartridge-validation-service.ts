@@ -40,7 +40,7 @@ export class CartridgeValidationService {
 
   private cartridgePath(romId: string, systemId: string): string | null {
     const entries = this.roms.entryPointsForRom(romId);
-    return this.systems().get(systemId)?.autoSelectEntryPoint === true &&
+    return this.systems().get(systemId) !== undefined &&
       entries.length === 1 &&
       this.roms.disksForRom(romId).length === 0
       ? entries[0].relativePath

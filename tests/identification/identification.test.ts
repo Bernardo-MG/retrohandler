@@ -21,6 +21,7 @@ import { ZipArchiveReader } from '../../src/main/components/archives';
 import { RomScanner } from '../../src/main/scanning';
 import { RomScanService } from '../../src/main/scanning/rom-scan-service';
 import { createDefaultSystemCatalogue } from '../../src/main/systems/default-system-catalogue';
+import { SystemCatalogue } from '../../src/main/systems/system-catalogue';
 import { sqliteTestAdapter } from '../helpers/sqlite-test-adapter';
 import { withTestDirectory } from '../helpers/test-directory';
 import { createArchiveFixture } from '../helpers/archive-fixtures';
@@ -101,6 +102,76 @@ test('explicit cartridge validation records matches and DAT replacement invalida
       assert.equal(catalogue.getDatGame(page.items[0].id)!.recordedCoverage, 'unmatched');
       dats.importDat(definition, 'nes', true);
       assert.deepEqual(validations.findForRom(release.id), []);
+    } finally {
+      database.close();
+    }
+  }));
+
+test('explicit matching accepts manually selected entry points independently of scan preferences', () =>
+  withTestDirectory('manual-entry-validation-', async (root) => {
+    const database = openLibraryDatabase(path.join(root, 'library.sqlite'), sqliteTestAdapter);
+    try {
+      const roms = new SqliteRomRepository(database.executor);
+      const dats = new SqliteDatCatalogueRepository(database.executor);
+      const validations = new SqliteRomValidationRepository(database.executor);
+      const definition = { id: 'nes', name: 'NES', manufacturer: null, extensions: ['.nes'] };
+      let systems = new SystemCatalogue({ systems: [{ ...definition, autoSelectEntryPoint: false }] });
+      const catalogue = () => systems;
+      const validation = new CartridgeValidationService(
+        new SqliteIdentificationReader(database.executor),
+        new RomContentInspector(new ZipArchiveReader({ maxArchiveBytes: 1024, maxEntryBytes: 1024 })),
+        validations,
+        roms,
+        dats,
+        catalogue,
+        new SqliteRomMetadataRepository(database.executor),
+        new SqliteReferenceCatalogueReader(database.executor),
+        (operation) => database.executor.transaction(operation)
+      );
+      await writeFile(path.join(root, 'game.nes'), 'rom');
+      const [release] = (await new RomScanService(roms, new RomScanner(catalogue)).scanFolder(root, 'nes'))
+        .roms;
+      const dat = dats.importDat(
+        {
+          name: 'Catalogue',
+          games: [
+            {
+              name: 'Game',
+              parent: null,
+              entries: [
+                {
+                  filename: 'game.nes',
+                  fingerprints: [{ algorithm: 'sha1', hash: createHash('sha1').update('rom').digest('hex') }]
+                }
+              ]
+            }
+          ]
+        },
+        'nes',
+        false
+      )!;
+      assert.deepEqual(roms.entryPointsForRom(release.id), []);
+      assert.equal(validation.isEligible(release.id), false);
+      assert.equal((await validation.validateCatalogue(dat.id)).skipped, 1);
+      assert.deepEqual(validations.findForRom(release.id), []);
+      roms.updateLaunchPaths(release.id, [{ relativePath: 'game.nes', label: null }], []);
+      assert.deepEqual(validations.findForRom(release.id), []);
+
+      // Both an explicitly disabled and an omitted scan preference permit manual matching.
+      for (const system of [systems, new SystemCatalogue({ systems: [definition] })]) {
+        systems = system;
+        assert.equal(validation.isEligible(release.id), true);
+        assert.notEqual((await validation.validate(release.id, dat.id))[0].datGameId, null);
+        const result = await validation.validateCatalogue(dat.id);
+        assert.deepEqual(result, {
+          verified: 1,
+          ambiguous: 0,
+          noMatch: 0,
+          skipped: 0,
+          errors: 0,
+          firstError: null
+        });
+      }
     } finally {
       database.close();
     }

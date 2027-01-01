@@ -19,7 +19,7 @@ export function DatValidationView({
         <h3>DAT validation</h3>
       </div>
       {validation && !validation.eligible && (
-        <p>Cartridge validation requires a cartridge-enabled system, one entry point and no disks.</p>
+        <p>Cartridge validation requires a configured system, one entry point and no disks.</p>
       )}
       {!catalogues.length && (
         <p>No DAT catalogues assigned to this system. Import a DAT in the DAT workspace.</p>
