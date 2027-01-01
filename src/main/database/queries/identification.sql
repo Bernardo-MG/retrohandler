@@ -53,7 +53,7 @@ g.id = ?
 -- name: queryDatGames
 WITH games AS (
   SELECT g.id, g.name, g.parent_id AS parentId,
-    CASE WHEN EXISTS (SELECT 1 FROM rom_validations v WHERE v.dat_id = g.dat_id AND v.dat_game_id = g.id)
+    CASE WHEN g.id IN (SELECT dat_game_id FROM rom_validations WHERE dat_id = ? AND dat_game_id IS NOT NULL)
       THEN 'verified' ELSE 'unmatched' END AS recordedCoverage
   FROM dat_games g WHERE g.dat_id = ? AND instr(lower(g.name), lower(?)) > 0
 )
@@ -62,18 +62,20 @@ ORDER BY name COLLATE NOCASE, id LIMIT ? OFFSET ?;
 
 -- name: countDatGames
 WITH games AS (
-  SELECT CASE WHEN EXISTS (SELECT 1 FROM rom_validations v WHERE v.dat_id = g.dat_id AND v.dat_game_id = g.id)
+  SELECT CASE WHEN g.id IN (SELECT dat_game_id FROM rom_validations WHERE dat_id = ? AND dat_game_id IS NOT NULL)
     THEN 'verified' ELSE 'unmatched' END AS recordedCoverage
   FROM dat_games g WHERE g.dat_id = ? AND instr(lower(g.name), lower(?)) > 0
 )
 SELECT COUNT(*) AS total FROM games WHERE recordedCoverage = COALESCE(?, recordedCoverage);
 
 -- name: datCoverage
-SELECT COUNT(*) FILTER (WHERE matched) AS verified, COUNT(*) FILTER (WHERE NOT matched) AS unmatched
-FROM (
-  SELECT EXISTS (SELECT 1 FROM rom_validations v WHERE v.dat_id = g.dat_id AND v.dat_game_id = g.id) AS matched
-  FROM dat_games g WHERE g.dat_id = ?
-);
+-- Count distinct matched definitions, not releases. The existing dat_id index
+-- provides a bounded scan; the composite foreign key guarantees membership.
+WITH counts AS (
+  SELECT (SELECT COUNT(DISTINCT dat_game_id) FROM rom_validations WHERE dat_id = ?) AS verified,
+    (SELECT COUNT(*) FROM dat_games WHERE dat_id = ?) AS total
+)
+SELECT verified, total - verified AS unmatched FROM counts;
 
 -- name: matchingRomsForDatGame
 SELECT DISTINCT r.id, r.game_id AS gameId, r.system_id AS systemId, r.title, r.version,
@@ -85,3 +87,6 @@ ORDER BY r.title COLLATE NOCASE, r.id;
 
 -- name: gameIdsScope
 g.id IN (SELECT value FROM json_each(?))
+
+-- name: gameNames
+SELECT id, name FROM dat_games WHERE id IN (SELECT value FROM json_each(?)) ORDER BY id;

@@ -8,7 +8,7 @@ import { throwIfCancelled } from '../../components/cancellation';
 export class RomValidationQueries {
 
   constructor(
-    private readonly reader: Pick<IdentificationReader, 'definitionsForGames'>,
+    private readonly reader: Pick<IdentificationReader, 'namesForGames'>,
     private readonly validations: Pick<RomValidationRepository, 'findForRom'>
   ) {}
 
@@ -22,7 +22,7 @@ export class RomValidationQueries {
     const ids = [
       ...new Set(records.flatMap((record) => (record.datGameId === null ? [] : [record.datGameId])))
     ];
-    const names = new Map(this.reader.definitionsForGames(ids).map((game) => [game.id, game.name]));
+    const names = new Map(this.reader.namesForGames(ids).map((game) => [game.id, game.name]));
     return {
       status: this.status(records),
       eligible,

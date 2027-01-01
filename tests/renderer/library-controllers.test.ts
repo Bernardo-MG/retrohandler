@@ -172,7 +172,9 @@ test('validation and launch-path edits refresh release details and the library, 
   } as unknown as DesktopApi;
   const controller = new LibraryController(api, { settings: defaultSettings(), warning: null });
   await controller.romDetail.open('rom');
+  assert.equal(controller.getSnapshot().coverageRevision, 0);
   assert.equal(await controller.actions().validateCartridge('rom', 2), true);
+  assert.equal(controller.getSnapshot().coverageRevision, 1);
   assert.deepEqual(controller.romDetail.getSnapshot().validation?.records, [
     { id: 1, romId: 'rom', datId: 2, datGameId: null, datGameName: null }
   ]);
@@ -183,6 +185,7 @@ test('validation and launch-path edits refresh release details and the library, 
   assert.equal(controller.romDetail.getSnapshot().entryPoints[0].relativePath, 'other.nes');
   assert.deepEqual(controller.romDetail.getSnapshot().validation?.records, []);
   assert.equal(refreshes, 2);
+  assert.equal(controller.getSnapshot().coverageRevision, 2);
   assert.equal(await controller.actions().validateCartridge('stale', 2), undefined);
   assert.equal(validationCalls, 1);
   assert.match(controller.getSnapshot().error, /selection changed/);
@@ -280,10 +283,62 @@ test('DAT matching tracks only its own progress and stays busy through cancellat
   await new Promise<void>((resolve) => setImmediate(resolve));
   assert.equal(controller.getSnapshot().matching?.phase, 'refreshing');
   assert.equal(controller.getSnapshot().busy, true);
+  assert.equal(controller.getSnapshot().coverageRevision, 0);
   refresh();
   assert.equal(await pending, true);
   assert.equal(controller.getSnapshot().matching, null);
   assert.equal(controller.getSnapshot().busy, false);
   assert.match(controller.getSnapshot().notice, /Cancelled: 1 verified/);
+  assert.equal(controller.getSnapshot().coverageRevision, 1);
   unsubscribe();
+});
+
+test('selecting releases and ordinary browsing preserve assigned catalogue coverage dependencies', async () => {
+  const settings = defaultSettings();
+  const detail = { romId: 'rom', systemId: 'nes', title: 'Game' } as RomMetadataDetails;
+  const catalogue = { id: 7, name: 'Catalogue', systemId: 'nes', games: 4, entries: 4 };
+  let validationCalls = 0;
+  const api = {
+    queryLibrary: async () => ({ items: [], total: 0 }),
+    getSystemConfiguration: async () => ({ catalogue: { systems: [] } }),
+    listGameGroups: async () => [],
+    listDatCatalogues: async () => [{ ...catalogue }],
+    getLibraryStatistics: async () => ({ systems: [] }),
+    getReferenceCatalogues: async () => ({}),
+    saveSettings: async () => settings,
+    getRomMetadata: async () => detail,
+    getRomEntryPoints: async () => [],
+    getRomDisks: async () => [],
+    getRomValidationSummary: async () => ({ status: 'not-validated', eligible: false, records: [] }),
+    listRomArtworks: async () => [],
+    updateRomMetadata: async () => undefined,
+    validateCartridge: async () => {
+      validationCalls++;
+      return [];
+    }
+  } as unknown as DesktopApi;
+  const controller = new LibraryController(api, { settings, warning: null });
+  await controller.load();
+  const dats = controller.getSnapshot().dats;
+  const revision = controller.getSnapshot().coverageRevision;
+  const opened = new Promise<void>((resolve) => {
+    const unsubscribe = controller.subscribe(() => {
+      if (!controller.getSnapshot().busy) {
+        unsubscribe();
+        resolve();
+      }
+    });
+  });
+  controller.actions().open('rom');
+  await opened;
+  assert.equal(controller.romDetail.getSnapshot().detail?.romId, 'rom');
+  await controller.actions().search();
+  await controller.actions().saveMetadata({ title: 'Edited' });
+  assert.equal(controller.getSnapshot().dats, dats);
+  assert.equal(controller.getSnapshot().coverageRevision, revision);
+  assert.equal(validationCalls, 0);
+  await controller.actions().validateCartridge('rom', catalogue.id);
+  assert.equal(controller.getSnapshot().dats, dats);
+  assert.equal(controller.getSnapshot().coverageRevision, revision + 1);
+  assert.equal(validationCalls, 1);
 });

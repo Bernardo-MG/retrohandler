@@ -29,6 +29,7 @@ interface LibraryState {
   systemCounts: LibrarySystemCounts[];
   groups: GameGroup[];
   dats: Awaited<ReturnType<DesktopApi['listDatCatalogues']>>;
+  coverageRevision: number;
   groupTitle: string;
   selected: string[];
   references: ReferenceCatalogues | null;
@@ -123,6 +124,7 @@ export class LibraryController extends ControllerState<LibraryState> {
       systemCounts: [],
       groups: [],
       dats: [],
+      coverageRevision: 0,
       groupTitle: '',
       selected: [],
       references: null,
@@ -245,6 +247,21 @@ export class LibraryController extends ControllerState<LibraryState> {
     if (signal?.aborted) {
       return;
     }
+    // Keep the catalogue list stable across ordinary library queries. Its identity
+    // is a dependency of the assigned catalogue coverage view.
+    const previousCatalogues = this.getSnapshot().dats;
+    const cataloguesChanged =
+      previousCatalogues.length !== catalogues.length ||
+      catalogues.some((dat, index) => {
+        const previous = previousCatalogues[index];
+        return (
+          dat.id !== previous.id ||
+          dat.name !== previous.name ||
+          dat.systemId !== previous.systemId ||
+          dat.games !== previous.games ||
+          dat.entries !== previous.entries
+        );
+      });
     this.update({
       rows: page.items,
       total: page.total,
@@ -253,7 +270,7 @@ export class LibraryController extends ControllerState<LibraryState> {
       systems: configuration.catalogue.systems,
       systemCounts: statistics.systems,
       groups: games,
-      dats: catalogues,
+      dats: cataloguesChanged ? catalogues : previousCatalogues,
       references: refs
     });
   }
@@ -365,10 +382,10 @@ export class LibraryController extends ControllerState<LibraryState> {
               if (!result && confirmReplacement()) {
                 await this.api.importDatCatalogue(filename, systemId, true);
               }
-            })
+            }, true)
         ),
       assignDatSystem: (id: number, systemId: string) =>
-        void this.mutate(() => this.api.assignDatSystem(id, systemId)),
+        void this.mutate(() => this.api.assignDatSystem(id, systemId), true),
       cancelMatching: () => void this.cancelMatching(),
       matchDat: (id: number) =>
         this.mutate(async () => {
@@ -388,19 +405,19 @@ export class LibraryController extends ControllerState<LibraryState> {
           if (result.firstError) {
             this.setError(result.firstError);
           }
-        }),
-      removeDat: (id: number) => void this.mutate(() => this.api.removeDatCatalogue(id)),
+        }, true),
+      removeDat: (id: number) => void this.mutate(() => this.api.removeDatCatalogue(id), true),
       remove: () =>
         void this.mutate(async () => {
           const { selected } = this.getSnapshot();
           await this.api.removeRoms(selected);
           this.romDetail.afterRemoval(selected);
-        }),
+        }, true),
       closeDetail: () => this.romDetail.close(),
       assignSystem: (id: string) =>
         void this.mutate(async () => {
           await this.api.assignRomSystem(id, this.getSnapshot().selected);
-        }),
+        }, true),
       createGroup: (title: string) =>
         void this.mutate(() => this.api.createGameGroup(title, this.getSnapshot().selected)),
       assignGroup: (id: number | null) =>
@@ -415,7 +432,7 @@ export class LibraryController extends ControllerState<LibraryState> {
           }
           this.setProgress('Validating cartridge…');
           await this.api.validateCartridge(romId, datId);
-        }),
+        }, true),
       chooseLaunchPaths: (romId: string) => {
         if (this.active || this.romDetail.getSnapshot().detail?.romId !== romId) {
           return Promise.reject(new Error('Release selection is unavailable.'));
@@ -428,7 +445,7 @@ export class LibraryController extends ControllerState<LibraryState> {
             throw new Error('Release selection changed.');
           }
           return this.api.updateRomLaunchPaths(...args);
-        }),
+        }, true),
       saveMetadata: (patch: MetadataPatch) => this.updateDetail(() => this.romDetail.save(patch)),
       findArtwork: (type: ArtworkType) => void this.run(() => this.romDetail.findArtwork(type)),
       assignArtwork: (candidate: ArtworkCandidate) =>
@@ -517,18 +534,22 @@ export class LibraryController extends ControllerState<LibraryState> {
     }
   }
 
-  private mutate(action: () => Promise<unknown>) {
-    return this.run(async () => {
-      await action();
-      const { detail } = this.romDetail.getSnapshot();
-      if (detail) {
-        await this.romDetail.open(detail.romId);
-      }
-      await this.refresh({ ...this.getSnapshot().appliedQuery, offset: 0 });
-    });
+  private mutate(action: () => Promise<unknown>, affectsCoverage = false) {
+    return this.run(
+      async () => {
+        await action();
+        const { detail } = this.romDetail.getSnapshot();
+        if (detail) {
+          await this.romDetail.open(detail.romId);
+        }
+        await this.refresh({ ...this.getSnapshot().appliedQuery, offset: 0 });
+      },
+      undefined,
+      affectsCoverage
+    );
   }
 
-  private async run(action: () => Promise<void>, signal?: AbortSignal) {
+  private async run(action: () => Promise<void>, signal?: AbortSignal, affectsCoverage = false) {
     if (this.active) {
       return;
     }
@@ -543,7 +564,14 @@ export class LibraryController extends ControllerState<LibraryState> {
       }
     } finally {
       this.active = false;
-      this.update({ busy: false, canCancel: false, progress: '', matching: null });
+      this.update({
+        busy: false,
+        canCancel: false,
+        progress: '',
+        matching: null,
+        // A cancelled or failed matching job may already have committed results.
+        ...(affectsCoverage ? { coverageRevision: this.getSnapshot().coverageRevision + 1 } : {})
+      });
     }
   }
 
@@ -557,18 +585,22 @@ export class LibraryController extends ControllerState<LibraryState> {
     this.update({ selected: typeof value === 'function' ? value(this.getSnapshot().selected) : value });
   }
 
-  private updateDetail(action: () => Promise<unknown>) {
-    return this.run(async () => {
-      const { detail } = this.romDetail.getSnapshot();
-      if (detail) {
-        const revision = this.romDetail.generation;
-        await action();
-        if (revision === this.romDetail.generation) {
-          await this.romDetail.open(detail.romId);
+  private updateDetail(action: () => Promise<unknown>, affectsCoverage = false) {
+    return this.run(
+      async () => {
+        const { detail } = this.romDetail.getSnapshot();
+        if (detail) {
+          const revision = this.romDetail.generation;
+          await action();
+          if (revision === this.romDetail.generation) {
+            await this.romDetail.open(detail.romId);
+          }
+          await this.refresh(this.getSnapshot().appliedQuery);
         }
-        await this.refresh(this.getSnapshot().appliedQuery);
-      }
-    });
+      },
+      undefined,
+      affectsCoverage
+    );
   }
 
 }

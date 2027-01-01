@@ -128,6 +128,7 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
         <AssignedCatalogues
           catalogues={assignedCatalogues}
           busy={busy}
+          coverageRevision={m.coverageRevision}
           onBrowse={browseAssigned}
           onMatch={m.matchDat}
         />

@@ -5,7 +5,7 @@ import { DatBrowserController } from '../dats/DatBrowserController';
 
 export function useAssignedCataloguesView(
   catalogues: readonly { id: number; name: string; games: number }[],
-  busy: boolean
+  coverageRevision: number
 ) {
   const controller = useMemo(() => new DatBrowserController(desktopApi()), []);
   const [expanded, setExpanded] = useState(false);
@@ -13,7 +13,7 @@ export function useAssignedCataloguesView(
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (!expanded || busy) {
+    if (!expanded) {
       return;
     }
     let active = true;
@@ -34,7 +34,7 @@ export function useAssignedCataloguesView(
     return () => {
       active = false;
     };
-  }, [controller, catalogues, expanded, busy]);
+  }, [controller, catalogues, expanded, coverageRevision]);
 
   return { setExpanded, coverage, error };
 }

@@ -34,6 +34,10 @@ export class SqliteIdentificationReader implements IdentificationReader {
     return this.definitions('gameIdsScope', JSON.stringify(ids));
   }
 
+  public namesForGames(ids: readonly number[]): { id: number; name: string }[] {
+    return ids.length ? this.executor.findAll('identification.gameNames', JSON.stringify(ids)) : [];
+  }
+
   public definitionsForCatalogue(datId: number, search: string): DatDefinitionDetails[] {
     return this.definitions('catalogueDefinitionsScope', datId, search.trim());
   }
@@ -54,6 +58,7 @@ export class SqliteIdentificationReader implements IdentificationReader {
   public getDatCoverage(datId: number): DatCoverage {
     const { verified, unmatched } = this.executor.findRequired<DatCoverage>(
       'identification.datCoverage',
+      datId,
       datId
     );
     return { verified, unmatched };
@@ -61,7 +66,7 @@ export class SqliteIdentificationReader implements IdentificationReader {
 
   public queryDatGames(query: DatGameQuery): LibraryPage<DatGameRecord> {
     const search = query.search.trim();
-    const params = [query.datId, search, query.coverage ?? null];
+    const params = [query.datId, query.datId, search, query.coverage ?? null];
     return {
       items: this.executor.findAll<DatGameRecord>(
         'identification.queryDatGames',
