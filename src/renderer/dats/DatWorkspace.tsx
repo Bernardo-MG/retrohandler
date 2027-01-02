@@ -102,7 +102,6 @@ export function DatWorkspace({
                 <th>Catalogue</th>
                 <th>Assigned system</th>
                 <th>Games</th>
-                <th>Matching</th>
               </tr>
             </thead>
             <tbody>
@@ -115,11 +114,6 @@ export function DatWorkspace({
                   </td>
                   <td>{systems.find((system) => system.id === dat.systemId)?.name ?? dat.systemId}</td>
                   <td>{dat.games}</td>
-                  <td>
-                    <button className="dat-match-action" disabled={busy} onClick={() => void onMatch(dat.id)}>
-                      Match releases
-                    </button>
-                  </td>
                 </tr>
               ))}
             </tbody>
@@ -151,6 +145,9 @@ export function DatWorkspace({
             <button disabled={busy} onClick={() => onBrowse(catalogue.id)}>
               Browse catalogue
             </button>
+            <button disabled={busy} onClick={() => void onMatch(catalogue.id)}>
+              Match releases
+            </button>
             <label>
               Assigned system{' '}
               <select
@@ -174,14 +171,6 @@ export function DatWorkspace({
               onClick={() => onAssign(catalogue.id, assignment)}
             >
               Change system
-            </button>
-            <button
-              disabled={busy}
-              onClick={() =>
-                onImport(catalogue.systemId, () => window.confirm('Replace the existing DAT catalogue?'))
-              }
-            >
-              Import replacement…
             </button>
             <button disabled={busy} onClick={removeCatalogue}>
               Remove catalogue
