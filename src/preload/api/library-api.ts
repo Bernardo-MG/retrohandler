@@ -28,8 +28,7 @@ export function createLibraryApi(client: IpcClient): LibraryApi {
     getDatGame: (id) => client.invoke('getDatGame', id),
     listDatCatalogues: () => client.invoke('listDatCatalogues'),
     chooseDatFile: () => client.invoke('chooseDatFile'),
-    importDatCatalogue: (filename, systemId, replaceExisting) =>
-      client.invoke('importDatCatalogue', filename, systemId, replaceExisting),
+    importDatCatalogue: (filename, systemId) => client.invoke('importDatCatalogue', filename, systemId),
     assignDatSystem: (id, systemId) => client.invoke('assignDatSystem', id, systemId),
     renameDatCatalogue: (id, name) => client.invoke('renameDatCatalogue', id, name),
     removeDatCatalogue: (id) => client.invoke('removeDatCatalogue', id),

@@ -28,7 +28,6 @@ export interface DatGameDetails {
   matchingRoms: RomData[];
 }
 
-/** Read projection enriched with the catalogue display name. */
 export interface DatDefinitionDetails {
   id: number;
   datId: number;
@@ -36,5 +35,4 @@ export interface DatDefinitionDetails {
   parentId: number | null;
   metadata?: Readonly<Record<string, string>>;
   entries: (DatEntryDefinition & { id: number })[];
-  datName: string;
 }

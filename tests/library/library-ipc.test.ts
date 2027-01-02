@@ -245,7 +245,7 @@ async function libraryFixture(
       assignDatSystem: (id, systemId) => dats.assignSystem(id, systemId),
       renameDat: (id, name) => dats.renameDat(id, name),
       removeDat: (id) => dats.removeDat(id),
-      importDat: async (_filename, systemId, replace) => dats.importDat(definition, systemId, replace)
+      importDat: async (_filename, systemId) => dats.importDat(definition, systemId)
     },
     lifecycle,
     {
@@ -400,18 +400,16 @@ test('library IPC applies selected metadata and independent artwork types, and r
     );
   }));
 
-test('library DAT replacement is confirmed', () =>
+test('library DAT imports reject duplicate catalogues', () =>
   withLibrary(async ({ api, romDirectory }) => {
     const [rom] = (await api.scanRoms(romDirectory, 'nes', 'scan')).roms;
     const filename = await api.chooseDatFile();
     assert.ok(filename);
-    await assert.rejects(api.importDatCatalogue(filename, 'unknown', false), /Unknown system ID/);
-    await assert.rejects(api.importDatCatalogue('relative.dat', 'nes', false), /Invalid DAT import/);
-    const imported = await api.importDatCatalogue(filename, 'nes', false);
-    assert.ok(imported);
-    assert.equal(await api.importDatCatalogue(filename, 'nes', false), null);
-    assert.equal((await api.listDatCatalogues()).length, 1);
-    assert.equal((await api.importDatCatalogue(filename, 'nes', true))?.id, imported.id);
+    await assert.rejects(api.importDatCatalogue(filename, 'unknown'), /Unknown system ID/);
+    await assert.rejects(api.importDatCatalogue('relative.dat', 'nes'), /Invalid DAT import/);
+    const imported = await api.importDatCatalogue(filename, 'nes');
+    await assert.rejects(api.importDatCatalogue(filename, 'nes'), /already exists/);
+    assert.deepEqual((await api.listDatCatalogues()).map((item) => ({ ...item })), [imported]);
     assert.equal((await api.getRomValidationSummary(rom.id)).status, 'not-validated');
     await assert.rejects(api.assignDatSystem(imported.id, 'unknown'), /Unknown system ID/);
     assert.equal(await api.assignDatSystem(imported.id, 'nes'), true);
@@ -509,7 +507,7 @@ test('library IPC edits launch paths and rejects malformed or unsafe data before
 test('validation IPC records independent outcomes, rejects incompatible requests and serializes path edits', () =>
   withLibrary(async ({ api, transport, filename, romDirectory, database, operations }) => {
     const [rom] = (await api.scanRoms(romDirectory, 'nes', 'validation-scan')).roms;
-    const noMatch = (await api.importDatCatalogue((await api.chooseDatFile()) as string, 'nes', false))!;
+    const noMatch = await api.importDatCatalogue((await api.chooseDatFile()) as string, 'nes');
     const exact = new SqliteDatCatalogueRepository(database.executor).importDat(
       {
         name: 'Exact',
@@ -526,9 +524,8 @@ test('validation IPC records independent outcomes, rejects incompatible requests
           }
         ]
       },
-      'nes',
-      false
-    )!;
+      'nes'
+    );
     assert.deepEqual((await api.getRomValidationSummary(rom.id)).records, []);
     assert.equal((await api.validateCartridge(rom.id, noMatch.id))[0].datGameId, null);
     const matched = (await api.validateCartridge(rom.id, exact.id))[0];
@@ -605,14 +602,12 @@ test('explicit DAT matching evaluates only the selected catalogue and its regist
         name: 'Chosen',
         games: [entry('Game', 'rom'), entry('First', 'ambiguous'), entry('Second', 'ambiguous')]
       },
-      'nes',
-      false
-    )!;
+      'nes'
+    );
     const independent = dats.importDat(
       { name: 'Independent', games: [entry('Different', 'different')] },
-      'nes',
-      false
-    )!;
+      'nes'
+    );
     for (const rom of [matched, different, ambiguous, skipped, unavailable, other]) {
       assert.deepEqual((await api.getRomValidationSummary(rom.id)).records, []);
     }
@@ -697,9 +692,8 @@ test('cancelling DAT matching preserves completed results and stops processing r
           }
         ]
       },
-      'nes',
-      false
-    )!;
+      'nes'
+    );
     let cancellation: Promise<boolean> | undefined;
     const unsubscribe = api.onDatMatchingProgress(({ jobId, progress }) => {
       if (progress.verified === 1 && !cancellation) {

@@ -13,9 +13,6 @@ UPDATE dat_sets SET system_id = ? WHERE id = ?;
 -- name: renameDat
 UPDATE dat_sets SET name = ? WHERE id = ?;
 
--- name: deleteDatGames
-DELETE FROM dat_games WHERE dat_id = ?;
-
 -- name: removeDat
 DELETE FROM dat_sets WHERE id = ?;
 
@@ -38,10 +35,9 @@ SELECT s.id, s.name, s.system_id AS systemId,
 FROM dat_sets s ORDER BY s.name, s.id;
 
 -- name: definitions
-SELECT g.id AS gameId, g.dat_id AS datId, s.name AS datName, g.name,
+SELECT g.id AS gameId, g.dat_id AS datId, g.name,
   g.parent_id AS parentId, g.metadata AS metadataJson, e.id AS entryId, e.filename, h.algorithm, h.hash
 FROM dat_games g
-JOIN dat_sets s ON s.id = g.dat_id
 LEFT JOIN dat_entries e ON e.game_id = g.id
 LEFT JOIN dat_fingerprints h ON h.dat_entry_id = e.id
 WHERE {{scope}}

@@ -11,30 +11,27 @@ export function useDatBrowserView(
   onMatch: () => Promise<boolean | undefined>
 ) {
   const [controller, state] = useControllerState(() => new DatBrowserController(desktopApi()));
-  const { search, filter, offset } = state;
+  const { offset } = state;
   useEffect(() => {
     void controller.loadCoverage(catalogue.id);
+    void controller.loadPage(catalogue.id);
     return () => controller.dispose();
   }, [controller, catalogue.id]);
-  useEffect(() => {
-    void controller.loadPage(catalogue.id);
-  }, [controller, catalogue.id, search, filter, offset]);
   return {
     ...state,
     setSelected: controller.setSelected,
     match: async () => {
       if (await onMatch()) {
-        controller.changeQuery({ offset: 0 });
-        await Promise.all([controller.loadCoverage(catalogue.id), controller.loadPage(catalogue.id)]);
+        await controller.refreshAfterMatch(catalogue.id);
       }
     },
     changeSearch: (event: ChangeEvent<HTMLInputElement>) =>
-      controller.changeQuery({ search: event.target.value }),
+      controller.changeQuery(catalogue.id, { search: event.target.value }),
     changeFilter: (event: ChangeEvent<HTMLSelectElement>) =>
-      controller.changeQuery({
+      controller.changeQuery(catalogue.id, {
         filter: DAT_COVERAGE_STATUSES.find((status) => status === event.target.value)
       }),
-    previousPage: () => controller.changeQuery({ offset: Math.max(0, offset - pageSize) }),
-    nextPage: () => controller.changeQuery({ offset: offset + pageSize })
+    previousPage: () => controller.changeQuery(catalogue.id, { offset: Math.max(0, offset - pageSize) }),
+    nextPage: () => controller.changeQuery(catalogue.id, { offset: offset + pageSize })
   };
 }

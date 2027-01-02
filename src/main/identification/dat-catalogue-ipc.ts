@@ -59,16 +59,16 @@ export function registerDatCatalogueIpc(
   });
   ipcMain.handle(
     channels.importDatCatalogue,
-    (_event, filename: unknown, system: unknown, replace: unknown) =>
+    (_event, filename: unknown, system: unknown) =>
       operations.run('DAT import', async () => {
         const systemId = parseSystemId(system);
         if (!hasSystem(systemId)) {
           throw new Error('Unknown system ID.');
         }
-        if (!isAbsoluteDirectoryPath(filename) || typeof replace !== 'boolean') {
+        if (!isAbsoluteDirectoryPath(filename)) {
           throw new Error('Invalid DAT import parameters.');
         }
-        return catalogues.importDat(filename, systemId, replace, shutdown);
+        return catalogues.importDat(filename, systemId, shutdown);
       })
   );
   ipcMain.handle(channels.assignDatSystem, (_event, id: unknown, system: unknown) => {

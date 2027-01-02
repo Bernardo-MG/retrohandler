@@ -92,11 +92,7 @@ export interface LibraryApi {
   getDatGame(id: number): Promise<DatGameDetails | null>;
   listDatCatalogues(): Promise<DatCatalogueSummary[]>;
   chooseDatFile(): Promise<string | null>;
-  importDatCatalogue(
-    filename: string,
-    systemId: string,
-    replaceExisting: boolean
-  ): Promise<DatCatalogueSummary | null>;
+  importDatCatalogue(filename: string, systemId: string): Promise<DatCatalogueSummary>;
   assignDatSystem(id: number, systemId: string): Promise<boolean>;
   renameDatCatalogue(id: number, name: string): Promise<boolean>;
   removeDatCatalogue(id: number): Promise<boolean>;

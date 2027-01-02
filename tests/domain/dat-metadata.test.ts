@@ -74,7 +74,7 @@ test('a publisher is inferred only from a recognizable TOSEC date/publisher conv
   assert.deepEqual(metadataFromDatName('Game (1990) (Subtitle)', catalogues), {
     title: 'Game (1990) (Subtitle)'
   });
-  assert.deepEqual(metadataFromDatName('Game (1990) (Acme) (US)', catalogues, 'TOSEC - Games'), {
+  assert.deepEqual(metadataFromDatName('Game (1990)(Acme)(US)', catalogues), {
     title: 'Game',
     releaseDate: '1990',
     publishers: ['Acme'],

@@ -42,7 +42,7 @@ const requests = {
   getDatCoverage: [1],
   getDatGame: [1],
   chooseDatFile: [],
-  importDatCatalogue: ['catalogue.dat', 'nes', false],
+  importDatCatalogue: ['catalogue.dat', 'nes'],
   assignDatSystem: [1, 'nes'],
   renameDatCatalogue: [1, 'New name'],
   removeDatCatalogue: [1],

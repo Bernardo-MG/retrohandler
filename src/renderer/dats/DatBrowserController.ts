@@ -93,10 +93,14 @@ export class DatBrowserController extends ControllerState<BrowserState> {
     }
   };
 
-  public changeQuery(patch: Partial<Pick<BrowserState, 'search' | 'filter' | 'offset'>>) {
-    this.pageRevision++;
+  public changeQuery(id: number, patch: Partial<Pick<BrowserState, 'search' | 'filter' | 'offset'>>) {
     void this.setSelected(null);
-    this.update({ offset: 0, ...patch, page: null });
+    this.update({ offset: 0, ...patch });
+    return this.loadPage(id);
+  }
+
+  public async refreshAfterMatch(id: number) {
+    await Promise.all([this.loadCoverage(id), this.changeQuery(id, { offset: 0 })]);
   }
 
   public dispose() {

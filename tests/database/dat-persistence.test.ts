@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import path from 'node:path';
+import { metadataFromDatGame } from '../../src/domain/services/dat-metadata';
 import { openLibraryDatabase } from '../../src/main/database';
 import { SqliteIdentificationReader } from '../../src/main/database/repositories/identification-reader';
 import { RomValidationQueries } from '../../src/main/identification/rom/rom-validation-queries';
@@ -29,14 +30,16 @@ test('DAT changes invalidate validation records atomically', () =>
           }
         ]
       };
-      const dat = dats.importDat(definition, 'nes', false)!;
+      const dat = dats.importDat(definition, 'nes');
       const original = validations.replace('rom', dat.id, []);
-      assert.equal(dats.importDat(definition, 'nes', false), null);
+      assert.throws(() => dats.importDat(definition, 'nes'), /already exists/);
+      assert.deepEqual(dats.listDats().map((item) => ({ ...item })), [dat]);
       assert.deepEqual(validations.findForRom('rom'), original);
       executor.execute({
         sql: "CREATE TRIGGER reject_game BEFORE INSERT ON dat_games BEGIN SELECT RAISE(ABORT, 'rejected'); END"
       });
-      assert.throws(() => dats.importDat(definition, 'nes', true), /rejected/);
+      assert.throws(() => dats.importDat({ ...definition, name: 'New' }, 'nes'), /rejected/);
+      assert.deepEqual(dats.listDats().map((item) => ({ ...item })), [dat]);
       assert.deepEqual(validations.findForRom('rom'), original);
       executor.execute({ sql: 'DROP TRIGGER reject_game' });
       assert.equal(dats.assignSystem(dat.id, 'snes'), true);
@@ -62,8 +65,8 @@ test('coverage counts distinct matched definitions within each DAT and excludes 
           { filename: `${name}.nes`, fingerprints: [{ algorithm: 'sha1' as const, hash: 'a'.repeat(40) }] }
         ]
       }));
-      const first = dats.importDat({ name: 'First', games }, 'nes', false)!;
-      const second = dats.importDat({ name: 'Second', games }, 'nes', false)!;
+      const first = dats.importDat({ name: 'First', games }, 'nes');
+      const second = dats.importDat({ name: 'Second', games }, 'nes');
       const [alpha, beta] = reader.definitionsForCatalogue(first.id, '');
       const [other] = reader.definitionsForCatalogue(second.id, '');
       for (const id of ['one', 'two', 'three']) {
@@ -106,7 +109,7 @@ test('coverage counts distinct matched definitions within each DAT and excludes 
     }
   }));
 
-test('renaming a DAT preserves its definitions and validation records', () =>
+test('renaming a DAT preserves its definitions, metadata extraction and validation records', () =>
   withTestDirectory('dat-rename-', (root) => {
     const database = openLibraryDatabase(path.join(root, 'library.sqlite'), sqliteTestAdapter);
     try {
@@ -116,29 +119,34 @@ test('renaming a DAT preserves its definitions and validation records', () =>
       const validations = new SqliteRomValidationRepository(executor);
       const games = [
         {
-          name: 'Release',
+          name: 'Release (1990) (Subtitle)',
           parent: null,
           entries: [
             { filename: 'game.nes', fingerprints: [{ algorithm: 'sha1' as const, hash: 'a'.repeat(40) }] }
           ]
         }
       ];
-      const dat = dats.importDat({ name: 'Original', games }, 'nes', false)!;
-      dats.importDat({ name: 'Other', games }, 'nes', false);
-      dats.importDat({ name: 'Renamed', games }, 'snes', false);
+      const dat = dats.importDat({ name: 'Original', games }, 'nes');
+      dats.importDat({ name: 'Other', games }, 'nes');
+      dats.importDat({ name: 'TOSEC - Games', games }, 'snes');
       executor.execute('rom.insertRom', 'rom', 'nes', 'Release', root);
       const [game] = reader.definitionsForCatalogue(dat.id, '');
       const records = validations.replace('rom', dat.id, [game.id]);
+      const references = { genres: [], regions: [], languages: [] };
+      const metadata = metadataFromDatGame(game, references);
+      assert.deepEqual(metadata, { title: game.name });
       assert.throws(() => dats.renameDat(dat.id, 'Other'), /already exists/);
       assert.throws(() => dats.renameDat(dat.id, '  '), /Invalid DAT catalogue name/);
       assert.equal(dats.renameDat(999999, 'Unknown'), false);
-      assert.equal(dats.renameDat(dat.id, ' Renamed '), true);
-      assert.equal(dats.renameDat(dat.id, 'Renamed'), true);
+      assert.equal(dats.renameDat(dat.id, ' TOSEC - Games '), true);
+      assert.equal(dats.renameDat(dat.id, 'TOSEC - Games'), true);
       assert.deepEqual(
         { ...dats.listDats().find((item) => item.id === dat.id) },
-        { ...dat, name: 'Renamed' }
+        { ...dat, name: 'TOSEC - Games' }
       );
-      assert.deepEqual(reader.definitionsForCatalogue(dat.id, ''), [{ ...game, datName: 'Renamed' }]);
+      const [renamedGame] = reader.definitionsForCatalogue(dat.id, '');
+      assert.deepEqual(renamedGame, game);
+      assert.deepEqual(metadataFromDatGame(renamedGame, references), metadata);
       assert.deepEqual(validations.findForRom('rom'), records);
       assert.deepEqual(reader.getDatCoverage(dat.id), { verified: 1, unmatched: 0 });
     } finally {

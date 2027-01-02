@@ -95,7 +95,6 @@ export class SqliteIdentificationReader implements IdentificationReader {
         game = {
           id: row.gameId,
           datId: row.datId,
-          datName: row.datName,
           name: row.name,
           parentId: row.parentId,
           ...(row.metadataJson ? { metadata: normalizeDatMetadata(JSON.parse(row.metadataJson)) } : {}),

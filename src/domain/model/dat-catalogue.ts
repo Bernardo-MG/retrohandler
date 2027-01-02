@@ -78,7 +78,7 @@ export class DatCatalogue {
 
   // Public methods
 
-  /** Validate an import as a whole before replacing any existing catalogue. */
+  /** Validate an import as a whole before inserting a catalogue. */
   public static normalize(dat: DatCatalogueDefinition): DatCatalogueDefinition {
     const name = DatCatalogue.validName(dat.name);
     const parents = new Map<string, string | null>();

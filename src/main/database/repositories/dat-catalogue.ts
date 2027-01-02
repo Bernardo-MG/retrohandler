@@ -50,27 +50,14 @@ export class SqliteDatCatalogueRepository implements DatCatalogueRepository {
     });
   }
 
-  public importDat(
-    input: DatCatalogueDefinition,
-    systemId: string,
-    replaceExisting: boolean
-  ): DatCatalogueSummary | null {
+  public importDat(input: DatCatalogueDefinition, systemId: string): DatCatalogueSummary {
     const dat = DatCatalogue.normalize(input);
     const catalogue = new DatCatalogue(null, dat.name, systemId);
     return this.executor.transaction(() => {
-      const previous = this.executor.findOne<{ id: number }>(
-        'identification.findDatSet',
-        dat.name,
-        catalogue.systemId
-      );
-      if (previous && !replaceExisting) {
-        return null;
+      if (this.executor.findOne('identification.findDatSet', catalogue.name, catalogue.systemId)) {
+        throw new Error('A DAT catalogue with this name already exists for the system.');
       }
-      const id = previous?.id ?? this.insert('insertDatSet', dat.name, catalogue.systemId);
-      if (previous) {
-        this.executor.execute('rom-validation.deleteForDat', id);
-        this.executor.execute('identification.deleteDatGames', id);
-      }
+      const id = this.insert('insertDatSet', catalogue.name, catalogue.systemId);
       const ids = new Map<string, number>();
       let entries = 0;
       for (const game of dat.games) {

@@ -41,12 +41,11 @@ export class DatCatalogueService {
   public async importDat(
     filename: string,
     systemId: string,
-    replaceExisting: boolean,
     signal?: AbortSignal
-  ): Promise<DatCatalogueSummary | null> {
+  ): Promise<DatCatalogueSummary> {
     const dat = await this.datReader.read(filename, signal);
     throwIfCancelled(signal);
-    return this.catalogues.importDat(dat, systemId, replaceExisting);
+    return this.catalogues.importDat(dat, systemId);
   }
 
   public listDats(): DatCatalogueSummary[] {

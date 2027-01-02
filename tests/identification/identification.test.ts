@@ -26,7 +26,7 @@ import { sqliteTestAdapter } from '../helpers/sqlite-test-adapter';
 import { withTestDirectory } from '../helpers/test-directory';
 import { createArchiveFixture } from '../helpers/archive-fixtures';
 
-test('explicit cartridge validation records matches and DAT replacement invalidates them', () =>
+test('explicit cartridge validation records matches and DAT removal invalidates them', () =>
   withTestDirectory('validation-', async (root) => {
     const database = openLibraryDatabase(path.join(root, 'library.sqlite'), sqliteTestAdapter);
     try {
@@ -69,7 +69,7 @@ test('explicit cartridge validation records matches and DAT replacement invalida
           }
         ]
       };
-      const dat = dats.importDat(definition, 'nes', false)!;
+      const dat = dats.importDat(definition, 'nes');
       assert.equal(validationQueries.summary(release.id, true).status, 'not-validated');
       const [match] = await validation.validate(release.id, dat.id);
       assert.notEqual(match.datGameId, null);
@@ -100,7 +100,7 @@ test('explicit cartridge validation records matches and DAT replacement invalida
       assert.equal(validationQueries.summary(release.id, true).status, 'no-match');
       assert.deepEqual(catalogue.getDatCoverage(dat.id), { verified: 0, unmatched: 1 });
       assert.equal(catalogue.getDatGame(page.items[0].id)!.recordedCoverage, 'unmatched');
-      dats.importDat(definition, 'nes', true);
+      assert.equal(dats.removeDat(dat.id), true);
       assert.deepEqual(validations.findForRom(release.id), []);
     } finally {
       database.close();
@@ -147,9 +147,8 @@ test('explicit matching accepts manually selected entry points independently of 
             }
           ]
         },
-        'nes',
-        false
-      )!;
+        'nes'
+      );
       assert.deepEqual(roms.entryPointsForRom(release.id), []);
       assert.equal(validation.isEligible(release.id), false);
       assert.equal((await validation.validateCatalogue(dat.id)).skipped, 1);
@@ -229,7 +228,7 @@ test('verified DAT metadata fills only missing fields and ambiguous matches neve
           }
         ]
       };
-      const dat = dats.importDat(definition, 'nes', false)!;
+      const dat = dats.importDat(definition, 'nes');
       assert.deepEqual(
         reader.definitionsForCatalogue(dat.id, '').map(({ metadata }) => metadata),
         [definition.games[0].metadata, definition.games[1].metadata]
@@ -256,9 +255,10 @@ test('verified DAT metadata fills only missing fields and ambiguous matches neve
       const [miss] = await validation.validate(second.id, dat.id);
       assert.equal(miss.datGameId, null);
       assert.deepEqual(metadata.find(second.id)!.metadata.toData().languages, []);
-      // A replacement DAT invalidates the old records. A new exact match can fill missing fields.
-      dats.importDat({ ...definition, games: [definition.games[0]] }, 'nes', true);
-      await validation.validate(first.id, dat.id);
+      // Removing an ambiguous catalogue permits a new exact match to fill missing fields.
+      assert.equal(dats.removeDat(dat.id), true);
+      const exact = dats.importDat({ ...definition, games: [definition.games[0]] }, 'nes');
+      await validation.validate(first.id, exact.id);
       const enriched = metadata.find(first.id)!.metadata.toData();
       assert.deepEqual(enriched.regions, ['JP']);
       assert.equal(enriched.releaseDate, '1990');
@@ -266,9 +266,8 @@ test('verified DAT metadata fills only missing fields and ambiguous matches neve
       // A later conflicting match must not overwrite previously saved fields.
       const other = dats.importDat(
         { name: 'Another DAT', games: [{ ...definition.games[1], metadata: { year: '2000' } }] },
-        'nes',
-        false
-      )!;
+        'nes'
+      );
       await validation.validate(first.id, other.id);
       assert.equal(queries.summary(first.id, true).status, 'verified');
       assert.deepEqual(metadata.find(first.id)!.metadata.toData(), enriched);

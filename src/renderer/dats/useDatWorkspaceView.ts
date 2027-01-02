@@ -8,7 +8,7 @@ export interface DatWorkspaceProps {
   onBrowse(id: number | null): void;
   onBack(): void;
   onOpenRom(id: string): void;
-  onImport(systemId: string, confirmReplacement: () => boolean): void;
+  onImport(systemId: string): void;
   onAssign(id: number, systemId: string): void;
   onRemove(id: number): void;
   onRename(id: number, name: string): Promise<boolean | undefined>;
@@ -36,9 +36,7 @@ export function useDatWorkspaceView(
 
   function chooseDat() {
     setImportOpen(false);
-    onImport(importSystem, () =>
-      window.confirm('Replace the existing DAT catalogue? ROM files and metadata will not change.')
-    );
+    onImport(importSystem);
   }
 
   function selectCatalogue(dat: DatCatalogueSummary) {

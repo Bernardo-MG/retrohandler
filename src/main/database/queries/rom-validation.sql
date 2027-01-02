@@ -12,8 +12,5 @@ INSERT INTO rom_validations (rom_id, dat_id, dat_game_id) VALUES (?, ?, ?) RETUR
 -- name: deleteForRomAndDat
 DELETE FROM rom_validations WHERE rom_id = ? AND dat_id = ?;
 
--- name: deleteForDat
-DELETE FROM rom_validations WHERE dat_id = ?;
-
 -- name: deleteForRom
 DELETE FROM rom_validations WHERE rom_id = ?;

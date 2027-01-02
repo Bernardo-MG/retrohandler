@@ -98,11 +98,7 @@ function version(value: string): string | undefined {
 }
 
 /** Parse suffix tags rather than treating every parenthesized word in a title as metadata. */
-export function metadataFromDatName(
-  name: string,
-  catalogues: ReferenceCatalogues,
-  datName = ''
-): MetadataPatch {
+export function metadataFromDatName(name: string, catalogues: ReferenceCatalogues): MetadataPatch {
   name = name.trim();
   // DAT names are untrusted; do not repeatedly traverse an arbitrarily large suffix.
   if (name.length > 8192) {
@@ -124,14 +120,15 @@ export function metadataFromDatName(
   }
   const patch: MetadataPatch = { title: name.trim() };
   let first = -1;
-  // TOSEC's date/publisher positions are identifiable by the catalogue name or adjacent tags.
+  // TOSEC's date/publisher positions are identifiable by adjacent tags.
   // A standalone year in an unrelated title is not sufficient evidence for either field.
   const dateIndex = tags.findIndex(
     ({ value, square }, index) =>
       !square &&
       /^(?:\d{4}|xxxx)(?:-(?:\d{2}|xx)){0,2}$/i.test(value) &&
-      (/\bTOSEC\b/i.test(datName) ||
-        (tags[index + 1] !== undefined && !tags[index + 1].square && name[tags[index + 1].start] === '('))
+      tags[index + 1] !== undefined &&
+      !tags[index + 1].square &&
+      name[tags[index + 1].start] === '('
   );
   if (dateIndex >= 0) {
     first = dateIndex;
@@ -203,15 +200,15 @@ export function metadataFromDatName(
 
 /** Explicit fields override naming conventions only if their values can be represented in the existing model. */
 export function metadataFromDatGame(
-  game: { name: string; metadata?: Readonly<Record<string, string>>; datName?: string },
+  game: { name: string; metadata?: Readonly<Record<string, string>> },
   catalogues: ReferenceCatalogues
 ): MetadataPatch {
-  const patch = metadataFromDatName(game.name, catalogues, game.datName);
+  const patch = metadataFromDatName(game.name, catalogues);
   const fields = normalizeDatMetadata(game.metadata);
   if (fields.title) {
     patch.title = fields.title;
   } else if (fields.description) {
-    patch.title = metadataFromDatName(fields.description, catalogues, game.datName).title;
+    patch.title = metadataFromDatName(fields.description, catalogues).title;
   }
   if (fields.version) {
     patch.version = fields.version;
@@ -257,7 +254,7 @@ export function metadataFromDatGame(
 
 /** Every verified candidate must supply the same value; missing or conflicting evidence is not a consensus. */
 export function agreedDatMetadata(
-  games: readonly { name: string; metadata?: Readonly<Record<string, string>>; datName?: string }[],
+  games: readonly { name: string; metadata?: Readonly<Record<string, string>> }[],
   catalogues: ReferenceCatalogues
 ): MetadataPatch {
   const candidates = games.map((game) => metadataFromDatGame(game, catalogues));
