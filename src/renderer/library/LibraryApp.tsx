@@ -36,7 +36,6 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
     openRelease,
     browseDat,
     backFromDat,
-    openDatRom,
     scan
   } = useLibraryAppView(initial);
   return (
@@ -400,12 +399,10 @@ export function LibraryApp({ initial }: { initial: SettingsSnapshot }) {
             browseId={browseId}
             onBrowse={browseDat}
             onBack={backFromDat}
-            onOpenRom={openDatRom}
             onImport={m.importDat}
             onAssign={m.assignDatSystem}
             onRename={m.renameDat}
             onRemove={m.removeDat}
-            onMatch={m.matchDat}
           />
         )}
         <aside className="library-inspector" hidden={workspace !== 'library' || m.panel === 'settings'}>

@@ -5,7 +5,6 @@ import type { DatCatalogueService } from './dat/dat-catalogue-service';
 import type { LibraryOperations } from '../library/library-operations';
 import { parseRecordId, parseSystemId } from '../ipc/validation';
 
-import { DAT_COVERAGE_STATUSES, type DatCoverageStatus } from '../../contracts/dat-browse';
 import { isRecord, isText, isIntegerInRange } from '../../contracts/validation';
 
 export function registerDatCatalogueIpc(
@@ -30,7 +29,6 @@ export function registerDatCatalogueIpc(
   ipcMain.handle(channels.queryDatGames, (_event, query: unknown) => {
     if (
       !isRecord(query) ||
-      (query.coverage !== undefined && !DAT_COVERAGE_STATUSES.some((status) => status === query.coverage)) ||
       !isText(query.search, 1024) ||
       query.search.includes('\0') ||
       !isIntegerInRange(query.offset, 0, Number.MAX_SAFE_INTEGER) ||
@@ -41,7 +39,6 @@ export function registerDatCatalogueIpc(
     return catalogues.queryDatGames({
       datId: parseRecordId(query.datId),
       search: query.search,
-      coverage: query.coverage as DatCoverageStatus | undefined,
       offset: query.offset,
       limit: query.limit
     });

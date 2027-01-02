@@ -11,12 +11,10 @@ export function DatWorkspace({
   browseId,
   onBrowse,
   onBack,
-  onOpenRom,
   onImport,
   onAssign,
   onRename,
-  onRemove,
-  onMatch
+  onRemove
 }: DatWorkspaceProps) {
   const {
     search,
@@ -46,9 +44,7 @@ export function DatWorkspace({
         key={browsing.id}
         catalogue={browsing}
         onBack={onBack}
-        onOpenRom={onOpenRom}
         busy={busy}
-        onMatch={() => onMatch(browsing.id)}
       />
     );
   }
@@ -94,7 +90,7 @@ export function DatWorkspace({
           </button>
         </fieldset>
       )}
-      <div className={catalogue ? 'dat-split' : undefined}>
+      <div className={catalogue ? 'dat-split dat-catalogue-split' : undefined}>
         <div className="dat-results">
           <table>
             <thead>
@@ -121,60 +117,88 @@ export function DatWorkspace({
           {!filtered.length && <p>No matching catalogues.</p>}
         </div>
         {catalogue && (
-          <aside className="dat-inspector">
-            <button onClick={() => setSelected(null)}>Close details</button>
-            <h3>{catalogue.name}</h3>
-            <label>
-              Catalogue name
-              <input
-                disabled={busy}
-                value={name}
-                maxLength={250}
-                onChange={(event) => setName(event.target.value)}
-              />
-            </label>
-            <button
-              disabled={busy || !name.trim() || name.trim() === catalogue.name}
-              onClick={() => void onRename(catalogue.id, name.trim())}
-            >
-              Rename catalogue
-            </button>
-            <p>
-              {catalogue.games} reference games · {catalogue.entries} expected entries
-            </p>
-            <button disabled={busy} onClick={() => onBrowse(catalogue.id)}>
-              Browse catalogue
-            </button>
-            <button disabled={busy} onClick={() => void onMatch(catalogue.id)}>
-              Match releases
-            </button>
-            <label>
-              Assigned system{' '}
-              <select
-                disabled={busy}
-                value={assignment}
-                onChange={(event) => setAssignment(event.target.value)}
+          <aside className="dat-inspector dat-catalogue-inspector">
+            <div className="dat-catalogue-heading">
+              <h3>{catalogue.name}</h3>
+              <button
+                className="secondary"
+                aria-label="Close catalogue details"
+                onClick={() => setSelected(null)}
               >
-                {systems.map((system) => (
-                  <option key={system.id} value={system.id}>
-                    {system.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button
-              disabled={
-                busy ||
-                assignment === catalogue.systemId ||
-                !systems.some((system) => system.id === assignment)
-              }
-              onClick={() => onAssign(catalogue.id, assignment)}
-            >
-              Change system
-            </button>
-            <button disabled={busy} onClick={removeCatalogue}>
-              Remove catalogue
-            </button>
+                Close
+              </button>
+            </div>
+            <section className="dat-inspector-section">
+              <h4>Overview</h4>
+              <dl className="dat-catalogue-stats">
+                <div>
+                  <dt>Reference games</dt>
+                  <dd>{catalogue.games.toLocaleString()}</dd>
+                </div>
+                <div>
+                  <dt>Expected entries</dt>
+                  <dd>{catalogue.entries.toLocaleString()}</dd>
+                </div>
+              </dl>
+              <button className="primary" disabled={busy} onClick={() => onBrowse(catalogue.id)}>
+                Browse catalogue
+              </button>
+            </section>
+            <section className="dat-inspector-section">
+              <h4>Configuration</h4>
+              <div className="dat-inspector-edit">
+                <label>
+                  Catalogue name
+                  <input
+                    disabled={busy}
+                    value={name}
+                    maxLength={250}
+                    onChange={(event) => setName(event.target.value)}
+                  />
+                </label>
+                <button
+                  className="secondary"
+                  disabled={busy || !name.trim() || name.trim() === catalogue.name}
+                  onClick={() => void onRename(catalogue.id, name.trim())}
+                >
+                  Rename catalogue
+                </button>
+              </div>
+              <div className="dat-inspector-edit">
+                <label>
+                  Assigned system
+                  <select
+                    disabled={busy}
+                    value={assignment}
+                    onChange={(event) => setAssignment(event.target.value)}
+                  >
+                    {systems.map((system) => (
+                      <option key={system.id} value={system.id}>
+                        {system.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button
+                  className="secondary"
+                  disabled={
+                    busy ||
+                    assignment === catalogue.systemId ||
+                    !systems.some((system) => system.id === assignment)
+                  }
+                  onClick={() => onAssign(catalogue.id, assignment)}
+                >
+                  Change system
+                </button>
+              </div>
+            </section>
+            <section className="dat-inspector-section dat-inspector-removal">
+              <h4>Removal</h4>
+              <p>Local ROM files and metadata will not be deleted.</p>
+              <button className="secondary dat-remove" disabled={busy} onClick={removeCatalogue}>
+                Remove catalogue
+              </button>
+            </section>
           </aside>
         )}
       </div>

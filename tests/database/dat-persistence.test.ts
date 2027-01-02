@@ -72,6 +72,10 @@ test('coverage counts distinct matched definitions within each DAT and excludes 
       for (const id of ['one', 'two', 'three']) {
         executor.execute('rom.insertRom', id, 'nes', id, root);
       }
+      const query = { datId: first.id, search: '', offset: 0, limit: 1 };
+      const page = reader.queryDatGames(query);
+      const definition = reader.getDatGame(alpha.id);
+      assert.deepEqual(definition, alpha);
       validations.replace('one', first.id, [alpha.id, beta.id]);
       validations.replace('two', first.id, [alpha.id]);
       validations.replace('three', first.id, []);
@@ -79,17 +83,18 @@ test('coverage counts distinct matched definitions within each DAT and excludes 
       assert.deepEqual(reader.getDatCoverage(first.id), { verified: 2, unmatched: 1 });
       assert.deepEqual(reader.getDatCoverage(second.id), { verified: 1, unmatched: 2 });
       assert.deepEqual(reader.getDatCoverage(999999), { verified: 0, unmatched: 0 });
-      const query = { datId: first.id, search: '', offset: 0, limit: 1 };
-      const verified = reader.queryDatGames({ ...query, coverage: 'verified' });
-      assert.equal(verified.total, 2);
-      assert.equal(verified.items[0].name, 'Alpha');
-      assert.equal(verified.items[0].recordedCoverage, 'verified');
-      assert.equal(reader.queryDatGames({ ...query, coverage: 'verified', offset: 1 }).items[0].name, 'Beta');
-      const unmatched = reader.queryDatGames({ ...query, coverage: 'unmatched' });
-      assert.equal(unmatched.total, 1);
-      assert.equal(unmatched.items[0].name, 'Gamma');
-      assert.equal(unmatched.items[0].recordedCoverage, 'unmatched');
-      assert.equal(reader.queryDatGames({ ...query, search: 'Gamma', coverage: 'verified' }).total, 0);
+      assert.deepEqual(reader.queryDatGames(query), page);
+      assert.equal(page.total, 3);
+      assert.deepEqual(
+        page.items.map((item) => ({ ...item })),
+        [{ id: alpha.id, name: 'Alpha', parentId: null }]
+      );
+      assert.equal(reader.queryDatGames({ ...query, offset: 1 }).items[0].name, 'Beta');
+      const filtered = reader.queryDatGames({ ...query, search: ' gamma ' });
+      assert.equal(filtered.total, 1);
+      assert.equal(filtered.items[0].name, 'Gamma');
+      assert.deepEqual(reader.getDatGame(alpha.id), definition);
+      assert.equal(reader.getDatGame(999999), null);
       assert.deepEqual(
         reader.namesForGames([alpha.id, other.id]).map((row) => ({ ...row })),
         [

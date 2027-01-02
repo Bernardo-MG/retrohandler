@@ -104,11 +104,6 @@ export function useLibraryAppView(initial: SettingsSnapshot) {
     }
   }
 
-  function openDatRom(id: string) {
-    setWorkspace('library');
-    m.open(id);
-  }
-
   function scan(systemId: string) {
     setScanOpen(false);
     m.scan(systemId);
@@ -136,7 +131,6 @@ export function useLibraryAppView(initial: SettingsSnapshot) {
     openRelease,
     browseDat,
     backFromDat,
-    openDatRom,
     scan
   };
 }

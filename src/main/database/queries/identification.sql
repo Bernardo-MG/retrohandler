@@ -50,22 +50,13 @@ g.dat_id = ? AND instr(lower(g.name), lower(?)) > 0
 g.id = ?
 
 -- name: queryDatGames
-WITH games AS (
-  SELECT g.id, g.name, g.parent_id AS parentId,
-    CASE WHEN g.id IN (SELECT dat_game_id FROM rom_validations WHERE dat_id = ? AND dat_game_id IS NOT NULL)
-      THEN 'verified' ELSE 'unmatched' END AS recordedCoverage
-  FROM dat_games g WHERE g.dat_id = ? AND instr(lower(g.name), lower(?)) > 0
-)
-SELECT * FROM games WHERE recordedCoverage = COALESCE(?, recordedCoverage)
+SELECT g.id, g.name, g.parent_id AS parentId
+FROM dat_games g WHERE g.dat_id = ? AND instr(lower(g.name), lower(?)) > 0
 ORDER BY name COLLATE NOCASE, id LIMIT ? OFFSET ?;
 
 -- name: countDatGames
-WITH games AS (
-  SELECT CASE WHEN g.id IN (SELECT dat_game_id FROM rom_validations WHERE dat_id = ? AND dat_game_id IS NOT NULL)
-    THEN 'verified' ELSE 'unmatched' END AS recordedCoverage
-  FROM dat_games g WHERE g.dat_id = ? AND instr(lower(g.name), lower(?)) > 0
-)
-SELECT COUNT(*) AS total FROM games WHERE recordedCoverage = COALESCE(?, recordedCoverage);
+SELECT COUNT(*) AS total
+FROM dat_games g WHERE g.dat_id = ? AND instr(lower(g.name), lower(?)) > 0;
 
 -- name: datCoverage
 -- Count distinct matched definitions, not releases. The existing dat_id index
@@ -75,14 +66,6 @@ WITH counts AS (
     (SELECT COUNT(*) FROM dat_games WHERE dat_id = ?) AS total
 )
 SELECT verified, total - verified AS unmatched FROM counts;
-
--- name: matchingRomsForDatGame
-SELECT DISTINCT r.id, r.game_id AS gameId, r.system_id AS systemId, r.title, r.version,
-  r.path
-FROM rom_validations v
-JOIN roms r ON r.id = v.rom_id
-WHERE v.dat_id = ? AND v.dat_game_id = ?
-ORDER BY r.title COLLATE NOCASE, r.id;
 
 -- name: gameIdsScope
 g.id IN (SELECT value FROM json_each(?))

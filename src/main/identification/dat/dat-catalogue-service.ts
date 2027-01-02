@@ -4,10 +4,15 @@ import type { IdentificationReader } from '../identification-reader';
 import { throwIfCancelled } from '../../components/cancellation';
 import { DatCatalogueReader } from './dat-catalogue-reader';
 
-import type { DatGameQuery, DatGameRecord, DatGameDetails, DatCoverage } from '../../../contracts/dat-browse';
+import type {
+  DatGameQuery,
+  DatGameRecord,
+  DatDefinitionDetails,
+  DatCoverage
+} from '../../../contracts/dat-browse';
 import type { LibraryPage } from '../../../contracts/library/library-browse';
 
-/** Manage DAT catalogues and browse their recorded coverage. */
+/** Manage DAT catalogues and expose reference definitions and coverage counts. */
 export class DatCatalogueService {
 
   constructor(
@@ -26,7 +31,7 @@ export class DatCatalogueService {
     return this.catalogues.renameDat(id, name);
   }
 
-  public getDatGame(id: number): DatGameDetails | null {
+  public getDatGame(id: number): DatDefinitionDetails | null {
     return this.reader.getDatGame(id);
   }
 

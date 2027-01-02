@@ -1,4 +1,3 @@
-import { DAT_COVERAGE_STATUSES } from '../../contracts/dat-browse';
 import type { DatCatalogueSummary } from '../../domain/model/dat-catalogue';
 
 import { pageSize } from './DatBrowserController';
@@ -8,19 +7,13 @@ import { useDatBrowserView } from './useDatBrowserView';
 export function DatBrowser({
   catalogue,
   onBack,
-  onOpenRom,
-  busy,
-  onMatch
+  busy
 }: {
   readonly catalogue: DatCatalogueSummary;
   onBack(): void;
-  onOpenRom(id: string): void;
   busy: boolean;
-  onMatch(): Promise<boolean | undefined>;
 }) {
   const {
-    coverage,
-    filter,
     search,
     offset,
     page,
@@ -28,40 +21,21 @@ export function DatBrowser({
     detail,
     error,
     detailError,
-    coverageError,
     setSelected,
     changeSearch,
-    changeFilter,
     previousPage,
-    nextPage,
-    match
-  } = useDatBrowserView(catalogue, onMatch);
+    nextPage
+  } = useDatBrowserView(catalogue);
   return (
     <section className="dat-workspace">
       <button className="secondary" disabled={busy} onClick={onBack}>
         Back
       </button>
       <h2>{catalogue.name}</h2>
-      <button disabled={busy} onClick={match}>
-        Match releases
-      </button>
-      <p>{catalogue.games} reference games · Recorded coverage (not a filesystem scan)</p>
-      {coverageError && <p role="alert">{coverageError}</p>}
-      {coverage && (
-        <p>{DAT_COVERAGE_STATUSES.map((status) => `${coverage[status]} ${status}`).join(' · ')}</p>
-      )}
+      <p>{catalogue.games.toLocaleString()} reference games</p>
       <div className="dat-filters">
         <label>
           Search <input value={search} onChange={changeSearch} />
-        </label>
-        <label>
-          Coverage{' '}
-          <select value={filter ?? ''} onChange={changeFilter}>
-            <option value="">All games</option>
-            {DAT_COVERAGE_STATUSES.map((status) => (
-              <option key={status}>{status}</option>
-            ))}
-          </select>
         </label>
       </div>
       <div className={selected !== null ? 'dat-split' : undefined}>
@@ -76,7 +50,6 @@ export function DatBrowser({
                 <thead>
                   <tr>
                     <th>Reference game</th>
-                    <th>Status</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -84,11 +57,6 @@ export function DatBrowser({
                     <tr key={game.id} className={selected === game.id ? 'release-selected' : undefined}>
                       <td>
                         <button onClick={() => setSelected(game.id)}>{game.name}</button>
-                      </td>
-                      <td>
-                        <span className="release-status" data-status={game.recordedCoverage}>
-                          {game.recordedCoverage}
-                        </span>
                       </td>
                     </tr>
                   ))}
@@ -116,10 +84,9 @@ export function DatBrowser({
               <p role="status">Loading details…</p>
             ) : (
               <>
-                <h3>{detail.definition.name}</h3>
-                <p>Recorded coverage: {detail.recordedCoverage}</p>
+                <h3>{detail.name}</h3>
                 <h4>Expected files</h4>
-                {detail.definition.entries.map((entry) => (
+                {detail.entries.map((entry) => (
                   <div key={entry.id}>
                     <strong>{entry.filename}</strong>
                     <ul>
@@ -130,13 +97,6 @@ export function DatBrowser({
                       ))}
                     </ul>
                   </div>
-                ))}
-                <h4>Recorded matching releases</h4>
-                {!detail.matchingRoms.length && <p>No recorded matches.</p>}
-                {detail.matchingRoms.map((rom) => (
-                  <p key={rom.id}>
-                    <button onClick={() => onOpenRom(rom.id)}>{rom.title}</button>
-                  </p>
                 ))}
               </>
             )}

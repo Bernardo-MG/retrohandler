@@ -78,17 +78,13 @@ test('explicit cartridge validation records matches and DAT removal invalidates 
       const page = catalogue.queryDatGames({
         datId: dat.id,
         search: ' GAME ',
-        coverage: 'verified',
         offset: 0,
         limit: 1
       });
       assert.equal(page.total, 1);
-      assert.equal(page.items[0].recordedCoverage, 'verified');
-      assert.equal(catalogue.getDatGame(page.items[0].id)!.matchingRoms[0].id, release.id);
-      assert.deepEqual(
-        catalogue.queryDatGames({ datId: dat.id, search: '', coverage: 'unmatched', offset: 0, limit: 1 }),
-        { items: [], total: 0 }
-      );
+      const reference = catalogue.getDatGame(page.items[0].id);
+      assert.ok(reference);
+      assert.equal(reference.id, match.datGameId);
       assert.deepEqual(catalogue.queryDatGames({ datId: dat.id, search: '', offset: 1, limit: 1 }), {
         items: [],
         total: 1
@@ -99,7 +95,11 @@ test('explicit cartridge validation records matches and DAT removal invalidates 
       assert.equal(miss.datGameId, null);
       assert.equal(validationQueries.summary(release.id, true).status, 'no-match');
       assert.deepEqual(catalogue.getDatCoverage(dat.id), { verified: 0, unmatched: 1 });
-      assert.equal(catalogue.getDatGame(page.items[0].id)!.recordedCoverage, 'unmatched');
+      assert.deepEqual(catalogue.getDatGame(page.items[0].id), reference);
+      assert.deepEqual(
+        catalogue.queryDatGames({ datId: dat.id, search: ' GAME ', offset: 0, limit: 1 }),
+        page
+      );
       assert.equal(dats.removeDat(dat.id), true);
       assert.deepEqual(validations.findForRom(release.id), []);
     } finally {

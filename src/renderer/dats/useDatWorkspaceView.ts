@@ -7,12 +7,10 @@ export interface DatWorkspaceProps {
   readonly browseId: number | null;
   onBrowse(id: number | null): void;
   onBack(): void;
-  onOpenRom(id: string): void;
   onImport(systemId: string): void;
   onAssign(id: number, systemId: string): void;
   onRemove(id: number): void;
   onRename(id: number, name: string): Promise<boolean | undefined>;
-  onMatch(id: number): Promise<boolean | undefined>;
 }
 
 export function useDatWorkspaceView(

@@ -1,14 +1,17 @@
 import type { QueryExecutor } from '../../components/sqlite';
-import type { DatDefinitionDetails } from '../../../contracts/dat-browse';
 import type { FingerprintData, FingerprintAlgorithm } from '../../../domain/model/fingerprint';
 import { DatGame } from '../../../domain/model/dat-game';
 import { DatEntry } from '../../../domain/model/dat-entry';
 import { normalizeDatMetadata } from '../../../domain/model/dat-catalogue';
 import type { IdentificationReader } from '../../identification/identification-reader';
 
-import type { DatGameQuery, DatGameRecord, DatGameDetails, DatCoverage } from '../../../contracts/dat-browse';
+import type {
+  DatDefinitionDetails,
+  DatGameQuery,
+  DatGameRecord,
+  DatCoverage
+} from '../../../contracts/dat-browse';
 import type { LibraryPage } from '../../../contracts/library/library-browse';
-import type { RomData } from '../../../domain/model/rom';
 
 interface DigestRow {
   algorithm: FingerprintAlgorithm | null;
@@ -42,17 +45,8 @@ export class SqliteIdentificationReader implements IdentificationReader {
     return this.definitions('catalogueDefinitionsScope', datId, search.trim());
   }
 
-  public getDatGame(id: number): DatGameDetails | null {
-    const definition = this.definitions('datGameScope', id)[0];
-    if (!definition) {
-      return null;
-    }
-    const matchingRoms = this.executor.findAll<RomData>(
-      'identification.matchingRomsForDatGame',
-      definition.datId,
-      id
-    );
-    return { definition, matchingRoms, recordedCoverage: matchingRoms.length ? 'verified' : 'unmatched' };
+  public getDatGame(id: number): DatDefinitionDetails | null {
+    return this.definitions('datGameScope', id)[0] ?? null;
   }
 
   public getDatCoverage(datId: number): DatCoverage {
@@ -66,7 +60,7 @@ export class SqliteIdentificationReader implements IdentificationReader {
 
   public queryDatGames(query: DatGameQuery): LibraryPage<DatGameRecord> {
     const search = query.search.trim();
-    const params = [query.datId, query.datId, search, query.coverage ?? null];
+    const params = [query.datId, search];
     return {
       items: this.executor.findAll<DatGameRecord>(
         'identification.queryDatGames',
